@@ -12,21 +12,21 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * The project side of a member leaving the organization (GOV-05 Q6, PRJ-05): every assignment of
- * the member is removed, archived projects included, and each removal is audited as {@code
- * project.member_unassigned} with the administrator who removed the member as actor.
+ * O lado dos projetos quando um membro sai da organização (GOV-05 Q6, PRJ-05): toda participação
+ * dele é removida, inclusive em projetos arquivados, e cada remoção é auditada como {@code
+ * project.member_unassigned}, com o administrador que removeu o membro como autor.
  *
- * <p><b>Why.</b> A revoked membership already sees nothing, but the same row becomes active again
- * when the person accepts a new invitation ({@code ACC-04}); assignments left behind would give it
- * back the projects it had, with whatever new role it received. Removing them here makes a return
- * start from nothing.
+ * <p><b>Por quê.</b> Uma membership revogada já não vê nada, mas a mesma linha volta a ficar ativa
+ * quando a pessoa aceita um novo convite ({@code ACC-04}); as participações deixadas para trás
+ * devolveriam a ela os projetos que tinha, com o papel novo que recebesse. Removê-las aqui faz a
+ * volta começar do zero.
  *
- * <p><b>Locks.</b> Runs inside the removal's transaction, which already holds the membership {@code
- * FOR UPDATE}. It deletes {@code project_members} rows without locking projects: every other writer
- * of those rows locks the target's membership first ({@link
- * com.guilhermedosantoss.nexus.projects.application.port.ProjectAssignments}), so no one can be
- * holding them while waiting for something this transaction holds. The member's tasks lose their
- * assignee first, each audited as {@code task.unassigned} ({@link TaskUnassignment}).
+ * <p><b>Locks.</b> Roda dentro da transação da remoção, que já tem a membership {@code FOR UPDATE}.
+ * Apaga linhas de {@code project_members} sem travar projetos: todo outro escritor dessas linhas
+ * trava antes a membership do alvo ({@link
+ * com.guilhermedosantoss.nexus.projects.application.port.ProjectAssignments}), então ninguém pode
+ * estar com elas enquanto espera por algo que esta transação tem. As tarefas do membro ficam antes
+ * sem responsável, cada uma auditada como {@code task.unassigned} ({@link TaskUnassignment}).
  */
 public final class ReleaseAssignmentsOnMembershipEnd implements MembershipEndedHandler {
 
@@ -45,14 +45,15 @@ public final class ReleaseAssignmentsOnMembershipEnd implements MembershipEndedH
   public void membershipEnded(TenantContext context, IdentityId member) {
     Objects.requireNonNull(context, "context");
     Objects.requireNonNull(member, "member");
-    // Tasks first: tasks_assignee_fkey refuses to remove a participation a task still points to.
+    // As tarefas primeiro: tasks_assignee_fkey recusa remover uma participação que uma tarefa ainda
+    // aponta.
     taskUnassignment.everywhere(context, member);
     for (ProjectId project : assignments.unassignEverywhere(context.tenantId(), member)) {
       audit.execute(
           new AuditRecord(
               context,
               AuditAction.PROJECT_MEMBER_UNASSIGNED,
-              ProjectMemberAdministration.resourceId(project, member)));
+              AssignmentIdentifier.of(project, member)));
     }
   }
 }

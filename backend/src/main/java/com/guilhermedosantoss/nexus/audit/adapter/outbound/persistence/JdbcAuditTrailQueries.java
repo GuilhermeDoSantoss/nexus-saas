@@ -1,44 +1,37 @@
 package com.guilhermedosantoss.nexus.audit.adapter.outbound.persistence;
 
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditAction;
-import com.guilhermedosantoss.nexus.audit.application.dto.AuditActorKind;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditCursor;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditEntry;
 import com.guilhermedosantoss.nexus.audit.application.dto.AuditFilter;
 import com.guilhermedosantoss.nexus.audit.application.port.AuditTrailQueries;
 import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
-import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
-import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link AuditTrailQueries} in one statement over {@code audit_events}, as the runtime role with
- * its column grant (decision D4) and under Row-Level Security.
+ * {@link AuditTrailQueries} em um só comando sobre {@code audit_events}, com a role de runtime, o
+ * seu grant por coluna (decisão D4) e sob Row-Level Security.
  *
- * <p>The statement is assembled from fixed fragments only: each filter adds a constant condition
- * with a bound parameter, never a value written into the text. The order {@code occurred_at desc,
- * id desc} with the keyset {@code (occurred_at, id) < (:afterAt, :afterId)} is served by {@code
- * audit_events_tenant_occurred_idx (tenant_id, occurred_at, id)} read backwards, so a page costs
- * the rows it returns, not the size of the trail; the filters are part of the same scan.
+ * <p>O comando é montado só de fragmentos fixos: cada filtro acrescenta uma condição constante com
+ * um parâmetro vinculado, nunca um valor escrito no texto. A ordem {@code occurred_at desc, id
+ * desc} com o keyset {@code (occurred_at, id) < (:afterAt, :afterId)} é servida pelo índice {@code
+ * audit_events_tenant_occurred_idx (tenant_id, occurred_at, id)} lido de trás para a frente, então
+ * uma página custa as linhas que devolve, e não o tamanho da trilha; os filtros fazem parte da
+ * mesma varredura.
  */
 @Component
 final class JdbcAuditTrailQueries implements AuditTrailQueries {
 
   private static final String PAGE =
-      "select id, occurred_at, action, resource_type, resource_id, actor_kind, actor_identity_id,"
-          + " previous_role, new_role from public.audit_events where tenant_id = :tenantId"
-          // In the statement and not over its result, so a page is never short because of them.
+      AuditRows.OF_ORGANIZATION
+          // No comando e não sobre o resultado dele, para uma página nunca vir curta por causa
+          // deles.
           + " and resource_type <> :financial";
   private static final String BY_ACTION = " and action = :action";
   private static final String BY_RESOURCE_TYPE = " and resource_type = :resourceType";
@@ -83,39 +76,6 @@ final class JdbcAuditTrailQueries implements AuditTrailQueries {
             statement
                 .param("afterAt", Timestamp.from(cursor.occurredAt()))
                 .param("afterId", cursor.id()));
-    return statement.query((row, number) -> entry(row)).list();
-  }
-
-  private static AuditEntry entry(ResultSet row) throws SQLException {
-    AuditActorKind kind = actorKind(row.getString("actor_kind"));
-    return new AuditEntry(
-        row.getObject("id", UUID.class),
-        row.getObject("occurred_at", OffsetDateTime.class).toInstant(),
-        row.getString("action"),
-        row.getString("resource_type"),
-        row.getString("resource_id"),
-        kind,
-        // A platform operator's identifier is read by nobody here: it is not an identity, and the
-        // organization does not see it. The platform itself has none.
-        kind == AuditActorKind.IDENTITY
-            ? Optional.of(new IdentityId(row.getObject("actor_identity_id", UUID.class)))
-            : Optional.empty(),
-        Optional.empty(),
-        role(row.getString("previous_role")),
-        role(row.getString("new_role")));
-  }
-
-  // Mapped explicitly: an unknown stored kind is a defect, never silently read as another kind.
-  private static AuditActorKind actorKind(String stored) {
-    return switch (stored) {
-      case "IDENTITY" -> AuditActorKind.IDENTITY;
-      case "PLATFORM_OPERATOR" -> AuditActorKind.PLATFORM_OPERATOR;
-      case "SYSTEM" -> AuditActorKind.SYSTEM;
-      default -> throw new IllegalStateException("unknown audit actor kind: " + stored);
-    };
-  }
-
-  private static Optional<TenantRole> role(String stored) {
-    return Optional.ofNullable(stored).map(TenantRole::valueOf);
+    return statement.query((row, number) -> AuditRows.entry(row)).list();
   }
 }

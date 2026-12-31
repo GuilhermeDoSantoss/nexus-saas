@@ -1,32 +1,39 @@
 /**
- * The events of the audit trail, in the person's language.
+ * Os eventos da trilha de auditoria, na língua da pessoa.
  *
- * The trail records what happened with a closed vocabulary (docs/architecture/AUDIT.md, section
- * 6): the action (`project.archived`), who did it, and the identifier of what it was done to. It
- * keeps no name of a project, of a task or of an invited person, on purpose, so nothing here
- * pretends to know one: an event is "arquivou um projeto", and the project is one click away.
+ * A trilha registra o que aconteceu com um vocabulário fechado (docs/architecture/AUDIT.md, seção
+ * 6): a ação (`project.archived`), quem a fez e o identificador daquilo em que foi feita. Ela não
+ * guarda nome de projeto, de tarefa nem de pessoa convidada, de propósito, então nada aqui finge
+ * saber um: um evento é "arquivou um projeto", e o projeto está a um clique.
  *
- * The sentences are the predicate of whoever acted ("Ana Souza" + "arquivou um projeto"), and none
- * of them supposes the gender of a person.
+ * As frases são o predicado de quem agiu ("Ana Souza" + "arquivou um projeto"), e nenhuma supõe o
+ * gênero de uma pessoa.
  */
 import { isResourceId } from './identifiers.js';
 import { describeRole } from './roles.js';
 
 /**
- * @typedef {object} AuditEvent
- * @property {string} id identifier of the event
- * @property {string} occurredAt instant it happened
- * @property {string} action what happened, from the closed catalog of the backend
- * @property {string} resourceType what it was done to: `project`, `task`, `membership`...
- * @property {string} resourceId its identifier; for a participant, `<project>:<person>`
- * @property {{ kind: 'IDENTITY' | 'PLATFORM_OPERATOR' | 'SYSTEM', identityId: string | null, currentDisplayName: string | null }} actor
- *   who did it, with the name the person has now, when the application knows one; `SYSTEM` is the
- *   platform itself, acting without anybody asking at that moment
- * @property {string | null} previousRole the role before, only for a change of role
- * @property {string | null} newRole the role after, only for a change of role
+ * @typedef {object} AuditActor quem fez o que um registro conta
+ * @property {'IDENTITY' | 'PLATFORM_OPERATOR' | 'SYSTEM'} kind `SYSTEM` é a própria plataforma,
+ *   agindo sem que alguém tenha pedido naquele momento
+ * @property {string | null} identityId a pessoa; null para `SYSTEM`
+ * @property {string | null} currentDisplayName o nome que a pessoa tem hoje, quando a aplicação
+ *   conhece um
  */
 
-/** What each action says about whoever did it. A test compares the keys with the contract. */
+/**
+ * @typedef {object} AuditEvent
+ * @property {string} id identificador do evento
+ * @property {string} occurredAt instante em que aconteceu
+ * @property {string} action o que aconteceu, do catálogo fechado do backend
+ * @property {string} resourceType em que foi feito: `project`, `task`, `membership`...
+ * @property {string} resourceId o identificador disso; para um participante, `<projeto>:<pessoa>`
+ * @property {AuditActor} actor quem fez
+ * @property {string | null} previousRole o papel anterior, só em uma mudança de papel
+ * @property {string | null} newRole o papel novo, só em uma mudança de papel
+ */
+
+/** O que cada ação diz sobre quem a fez. Um teste compara as chaves com o contrato. */
 const ACTIONS = {
   'organization.provisioned': 'criou a organização',
   'organization.renamed': 'alterou o nome da organização',
@@ -36,7 +43,7 @@ const ACTIONS = {
   'membership.removed': 'removeu uma pessoa da organização',
   'invitation.created': 'convidou uma pessoa',
   'invitation.revoked': 'revogou um convite',
-  // The author is who changed the role of the inviter, or removed them; the revocation followed.
+  // Quem fez é quem mudou o papel de quem convidou, ou o removeu; a revogação veio em seguida.
   'invitation.revoked_on_authority_loss':
     'fez um convite ser revogado: quem o criou deixou de poder concedê-lo',
   'invitation.accepted': 'aceitou um convite e entrou na organização',
@@ -53,32 +60,32 @@ const ACTIONS = {
   'task.reopened': 'reabriu uma tarefa',
   'task.assigned': 'definiu a pessoa responsável por uma tarefa',
   'task.unassigned': 'deixou uma tarefa sem responsável',
-  // Nobody of the organization does this: the platform does, when a payment is confirmed. The
-  // trail says that the plan began, and nothing about the payment.
+  // Ninguém da organização faz isto: a plataforma faz, quando um pagamento é confirmado. A trilha
+  // diz que o plano começou, e nada sobre o pagamento.
   'subscription.activated': 'ativou o plano PRO',
-  // The days that were bought are over. Nobody does this either: the platform writes it down.
+  // Os dias comprados acabaram. Também não é ninguém que faz: a plataforma registra.
   'subscription.expired': 'encerrou o plano PRO no fim do período',
-  // The team that operates the platform does this, when the money of the plan went back. Not even
-  // that is said here, because an ADMIN reads this too: the team tells the owner.
+  // A equipe que opera a plataforma faz isto, quando o dinheiro do plano voltou. Nem isso é dito
+  // aqui, porque um ADMIN também lê: a equipe conta ao proprietário.
   'subscription.suspended': 'interrompeu o plano PRO',
 };
 
-/** What the same action says when the person it was done to is the one who did it. */
+/** O que a mesma ação diz quando a pessoa que a sofreu é a que a fez. */
 const OWN_ACTS = {
   'membership.removed': 'saiu da organização',
   'project.member_assigned': 'entrou em um projeto',
   'project.member_unassigned': 'saiu de um projeto',
 };
 
-/** The actions the interface has words for, as the backend names them. */
+/** As ações para as quais a interface tem palavras, como o backend as nomeia. */
 export const KNOWN_ACTIONS = Object.keys(ACTIONS);
 
 /**
- * What happened, as the predicate of whoever did it.
+ * O que aconteceu, como o predicado de quem fez.
  *
  * @param {AuditEvent} event
- * @returns {string} an action added to the backend before the interface learned its name is said
- *   to be unknown, never shown as its code
+ * @returns {string} uma ação que entrou no backend antes de a interface aprender o nome dela é dita
+ *   como desconhecida, nunca mostrada pelo código
  */
 export function describeAction(event) {
   if (Object.hasOwn(OWN_ACTS, event.action) && isOwnAct(event)) {
@@ -96,10 +103,10 @@ export function describeAction(event) {
 }
 
 /**
- * Whether the person an event was done to is the one who did it.
+ * Se a pessoa em que a ação foi feita é a que a fez.
  *
- * The identifier of a membership is the person's; the one of a participant ends with it, after
- * the project (`<project>:<person>`).
+ * O identificador de uma membership é o da pessoa; o de um participante termina com ele, depois do
+ * projeto (`<projeto>:<pessoa>`).
  */
 function isOwnAct({ actor, resourceId }) {
   return (
@@ -110,12 +117,29 @@ function isOwnAct({ actor, resourceId }) {
 }
 
 /**
- * Who did it.
+ * O nome de uma pessoa que um registro cita.
  *
- * @param {AuditEvent} event
- * @param {string} [signedInIdentityId] the person looking at the screen, called "Você"
- * @returns {string} the current name; the end of the identifier for somebody who left the
- *   organization or has no name, so that two of them are told apart
+ * @param {{ identityId?: unknown, currentDisplayName?: unknown } | null | undefined} person
+ * @param {string} unidentified o que dizer quando o registro não traz nem o identificador
+ * @returns {string} o nome atual; o final do identificador para quem saiu da organização ou não tem
+ *   nome, para que duas pessoas assim se distingam
+ */
+export function personName(person, unidentified) {
+  const name =
+    typeof person?.currentDisplayName === 'string' ? person.currentDisplayName.trim() : '';
+  if (name) {
+    return name;
+  }
+  const identityId = typeof person?.identityId === 'string' ? person.identityId : '';
+  return identityId ? `Pessoa (final ${identityId.slice(-4)})` : unidentified;
+}
+
+/**
+ * Quem fez.
+ *
+ * @param {{ actor?: AuditActor }} event
+ * @param {string} [signedInIdentityId] a pessoa que olha a tela, chamada de "Você"
+ * @returns {string} o nome atual, ou o final do identificador ({@link personName})
  */
 export function actorName({ actor }, signedInIdentityId) {
   if (actor?.kind === 'PLATFORM_OPERATOR') {
@@ -124,24 +148,19 @@ export function actorName({ actor }, signedInIdentityId) {
   if (actor?.kind === 'SYSTEM') {
     return 'O Nexus';
   }
-  const identityId = typeof actor?.identityId === 'string' ? actor.identityId : '';
-  if (identityId && identityId === signedInIdentityId) {
+  if (actor?.identityId && actor.identityId === signedInIdentityId) {
     return 'Você';
   }
-  const name = typeof actor?.currentDisplayName === 'string' ? actor.currentDisplayName.trim() : '';
-  if (name) {
-    return name;
-  }
-  return identityId ? `Pessoa (final ${identityId.slice(-4)})` : 'Pessoa não identificada';
+  return personName(actor, 'Pessoa não identificada');
 }
 
 /**
- * The project an event is about, when the event names one.
+ * O projeto de que um evento trata, quando o evento nomeia um.
  *
- * An event of a task names the task and not its project, so it leads nowhere.
+ * Um evento de tarefa nomeia a tarefa e não o projeto dela, então não leva a lugar nenhum.
  *
  * @param {AuditEvent} event
- * @returns {string | null} an identifier with the form of one, or null
+ * @returns {string | null} um identificador com a forma de um, ou null
  */
 export function projectOf({ resourceType, resourceId }) {
   if (typeof resourceId !== 'string') {

@@ -15,8 +15,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The cursor of the payment history (PAY-10, FR-API-04): it round-trips at the database's
- * precision, fits the shared length bound, and is refused for any other organization, list or edit.
+ * O cursor do histórico de pagamentos (PAY-10, FR-API-04): vai e volta na precisão do banco, cabe
+ * no tamanho máximo compartilhado e é recusado para outra organização, outra lista ou uma edição
+ * que não guarda uma posição.
  */
 class PaymentCursorCodecTest {
 
@@ -50,10 +51,12 @@ class PaymentCursorCodecTest {
     List<String> refused =
         List.of(
             OpaqueCursor.encode("project", List.of("1", id, fingerprint)),
-            // Not an identifier that the platform generates.
+            // Não é um identificador que a plataforma gera.
             OpaqueCursor.encode(
                 "payment", List.of("1", "6ba7b810-9dad-11d1-80b4-00c04fd430c8", fingerprint)),
             OpaqueCursor.encode("payment", List.of("x", id, fingerprint)),
+            // Uma hora que o banco não representa.
+            OpaqueCursor.encode("payment", List.of("-9000000000000000000", id, fingerprint)),
             OpaqueCursor.encode("payment", List.of("1", id)),
             issued.substring(0, issued.length() - 3),
             "not a cursor");

@@ -1031,7 +1031,20 @@ aplicação no mesmo ponto.
 
 Nenhuma migration e nenhuma rota nova; no contrato OpenAPI, cada escrita ganhou o exemplo do código novo.
 
-### 13.24 Parecer
+### 13.24 O que o histórico do projeto mudou no backend (`PRJ-06`)
+
+A permissão `PROJECT_READ_HISTORY` existia na matriz e nenhum caso de uso a pedia. Agora uma rota a usa, sobre os eventos
+que já eram gravados ([histórico do projeto](architecture/PROJECT_HISTORY.md)).
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| `GET …/projects/{projectId}/history`, paginada por cursor | É o requisito FR-PRJ-09 do PRD, sem implementação até aqui | `DefaultListProjectHistoryUseCase`, `ProjectController` |
+| O módulo `audit` responde pela trilha de um projeto por um caso de uso próprio, sem verificar permissão | A decisão depende de participar do projeto, que só `projects` sabe. O contrato diz que quem chama já autorizou | `ReadProjectTrailUseCase`, `JdbcProjectTrailQueries` |
+| Uma hora que o banco não representa é `400`, e não `500` | Defeito anterior, achado na revisão independente: cinco listas aceitavam um cursor editado com um ano impossível, e os filtros `from` e `to` da auditoria também. O erro só aparecia na consulta, como falha do servidor. Não expunha dado nenhum | `ClientInstant`, usado por esses cinco cursores, pelo do histórico e pelos filtros |
+
+Nenhuma migration, tabela ou privilégio novo.
+
+### 13.25 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -1070,8 +1083,13 @@ do `PAY-06`, seção 13.17) foi integrado no PR 115 (merge `6e93829`), também c
 `PAY-06`, seção 13.18), no PR 116 (merge `fb1aaa1`), do mesmo modo
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-116)). O histórico de pagamentos (`PAY-10`, seção
 13.19) foi integrado no PR 117 (merge `b6a46f5`), também com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-117)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-117)). As notificações do provedor (`PAY-05`, seção
+13.20) foram integradas no PR 118 (merge `fe5b28b`), e a troca de meio de pagamento com a auditoria de aderência (seções
+13.21 e 13.22), no PR 119 (merge `6ad266b`)
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-dos-prs-118-e-119)). O resultado desconhecido (seção 13.23)
+veio no PR 120 (merge `607ca82`), com os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-120)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
-novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` foi corrigido (seção 13.23); fica
+novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` está encerrado; fica
 para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.
 Travam pagamentos reais em sandbox, e só eles: `EXT-03`, `EXT-04` e `GOV-22`.

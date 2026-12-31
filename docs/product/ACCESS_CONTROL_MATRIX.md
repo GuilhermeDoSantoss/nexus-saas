@@ -113,13 +113,13 @@ para qualquer papel, na resolução do contexto de tenant (invariante I9).
 | Atualizar projeto | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
 | Arquivar projeto | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
 | Atribuir / remover membros do projeto | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
-| Ler histórico do projeto (**ainda não implementado**, `PRJ-06`) | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
+| Ler histórico do projeto | ✅ | ✅ | 🔸 N4 | ❌ | ❌ |
 
 - **N4** — Somente projetos em que o usuário está atribuído. Quem cria um projeto, qualquer que seja
   o papel, é atribuído automaticamente a ele.
-- **Histórico do projeto** — a permissão está na matriz do código, mas nenhuma rota a usa: a leitura
-  (`FR-PRJ-09`) ainda não foi implementada e está registrada como microtarefa `PRJ-06` no
-  [checklist](../PROJECT_CHECKLIST.md).
+- **Histórico do projeto** — MEMBER e VIEWER recebem `403` também nos projetos de que participam. O
+  MANAGER lê o histórico mesmo sem ler a auditoria da organização, que é só do OWNER e do ADMIN
+  ([histórico do projeto](../architecture/PROJECT_HISTORY.md)).
 
 ### 3.4 Tarefas
 

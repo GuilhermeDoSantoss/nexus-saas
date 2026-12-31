@@ -4,23 +4,20 @@ import com.guilhermedosantoss.nexus.projects.application.dto.TaskCursor;
 import com.guilhermedosantoss.nexus.projects.application.dto.TaskFilter;
 import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskId;
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ClientInstant;
 import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.CursorScope;
 import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.OpaqueCursor;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
-import java.time.DateTimeException;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
- * The opaque cursor of a project's task list (TSK-02, {@code API-02}): the creation time in epoch
- * microseconds (the database's precision), the identifier of the last task shown, and a fingerprint
- * of the organization, the project and the filters it was issued for. Kind {@code task}.
+ * O cursor opaco da lista de tarefas de um projeto (TSK-02, {@code API-02}): a hora de criação
+ * ({@link ClientInstant}), o identificador da última tarefa mostrada e a impressão digital da
+ * organização, do projeto e dos filtros para os quais foi emitido. Tipo {@code task}.
  *
- * <p>The fingerprint ({@link CursorScope}) makes a cursor of another project, organization or
- * filter fail with {@code 400 task.invalid_cursor} instead of silently positioning a different
- * list.
+ * <p>A impressão digital ({@link CursorScope}) faz o cursor de outro projeto, organização ou filtro
+ * falhar com {@code 400 task.invalid_cursor} em vez de posicionar em silêncio uma lista diferente.
  */
 final class TaskCursorCodec {
 
@@ -30,17 +27,16 @@ final class TaskCursorCodec {
 
   static String encode(
       TaskCursor cursor, TenantId tenantId, ProjectId projectId, TaskFilter filter) {
-    long micros = ChronoUnit.MICROS.between(Instant.EPOCH, cursor.createdAt());
     return OpaqueCursor.encode(
         KIND,
         List.of(
-            Long.toString(micros),
+            ClientInstant.toMicros(cursor.createdAt()),
             cursor.id().toString(),
             fingerprint(tenantId, projectId, filter)));
   }
 
   /**
-   * @throws InvalidTaskCursorException for anything this API did not issue for this list
+   * @throws InvalidTaskCursorException quando o cursor não é desta lista ou não guarda uma posição
    */
   static TaskCursor decode(
       String cursor, TenantId tenantId, ProjectId projectId, TaskFilter filter) {
@@ -49,13 +45,9 @@ final class TaskCursorCodec {
     if (!fields.get(2).equals(fingerprint(tenantId, projectId, filter))) {
       throw new InvalidTaskCursorException();
     }
-    try {
-      Instant createdAt = Instant.EPOCH.plus(Long.parseLong(fields.get(0)), ChronoUnit.MICROS);
-      TaskId id = TaskId.parse(fields.get(1)).orElseThrow(InvalidTaskCursorException::new);
-      return new TaskCursor(createdAt, id);
-    } catch (IllegalArgumentException | ArithmeticException | DateTimeException notAPosition) {
-      throw new InvalidTaskCursorException();
-    }
+    return new TaskCursor(
+        ClientInstant.ofMicros(fields.get(0)).orElseThrow(InvalidTaskCursorException::new),
+        TaskId.parse(fields.get(1)).orElseThrow(InvalidTaskCursorException::new));
   }
 
   private static String fingerprint(TenantId tenantId, ProjectId projectId, TaskFilter filter) {

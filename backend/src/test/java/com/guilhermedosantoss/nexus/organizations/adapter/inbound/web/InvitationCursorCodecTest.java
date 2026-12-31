@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The opaque cursor of the invitation listing round-trips and refuses anything else. */
+/** O cursor opaco da lista de convites vai e volta sem perda e recusa qualquer outra coisa. */
 class InvitationCursorCodecTest {
 
   @Test
@@ -25,10 +25,10 @@ class InvitationCursorCodecTest {
   }
 
   /**
-   * {@code API-02} kept the invitation cursor format: a cursor issued before the shared support
-   * existed, built here exactly as the former codec built it (unpadded URL-safe Base64 of {@code
-   * invitation:<microseconds>:<uuid>}), still continues the list, and the codec issues the same
-   * text today. Member cursors, by contrast, changed format on purpose (see {@code
+   * O {@code API-02} manteve o formato do cursor de convites. Um cursor emitido antes do suporte
+   * compartilhado, montado aqui como o codec anterior montava (Base64 para URL, sem preenchimento,
+   * de {@code invitation:<microssegundos>:<uuid>}), ainda continua a lista, e o codec emite hoje o
+   * mesmo texto. Já os cursores de membros mudaram de formato de propósito (veja {@code
    * MemberCursorTest}).
    */
   @Test
@@ -57,6 +57,7 @@ class InvitationCursorCodecTest {
         "invitation:1",
         "invitation:1:1b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b:extra",
         "invitation:99999999999999999999:1b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b",
+        "invitation:-9000000000000000000:1b2c3d4e-5f60-4718-9a2b-3c4d5e6f7a8b",
       })
   void refusesWhatTheApiNeverIssued(String text) {
     String cursor =

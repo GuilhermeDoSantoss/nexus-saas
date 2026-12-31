@@ -1,7 +1,7 @@
 /**
  * Um projeto de uma organização (`/project?organization=<id>&project=<id>`): o que cada papel
  * recebe, a edição com o que acontece quando outra pessoa mudou o projeto nesse meio tempo, o
- * arquivamento e os participantes. As tarefas do projeto têm o seu próprio arquivo (tasks.spec.js).
+ * arquivamento, os participantes e o histórico. As tarefas do projeto têm o seu próprio arquivo (tasks.spec.js).
  * O backend é simulado e guarda estado entre as requisições (tests/e2e/support/workspace.js): um
  * projeto tem versão, e uma alteração feita sobre uma que não é mais a atual é recusada com `412`,
  * como o real faz.
@@ -63,6 +63,10 @@ const title = (page) => page.getByRole('heading', { level: 1 });
 const facts = (page) => page.locator('.nx-project__facts');
 const description = (page) => page.getByRole('region', { name: 'Descrição' });
 const participantList = (page) => page.getByRole('list', { name: 'Participantes do projeto' });
+const historyRegion = (page) => page.getByRole('region', { name: 'Histórico' });
+const historyList = (page) => page.getByRole('list', { name: 'Histórico do projeto' });
+/** O que cada registro do histórico na tela diz, em ordem, sem a data. */
+const storyOf = (page) => historyList(page).locator('.nx-activity__text');
 const candidateList = (page) => page.getByRole('list', { name: 'Pessoas da organização' });
 const dialog = (page) => page.getByRole('dialog');
 const toast = (page, text) => page.locator('.toast').filter({ hasText: text });
@@ -85,8 +89,8 @@ const changesOf = (workspace) =>
   workspace.changes().map(({ method, resource }) => `${method} ${resource}`);
 
 /**
- * As leituras das tarefas e dos participantes, em qualquer ordem: o que se segue a uma leitura do
- * projeto. A página abre no quadro, uma leitura por coluna, onde as colunas cabem, e na lista nos
+ * As leituras das tarefas, dos participantes e do histórico, em qualquer ordem: o que se segue a uma
+ * leitura do projeto feita por quem o gerencia. A página abre no quadro, uma leitura por coluna, onde as colunas cabem, e na lista nos
  * outros casos (tasks.spec.js). O filtro das tarefas oferece todo participante, e a lista de
  * participantes mostra uma página deles.
  */
@@ -99,6 +103,7 @@ const readsOfTheParts = (isMobile) =>
         )),
     'members?limit=100',
     'members?limit=25',
+    'history?limit=25',
   ]
     .map((read) => `GET ${PORTAL_ROUTE}/${read}`)
     .sort();
@@ -1655,6 +1660,215 @@ test.describe('project page', () => {
     expect([...asked]).toEqual([AURORA.id]);
   });
 
+  // ------------------------------------------------------------------------------------- histórico
+
+  test.describe('history', () => {
+    test('tells what happened to the project, from its creation on, by whom and when', async ({
+      page,
+    }) => {
+      await openAs(page);
+
+      await expect(storyOf(page)).toHaveText([
+        'Você criou o projeto',
+        'Você adicionou Carla Mendes ao projeto',
+        // Quem saiu da organização não tem mais nome para mostrar.
+        'Você adicionou Pessoa (final ae05) ao projeto',
+        'Carla Mendes editou o nome ou a descrição',
+        'Carla Mendes adicionou Davi Rocha ao projeto',
+        'Ana Souza retirou Pessoa (final ae05) do projeto',
+        'Ana Souza editou o nome ou a descrição',
+      ]);
+      const first = historyList(page).getByRole('listitem').first();
+      await expect(first.locator('time')).toHaveAttribute('datetime', '2027-01-08T12:00:00.000Z');
+      await expect(first.locator('time')).toContainText('8 de jan. de 2027');
+      // O que o histórico não conta é dito junto dele.
+      await expect(historyRegion(page)).toContainText('As mudanças nas tarefas não aparecem aqui.');
+      await expectAccessible(page);
+    });
+
+    for (const role of ['ADMIN', 'MANAGER']) {
+      test(`is shown to the role ${role}`, async ({ page }) => {
+        await openAs(page, { role });
+
+        await expect(storyOf(page)).toHaveCount(7);
+      });
+    }
+
+    for (const role of ['MEMBER', 'VIEWER']) {
+      test(`is neither shown nor asked for with the role ${role}`, async ({ page }) => {
+        const workspace = await openAs(page, { role });
+
+        await expect(page.getByRole('heading', { level: 2, name: 'Participantes' })).toBeVisible();
+        await expect(historyRegion(page)).toHaveCount(0);
+        expect(workspace.requests.map(({ resource }) => resource)).not.toContainEqual(
+          expect.stringContaining('/history'),
+        );
+      });
+    }
+
+    test('stays readable in an archived project, and ends with the archiving', async ({ page }) => {
+      await openAs(page, { projectId: ARCHIVE_ID });
+
+      await expect(storyOf(page)).toHaveText([
+        'Você criou o projeto',
+        `Você adicionou Pessoa (final ${UNNAMED.identityId.slice(-4)}) ao projeto`,
+        'Ana Souza arquivou o projeto',
+      ]);
+    });
+
+    test('gains an entry for each change made on the page', async ({ page }) => {
+      const workspace = await openAs(page);
+      await expect(storyOf(page)).toHaveCount(7);
+
+      // A edição não relê o resto da página: só o histórico, que ganhou um registro.
+      const before = workspace.requests.length;
+      await editButton(page).click();
+      await nameField(page).fill('Portal 2.0');
+      await save(page);
+      await expect(storyOf(page).last()).toHaveText('Você editou o nome ou a descrição');
+      await expect(storyOf(page)).toHaveCount(8);
+      expect(sorted(workspace.requests.slice(before))).toEqual([
+        `GET ${PORTAL_ROUTE}/history?limit=25`,
+        `PATCH ${PORTAL_ROUTE}`,
+      ]);
+
+      await addButton(page).click();
+      await dialog(page).getByRole('button', { name: 'Adicionar Ana Souza' }).click();
+      await dialog(page).getByRole('button', { name: 'Concluir' }).click();
+      await expect(storyOf(page).last()).toHaveText('Você adicionou Ana Souza ao projeto');
+
+      await page.getByRole('button', { name: 'Remover Carla Mendes' }).click();
+      await pressToClose(dialog(page), 'Remover do projeto');
+      await expect(storyOf(page).last()).toHaveText('Você retirou Carla Mendes do projeto');
+
+      await page.getByRole('button', { name: 'Sair do projeto' }).click();
+      await pressToClose(dialog(page), 'Sair do projeto');
+      await expect(storyOf(page).last()).toHaveText('Você saiu do projeto');
+
+      await archiveButton(page).click();
+      await pressToClose(dialog(page), 'Arquivar projeto');
+      await expect(storyOf(page).last()).toHaveText('Você arquivou o projeto');
+      await expect(storyOf(page)).toHaveCount(12);
+    });
+
+    test('shows who changed the project when an edition finds another version', async ({
+      page,
+    }) => {
+      const workspace = await openAs(page);
+      await expect(storyOf(page)).toHaveCount(7);
+
+      await editButton(page).click();
+      await nameField(page).fill('Portal 2.0');
+      workspace.changedElsewhere(PORTAL_ID, { description: 'Descrição escrita por outra pessoa.' });
+      await save(page);
+
+      await expect(versionNotice(page)).toBeVisible();
+      await expect(storyOf(page)).toHaveCount(8);
+      await expect(storyOf(page).last()).toHaveText('Ana Souza editou o nome ou a descrição');
+    });
+
+    test('is read page by page, with the keyboard, without losing the focus', async ({ page }) => {
+      const events = Array.from({ length: 30 }, (_, index) => ({
+        id: `f5000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+        occurredAt: new Date(Date.parse('2027-01-08T12:00:00Z') + index * 60_000).toISOString(),
+        action: index === 0 ? 'project.created' : 'project.updated',
+        actorId: (index === 0 ? BRUNO : ANA).identityId,
+        memberId: null,
+      }));
+      const workspace = await openAs(page, { state: { history: { [PORTAL_ID]: events } } });
+      await expect(storyOf(page)).toHaveCount(25);
+      await expect(storyOf(page).first()).toHaveText('Você criou o projeto');
+
+      const pages = page.getByRole('navigation', { name: 'Páginas: Histórico do projeto' });
+      const next = pages.getByRole('button', { name: 'Próxima' });
+      await next.focus();
+      await page.keyboard.press('Enter');
+
+      await expect(storyOf(page)).toHaveCount(5);
+      await expect(historyRegion(page).locator(':focus')).toHaveCount(1);
+      expect(workspace.requests.at(-1).resource).toBe(
+        `${PORTAL_ROUTE}/history?limit=25&cursor=c25`,
+      );
+
+      await pages.getByRole('button', { name: 'Anterior' }).click();
+      await expect(storyOf(page)).toHaveCount(25);
+    });
+
+    test('says that it could not be read, keeps the rest, and can be asked again', async ({
+      page,
+    }) => {
+      await signedInWith(page);
+      const workspace = await simulateWorkspace(page, AURORA.id);
+      workspace.refuseNext(
+        'GET',
+        `${PORTAL_ROUTE}/history`,
+        problem(503, 'platform.dependency_unavailable'),
+      );
+      await page.goto(PORTAL);
+
+      await expect(historyRegion(page).getByRole('alert')).toBeVisible();
+      await expect(participantList(page).getByRole('listitem')).toHaveCount(3);
+      await expect(title(page)).toHaveText('Portal do cliente');
+
+      await historyRegion(page).getByRole('button', { name: 'Tentar novamente' }).click();
+      await expect(storyOf(page)).toHaveCount(7);
+      await expect(historyRegion(page).getByRole('alert')).toHaveCount(0);
+    });
+
+    test('explains a refusal when the role stopped reading it with the page open', async ({
+      page,
+    }) => {
+      const workspace = await openAs(page);
+      await expect(storyOf(page)).toHaveCount(7);
+
+      workspace.refuseNext(
+        'GET',
+        `${PORTAL_ROUTE}/history`,
+        problem(403, 'authorization.permission_denied'),
+      );
+      await editButton(page).click();
+      await nameField(page).fill('Portal 2.0');
+      await save(page);
+
+      // Os registros lidos com o papel anterior saem da tela junto com a permissão.
+      await expect(historyRegion(page).getByRole('alert')).toContainText('Seu papel');
+      await expect(storyOf(page)).toHaveCount(0);
+      await expect(title(page)).toHaveText('Portal 2.0');
+    });
+
+    test('is not asked for when a change is answered after the page has nothing left to show', async ({
+      page,
+    }) => {
+      await signedInWith(page);
+      const workspace = await simulateWorkspace(page, AURORA.id);
+      // A leitura dos participantes descobre que o projeto sumiu enquanto a edição está a caminho.
+      const participants = workspace.hold(
+        'GET',
+        `${PORTAL_ROUTE}/members`,
+        problem(404, 'project.not_found'),
+      );
+      await page.goto(PORTAL);
+      await expect(storyOf(page)).toHaveCount(7);
+      const edition = workspace.hold('PATCH', PORTAL_ROUTE);
+      await editButton(page).click();
+      await nameField(page).fill('Portal 2.0');
+      await save(page);
+
+      participants.release();
+      await expect(title(page)).toHaveText('Não encontramos este projeto');
+      const asked = () =>
+        workspace.requests.filter(({ resource }) => resource.includes('/history')).length;
+      const before = asked();
+      const answered = page.waitForResponse((response) => response.request().method() === 'PATCH');
+      edition.release();
+      await answered;
+
+      // O aviso é a última coisa que a resposta faz: com ele na tela, nada mais será pedido.
+      await expect(page.getByText('Projeto atualizado')).toBeVisible();
+      expect(asked()).toBe(before);
+    });
+  });
+
   test('has no automatically detectable accessibility problem', async ({ page }) => {
     await openAs(page);
 
@@ -1686,9 +1900,12 @@ test.describe('project page', () => {
     await signedInWith(page);
     const workspace = await simulateWorkspace(page, AURORA.id);
     Object.assign(portalOf(workspace), { name: long, description: `${long}${long}` });
+    workspace.members.find(({ identityId }) => identityId === CARLA.identityId).displayName = long;
 
     await page.goto(PORTAL);
     await expect(title(page)).toHaveText(long);
+    // Um nome assim também aparece no histórico, dentro de uma frase.
+    await expect(storyOf(page).nth(1)).toContainText(long);
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

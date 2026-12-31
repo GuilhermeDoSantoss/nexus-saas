@@ -8,13 +8,15 @@
  *   tarefas        o que há a fazer, como quadro ou como lista (task-section.js). Os mesmos papéis
  *                  criam, editam e atribuem tarefas; um membro muda a situação das suas;
  *   participantes  quem participa do projeto (participant-list.js). Os mesmos papéis adicionam e
- *                  removem participantes.
+ *                  removem participantes;
+ *   histórico      quando o projeto foi criado, o que mudou e por quem (project-history.js). Só
+ *                  para os mesmos papéis: a API recusa os outros, então a página nem o pede.
  *
  * Depende de `GET /app/api/v1/session` e `GET /app/api/v1/organizations` (app-page.js) e das rotas
  * de projeto da organização (projects-api.js). Estados da página:
  *
  *   carregando               o esqueleto que já está no documento;
- *   conteúdo                 o projeto, as tarefas e os participantes;
+ *   conteúdo                 o projeto, as tarefas, os participantes e o histórico;
  *   projeto não encontrado   o endereço não nomeia projeto respondido a esta pessoa. O mesmo estado
  *                            para um projeto que não existe, um de outra organização e um que o
  *                            papel não lê, porque a API responde igual aos três;
@@ -38,7 +40,8 @@
  * - O que é oferecido segue o papel da pessoa (permissions.js) e é uma cortesia; o backend julga
  *   cada requisição, e toda recusa é tratada aqui.
  * - Depois de uma mudança o projeto é lido de novo, e as tarefas e os participantes depois dele,
- *   nessa ordem: o que um item de qualquer dos dois oferece depende da situação do projeto.
+ *   nessa ordem: o que um item de qualquer dos dois oferece depende da situação do projeto. O
+ *   histórico é lido junto deles, e também depois de uma edição, que não relê o resto.
  * - O projeto, ou a organização, pode deixar de ser mostrado com a página aberta
  *   (organization-page-host.js): o projeto saiu do alcance desta pessoa, a organização foi
  *   suspensa, a pessoa saiu dela.
@@ -73,8 +76,13 @@ import {
 import { createLatestOnly, isCancellation } from '../../shared/utils/cancellation.js';
 import { el, render } from '../../shared/utils/dom.js';
 import { normalizeName } from '../../shared/utils/names.js';
-import { canListCollaborators, canManageProject } from '../../shared/utils/permissions.js';
+import {
+  canListCollaborators,
+  canManageProject,
+  canReadProjectHistory,
+} from '../../shared/utils/permissions.js';
 import { createParticipantList } from './participant-list.js';
+import { createProjectHistory } from './project-history.js';
 import {
   DESCRIPTION_MAX_LENGTH,
   NAME_MAX_LENGTH,
@@ -258,6 +266,10 @@ function showProject({ session, organization, scope, page, first, attach }) {
     directory,
     project: () => project,
   });
+  /** O histórico; null para um papel a que a API não o responde. */
+  const history = canReadProjectHistory(organization.role)
+    ? createProjectHistory({ session, scope, page, projectId })
+    : null;
   /** Tudo o que muda o projeto ou o que há nele, fora dos itens das listas. */
   const controls = [actions, tasks.create, addParticipants].filter((control) => control !== null);
 
@@ -310,19 +322,24 @@ function showProject({ session, organization, scope, page, first, attach }) {
   }
 
   /**
-   * Põe na tela uma versão do projeto que uma mudança ou uma recusa trouxe.
+   * Põe na tela uma versão do projeto que uma mudança ou uma recusa trouxe. Uma versão nova é um
+   * registro novo no histórico, então ele é lido de novo, salvo se a página já trocou as suas partes
+   * por um estado sem projeto: a resposta da mudança pode chegar depois disso.
    *
    * @param {{ value: Project, etag: string }} read o projeto e a etiqueta dessa versão
    */
   function showVersion(read) {
     ({ value: project, etag } = read);
     drawSummary();
+    if (!page.hasLeft()) {
+      history?.refresh();
+    }
   }
 
   /**
-   * Lê o projeto de novo e, depois dele, as tarefas e os participantes.
+   * Lê o projeto de novo e, depois dele, as tarefas, os participantes e o histórico.
    *
-   * A ordem importa: o que um item de qualquer dos dois oferece depende da situação do projeto,
+   * A ordem importa: o que uma tarefa ou um participante oferece depende da situação do projeto,
    * então eles só são redesenhados quando o projeto na tela é o atual.
    *
    * @returns {Promise<boolean>} se o projeto na tela é agora o que acabou de ser lido; false quando
@@ -357,6 +374,7 @@ function showProject({ session, organization, scope, page, first, attach }) {
     if (!page.hasLeft()) {
       tasks.refresh();
       participants.refresh();
+      history?.refresh();
     }
     return current;
   }
@@ -366,6 +384,7 @@ function showProject({ session, organization, scope, page, first, attach }) {
       latest.cancel();
       tasks.cancel();
       participants.cancel();
+      history?.cancel();
     },
   });
 
@@ -589,10 +608,28 @@ function showProject({ session, organization, scope, page, first, attach }) {
         participants.element,
       ]),
     ]),
+    history &&
+      el('section', { className: 'card', attrs: { 'aria-labelledby': 'history-title' } }, [
+        el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
+          el('div', {}, [
+            el('h2', {
+              className: 'card-title',
+              text: 'Histórico',
+              attrs: { id: 'history-title' },
+            }),
+            el('p', {
+              className: 'nx-people__note',
+              text: 'Do mais antigo ao mais recente: a criação, as edições, quem entrou e quem saiu, e o arquivamento. As mudanças nas tarefas não aparecem aqui.',
+            }),
+          ]),
+          history.element,
+        ]),
+      ]),
   );
   drawSummary();
   tasks.open();
   participants.open();
+  history?.open();
 }
 
 /**

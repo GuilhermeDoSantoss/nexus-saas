@@ -19,29 +19,30 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * What assigning and unassigning a project member share (PRJ-05): the refusal before any
- * transaction, the locks and re-checks inside it, and the audit record.
+ * O que atribuir e desatribuir um participante de projeto têm em comum (PRJ-05): a recusa antes de
+ * qualquer transação, os locks e as novas verificações dentro dela, e o registro de auditoria.
  *
- * <p><b>Inside the transaction, in the global lock order of ADR-006</b> ({@code projects}, then
- * {@code memberships}, then the writes to {@code tasks} and {@code project_members}; a removal
- * writes tasks first because the foreign key requires it, the exception ADR-006 records):
+ * <p><b>Dentro da transação, na ordem global de locks do ADR-006</b> ({@code projects}, depois
+ * {@code memberships}, depois as escritas em {@code tasks} e {@code project_members}; uma remoção
+ * escreve as tarefas primeiro porque a foreign key exige, a exceção que o ADR-006 registra):
  *
  * <ol>
- *   <li>the project row, {@code FOR UPDATE}, with the caller's assignment: every change of a
- *       project's members is serialized on it, so two administrators never interleave;
- *   <li>the caller's and the target's memberships together, {@code FOR SHARE}, in identity order:
- *       neither can be revoked or change role until commit, and a removal from the organization
- *       already in progress is waited for and its result read;
- *   <li>the permission matrix again with the locked role: a caller who no longer reads the project
- *       gets {@code 404}, one who reads it but may not manage its members gets {@code 403}, a
- *       caller whose membership ended gets {@code 404 tenant.not_found};
- *   <li>an archived project refuses ({@code 409}).
+ *   <li>a linha do projeto, {@code FOR UPDATE}, com a participação de quem chama: toda mudança dos
+ *       participantes de um projeto é serializada nela, então dois administradores nunca se
+ *       intercalam;
+ *   <li>as memberships de quem chama e do alvo juntas, {@code FOR SHARE}, na ordem da identidade:
+ *       nenhuma das duas pode ser revogada ou mudar de papel até o commit, e uma remoção da
+ *       organização já em andamento é esperada e tem o resultado lido;
+ *   <li>a matriz de permissões de novo, com o papel travado: quem não lê mais o projeto recebe
+ *       {@code 404}, quem o lê mas não gerencia os participantes recebe {@code 403}, quem teve a
+ *       membership encerrada recebe {@code 404 tenant.not_found};
+ *   <li>um projeto arquivado recusa ({@code 409}).
  * </ol>
  *
- * <p>Only then may the caller write {@code project_members}. A membership ended concurrently can
- * therefore never keep an assignment: either its removal commits first and the target is no longer
- * active here, or this transaction commits first and the removal, which waits for the share lock,
- * deletes what was just recorded.
+ * <p>Só então quem chama pode escrever em {@code project_members}. Uma membership encerrada ao
+ * mesmo tempo, portanto, nunca mantém uma participação: ou a remoção confirma primeiro e o alvo não
+ * está mais ativo aqui, ou esta transação confirma primeiro e a remoção, que espera pelo lock
+ * compartilhado, apaga o que acabou de ser gravado.
  */
 final class ProjectMemberAdministration {
 
@@ -65,17 +66,18 @@ final class ProjectMemberAdministration {
   }
 
   /**
-   * Before any connection: MEMBER and VIEWER manage no project's members, assigned or not; refused
-   * with {@code 403}, the same answer for any identifier.
+   * Antes de qualquer conexão: MEMBER e VIEWER não gerenciam participantes de projeto nenhum,
+   * atribuídos ou não; a recusa é {@code 403}, a mesma resposta para qualquer identificador.
    */
   void requireRoleMayEverManage(ProjectMemberCommand command) {
     guard.require(command.access(), Permission.PROJECT_MANAGE_MEMBERS, ResourceFacts.project(true));
   }
 
   /**
-   * Steps 1 to 4 above. Must run inside the read-write tenant transaction of the command.
+   * Os passos 1 a 4 acima. Precisa rodar dentro da transação de leitura e escrita do comando, no
+   * tenant.
    *
-   * @return whether the target holds an active membership now (locked until commit)
+   * @return se o alvo tem uma membership ativa agora (travada até o commit)
    */
   boolean lockAndRecheck(ProjectMemberCommand command) {
     TenantContext context = command.access().context();
@@ -91,12 +93,6 @@ final class ProjectMemberAdministration {
   }
 
   void record(TenantContext context, AuditAction action, ProjectId project, IdentityId member) {
-    audit.execute(new AuditRecord(context, action, resourceId(project, member)));
-  }
-
-  // The pair names the assignment, which has no identifier of its own: the catalog's UUID_PAIR
-  // shape (AuditAction.IdentifierFormat), 73 characters of the 128 the column allows.
-  static String resourceId(ProjectId project, IdentityId member) {
-    return project + ":" + member;
+    audit.execute(new AuditRecord(context, action, AssignmentIdentifier.of(project, member)));
   }
 }

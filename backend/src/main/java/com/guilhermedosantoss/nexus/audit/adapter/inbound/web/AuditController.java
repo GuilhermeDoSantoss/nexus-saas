@@ -5,10 +5,10 @@ import com.guilhermedosantoss.nexus.audit.application.dto.AuditFilter;
 import com.guilhermedosantoss.nexus.audit.application.dto.ListAuditEventsQuery;
 import com.guilhermedosantoss.nexus.audit.application.usecase.ListAuditEventsUseCase;
 import com.guilhermedosantoss.nexus.audit.domain.event.AuditShapes;
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ClientInstant;
 import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
-import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
@@ -18,11 +18,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Thin controller of {@link AuditAPI}: validates the filters against the trail's own shapes ({@link
- * AuditShapes}), binds the cursor to this organization and these filters, delegates and translates.
- * A filter of the wrong shape is refused here ({@code 400 audit.invalid_filter}) rather than sent
- * to the database to match nothing, so a typo is told apart from an empty result. Never cached: the
- * trail grows with every change.
+ * Controller fino de {@link AuditAPI}: confere os filtros com os formatos da própria trilha ({@link
+ * AuditShapes}) e com a faixa de horas aceita ({@link ClientInstant}), amarra o cursor a esta
+ * organização e a estes filtros, delega e traduz. Um filtro fora do formato é recusado aqui ({@code
+ * 400 audit.invalid_filter}) em vez de ir ao banco e não encontrar nada: assim um erro de digitação
+ * não se confunde com um resultado vazio. Nunca fica em cache, porque a trilha cresce a cada
+ * mudança.
  */
 @RestController
 class AuditController implements AuditAPI {
@@ -65,7 +66,7 @@ class AuditController implements AuditAPI {
                 filter));
   }
 
-  // A period whose end does not follow its start is a filter error, not a server error.
+  // Um período cujo fim não vem depois do início é erro do filtro, e não do servidor.
   private static AuditFilter filter(
       Optional<String> action,
       Optional<String> resourceType,
@@ -93,10 +94,6 @@ class AuditController implements AuditAPI {
     if (value == null) {
       return Optional.empty();
     }
-    try {
-      return Optional.of(Instant.parse(value));
-    } catch (DateTimeException notAnInstant) {
-      throw new InvalidAuditFilterException();
-    }
+    return Optional.of(ClientInstant.parse(value).orElseThrow(InvalidAuditFilterException::new));
   }
 }

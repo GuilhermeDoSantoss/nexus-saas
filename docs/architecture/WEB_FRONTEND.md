@@ -52,7 +52,7 @@ Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de códig
 | `/plan?organization=<id>` | `frontend/plan.html` | Plano e consumo de uma organização (seção 3.7): o plano em vigor e até quando, o limite, o que está em uso e as vagas, FREE e PRO lado a lado e quem contrata o PRO. Só leitura; a contratação ainda não existe | Idem; todos os papéis leem |
 | `/audit?organization=<id>` | `frontend/audit.html` | O histórico de auditoria de uma organização (seção 3.8): quem fez o quê, em qual item e quando, com filtros por recurso, ação e período, e o histórico de um item. Só leitura | Idem; proprietário e administrador. Os demais papéis leem de quem é a página |
 | `/settings?organization=<id>` | `frontend/settings.html` | Os dados que identificam uma organização e a alteração do nome (seção 3.9) | Idem; proprietário e administrador. Só o proprietário altera |
-| `/project?organization=<id>&project=<id>` | `frontend/project.html` | Um projeto (seção 3.4): dados, edição, arquivamento e participantes; e as suas tarefas (seção 3.5), em quadro ou em lista, com filtros, criação, edição e mudança de situação. Uma edição que encontra o projeto ou a tarefa alterados por outra pessoa mantém o que foi digitado e mostra a versão atual | Idem; projeto inexistente, de outra organização ou que o papel não lê recebe o mesmo "não encontramos este projeto" |
+| `/project?organization=<id>&project=<id>` | `frontend/project.html` | Um projeto (seção 3.4): dados, edição, arquivamento, participantes e histórico; e as suas tarefas (seção 3.5), em quadro ou em lista, com filtros, criação, edição e mudança de situação. Uma edição que encontra o projeto ou a tarefa alterados por outra pessoa mantém o que foi digitado e mostra a versão atual | Idem; projeto inexistente, de outra organização ou que o papel não lê recebe o mesmo "não encontramos este projeto" |
 | `/invitation#token=<token>` | `frontend/invitation.html` | Aceite de um convite recebido por link | Qualquer pessoa abre; só aceita quem entrou com o e-mail convidado e confirmado |
 | Sem endereço próprio | `frontend/not-found.html`, `sign-in-failed.html` e `unavailable.html` | O corpo de uma recusa (seção 3.10): endereço que não existe, login que não terminou e aplicação que não pode atender agora, cada um com o próximo passo | Quem abriu o endereço no navegador |
 | `/styleguide.html` | `frontend/styleguide.html` | Referência do Design System, com cada componente e seus estados | Só o servidor de desenvolvimento; não entra no build nem na imagem |
@@ -99,6 +99,9 @@ as configurações (seção 3.9). Os pagamentos ainda não têm tela.
   <tr>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px: campo 'Nome' preenchido com Portal do cliente e com o anel de foco, campo 'Descrição (opcional)' preenchido, a ajuda de cada campo com o limite de caracteres e os botões 'Criar projeto' e 'Cancelar'. No canto, três avisos 'Projeto criado', um de cada projeto criado logo antes."><br><sub>Criação de projeto.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-participants-addition.light.png" alt="Diálogo 'Adicionar participantes a Portal do cliente' sobre a página do projeto, em 1440 px: a explicação de que quem participa passa a ver o projeto e, se não tiver o papel de leitor, pode receber tarefas dele; a confirmação 'Bruno Synthetic agora participa de Portal do cliente.'; a lista de pessoas ativas da organização, com o botão 'Adicionar' para Carla Synthetic e o selo 'Já participa' para Bruno Synthetic e para Ana Synthetic, com a marca 'Você'; e o botão 'Concluir'."><br><sub>Participantes: o diálogo continua aberto para adicionar várias pessoas, e cada adição é confirmada nele.</sub></td>
+  </tr>
+  <tr>
+    <td valign="top" colspan="2"><img src="../assets/screenshots/web-project-history.light.png" alt="Fim da página do projeto em 1440 px, vista pela proprietária: o cartão 'Participantes' com três pessoas e, abaixo dele, o cartão 'Histórico', com a explicação de que vai do mais antigo ao mais recente e de que as mudanças nas tarefas não aparecem ali. Quatro registros, cada um com ícone, data e hora: 'Você criou o projeto', 'Você adicionou Bruno Synthetic ao projeto', 'Você adicionou Carla Synthetic ao projeto' e 'Carla Synthetic editou o nome ou a descrição'."><br><sub>Histórico do projeto, no fim da página dele (<a href="../assets/screenshots/web-project-history-mobile.light.png">em 390 px</a>): só para os papéis a que a API responde.</sub></td>
   </tr>
   <tr>
     <td colspan="2" valign="top" align="center"><img src="../assets/screenshots/web-plan-and-usage.light.png" width="720" alt="Página 'Plano e consumo' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', 'Membros', 'Plano', esta marcada, 'Auditoria' e 'Configurações'. No cartão 'Consumo', três números: limite do plano, 5; em uso, 5, na organização inteira; vagas disponíveis, 0, com um sinal de atenção e 'Nenhum projeto novo pode ser criado'; abaixo, o medidor cheio e o aviso de que arquivar um projeto que não esteja mais em uso libera a vaga. Ao lado, 'Plano em vigor': FREE, validade 'Sem prazo'. O cartão 'FREE e PRO' compara os dois numa tabela, com a coluna do FREE marcada 'Em vigor': até 5 e até 50 projetos ativos; sem custo e R$ 49,90; pagamento único, sem renovação automática, no PRO; sem prazo e 30 dias a partir da confirmação do pagamento; e, no fim do período, a volta ao FREE com projetos, dados e histórico preservados. Por fim, 'Contratação do PRO', com o selo 'Ainda não disponível', diz que só o Proprietário contrata, que a contratação pelo Nexus ainda não está disponível e que nenhuma cobrança é feita nesta versão."><br><sub>Plano e consumo, com o FREE no limite. <a href="../assets/screenshots/web-plan-mobile.light.png">Para quem é Membro, em 390 px</a>.</sub></td>
@@ -728,23 +731,23 @@ trilha e contra a própria superfície; só a diferença de tom entre a opção 
 ### 3.4 Projetos (`WEB-07`, primeira parte)
 
 Duas páginas: `/projects?organization=<id>`, com a lista de projetos, o uso do plano e a criação, e
-`/project?organization=<id>&project=<id>`, com um projeto, a edição, o arquivamento e os
-participantes. As tarefas, na mesma página do projeto, estão na seção 3.5. As regras são todas do backend
+`/project?organization=<id>&project=<id>`, com um projeto, a edição, o arquivamento, os
+participantes e o histórico. As tarefas, na mesma página do projeto, estão na seção 3.5. As regras são todas do backend
 ([projetos](PROJECTS.md), [acesso a projetos](PROJECT_ACCESS.md),
 [arquivamento](PROJECT_ARCHIVING.md), [participantes](PROJECT_PARTICIPANTS.md),
-[planos e limites](ENTITLEMENTS.md)); a tela mostra o que o papel da pessoa permite, diz as
+[histórico](PROJECT_HISTORY.md), [planos e limites](ENTITLEMENTS.md)); a tela mostra o que o papel da pessoa permite, diz as
 consequências antes de cada alteração e trata cada recusa pelo código.
 
 **O que cada papel encontra.** Como na tela de membros, o papel vem da lista de organizações lida
 quando a página abriu (`shared/utils/permissions.js`) e decide só o que é oferecido; quem julga
 cada pedido é o backend.
 
-| Papel | Lista | Projeto | Participantes |
-|---|---|---|---|
-| Proprietário e Administrador | Todos os projetos da organização; criam | Editam e arquivam qualquer um | Adicionam e removem, com os nomes das pessoas |
-| Gestor | Os projetos de que participa; cria | Edita e arquiva os de que participa (os únicos que a API responde a ele) | Idem |
-| Membro | Os projetos de que participa | Lê | Lê, com os nomes |
-| Leitor | Os projetos de que participa | Lê | Lê pelo final do identificador: a API não responde a lista de pessoas a esse papel (`403`), a página não a pede e uma nota explica |
+| Papel | Lista | Projeto | Participantes | Histórico |
+|---|---|---|---|---|
+| Proprietário e Administrador | Todos os projetos da organização; criam | Editam e arquivam qualquer um | Adicionam e removem, com os nomes das pessoas | Leem |
+| Gestor | Os projetos de que participa; cria | Edita e arquiva os de que participa (os únicos que a API responde a ele) | Idem | Lê o dos projetos de que participa |
+| Membro | Os projetos de que participa | Lê | Lê, com os nomes | Não vê a seção, e a página não faz o pedido |
+| Leitor | Os projetos de que participa | Lê | Lê pelo final do identificador: a API não responde a lista de pessoas a esse papel (`403`), a página não a pede e uma nota explica | Idem |
 
 A navegação da organização ganhou a seção "Projetos", oferecida a todo papel (a lista atual das
 seções está na seção 3.3). Com isso ela deixa de ser omitida para membro e leitor: na página de
@@ -795,12 +798,12 @@ encontrou, com a data e a hora, antes de a pessoa decidir se cria de novo
 novo.
 
 **Página do projeto.** Nome, situação, datas de criação e de atualização, descrição (ou "Este
-projeto não tem descrição") e participantes. O caminho de volta para a lista fica acima do nome.
+projeto não tem descrição"), participantes e, para quem pode lê-lo, o histórico. O caminho de volta para a lista fica acima do nome.
 
 | Estado da página | Quando | O que mostra |
 |---|---|---|
 | Carregando | Até a sessão, as organizações e o projeto chegarem | O esqueleto que já está no documento |
-| Conteúdo | O projeto foi lido | O projeto e os participantes |
+| Conteúdo | O projeto foi lido | O projeto e as suas partes |
 | Projeto não encontrado | Endereço sem projeto, com dois, com valor que não é um identificador, ou `404 project.not_found`, ao abrir ou no meio do uso | "Não encontramos este projeto", com o caminho para a lista. É o mesmo estado para projeto inexistente, de outra organização e que o papel não lê, porque a API responde os três do mesmo jeito. A navegação da organização continua: ela ainda existe |
 | Suspensa, não encontrada | Como nas outras páginas de uma organização | Os estados compartilhados |
 | Erro | O projeto não pôde ser lido | A falha, com nova tentativa e o caminho para a lista |
@@ -861,6 +864,19 @@ não recebe os nomes; a leitura dos nomes falhou). Uma falha dos nomes nunca der
   naquele projeto ficam sem responsável, e ela continua na organização. Na própria linha o botão
   se chama "Sair do projeto". Proprietário e administrador que saem continuam lendo o projeto; um
   gestor deixa de vê-lo, a pergunta diz isso, e depois da saída o navegador vai para a lista.
+
+**Histórico (`PRJ-06`).** O último cartão da página conta o que aconteceu com o projeto desde a criação,
+uma frase por evento, com autor, data e hora: "Ana Souza criou o projeto", "Você adicionou
+Bruno Lima ao projeto". Quem saiu por conta própria "saiu do projeto", e não "retirou a si mesmo". Os
+registros vêm da API ([histórico do projeto](PROJECT_HISTORY.md)), e a tela não completa o que eles não
+dizem: uma edição aparece como "editou o nome ou a descrição", sem os valores, e quem saiu da organização
+aparece pelo final do identificador. Uma ação que a tela não conhece é dita como desconhecida, nunca pelo
+código dela; um teste compara as frases com o contrato.
+
+A ordem é do mais antigo ao mais recente, vinte e cinco por página. Depois de uma alteração feita na
+página, o histórico relê a página dele que está na tela: com mais de vinte e cinco registros, o novo está
+na última, e "Próxima" leva até lá. Uma falha aparece dentro do cartão, com nova tentativa, sem derrubar
+o resto. As tarefas têm os próprios eventos, na auditoria.
 
 **Recusas e respostas que não chegam.** Nenhuma alteração destas páginas é repetida pela tela.
 
@@ -1126,7 +1142,7 @@ porque nunca citaram o dashboard entre as telas que faltam.
 | `components/plan-usage.js` | O cartão "Uso do plano", que era da página de projetos e agora serve às duas |
 | `components/share-bar.js` | A barra dividida em partes de um todo, com a lista equivalente |
 | `api/plan-usage-api.js` | A leitura de `GET /usage`, que estava na API de projetos |
-| `utils/audit-events.js` | As frases dos eventos de auditoria, que a página da auditoria também usa |
+| `utils/audit-events.js` | As frases dos eventos de auditoria, que a página da auditoria também usa, e como se escreve o nome de uma pessoa da trilha, que o histórico do projeto usa também |
 | `utils/task-statuses.js` | Os nomes das situações de uma tarefa, que estavam na tela de tarefas |
 | `utils/app-routes.js` | Ganhou a marca de criação (`NEW_MARK`) e a leitura única de uma marca (`takeAddressMark`) |
 | `utils/permissions.js` | Ganhou as duas regras do dashboard: quem lê a trilha e quem lê todos os projetos |
@@ -1663,6 +1679,9 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 - A auditoria não tem filtro por autor: a rota não recebe um, e filtrar só a página carregada esconderia
   eventos sem avisar. O histórico de um membro mostra o que foi feito com ele, e não o que ele fez. Fica
   como extensão a decidir, no backend primeiro.
+- O histórico de um projeto mostra o começo primeiro. Quem quer o que mudou por último num projeto com
+  mais de vinte e cinco registros precisa avançar as páginas: o contrato não tem ordem inversa nem salto
+  para o fim.
 - A auditoria não mostra o nome de um projeto, de uma tarefa nem de uma pessoa convidada, porque a trilha
   não os guarda. Os nomes dos membros são os de hoje, e quem saiu aparece pelo final do identificador.
 - Um filtro da auditoria que mostra "Nenhum evento" vale para o momento da leitura: a lista não se

@@ -5,16 +5,16 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The {@code cursor} of a project list, or of a project's member list, is not one the API issued
- * for this organization and list (PRJ-02, PRJ-05, FR-API-04): malformed, edited, of another list,
- * or issued while listing another organization or project. Constant detail; the rejected value is
- * never echoed.
+ * O {@code cursor} da lista de projetos, da lista de participantes ou do histórico de um projeto
+ * não serve a esta organização e a esta lista (PRJ-02, PRJ-05, PRJ-06, FR-API-04): malformado, sem
+ * uma posição válida, de outra lista ou emitido para outra organização ou outro projeto. O detalhe
+ * é constante, e o valor recusado nunca é repetido na resposta.
  */
 final class InvalidProjectCursorException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   static final ErrorCode CODE = ErrorCode.of("project.invalid_cursor");
 
   InvalidProjectCursorException() {
