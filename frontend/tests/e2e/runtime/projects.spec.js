@@ -1,22 +1,22 @@
 /**
- * The projects of an organization, end to end, on the built interface served by the real
- * application with the real identity provider: an owner creates a project and the application
- * counts it in the plan, two tabs edit the same project and the second one is told, a member is
- * added to a project and removed from it, the application refuses the project that would exceed
- * the plan, and archiving gives the slot back. Nothing is simulated.
+ * Os projetos de uma organização, de ponta a ponta, na interface de build servida pela aplicação
+ * real com o provedor de identidade real: um proprietário cria um projeto e a aplicação o conta no
+ * plano, duas abas editam o mesmo projeto e a segunda é avisada, uma pessoa entra no projeto e sai
+ * dele, a aplicação recusa o projeto que passaria do plano, o arquivamento devolve a vaga, e o
+ * histórico conta tudo isso na ordem em que aconteceu. Nada é simulado.
  *
- * The other projects prove what the pages do with each answer; these scenarios prove that the
- * pages and the application agree: the version the page sends is the one the application
- * compares, a refused change overwrites nothing, the limit on screen is the one the application
- * enforces, and who sees a project is who the application says participates in it.
+ * As outras suítes provam o que as páginas fazem com cada resposta; estes cenários provam que as
+ * páginas e a aplicação concordam: a versão que a página envia é a que a aplicação compara, uma
+ * mudança recusada não sobrescreve nada, o limite na tela é o que a aplicação impõe, e vê um
+ * projeto quem a aplicação diz que participa dele.
  *
- * Preconditions: the environment is up and NEXUS_SYNTHETIC_USER_PASSWORD is set (../support/
- * sign-in.js).
+ * Precondições: o ambiente está no ar e NEXUS_SYNTHETIC_USER_PASSWORD está definida
+ * (../support/sign-in.js).
  *
- * Data: the organization of ../support/runtime-laboratory.js, which every run finds again and
- * leaves without active projects.
+ * Dados: a organização de ../support/runtime-laboratory.js, que toda execução reencontra e deixa
+ * sem projetos ativos.
  *
- * The scenarios run in order and share what the first ones produce, as the story does.
+ * Os cenários rodam em ordem e aproveitam o que os primeiros produzem, como a história.
  */
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
 import { expectAccessible } from '../support/accessibility.js';
@@ -41,16 +41,16 @@ import { expect, test } from '../support/test.js';
 
 test.describe.configure({ mode: 'serial' });
 
-/** What distinguishes the data of this run from the data of every other. */
+/** O que distingue os dados desta execução dos de qualquer outra. */
 const RUN = Date.now().toString(36);
 
-/** How many active projects the FREE plan allows (the plan catalog of the application). */
+/** Quantos projetos ativos o plano FREE permite (o catálogo de planos da aplicação). */
 const FREE_LIMIT = 5;
 
-/** @type {{ id: string, name: string } | undefined} the organization of these scenarios */
+/** @type {{ id: string, name: string } | undefined} a organização destes cenários */
 let organization;
 
-/** @type {{ id: string, name: string } | undefined} the project the first scenario creates */
+/** @type {{ id: string, name: string } | undefined} o projeto que o primeiro cenário cria */
 let project;
 
 const NEEDS_PROJECT = 'Needs the project created by the first scenario of this run.';
@@ -59,6 +59,7 @@ const projectsOf = (id) => `/projects?organization=${id}`;
 const projectOf = (id, projectId) => `/project?organization=${id}&project=${projectId}`;
 const projectList = (page) => page.getByRole('list', { name: 'Projetos', exact: true });
 const participantList = (page) => page.getByRole('list', { name: 'Participantes do projeto' });
+const historyList = (page) => page.getByRole('list', { name: 'Histórico do projeto' });
 const entry = (list, text) => list.getByRole('listitem').filter({ hasText: text });
 const usageFigure = (page) => page.locator('.nx-usage__figure');
 const dialog = (page) => page.getByRole('dialog');
@@ -66,11 +67,12 @@ const toast = (page, title) => page.locator('.toast').filter({ hasText: title })
 const title = (page) => page.getByRole('heading', { level: 1 });
 
 /**
- * Creates a project in the dialog of the projects page.
+ * Cria um projeto no diálogo da página de projetos.
  *
- * @param {import('@playwright/test').Page} page the projects page, as somebody who may create
- * @param {{ name: string, description?: string }} what the fields to fill
- * @returns {Promise<void>} resolves once the form was sent
+ * @param {import('@playwright/test').Page} page a página de projetos, com a sessão de quem pode
+ *   criar
+ * @param {{ name: string, description?: string }} what os campos a preencher
+ * @returns {Promise<void>} resolve depois que o formulário foi enviado
  */
 async function createOnThePage(page, { name, description = '' }) {
   await page.getByRole('button', { name: 'Novo projeto' }).first().click();
@@ -97,14 +99,14 @@ test('an owner creates a project on the page, and the application counts it in t
     }
   });
 
-  // The page is delivered by the application, under the policy of every other page.
+  // A página é entregue pela aplicação, sob a política de todas as outras.
   const answer = await page.goto(projectsOf(organization.id));
   expect(answer?.status()).toBe(200);
   expect(answer?.headers()['content-security-policy']).toBe(DOCUMENT_CONTENT_SECURITY_POLICY);
   await expect(title(page)).toHaveText('Projetos');
   await expect(page).toHaveTitle(`Projetos · ${organization.name} · Nexus`);
 
-  // The plan is the one every organization starts on, with every slot free.
+  // O plano é o de toda organização nova, com todas as vagas livres.
   await expect(usageFigure(page)).toHaveText(`0 de ${FREE_LIMIT} projetos ativos`);
   await expect(page.getByRole('region', { name: 'Uso do plano' })).toContainText('Plano FREE');
   await expectAccessible(page);
@@ -115,7 +117,7 @@ test('an owner creates a project on the page, and the application counts it in t
     description: 'Criado pela jornada de projetos.',
   });
 
-  // The project is the first of the list, and the usage was read again from the application.
+  // O projeto é o primeiro da lista, e o consumo foi lido de novo da aplicação.
   await expect(toast(page, 'Projeto criado')).toBeVisible();
   await expect(page.locator('.modal')).toHaveCount(0);
   const created = projectList(page).getByRole('listitem').first();
@@ -123,7 +125,7 @@ test('an owner creates a project on the page, and the application counts it in t
   await expect(created).toContainText('Ativo');
   await expect(usageFigure(page)).toHaveText(`1 de ${FREE_LIMIT} projetos ativos`);
 
-  // What the form sent is what was typed, without the spaces around it, and it was sent once.
+  // O formulário enviou o que foi digitado, sem os espaços em volta, e uma vez só.
   expect(creations).toHaveLength(1);
   expect(creations[0].postDataJSON()).toEqual({
     name,
@@ -134,13 +136,13 @@ test('an owner creates a project on the page, and the application counts it in t
   );
   console.expectClean();
 
-  // The application has it, active, and the link of the list is its address.
+  // A aplicação o tem, ativo, e o link da lista é o endereço dele.
   const stored = (await activeProjects(page, organization.id)).find((one) => one.name === name);
   expect(stored).toBeDefined();
   await created.getByRole('link', { name }).click();
   await expect(page).toHaveURL(projectOf(organization.id, stored.id));
   await expect(title(page)).toHaveText(name);
-  // Who creates a project participates in it.
+  // Quem cria um projeto participa dele.
   await expect(entry(participantList(page), BRUNO.name)).toContainText('Você');
   await expectAccessible(page);
   project = { id: stored.id, name };
@@ -158,7 +160,7 @@ test('two tabs edit the same project: the second is told, keeps its text and dec
   await other.goto(address);
   await expect(title(page)).toHaveText(project.name);
   await expect(title(other)).toHaveText(project.name);
-  /** @type {number[]} the status of every answer to a change this tab sent */
+  /** @type {number[]} o status de cada resposta a uma mudança que esta aba enviou */
   const answers = [];
   other.on('response', (response) => {
     if (response.request().method() === 'PATCH') {
@@ -166,7 +168,7 @@ test('two tabs edit the same project: the second is told, keeps its text and dec
     }
   });
 
-  // Both open the form on the same version.
+  // As duas abrem o formulário na mesma versão.
   await page.getByRole('button', { name: 'Editar' }).click();
   await other.getByRole('button', { name: 'Editar' }).click();
   const first = `Portal revisado ${RUN}`;
@@ -174,13 +176,13 @@ test('two tabs edit the same project: the second is told, keeps its text and dec
   await dialog(page).getByLabel('Nome').fill(first);
   await dialog(other).getByLabel('Nome').fill(second);
 
-  // The first tab saves.
+  // A primeira aba salva.
   await dialog(page).getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(toast(page, 'Projeto atualizado')).toBeVisible();
   await expect(title(page)).toHaveText(first);
 
-  // The second one saves on the version it opened: the application refuses, the page keeps what
-  // was typed and shows what the project is now.
+  // A segunda salva sobre a versão que abriu: a aplicação recusa, a página guarda o que foi
+  // digitado e mostra como o projeto está agora.
   await dialog(other).getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(dialog(other).getByRole('alert')).toContainText(
     'O projeto mudou enquanto você editava',
@@ -190,19 +192,19 @@ test('two tabs edit the same project: the second is told, keeps its text and dec
   await expect(notice.locator('dt')).toHaveText(['Nome atual']);
   await expect(notice.locator('dd')).toHaveText([first]);
   await expect(title(other)).toHaveText(first);
-  // Nothing was overwritten: the application still has what the first tab saved.
+  // Nada foi sobrescrito: a aplicação ainda tem o que a primeira aba salvou.
   expect((await readProject(other, organization.id, project.id)).project.name).toBe(first);
   expect(answers).toEqual([412]);
   await expectAccessible(other);
 
-  // Only the second save, made after seeing the other name, replaces it.
+  // Só o segundo envio, feito depois de ver o outro nome, o substitui.
   await dialog(other).getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(toast(other, 'Projeto atualizado')).toBeVisible();
   await expect(title(other)).toHaveText(second);
   expect(answers).toEqual([412, 200]);
   expect((await readProject(other, organization.id, project.id)).project.name).toBe(second);
 
-  // The first tab finds the new name when it reads the project again.
+  // A primeira aba encontra o novo nome quando lê o projeto de novo.
   await page.reload();
   await expect(title(page)).toHaveText(second);
   project = { ...project, name: second };
@@ -221,13 +223,13 @@ test('a member added to a project finds it and only reads it; removed, she loses
     const carla = await carlas.newPage();
     await signIn(carla, CARLA);
 
-    // A member of the organization who participates in no project of it is answered none: the
-    // address of the project looks like one that names no project.
+    // Para um membro da organização que não participa do projeto, ele não existe: o endereço
+    // responde como um que não nomeia projeto nenhum.
     await carla.goto(address);
     await expect(title(carla)).toHaveText('Não encontramos este projeto');
     expect((await readProject(carla, organization.id, project.id)).status).toBe(404);
 
-    // The owner adds her on the page of the project.
+    // O proprietário a adiciona na página do projeto.
     await page.goto(address);
     await page.getByRole('button', { name: 'Adicionar participantes' }).click();
     await expect(dialog(page)).toHaveAccessibleName(`Adicionar participantes a ${project.name}`);
@@ -239,7 +241,8 @@ test('a member added to a project finds it and only reads it; removed, she loses
     await expect(entry(participantList(page), CARLA.name)).toBeVisible();
     await expect(participantList(page).getByRole('listitem')).toHaveCount(2);
 
-    // She finds it in her list, with nothing to create, and reads it without any change offered.
+    // Ela o encontra na sua lista, sem nada para criar, e o lê sem que nenhuma mudança seja
+    // oferecida.
     const console = watchConsole(carla);
     await carla.goto(projectsOf(organization.id));
     await expect(entry(projectList(carla), project.name)).toBeVisible();
@@ -250,10 +253,17 @@ test('a member added to a project finds it and only reads it; removed, she loses
     await expect(entry(participantList(carla), CARLA.name)).toContainText('Você');
     await expect(entry(participantList(carla), BRUNO.name)).toBeVisible();
     await expect(carla.getByRole('main').getByRole('button')).toHaveCount(0);
+    // O papel dela não lê histórico: a página nem mostra a seção, e a aplicação recusa a rota.
+    await expect(carla.getByRole('heading', { name: 'Histórico' })).toHaveCount(0);
+    const history = await carla.request.get(
+      `/app/api/v1/organizations/${organization.id}/projects/${project.id}/history`,
+    );
+    expect(history.status()).toBe(403);
+    expect((await history.json()).code).toBe('authorization.permission_denied');
     console.expectClean();
     await expectAccessible(carla);
 
-    // What the page does not offer, the application refuses: the rule is not in the interface.
+    // O que a página não oferece, a aplicação recusa: a regra não está na interface.
     const { etag } = await readProject(carla, organization.id, project.id);
     const refused = await carla.request.patch(
       `/app/api/v1/organizations/${organization.id}/projects/${project.id}`,
@@ -265,14 +275,14 @@ test('a member added to a project finds it and only reads it; removed, she loses
     expect(refused.status()).toBe(403);
     expect((await refused.json()).code).toBe('authorization.permission_denied');
 
-    // The owner removes her from the project, and only from it.
+    // O proprietário a remove do projeto, e só dele.
     await page.getByRole('button', { name: `Remover ${CARLA.name}` }).click();
     await expect(dialog(page)).toHaveAccessibleName(`Remover ${CARLA.name} do projeto?`);
     await pressToClose(dialog(page), 'Remover do projeto');
     await expect(toast(page, 'Participante removido')).toBeVisible();
     await expect(participantList(page).getByRole('listitem')).toHaveCount(1);
 
-    // For her the project is gone at once, and the organization is not.
+    // Para ela o projeto some na hora, e a organização não.
     await carla.reload();
     await expect(title(carla)).toHaveText('Não encontramos este projeto');
     await carla.goto(projectsOf(organization.id));
@@ -291,7 +301,7 @@ test('the application refuses the project that would exceed the plan, and the pa
 }) => {
   test.skip(!organization || !project, NEEDS_PROJECT);
   await signIn(page, BRUNO);
-  // The plan is filled through the contract: what this scenario is about is the next project.
+  // O plano é preenchido pelo contrato: o assunto deste cenário é o projeto seguinte.
   const active = await activeProjects(page, organization.id);
   for (let slot = active.length; slot < FREE_LIMIT; slot += 1) {
     await createProject(page, organization.id, { name: `Vaga ${slot + 1} ${RUN}` });
@@ -304,8 +314,8 @@ test('the application refuses the project that would exceed the plan, and the pa
   );
   await expectAccessible(page);
 
-  // The page still offers the creation, because only the application knows the count at the
-  // moment of the change; the application refuses, and the page explains where it happened.
+  // A página ainda oferece a criação, porque só a aplicação sabe a contagem no momento da mudança;
+  // a aplicação recusa, e a página explica onde aconteceu.
   const answered = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('/projects'),
   );
@@ -319,7 +329,7 @@ test('the application refuses the project that would exceed the plan, and the pa
   await expect(dialog(page).getByLabel('Nome')).toHaveValue(`Projeto além do limite ${RUN}`);
   await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
 
-  // Nothing was created.
+  // Nada foi criado.
   const after = await listProjects(page, organization.id);
   expect(after.filter(({ status }) => status === 'ACTIVE')).toHaveLength(FREE_LIMIT);
   expect(after.map(({ name }) => name)).not.toContain(`Projeto além do limite ${RUN}`);
@@ -339,7 +349,7 @@ test('archiving makes the project read-only and gives its slot back to the plan'
   await expect(dialog(page)).toContainText('O arquivamento não pode ser desfeito.');
   await pressToClose(dialog(page), 'Arquivar projeto');
 
-  // Read-only on the page, and for the application.
+  // Só leitura na página, e para a aplicação.
   await expect(toast(page, 'Projeto arquivado')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Projeto arquivado' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Editar' })).toBeHidden();
@@ -357,7 +367,7 @@ test('archiving makes the project read-only and gives its slot back to the plan'
   expect(refused.status()).toBe(409);
   expect((await refused.json()).code).toBe('project.archived');
 
-  // The slot is free again, and the application accepts the project it refused before.
+  // A vaga está livre de novo, e a aplicação aceita o projeto que recusou antes.
   await page.goto(projectsOf(organization.id));
   await expect(usageFigure(page)).toHaveText(`${FREE_LIMIT - 1} de ${FREE_LIMIT} projetos ativos`);
   await expect(entry(projectList(page), project.name)).toContainText('Arquivado');
@@ -365,7 +375,47 @@ test('archiving makes the project read-only and gives its slot back to the plan'
   await expect(toast(page, 'Projeto criado')).toBeVisible();
   await expect(usageFigure(page)).toHaveText(`${FREE_LIMIT} de ${FREE_LIMIT} projetos ativos`);
 
-  // The run gives back every slot it used.
+  // A execução devolve toda vaga que usou.
   await leaveAsFound(page, organization.id);
   expect(await activeProjects(page, organization.id)).toEqual([]);
+});
+
+test('the history tells, in order and by name, what the other scenarios did to the project', async ({
+  page,
+}) => {
+  test.skip(!organization || !project, NEEDS_PROJECT);
+  await signIn(page, BRUNO);
+  const console = watchConsole(page);
+  await page.goto(projectOf(organization.id, project.id));
+
+  // O projeto está arquivado, e o histórico continua legível, da criação ao arquivamento.
+  await expect(historyList(page).locator('.nx-activity__text')).toHaveText([
+    'Você criou o projeto',
+    'Você editou o nome ou a descrição',
+    'Você editou o nome ou a descrição',
+    `Você adicionou ${CARLA.name} ao projeto`,
+    `Você retirou ${CARLA.name} do projeto`,
+    'Você arquivou o projeto',
+  ]);
+  await expectAccessible(page);
+  console.expectClean();
+
+  // A tela mostra o que a aplicação respondeu: a recusa por versão não virou registro, e as datas
+  // só avançam.
+  const answer = await page.request.get(
+    `/app/api/v1/organizations/${organization.id}/projects/${project.id}/history`,
+  );
+  expect(answer.status()).toBe(200);
+  const { items, nextCursor } = await answer.json();
+  expect(items.map(({ action }) => action)).toEqual([
+    'project.created',
+    'project.updated',
+    'project.updated',
+    'project.member_assigned',
+    'project.member_unassigned',
+    'project.archived',
+  ]);
+  const instants = items.map(({ occurredAt }) => Date.parse(occurredAt));
+  expect(instants).toEqual([...instants].sort((one, other) => one - other));
+  expect(nextCursor).toBeNull();
 });

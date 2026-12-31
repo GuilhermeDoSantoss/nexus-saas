@@ -1,6 +1,6 @@
 /**
- * The events of the audit trail in words: every action of the contract has a sentence, nobody is
- * shown a code, and an event leads only to a project it really names.
+ * Os eventos da trilha de auditoria em palavras: toda ação do contrato tem uma frase, ninguém vê um
+ * código, e um evento só leva a um projeto que ele de fato nomeia.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -9,6 +9,7 @@ import {
   KNOWN_ACTIONS,
   actorName,
   describeAction,
+  personName,
   projectOf,
 } from '../../src/shared/utils/audit-events.js';
 
@@ -28,11 +29,11 @@ const event = (overrides = {}) => ({
   ...overrides,
 });
 
-/** The actions the contract lists for an event, read from the OpenAPI document itself. */
+/** As ações que o contrato lista para um evento, lidas do próprio documento OpenAPI. */
 function contractActions() {
   const contract = readFileSync(resolve(process.cwd(), '../openapi/nexus-api.yaml'), 'utf8');
   const [, schema] = contract.split('\n    AuditEventResponse:\n');
-  // The first property of the schema is `action`; the list ends where the next one begins.
+  // A primeira propriedade do schema é `action`; a lista termina onde a próxima começa.
   const [action] = schema.split('\n        actor:');
   return [...action.matchAll(/^ {10}- (\S+)$/gm)].map(([, code]) => code);
 }
@@ -159,6 +160,27 @@ describe('actorName', () => {
   it('says so when the event names nobody, even to a session without an identity', () => {
     expect(actorName(event({ actor: undefined }), undefined)).toBe('Pessoa não identificada');
   });
+});
+
+describe('personName', () => {
+  it('is the current name, without the spaces around it', () => {
+    expect(personName({ identityId: ANA, currentDisplayName: ' Ana Souza ' }, 'ninguém')).toBe(
+      'Ana Souza',
+    );
+  });
+
+  it('is the end of the identifier for somebody without a name', () => {
+    expect(personName({ identityId: ANA, currentDisplayName: null }, 'ninguém')).toBe(
+      'Pessoa (final 5f60)',
+    );
+  });
+
+  it.each([[null], [undefined], [{}], [{ identityId: null, currentDisplayName: '  ' }]])(
+    'is what the caller says when nobody is named (%j)',
+    (person) => {
+      expect(personName(person, 'uma pessoa')).toBe('uma pessoa');
+    },
+  );
 });
 
 describe('projectOf', () => {
