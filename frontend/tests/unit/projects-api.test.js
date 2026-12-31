@@ -1,11 +1,11 @@
 /**
- * Projects contract of the interface: the paths, the queries, the bodies and the version headers
- * each request is sent with.
+ * O contrato de projetos da interface: os caminhos, as consultas, os corpos e os cabeçalhos de
+ * versão com que cada requisição é enviada.
  *
- * Every request goes through the scope of an organization, so the address is checked whole: the
- * organization of the scope is in every one of them, and an identifier that is no identifier
- * never becomes a segment of a path. A change to a project names the version it was made on,
- * which is what keeps one person from silently overwriting another.
+ * Toda requisição passa pelo escopo de uma organização, então o endereço é conferido inteiro: a
+ * organização do escopo está em todos eles, e um identificador que não é um nunca vira parte de um
+ * caminho. Uma mudança em um projeto nomeia a versão sobre a qual foi feita, e é isso que impede
+ * uma pessoa de sobrescrever outra em silêncio.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
@@ -14,6 +14,7 @@ import {
   archiveProject,
   createProject,
   listParticipants,
+  listProjectHistory,
   listProjects,
   readProject,
   removeParticipant,
@@ -31,13 +32,13 @@ const json = (body, init = {}) =>
     headers: { 'Content-Type': 'application/json', ...init.headers },
   });
 
-/** A refusal as the backend sends it: Problem Details, with the code the interface reads. */
+/** Uma recusa como o backend a envia: Problem Details, com o código que a interface lê. */
 const problem = (status, code) =>
   json({ status, code }, { status, headers: { 'Content-Type': 'application/problem+json' } });
 
 const noContent = () => new Response(null, { status: 204 });
 
-/** What the last request was sent with. */
+/** Com o que a última requisição foi enviada. */
 const sent = () => {
   const [address, options] = fetch.mock.calls.at(-1);
   const headers = new Headers(options.headers);
@@ -281,5 +282,46 @@ describe('participants', () => {
     await expect(addParticipant(scope, PORTAL, ANA)).rejects.toMatchObject({
       code: 'project.member_not_found',
     });
+  });
+});
+
+describe('listProjectHistory', () => {
+  it('asks for one page of what happened to the project, with no filter the contract does not have', async () => {
+    const page = { items: [], nextCursor: null };
+    fetch.mockImplementation(async () => json(page));
+
+    await expect(listProjectHistory(scope, PORTAL, { cursor: null, limit: 25 })).resolves.toEqual(
+      page,
+    );
+    expect(sent().address).toBe(`${BASE}/projects/${PORTAL}/history?limit=25`);
+    expect(sent().method).toBe('GET');
+
+    await listProjectHistory(scope, PORTAL, { cursor: 'c25', limit: 25 });
+    expect(sent().address).toBe(`${BASE}/projects/${PORTAL}/history?limit=25&cursor=c25`);
+  });
+
+  it('can be called off by whoever asked', async () => {
+    fetch.mockImplementation(
+      (address, { signal }) =>
+        new Promise((resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason));
+        }),
+    );
+    const reading = new AbortController();
+    const asked = listProjectHistory(scope, PORTAL, {
+      cursor: null,
+      limit: 25,
+      signal: reading.signal,
+    });
+    reading.abort();
+
+    await expect(asked).rejects.toBe(reading.signal.reason);
+  });
+
+  it('never asks for a project that is no identifier', () => {
+    expect(() => listProjectHistory(scope, '../audit', { cursor: null, limit: 25 })).toThrow(
+      TypeError,
+    );
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

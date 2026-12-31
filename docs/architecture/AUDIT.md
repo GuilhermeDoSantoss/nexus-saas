@@ -119,7 +119,7 @@ ambiente.
 | Quem lê | OWNER e ADMIN (`AUDIT_READ`). ADMIN vê também eventos sobre OWNERs (D7). MANAGER, MEMBER e VIEWER: `403 authorization.permission_denied` antes de qualquer conexão |
 | Ordem | Mais recentes primeiro (`occurred_at desc`), desempate por `id desc`: determinística mesmo com vários eventos no mesmo instante (todos os eventos de uma transação compartilham o instante) |
 | Paginação | Cursor opaco do `API-02` (tipo `audit`): instante em microssegundos, identificador e uma impressão digital da organização e de **todos** os filtros. Cursor de outros filtros ou de outra organização: `400 audit.invalid_cursor` |
-| Filtros (D6) | Exatos e combinados por E: `action` e `resourceType` nos formatos fechados da trilha; `resourceId` como gravado; `from` inclusivo e `to` exclusivo, instantes ISO-8601. Formato inválido ou período invertido: `400 audit.invalid_filter`, sem ecoar o valor. Assim, um erro de digitação não se confunde com uma página vazia |
+| Filtros (D6) | Exatos e combinados por E: `action` e `resourceType` nos formatos fechados da trilha; `resourceId` como gravado; `from` inclusivo e `to` exclusivo, instantes ISO-8601 do ano 1 ao 9999. Formato inválido ou período invertido: `400 audit.invalid_filter`, sem ecoar o valor. Assim, um erro de digitação não se confunde com uma página vazia |
 | Resposta | `{items: [{id, occurredAt, action, resourceType, resourceId, actor: {kind, identityId, currentDisplayName}, previousRole, newRole}], nextCursor}`; `previousRole` e `newRole` só em troca de papel; `kind` é `IDENTITY`, `PLATFORM_OPERATOR` (`ORG-04`) ou `SYSTEM` (`PAY-04`), e só uma pessoa vem com `identityId` e nome |
 | O que é financeiro | **Nunca aparece, para nenhum papel:** os eventos `payment.*` são gravados e a consulta não os devolve, nem quando um filtro os pede pelo nome (a página vem vazia). A rota também é do ADMIN, que não vê nada financeiro (`GOV-25`; decisão do responsável, 2026-12-27). A exclusão está na instrução SQL, então uma página não fica curta por causa deles. O OWNER vê a situação de um pagamento no próprio pagamento, e o que um operador registrou sobre o dinheiro dele (`PAY-06`) no histórico de pagamentos (`PAY-10`), que só ele lê. `subscription.activated`, `subscription.expired` e `subscription.suspended` aparecem: dizem que o plano começou, acabou ou foi interrompido, com o identificador do período, e nada do pagamento nem do motivo |
 | Cache | `Cache-Control: no-store` |
@@ -185,9 +185,9 @@ então esses índices nunca sofrem atualização.
 | Evidência | Onde |
 |---|---|
 | OWNER e ADMIN leem; MANAGER, MEMBER e VIEWER recusados antes da transação; duas consultas de negócio por página; nome atual ou vazio | `DefaultListAuditEventsUseCaseTest` (6) |
-| Cursor de ida e volta em microssegundos sem expor o identificador; de outra organização, de outros filtros ou editado, recusado | `AuditCursorCodecTest` (2) |
+| Cursor de ida e volta em microssegundos sem expor o identificador; de outra organização, de outros filtros ou sem uma posição válida, recusado | `AuditCursorCodecTest` (3) |
 | PostgreSQL: sete eventos no mesmo instante paginados sem lacuna nem repetição; cada filtro restringe; B nunca aparece em A; período `[from, to)` na fronteira exata; nome atual, vazio para quem saiu; troca de papel com os dois papéis; runtime não altera, não apaga, não lê `correlation_id` | `AuditTrailQueryIntegrationTest` (6) |
-| HTTP: três páginas pelo cursor; sem e-mail, `correlation_id` ou preço; `no-store`; seis filtros malformados com `audit.invalid_filter`; cursor de outro filtro com `audit.invalid_cursor`; `limit=101` com `request.validation_failed` | `AuditHttpIntegrationTest` (3) |
+| HTTP: três páginas pelo cursor; sem e-mail, `correlation_id` ou preço; `no-store`; nove filtros malformados com `audit.invalid_filter`; cursor de outro filtro com `audit.invalid_cursor`; `limit=101` com `request.validation_failed` | `AuditHttpIntegrationTest` (3) |
 | A rota para os 12 chamadores | `AuthorizationBoundaryHttpIntegrationTest` ([evidência](../security/AUTHORIZATION_EVIDENCE.md)) |
 | Privilégios efetivos por coluna | `EffectivePrivilegeInventoryIntegrationTest` |
 | Runtime: trilha lida pelo OWNER, trocas de papel com os dois papéis, autor que saiu sem nome, filtro malformado recusado | `scripts/member-administration-demo.sh` |
@@ -212,6 +212,14 @@ mesmo teste recusa qualquer nome financeiro na tela.
 
 Que os eventos de pagamento são gravados e não aparecem está provado com o PostgreSQL
 (`AuditTrailQueryIntegrationTest`) e por HTTP, para o OWNER e para o ADMIN (`PaymentHttpIntegrationTest`).
+
+### 5.7 O histórico de um projeto lê a mesma trilha (`PRJ-06`)
+
+O módulo `projects` tem um segundo leitor da trilha: o [histórico de um projeto](PROJECT_HISTORY.md), por um
+caso de uso próprio de `audit`, `ReadProjectTrailUseCase`. Ele devolve só os eventos `project.*` de um projeto,
+em ordem crescente, e também serve ao MANAGER, que não lê esta consulta. A seleção está na instrução SQL, com
+os dois tipos de item escritos nela: nenhum evento `payment.*` ou de outra organização pode sair por ali. Quem
+autoriza é `projects`, antes de chamar. Nenhum privilégio, índice ou coluna mudou.
 
 ## 6. Catálogo de ações e segurança da trilha (`AUD-04`)
 

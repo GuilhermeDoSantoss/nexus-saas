@@ -1,41 +1,45 @@
 /**
- * The projects of an organization: the list, one project and its participants. The names of the
- * people are read by organization-collaborators.js, and the usage of the plan by
+ * Os projetos de uma organização: a lista, um projeto, os seus participantes e o seu histórico. Os
+ * nomes das pessoas são lidos por organization-collaborators.js, e o consumo do plano por
  * plan-usage-api.js.
  *
- * Backend contract (openapi/nexus-api.yaml), every path under
+ * Contrato do backend (openapi/nexus-api.yaml), todo caminho sob
  * `/app/api/v1/organizations/{tenantId}`:
  *
- *   GET    /projects?limit=&cursor=           newest first. Proprietário and administrador are
- *                                             answered every project; the other roles, the ones
- *                                             they participate in. The contract has no filter.
- *   POST   /projects                          `{ name, description? }`: creates a project. `409
- *                                             entitlements.quota_exceeded` when the plan has no
- *                                             slot left. No idempotency key.
- *   GET    /projects/{id}                     one project, with the `ETag` of its version. `404
- *                                             project.not_found` for one that does not exist, is
- *                                             of another organization or is not visible to the
- *                                             role: the same answer for the three.
- *   PATCH  /projects/{id}                     `{ name?, description? }` with `If-Match`. An absent
- *                                             field keeps its value; `description: null` removes
- *                                             it. `412` when the version is no longer the one
- *                                             named, `409 project.archived` for an archived one.
- *   DELETE /projects/{id}                     with `If-Match`: archives. Nothing is deleted, the
- *                                             project becomes read-only and gives its slot back.
- *                                             There is no way back.
- *   GET    /projects/{id}/members             the participants: identifier and date, no name.
- *   PUT    /projects/{id}/members/{identity}  adds a participant; repeating it changes nothing.
- *   DELETE /projects/{id}/members/{identity}  removes a participant; in the same transaction the
- *                                             tasks the person had in the project lose their
- *                                             assignee. Repeating it changes nothing.
+ *   GET    /projects?limit=&cursor=           do mais novo ao mais antigo. Proprietário e
+ *                                             administrador recebem todos os projetos; os outros
+ *                                             papéis, os de que participam. O contrato não tem
+ *                                             filtro.
+ *   POST   /projects                          `{ name, description? }`: cria um projeto. `409
+ *                                             entitlements.quota_exceeded` quando o plano não tem
+ *                                             vaga. Sem chave de idempotência.
+ *   GET    /projects/{id}                     um projeto, com o `ETag` da sua versão. `404
+ *                                             project.not_found` para um que não existe, é de
+ *                                             outra organização ou não é visível para o papel: a
+ *                                             mesma resposta para os três.
+ *   PATCH  /projects/{id}                     `{ name?, description? }` com `If-Match`. Um campo
+ *                                             ausente mantém o valor; `description: null` o
+ *                                             remove. `412` quando a versão não é mais a nomeada,
+ *                                             `409 project.archived` para um arquivado.
+ *   DELETE /projects/{id}                     com `If-Match`: arquiva. Nada é apagado; o projeto
+ *                                             passa a ser só para consulta e devolve a sua vaga.
+ *                                             Não tem volta.
+ *   GET    /projects/{id}/members             os participantes: identificador e data, sem nome.
+ *   PUT    /projects/{id}/members/{identity}  adiciona um participante; repetir não muda nada.
+ *   DELETE /projects/{id}/members/{identity}  remove um participante; na mesma transação, as
+ *                                             tarefas que a pessoa tinha no projeto ficam sem
+ *                                             responsável. Repetir não muda nada.
+ *   GET    /projects/{id}/history             o que aconteceu com o projeto, do mais antigo ao
+ *                                             mais recente. Só para proprietário, administrador
+ *                                             e gestor.
  *
- * Every request goes through the scope of the organization on screen (organization-scope.js), and
- * an identifier becomes part of a path only after its form was checked (resource-path.js). The
- * tag of a version is handed back exactly as it was received (http-client.js). Nothing here is
- * repeated on failure: the screens decide what a failure means.
+ * Toda requisição passa pelo escopo da organização na tela (organization-scope.js), e um
+ * identificador só entra em um caminho depois de ter a forma conferida (resource-path.js). A
+ * etiqueta de uma versão é devolvida exatamente como foi recebida (http-client.js). Nada aqui é
+ * repetido em uma falha: as telas decidem o que uma falha significa.
  *
- * Who may do what is decided by the backend on each request, with the role the person has at
- * that moment.
+ * Quem pode fazer o quê é decidido pelo backend em cada requisição, com o papel que a pessoa tem
+ * naquele momento.
  */
 import { withQuery } from '../../shared/api/http-client.js';
 import { resourcePath } from '../../shared/api/resource-path.js';
@@ -44,83 +48,96 @@ import { resourcePath } from '../../shared/api/resource-path.js';
 
 /**
  * @typedef {object} Project
- * @property {string} id identifier of the project
- * @property {string} name name of the project; data typed by a person, written as text
- * @property {string | null} description what the project is about, when somebody wrote it
- * @property {'ACTIVE' | 'ARCHIVED'} status an archived project is read-only, for good
- * @property {string} createdAt instant it was created
- * @property {string} updatedAt instant of its last change
+ * @property {string} id identificador do projeto
+ * @property {string} name nome do projeto; dado digitado por uma pessoa, escrito como texto
+ * @property {string | null} description do que o projeto trata, quando alguém escreveu
+ * @property {'ACTIVE' | 'ARCHIVED'} status um projeto arquivado é só para consulta, para sempre
+ * @property {string} createdAt instante em que foi criado
+ * @property {string} updatedAt instante da última mudança
  */
 
 /**
  * @typedef {object} Participant
- * @property {string} identityId identifier of the person in the platform
- * @property {string} assignedAt instant the person became a participant
+ * @property {string} identityId identificador da pessoa na plataforma
+ * @property {string} assignedAt instante em que a pessoa passou a participar
  */
 
-/** The path of a project, or of what belongs to it, from the identifier the API answered. */
+/**
+ * @typedef {object} ProjectHistoryEvent
+ * @property {string} id identificador do registro
+ * @property {string} occurredAt instante em que aconteceu
+ * @property {string} action o que aconteceu, do catálogo fechado do backend (`project.created`)
+ * @property {import('../../shared/utils/audit-events.js').AuditActor} actor quem fez
+ * @property {{ identityId: string, currentDisplayName: string | null } | null} member quem entrou
+ *   ou saiu do projeto; null quando o registro não é sobre uma pessoa
+ */
+
+/**
+ * O caminho de um projeto, ou do que pertence a ele, a partir do identificador que a API respondeu.
+ */
 const projectPath = (projectId, rest = '') => `${resourcePath('/projects', projectId)}${rest}`;
 
 /**
- * Reads one page of the projects the person is answered, newest first.
+ * Lê uma página dos projetos que esta pessoa recebe, do mais novo ao mais antigo.
  *
- * @param {OrganizationScope} scope the organization on screen
+ * @param {OrganizationScope} scope a organização na tela
  * @param {object} page
- * @param {string | null} page.cursor position of the page; null for the first
- * @param {number} page.limit items per page
- * @param {AbortSignal} [page.signal] cancels the request when aborted
- * @returns {Promise<unknown>} `{ items: Project[], nextCursor }`, checked by the pager
- * @throws {import('../../shared/api/problem.js').ApiError} a refusal of the organization or a
- *   failure of the service
+ * @param {string | null} page.cursor posição da página; null para a primeira
+ * @param {number} page.limit itens por página
+ * @param {AbortSignal} [page.signal] cancela a requisição quando abortado
+ * @returns {Promise<unknown>} `{ items: Project[], nextCursor }`, conferido pelo paginador
+ * @throws {import('../../shared/api/problem.js').ApiError} uma recusa da organização ou uma falha
+ *   do serviço
  */
 export function listProjects(scope, { cursor, limit, signal }) {
   return scope.request(withQuery('/projects', { limit, cursor }), { signal });
 }
 
 /**
- * Creates a project.
+ * Cria um projeto.
  *
- * @param {OrganizationScope} scope the organization on screen
+ * @param {OrganizationScope} scope a organização na tela
  * @param {object} project
- * @param {string} project.name name of the project
- * @param {string | null} project.description what it is about; null for none
- * @returns {Promise<Project>} the project as stored
- * @throws {import('../../shared/api/problem.js').ApiError} `409 entitlements.quota_exceeded` when
- *   the plan has no slot left, `400` for a name or a description the API refuses, `403` when the
- *   role does not create projects
+ * @param {string} project.name nome do projeto
+ * @param {string | null} project.description do que ele trata; null para nada
+ * @returns {Promise<Project>} o projeto como foi gravado
+ * @throws {import('../../shared/api/problem.js').ApiError} `409 entitlements.quota_exceeded` quando
+ *   o plano não tem vaga, `400` para um nome ou uma descrição que a API recusa, `403` quando o
+ *   papel não cria projetos
  */
 export async function createProject(scope, { name, description }) {
-  // An absent description is left out: the creation takes text, and nothing means "none".
+  // Uma descrição ausente fica de fora: a criação aceita texto, e a falta dele significa "nenhuma".
   const body = description === null ? { name } : { name, description };
   return /** @type {Project} */ (await scope.request('/projects', { method: 'POST', body }));
 }
 
 /**
- * Reads one project with the tag of the version read.
+ * Lê um projeto com a etiqueta da versão lida.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} projectId identifier of the project
- * @param {{ signal?: AbortSignal }} [options] `signal` cancels the request when aborted
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} projectId identificador do projeto
+ * @param {{ signal?: AbortSignal }} [options] `signal` cancela a requisição quando abortado
  * @returns {Promise<{ value: Project, etag: string }>}
- * @throws {import('../../shared/api/problem.js').ApiError} `404 project.not_found` when there is
- *   no such project for this person
+ * @throws {import('../../shared/api/problem.js').ApiError} `404 project.not_found` quando não há
+ *   esse projeto para esta pessoa
  */
 export function readProject(scope, projectId, { signal } = {}) {
   return scope.requestVersioned(projectPath(projectId), { signal });
 }
 
 /**
- * Changes the name or the description of a project, on the version the person saw.
+ * Muda o nome ou a descrição de um projeto, sobre a versão que a pessoa viu.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} projectId identifier of the project
- * @param {{ name?: string, description?: string | null }} changes only the fields that change;
- *   `description: null` removes the description
- * @param {string} etag the tag of the version the change was made on, as it was received
- * @returns {Promise<{ value: Project, etag: string }>} the project as stored, with its new tag
- * @throws {import('../../shared/api/problem.js').ApiError} `412 project.version_mismatch` when
- *   somebody changed the project meanwhile, `409 project.archived`, `404 project.not_found`,
- *   `403` when the role does not allow it
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} projectId identificador do projeto
+ * @param {{ name?: string, description?: string | null }} changes só os campos que mudam;
+ *   `description: null` remove a descrição
+ * @param {string} etag a etiqueta da versão sobre a qual a mudança foi feita, como foi recebida
+ * @returns {Promise<{ value: Project, etag: string }>} o projeto como foi gravado, com a nova
+ *   etiqueta
+ * @throws {import('../../shared/api/problem.js').ApiError} `412 project.version_mismatch` quando o
+ *   projeto mudou nesse meio tempo, `409 project.archived`, `404 project.not_found`, `403` quando o
+ *   papel não permite
  */
 export function updateProject(scope, projectId, changes, etag) {
   return scope.requestVersioned(projectPath(projectId), {
@@ -131,29 +148,29 @@ export function updateProject(scope, projectId, changes, etag) {
 }
 
 /**
- * Archives a project, on the version the person saw.
+ * Arquiva um projeto, sobre a versão que a pessoa viu.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} projectId identifier of the project
- * @param {string} etag the tag of the version on screen, as it was received
- * @returns {Promise<unknown>} nothing: the API answers `204`
- * @throws {import('../../shared/api/problem.js').ApiError} `412 project.version_mismatch` when
- *   the project changed meanwhile, which includes having been archived already
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} projectId identificador do projeto
+ * @param {string} etag a etiqueta da versão na tela, como foi recebida
+ * @returns {Promise<unknown>} nada: a API responde `204`
+ * @throws {import('../../shared/api/problem.js').ApiError} `412 project.version_mismatch` quando o
+ *   projeto mudou nesse meio tempo, o que inclui já ter sido arquivado
  */
 export function archiveProject(scope, projectId, etag) {
   return scope.request(projectPath(projectId), { method: 'DELETE', ifMatch: etag });
 }
 
 /**
- * Reads one page of the participants of a project.
+ * Lê uma página dos participantes de um projeto.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} projectId identifier of the project
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} projectId identificador do projeto
  * @param {object} page
- * @param {string | null} page.cursor position of the page; null for the first
- * @param {number} page.limit items per page
- * @param {AbortSignal} [page.signal] cancels the request when aborted
- * @returns {Promise<unknown>} `{ items: Participant[], nextCursor }`, checked by the pager
+ * @param {string | null} page.cursor posição da página; null para a primeira
+ * @param {number} page.limit itens por página
+ * @param {AbortSignal} [page.signal] cancela a requisição quando abortado
+ * @returns {Promise<unknown>} `{ items: Participant[], nextCursor }`, conferido pelo paginador
  */
 export function listParticipants(scope, projectId, { cursor, limit, signal }) {
   return scope.request(withQuery(projectPath(projectId, '/members'), { limit, cursor }), {
@@ -162,15 +179,14 @@ export function listParticipants(scope, projectId, { cursor, limit, signal }) {
 }
 
 /**
- * Adds a person of the organization to a project. Adding who already participates changes
- * nothing.
+ * Adiciona uma pessoa da organização a um projeto. Adicionar quem já participa não muda nada.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} projectId identifier of the project
- * @param {string} identityId identifier of the person, as the API answered it
- * @returns {Promise<unknown>} nothing: the API answers `204`
- * @throws {import('../../shared/api/problem.js').ApiError} `404 project.member_not_found` when
- *   the person is not an active member of the organization, `409 project.archived`, `403`
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} projectId identificador do projeto
+ * @param {string} identityId identificador da pessoa, como a API o respondeu
+ * @returns {Promise<unknown>} nada: a API responde `204`
+ * @throws {import('../../shared/api/problem.js').ApiError} `404 project.member_not_found` quando a
+ *   pessoa não é membro ativo da organização, `409 project.archived`, `403`
  */
 export function addParticipant(scope, projectId, identityId) {
   return scope.request(resourcePath(projectPath(projectId, '/members'), identityId), {
@@ -179,17 +195,37 @@ export function addParticipant(scope, projectId, identityId) {
 }
 
 /**
- * Removes a participant from a project; the tasks the person had in it lose their assignee.
+ * Remove um participante de um projeto; as tarefas que a pessoa tinha nele ficam sem responsável.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} projectId identifier of the project
- * @param {string} identityId identifier of the person, as the API answered it
- * @returns {Promise<unknown>} nothing: the API answers `204`
- * @throws {import('../../shared/api/problem.js').ApiError} the same refusals as
- *   {@link addParticipant}
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} projectId identificador do projeto
+ * @param {string} identityId identificador da pessoa, como a API o respondeu
+ * @returns {Promise<unknown>} nada: a API responde `204`
+ * @throws {import('../../shared/api/problem.js').ApiError} as mesmas recusas de {@link
+ *   addParticipant}
  */
 export function removeParticipant(scope, projectId, identityId) {
   return scope.request(resourcePath(projectPath(projectId, '/members'), identityId), {
     method: 'DELETE',
+  });
+}
+
+/**
+ * Lê uma página do histórico de um projeto, do mais antigo ao mais recente.
+ *
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} projectId identificador do projeto
+ * @param {object} page
+ * @param {string | null} page.cursor posição da página; null para a primeira
+ * @param {number} page.limit registros por página
+ * @param {AbortSignal} [page.signal] cancela a requisição quando abortado
+ * @returns {Promise<unknown>} `{ items: ProjectHistoryEvent[], nextCursor }`, conferido pelo
+ *   paginador
+ * @throws {import('../../shared/api/problem.js').ApiError} `403` quando o papel não lê o histórico,
+ *   `404 project.not_found` quando não há esse projeto para esta pessoa
+ */
+export function listProjectHistory(scope, projectId, { cursor, limit, signal }) {
+  return scope.request(withQuery(projectPath(projectId, '/history'), { limit, cursor }), {
+    signal,
   });
 }

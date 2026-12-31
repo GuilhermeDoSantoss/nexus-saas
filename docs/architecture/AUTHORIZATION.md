@@ -15,8 +15,8 @@
 **Estado:** implementado, testado e **integrado na `main` em 2026-12-22 (`7adf83d`)**, com as decisões do `GOV-25`;
 **aceito em 2026-12-23**, com a `main` em `5db4de7` e CI e CodeQL verdes. O primeiro caso de uso de
 negócio que usou a matriz foi a [administração de membros](MEMBER_ADMINISTRATION.md) (`ACC-02`);
-projetos, tarefas, plano, pagamentos e auditoria também a usam. Só `PROJECT_READ_HISTORY` ainda não
-tem rota. A prova rota por rota está na [evidência de autorização](../security/AUTHORIZATION_EVIDENCE.md).
+projetos, tarefas, plano, pagamentos e auditoria também a usam. Toda ação da matriz é usada por algum
+caso de uso. A prova rota por rota está na [evidência de autorização](../security/AUTHORIZATION_EVIDENCE.md).
 
 <p align="center">
   <a href="diagrams/rendered/36-restricted-membership-lookup.light.svg">

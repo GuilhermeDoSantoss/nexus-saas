@@ -8,30 +8,31 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * The transport form of a pagination cursor ({@code API-02}): a list kind and its position fields,
- * encoded as unpadded URL-safe Base64 of {@code kind:field:field}.
+ * A forma de transporte de um cursor de paginação ({@code API-02}): o tipo da lista e os campos da
+ * posição, em Base64 para URL, sem preenchimento, de {@code tipo:campo:campo}.
  *
- * <p><b>What it is and is not.</b> Opaque means the client must not build or edit it, not that it
- * is secret or signed: Base64 is an encoding, and anyone can read a cursor. That is acceptable
- * because a cursor only says where a list continues. Every page is a new request that passes the
- * tenant resolver, the permission matrix and Row-Level Security again; the tenant comes from the
- * route, never from the cursor. An edited cursor can at most start the caller's own list at another
- * position, inside data the caller may already read. Signing it would protect nothing more and
- * would bring a key to manage.
+ * <p><b>O que ele é e o que não é.</b> Opaco quer dizer que o cliente não o monta nem o edita, e
+ * não que seja secreto ou assinado: Base64 é uma codificação, e qualquer pessoa lê um cursor. Isso
+ * é aceitável porque o cursor só diz onde uma lista continua. Cada página é uma requisição nova,
+ * que passa de novo pelo tenant resolver, pela matriz de permissões e pela Row-Level Security; o
+ * tenant vem da rota, nunca do cursor. Um cursor editado consegue, no máximo, começar a lista de
+ * quem chama em outra posição, dentro do que essa pessoa já pode ler. Assiná-lo não protegeria nada
+ * a mais e traria uma chave para gerenciar.
  *
- * <p><b>Binding.</b> The kind names the list and, where a list has a filter, the filter value (for
- * example {@code member-active}). A cursor of one list, or of the same list under another filter,
- * fails to decode, so a client never mixes positions of two different orders.
+ * <p><b>Vínculo.</b> O tipo nomeia a lista e, quando ela tem filtro, o valor do filtro (por
+ * exemplo, {@code member-active}). O cursor de uma lista, ou da mesma lista com outro filtro, não é
+ * decodificado: um cliente nunca mistura posições de duas ordens diferentes.
  *
- * <p><b>Validation.</b> The cursor is untrusted input: bounded length, strict Base64, printable
- * ASCII, the expected kind and exactly the expected number of non-empty fields. Interpreting each
- * field (an identifier, an instant) stays with the list's own codec, which knows its types.
+ * <p><b>Validação.</b> O cursor é entrada não confiável: tamanho limitado, Base64 estrito, ASCII
+ * imprimível, o tipo esperado e exatamente a quantidade esperada de campos não vazios. Interpretar
+ * cada campo (um identificador, uma hora) fica com o codec da própria lista, que conhece os seus
+ * tipos; a hora passa por {@link ClientInstant}.
  */
 public final class OpaqueCursor {
 
   /**
-   * The longest cursor accepted. The longest one encoded today is the project list's (kind, time,
-   * identifier and organization fingerprint): 104 characters.
+   * O maior cursor aceito. O maior emitido hoje é o do histórico de um projeto (tipo, hora,
+   * identificador e impressão digital da organização e do projeto), com 115 caracteres.
    */
   public static final int MAX_LENGTH = 128;
 
@@ -41,9 +42,9 @@ public final class OpaqueCursor {
   private OpaqueCursor() {}
 
   /**
-   * Encodes a position of the list {@code kind}.
+   * Codifica uma posição da lista {@code kind}.
    *
-   * @throws IllegalArgumentException if the kind or a field has a character the format reserves
+   * @throws IllegalArgumentException se o tipo ou um campo tem um caractere reservado pelo formato
    */
   public static String encode(String kind, List<String> fields) {
     requireKind(kind);
@@ -64,8 +65,9 @@ public final class OpaqueCursor {
   }
 
   /**
-   * The fields of a cursor of the list {@code kind}, or empty when the value is not such a cursor:
-   * too long, not Base64, another list or filter, or not exactly {@code fieldCount} fields.
+   * Os campos de um cursor da lista {@code kind}, ou vazio quando o valor não é um cursor dela:
+   * longo demais, fora do Base64, de outra lista ou filtro, ou sem exatamente {@code fieldCount}
+   * campos.
    */
   public static Optional<List<String>> decode(String cursor, String kind, int fieldCount) {
     requireKind(kind);

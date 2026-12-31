@@ -4,27 +4,27 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The expected answer of every browser route of the product for every kind of caller ({@code
- * ACC-05}): the oracle that {@link AuthorizationBoundaryHttpIntegrationTest} proves over HTTP and
- * that {@code docs/security/AUTHORIZATION_EVIDENCE.md} reproduces cell by cell ({@link
+ * A resposta esperada de cada rota de navegador do produto para cada tipo de chamador ({@code
+ * ACC-05}): o oráculo que {@link AuthorizationBoundaryHttpIntegrationTest} prova por HTTP e que
+ * {@code docs/security/AUTHORIZATION_EVIDENCE.md} reproduz célula a célula ({@link
  * AuthorizationEvidenceDocumentTest}).
  *
- * <p>Written by hand from the approved decisions, never computed from the production matrix: the
- * role cells come from {@code GOV-05}, {@code GOV-16}, {@code GOV-25} and {@code GOV-29}; the
- * tenant answers from {@code ISO-06} and {@code GOV-15}; the credential answers from {@code IAM-02}
- * and {@code IAM-05}. A regression in the matrix, the resolver or the security chains makes the
- * application disagree with this table, which is the point: deriving it from the code would make
- * the suite agree with any bug.
+ * <p>Escrito à mão a partir das decisões aprovadas, nunca calculado da matriz de produção: as
+ * células de papel vêm de {@code GOV-05}, {@code GOV-16}, {@code GOV-25} e {@code GOV-29}; as
+ * respostas de tenant, de {@code ISO-06} e {@code GOV-15}; as de credencial, de {@code IAM-02} e
+ * {@code IAM-05}. Uma regressão na matriz, no resolver ou nas cadeias de segurança faz a aplicação
+ * discordar desta tabela, e é para isso que ela existe: derivá-la do código faria a suíte concordar
+ * com qualquer defeito.
  *
- * <p>Every write is aimed at a target an ADMIN may act on (a VIEWER member made MEMBER, a VIEWER
- * removed, a MEMBER invited or uninvited, a project created well within the plan's quota, a project
- * nobody is assigned to read, rename or archive), so the rows measure the matrix and not the
- * special rules about OWNERs, quotas or assignments, which the escalation scenarios of the same
- * suite and the project suites cover one by one.
+ * <p>Toda escrita mira um alvo em que um ADMIN pode agir (um VIEWER que passa a MEMBER, um VIEWER
+ * removido, um MEMBER convidado ou com convite revogado, um projeto criado bem dentro da quota do
+ * plano, um projeto de que ninguém participa para ler, renomear ou arquivar), para as linhas
+ * medirem a matriz e não as regras especiais sobre OWNERs, quotas ou participações, que os cenários
+ * de escalada desta suíte e as suítes de projetos cobrem um a um.
  */
 final class AuthorizationBoundaryExpectations {
 
-  /** Who calls: the five roles of organization A and every caller that must not reach it. */
+  /** Quem chama: os cinco papéis da organização A e todo chamador que não pode alcançá-la. */
   enum Caller {
     OWNER("OWNER de A"),
     ADMIN("ADMIN de A"),
@@ -58,7 +58,7 @@ final class AuthorizationBoundaryExpectations {
     }
   }
 
-  /** Every browser route of the product, with the request the suite sends. */
+  /** Toda rota de navegador do produto, com a requisição que a suíte envia. */
   enum Action {
     SESSION_READ("GET /app/api/v1/session", false, false),
     ORGANIZATION_LIST("GET /app/api/v1/organizations", false, false),
@@ -81,6 +81,7 @@ final class AuthorizationBoundaryExpectations {
     PROJECT_MEMBER_ASSIGN("PUT …/{tenantId}/projects/{projectId}/members/{identityId}", true, true),
     PROJECT_MEMBER_UNASSIGN(
         "DELETE …/{tenantId}/projects/{projectId}/members/{identityId}", true, true),
+    PROJECT_HISTORY_READ("GET …/{tenantId}/projects/{projectId}/history", false, true),
     TASK_CREATE("POST …/{tenantId}/projects/{projectId}/tasks", true, true),
     TASK_LIST("GET …/{tenantId}/projects/{projectId}/tasks", false, true),
     TASK_READ("GET …/{tenantId}/projects/{projectId}/tasks/{taskId}", false, true),
@@ -116,7 +117,7 @@ final class AuthorizationBoundaryExpectations {
     }
   }
 
-  /** An answer: the status and, for a refusal with a document, its stable code. */
+  /** Uma resposta: o status e, para uma recusa com documento, o seu código estável. */
   enum Outcome {
     OK(200, null, "200"),
     CREATED(201, null, "201"),
@@ -163,27 +164,28 @@ final class AuthorizationBoundaryExpectations {
     return EXPECTED.get(action).get(caller);
   }
 
-  // Column order of every role row: OWNER, ADMIN, MANAGER, MEMBER, VIEWER.
+  // Ordem das colunas de toda linha de papel: OWNER, ADMIN, MANAGER, MEMBER, VIEWER.
   private static Map<Action, Map<Caller, Outcome>> build() {
     Map<Action, Map<Caller, Outcome>> rows = new EnumMap<>(Action.class);
     Outcome ok = Outcome.OK;
     Outcome no = Outcome.PERMISSION_DENIED;
 
-    // Not tied to an organization: any signed-in person, whatever their memberships.
+    // Sem relação com uma organização: qualquer pessoa com sessão, sejam quais forem as
+    // memberships.
     roles(rows, Action.SESSION_READ, ok, ok, ok, ok, ok);
     roles(rows, Action.ORGANIZATION_LIST, ok, ok, ok, ok, ok);
     Outcome created = Outcome.CREATED;
     roles(rows, Action.ORGANIZATION_CREATE, created, created, created, created, created);
 
-    // FR-ORG-06 and ORG-03: every member reads the organization, only the OWNER changes it.
+    // FR-ORG-06 e ORG-03: todo membro lê a organização, só o OWNER a muda.
     roles(rows, Action.ORGANIZATION_READ, ok, ok, ok, ok, ok);
     roles(rows, Action.ORGANIZATION_UPDATE, ok, no, no, no, no);
 
-    // GOV-25 decision A: listing is not administering.
+    // GOV-25, decisão A: listar não é administrar.
     roles(rows, Action.MEMBER_LIST, ok, ok, ok, no, no);
     roles(rows, Action.COLLABORATOR_LIST, ok, ok, ok, ok, no);
 
-    // N1 to N3: OWNER and ADMIN administer members and invitations (an ADMIN never for an OWNER).
+    // N1 a N3: OWNER e ADMIN administram membros e convites (um ADMIN, nunca os de um OWNER).
     roles(rows, Action.MEMBER_CHANGE_ROLE, ok, ok, no, no, no);
     Outcome gone = Outcome.NO_CONTENT;
     roles(rows, Action.MEMBER_REMOVE, gone, gone, no, no, no);
@@ -191,57 +193,60 @@ final class AuthorizationBoundaryExpectations {
     roles(rows, Action.INVITATION_LIST, ok, ok, no, no, no); // GOV-29
     roles(rows, Action.INVITATION_REVOKE, gone, gone, no, no, no);
 
-    // FR-PRJ-01 and PRJ-01: OWNER, ADMIN and MANAGER create projects; MEMBER and VIEWER do not.
+    // FR-PRJ-01 e PRJ-01: OWNER, ADMIN e MANAGER criam projetos; MEMBER e VIEWER não.
     roles(rows, Action.PROJECT_CREATE, created, created, created, no, no);
-    // FR-PRJ-03 to FR-PRJ-05 and N4, on a project nobody is assigned to: every role lists (its own
-    // scope); only OWNER and ADMIN read or change it. For MANAGER, MEMBER and VIEWER it does not
-    // exist; MEMBER and VIEWER change no project at all, so they are refused before looking.
+    // FR-PRJ-03 a FR-PRJ-05 e N4, em um projeto de que ninguém participa: todo papel lista (o seu
+    // próprio escopo); só OWNER e ADMIN o leem ou mudam. Para MANAGER, MEMBER e VIEWER ele não
+    // existe; MEMBER e VIEWER não mudam projeto nenhum, então são recusados antes da busca.
     Outcome hidden = Outcome.PROJECT_NOT_FOUND;
     roles(rows, Action.PROJECT_LIST, ok, ok, ok, ok, ok);
     roles(rows, Action.PROJECT_READ, ok, ok, hidden, hidden, hidden);
     roles(rows, Action.PROJECT_UPDATE, ok, ok, hidden, no, no);
-    // FR-PRJ-07, PRJ-04: archiving follows changing.
+    // FR-PRJ-07, PRJ-04: arquivar segue mudar.
     roles(rows, Action.PROJECT_ARCHIVE, gone, gone, hidden, no, no);
-    // FR-PRJ-06, PRJ-05: whoever reads the project lists its members; managing them follows
-    // changing the project.
+    // FR-PRJ-06, PRJ-05: quem lê o projeto lista os participantes; gerenciá-los segue mudar o
+    // projeto.
     roles(rows, Action.PROJECT_MEMBER_LIST, ok, ok, hidden, hidden, hidden);
     roles(rows, Action.PROJECT_MEMBER_ASSIGN, gone, gone, hidden, no, no);
     roles(rows, Action.PROJECT_MEMBER_UNASSIGN, gone, gone, hidden, no, no);
-    // FR-TSK-01 and FR-TSK-02, TSK-02: in a project nobody is assigned to, OWNER and ADMIN create,
-    // list and read tasks; for MANAGER, MEMBER and VIEWER the project does not exist; MEMBER and
-    // VIEWER create no task anywhere, so they are refused before looking.
+    // FR-PRJ-09, PRJ-06: OWNER e ADMIN leem o histórico; para o MANAGER, um projeto de que não
+    // participa não existe; MEMBER e VIEWER não leem histórico nenhum, então a recusa vem antes.
+    roles(rows, Action.PROJECT_HISTORY_READ, ok, ok, hidden, no, no);
+    // FR-TSK-01 e FR-TSK-02, TSK-02: em um projeto de que ninguém participa, OWNER e ADMIN criam,
+    // listam e leem tarefas; para MANAGER, MEMBER e VIEWER o projeto não existe; MEMBER e VIEWER
+    // não criam tarefa em lugar nenhum, então são recusados antes da busca.
     roles(rows, Action.TASK_CREATE, created, created, hidden, no, no);
     roles(rows, Action.TASK_LIST, ok, ok, hidden, hidden, hidden);
     roles(rows, Action.TASK_READ, ok, ok, hidden, hidden, hidden);
-    // TSK-03: changing the title of a task in a project nobody is assigned to. MEMBER and VIEWER
-    // never change details, so they are refused before looking; MANAGER does not see the project.
+    // TSK-03: mudar o título de uma tarefa em um projeto de que ninguém participa. MEMBER e VIEWER
+    // nunca mudam detalhes, então são recusados antes da busca; o MANAGER não vê o projeto.
     roles(rows, Action.TASK_UPDATE, ok, ok, hidden, no, no);
-    // WEB-05, GOV-41: every role reads the summary, each over its own scope of projects.
+    // WEB-05, GOV-41: todo papel lê o resumo, cada um sobre o seu próprio escopo de projetos.
     roles(rows, Action.SUMMARY_READ, ok, ok, ok, ok, ok);
-    // ENT-05, decision D3: every member reads the plan, limits, usage and period dates.
+    // ENT-05, decisão D3: todo membro lê o plano, os limites, o consumo e as datas do período.
     roles(rows, Action.USAGE_READ, ok, ok, ok, ok, ok);
     roles(rows, Action.SUBSCRIPTION_READ, ok, ok, ok, ok, ok);
-    // PAY-03, PAY-10, FR-PAY-01, FR-PAY-11: what the organization pays is the OWNER's alone,
-    // reading it and its history included.
+    // PAY-03, PAY-10, FR-PAY-01, FR-PAY-11: o que a organização paga é só do OWNER, inclusive ler o
+    // pagamento e o histórico dele.
     roles(rows, Action.PAYMENT_CREATE, created, no, no, no, no);
     roles(rows, Action.PAYMENT_LIST, ok, no, no, no, no);
     roles(rows, Action.PAYMENT_READ, ok, no, no, no, no);
-    // AUD-03, decision D7: OWNER and ADMIN read the trail (AUDIT_READ); everyone else is refused.
+    // AUD-03, decisão D7: OWNER e ADMIN leem a trilha (AUDIT_READ); todos os outros são recusados.
     roles(rows, Action.AUDIT_LIST, ok, ok, no, no, no);
 
     for (Action action : Action.values()) {
       Map<Caller, Outcome> row = rows.get(action);
       Outcome personOutside = action.isTenantScoped() ? null : row.get(Caller.OWNER);
-      // ISO-06: without an active membership the organization does not exist for the caller.
+      // ISO-06: sem membership ativa, a organização não existe para quem chama.
       row.put(Caller.OUTSIDER, personOutside == null ? Outcome.TENANT_NOT_FOUND : personOutside);
       row.put(Caller.REVOKED, personOutside == null ? Outcome.TENANT_NOT_FOUND : personOutside);
-      // GOV-15: an active member of a suspended organization is told it is suspended.
+      // GOV-15: um membro ativo de uma organização suspensa é avisado de que ela está suspensa.
       row.put(Caller.SUSPENDED, personOutside == null ? Outcome.TENANT_SUSPENDED : personOutside);
-      // IAM-02: the CSRF token is checked before anything else on a write; without a session
-      // nothing is authenticated.
+      // IAM-02: o token CSRF é conferido antes de tudo em uma escrita; sem sessão, nada está
+      // autenticado.
       row.put(Caller.ANONYMOUS, Outcome.UNAUTHENTICATED);
-      // IAM-05: a token is never a browser session, linked or not, with a scope or not. A client
-      // never holds the CSRF cookie, so its writes stop at the first check.
+      // IAM-05: um token nunca é uma sessão de navegador, vinculado ou não, com scope ou não. Um
+      // client nunca tem o cookie CSRF, então as escritas dele param na primeira verificação.
       Outcome client = action.isWrite() ? Outcome.CSRF_REFUSED : Outcome.UNAUTHENTICATED;
       row.put(Caller.SERVICE_PRINCIPAL_LINKED, client);
       row.put(Caller.SERVICE_PRINCIPAL_UNLINKED, client);

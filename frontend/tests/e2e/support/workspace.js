@@ -1,6 +1,7 @@
 /**
- * Um backend simulado para os projetos de uma organização: os projetos, os participantes e as
- * tarefas deles, as pessoas que podem ser adicionadas a um, os membros e o consumo do plano.
+ * Um backend simulado para os projetos de uma organização: os projetos, os participantes, as
+ * tarefas e o histórico deles, as pessoas que podem ser adicionadas a um, os membros e o consumo do
+ * plano.
  *
  * Ele guarda estado, como people.js: um teste arquiva um projeto e a próxima leitura do consumo tem
  * uma vaga a mais, que é do que as telas dependem depois de cada alteração. As rotas, os corpos e
@@ -24,7 +25,11 @@
  *   (DefaultUpdateTaskUseCase): o projeto está arquivado, a situação não pode ser alcançada a
  *   partir da atual, o responsável não pode ter a tarefa, e só então a versão;
  * - quem tem uma tarefa participa do projeto e não é leitor. Reabrir uma tarefa concluída julga de
- *   novo quem a tem; remover um participante deixa as tarefas abertas dele sem ninguém.
+ *   novo quem a tem; remover um participante deixa as tarefas abertas dele sem ninguém;
+ * - o que muda um projeto entra no histórico dele, na ordem em que aconteceu, e só o que mudou de
+ *   fato: repetir a adição de quem já participa não registra nada. Quem cria participa sem um
+ *   registro de entrada. Os nomes são os que a organização tem na hora da leitura: quem saiu dela
+ *   volta sem nome.
  *
  * Ele não decide nada sobre permissões nem sobre quais projetos um papel lê: um teste dá os
  * projetos que aquela pessoa receberia, e pede uma recusa com `refuseNext`, com o código que o
@@ -32,7 +37,7 @@
  * antes: do lado do navegador os dois casos são iguais.
  */
 import { SESSION, problem } from './backend.js';
-import { ANA, BRUNO, CARLA, DAVI, UNNAMED, members } from './people.js';
+import { ANA, BRUNO, CARLA, DAVI, REMOVED, UNNAMED, members } from './people.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -172,6 +177,40 @@ export function tasks() {
   };
 }
 
+/**
+ * O que aconteceu com cada projeto dos dados de teste, do mais antigo ao mais recente. Coerente com
+ * os participantes e as datas acima: quem está no projeto entrou por um registro, menos quem o
+ * criou, e quem saiu da organização saiu também do projeto.
+ *
+ * @returns {Record<string, object[]>}
+ */
+export function history() {
+  const event = (suffix, action, actor, days, member = null) => ({
+    id: `f3000000-0000-4000-8000-0000000000${suffix}`,
+    occurredAt: at(days),
+    action,
+    actorId: actor.identityId,
+    memberId: member?.identityId ?? null,
+  });
+  return {
+    [PORTAL_ID]: [
+      event('01', 'project.created', BRUNO, -12),
+      event('02', 'project.member_assigned', BRUNO, -10, CARLA),
+      event('03', 'project.member_assigned', BRUNO, -9, REMOVED),
+      event('04', 'project.updated', CARLA, -8),
+      event('05', 'project.member_assigned', CARLA, -4, DAVI),
+      event('06', 'project.member_unassigned', ANA, -3, REMOVED),
+      event('07', 'project.updated', ANA, -2),
+    ],
+    [CAMPAIGN_ID]: [event('11', 'project.created', ANA, -20)],
+    [ARCHIVE_ID]: [
+      event('21', 'project.created', BRUNO, -90),
+      event('22', 'project.member_assigned', BRUNO, -60, UNNAMED),
+      event('23', 'project.archived', ANA, -30),
+    ],
+  };
+}
+
 /** As situações para onde uma tarefa pode ir a partir de cada uma (docs/architecture/TASKS.md). */
 const TASK_TRANSITIONS = {
   TODO: ['IN_PROGRESS', 'CANCELED'],
@@ -214,25 +253,28 @@ function taskBodyOf(projectId, task) {
  * @param {object[]} [state.collaborators] as pessoas que podem ser adicionadas a um projeto
  * @param {Record<string, object[]>} [state.tasks] as tarefas de cada projeto, da mais nova à mais
  *   antiga
+ * @param {Record<string, object[]>} [state.history] o que aconteceu com cada projeto, do mais
+ *   antigo ao mais recente
  * @param {object[]} [state.members] os membros da organização, com os papéis
  * @param {'FREE' | 'PRO'} [state.plan] o plano em vigor
  * @param {number} [state.limit] quantos projetos ativos o plano permite
  * @param {number} [state.otherActiveProjects] projetos ativos da organização que esta pessoa não
  *   recebe: contam no consumo e nunca aparecem na lista
  * @returns {Promise<{ projects: object[], participants: Record<string, object[]>, collaborators:
- *   object[], tasks: Record<string, object[]>, members: object[], requests: Array<{ method: string,
- *   resource: string, body: unknown, csrf: string | null, ifMatch: string | null }>, changes: () =>
- *   Array<{ method: string, resource: string, body: unknown, csrf: string | null, ifMatch: string |
- *   null }>, refuseNext: (method: string, resource: string | RegExp, answer: object) => void,
- *   loseNext: (method: string, resource: string | RegExp, options: { applied: boolean }) => void,
- *   hold: (method: string, resource: string | RegExp, answer?: object) => { release: () => void },
- *   changedElsewhere: (projectId: string, changes: object) => void, taskChangedElsewhere:
- *   (projectId: string, taskId: string, changes: object) => void, task: (projectId: string, taskId:
- *   string) => object, tagOf: (projectId: string) => string, taskTagOf: (projectId: string, taskId:
- *   string) => string, }>} o estado, tudo o que foi pedido, três jeitos de moldar a próxima
- *   resposta (uma recusa; uma resposta que se perde, com a alteração gravada, `applied`, ou não;
- *   uma que espera até o teste liberá-la) e `changedElsewhere` e `taskChangedElsewhere`, que mudam
- *   um projeto ou uma tarefa como outra pessoa mudaria: a versão se move e nada avisa a página
+ *   object[], tasks: Record<string, object[]>, history: Record<string, object[]>, members:
+ *   object[], requests: Array<{ method: string, resource: string, body: unknown, csrf: string |
+ *   null, ifMatch: string | null }>, changes: () => Array<{ method: string, resource: string, body:
+ *   unknown, csrf: string | null, ifMatch: string | null }>, refuseNext: (method: string, resource:
+ *   string | RegExp, answer: object) => void, loseNext: (method: string, resource: string | RegExp,
+ *   options: { applied: boolean }) => void, hold: (method: string, resource: string | RegExp,
+ *   answer?: object) => { release: () => void }, changedElsewhere: (projectId: string, changes:
+ *   object) => void, taskChangedElsewhere: (projectId: string, taskId: string, changes: object) =>
+ *   void, task: (projectId: string, taskId: string) => object, tagOf: (projectId: string) =>
+ *   string, taskTagOf: (projectId: string, taskId: string) => string, }>} o estado, tudo o que foi
+ *   pedido, três jeitos de moldar a próxima resposta (uma recusa; uma resposta que se perde, com a
+ *   alteração gravada, `applied`, ou não; uma que espera até o teste liberá-la) e
+ *   `changedElsewhere` e `taskChangedElsewhere`, que mudam um projeto ou uma tarefa como outra
+ *   pessoa mudaria: a versão se move e nada avisa a página
  */
 export async function simulateWorkspace(page, tenantId, state = {}) {
   const workspace = {
@@ -240,6 +282,7 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     participants: state.participants ?? participants(),
     collaborators: state.collaborators ?? collaborators(),
     tasks: state.tasks ?? tasks(),
+    history: state.history ?? history(),
     members: state.members ?? members(),
     requests: [],
     changes: () => workspace.requests.filter(({ method }) => method !== 'GET'),
@@ -260,6 +303,8 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
     changedElsewhere(projectId, changes) {
       const found = workspace.projects.find(({ id }) => id === projectId);
       Object.assign(found, changes, { version: found.version + 1, updatedAt: at(0) });
+      const archived = changes.status === 'ARCHIVED';
+      record(projectId, archived ? 'project.archived' : 'project.updated', ANA.identityId);
     },
     taskChangedElsewhere(projectId, taskId, changes) {
       const found = workspace.task(projectId, taskId);
@@ -278,6 +323,31 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
 
   const activeProjects = () =>
     workspace.projects.filter(({ status }) => status === 'ACTIVE').length + otherActiveProjects;
+
+  /** Acrescenta ao histórico de um projeto o que alguém acabou de fazer nele. */
+  function record(projectId, action, actorId, memberId = null) {
+    const events = (workspace.history[projectId] ??= []);
+    const id = `f4000000-0000-4000-8000-${String(events.length).padStart(12, '0')}`;
+    events.push({ id, occurredAt: at(0), action, actorId, memberId });
+  }
+
+  /** Um registro do histórico como o contrato o responde, com os nomes de agora. */
+  function historyEventBody({ id, occurredAt, action, actorId, memberId }) {
+    const person = (identityId) => ({
+      identityId,
+      currentDisplayName:
+        workspace.members.find(
+          (member) => member.identityId === identityId && member.status === 'ACTIVE',
+        )?.displayName ?? null,
+    });
+    return {
+      id,
+      occurredAt,
+      action,
+      actor: { kind: 'IDENTITY', ...person(actorId) },
+      member: memberId === null ? null : person(memberId),
+    };
+  }
 
   /** Uma página de uma lista, com um cursor opaco que é o índice do primeiro item dela. */
   function pageOf(items, url) {
@@ -453,6 +523,7 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
       workspace.projects.unshift(created);
       // Quem cria um projeto participa dele (PRJ-01).
       workspace.participants[created.id] = [{ identityId: SESSION.identityId, assignedAt: at(0) }];
+      record(created.id, 'project.created', SESSION.identityId);
       return projectAnswer(created, 201, { Location: `${base}/projects/${created.id}` });
     }
     const taskRoute = resource.match(/^\/projects\/([^/]+)\/tasks(?:\/([^/]+))?$/);
@@ -460,6 +531,13 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
       const project = workspace.projects.find(({ id }) => id === taskRoute[1]);
       return project
         ? taskRouteAnswer(method, project, taskRoute[2], url, body, ifMatch)
+        : problem(404, 'project.not_found');
+    }
+    const historyRoute = resource.match(/^\/projects\/([^/]+)\/history$/);
+    if (historyRoute && method === 'GET') {
+      const [, projectId] = historyRoute;
+      return workspace.projects.some(({ id }) => id === projectId)
+        ? pageOf((workspace.history[projectId] ?? []).map(historyEventBody), url)
         : problem(404, 'project.not_found');
     }
     const projectRoute = resource.match(/^\/projects\/([^/]+)(\/members(?:\/([^/]+))?)?$/);
@@ -490,6 +568,7 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
               version: project.version + 1,
               updatedAt: at(0),
             });
+            record(projectId, 'project.updated', SESSION.identityId);
           }
           return projectAnswer(project);
         }
@@ -504,6 +583,7 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
               version: project.version + 1,
               updatedAt: at(0),
             });
+            record(projectId, 'project.archived', SESSION.identityId);
           }
           return { status: 204 };
         }
@@ -518,10 +598,14 @@ export async function simulateWorkspace(page, tenantId, state = {}) {
       if (method === 'PUT' && identityId) {
         if (!list.some((participant) => participant.identityId === identityId)) {
           list.push({ identityId, assignedAt: at(0) });
+          record(projectId, 'project.member_assigned', SESSION.identityId, identityId);
         }
         return { status: 204 };
       }
       if (method === 'DELETE' && identityId) {
+        if (list.some((participant) => participant.identityId === identityId)) {
+          record(projectId, 'project.member_unassigned', SESSION.identityId, identityId);
+        }
         workspace.participants[projectId] = list.filter(
           (participant) => participant.identityId !== identityId,
         );

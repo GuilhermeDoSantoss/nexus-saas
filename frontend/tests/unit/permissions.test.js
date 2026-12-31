@@ -1,10 +1,11 @@
 /**
- * What the interface offers to each role for the people of an organization.
+ * O que a interface oferece a cada papel para as pessoas, os projetos e as tarefas de uma
+ * organização.
  *
- * These rules are a copy, for the screen, of the permission matrix the backend enforces
- * (docs/product/ACCESS_CONTROL_MATRIX.md). The table below is that matrix written out in full, so
- * a change to one cell of permissions.js fails here by name. It grants nothing: the backend
- * judges every request again.
+ * Estas regras são uma cópia, para a tela, da matriz de permissões que o backend aplica
+ * (docs/product/ACCESS_CONTROL_MATRIX.md). A tabela abaixo é essa matriz escrita por extenso, então
+ * mudar uma célula de permissions.js falha aqui pelo nome. Ela não concede nada: o backend julga
+ * toda requisição de novo.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -19,6 +20,7 @@ import {
   canManageTasks,
   canOpenSettings,
   canReadAudit,
+  canReadProjectHistory,
   canRenameOrganization,
   canRevokeInvitation,
   grantableRoles,
@@ -45,14 +47,16 @@ describe('canListMembers', () => {
 });
 
 /**
- * The rules of the other screens, one row per rule: who creates a project, who changes one they can
- * read, who is answered the names of the people, every project or the audit trail, who opens the
- * settings and changes the name of the organization, and who is shown the way to contract a plan.
+ * As regras das outras telas, uma linha por regra: quem cria um projeto, quem muda um que pode ler,
+ * quem lê o histórico dele, quem recebe os nomes das pessoas, todos os projetos ou a trilha de
+ * auditoria, quem abre as configurações e muda o nome da organização, e quem vê o caminho para
+ * contratar um plano.
  */
 describe.each([
   ['canCreateProject', canCreateProject, ['OWNER', 'ADMIN', 'MANAGER']],
   ['canManageProject', canManageProject, ['OWNER', 'ADMIN', 'MANAGER']],
   ['canManageTasks', canManageTasks, ['OWNER', 'ADMIN', 'MANAGER']],
+  ['canReadProjectHistory', canReadProjectHistory, ['OWNER', 'ADMIN', 'MANAGER']],
   ['canListCollaborators', canListCollaborators, ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER']],
   ['readsAllProjects', readsAllProjects, ['OWNER', 'ADMIN']],
   ['canReadAudit', canReadAudit, ['OWNER', 'ADMIN']],
@@ -72,7 +76,7 @@ describe.each([
   });
 });
 
-/** The one rule that depends on the task and not only on the role: a membro, on their own. */
+/** A única regra que depende da tarefa e não só do papel: um membro, nas suas. */
 describe('canChangeTaskStatus', () => {
   it.each([
     ['OWNER', true, true],
@@ -126,7 +130,7 @@ describe('grantableRoles', () => {
   });
 });
 
-/** Every pair of the matrix: who acts, on whom, and whether the change is offered. */
+/** Cada par da matriz: quem age, sobre quem, e se a mudança é oferecida. */
 const ADMINISTRATION = ROLE_CODES.flatMap((actor) =>
   ROLE_CODES.map((target) => [
     actor,

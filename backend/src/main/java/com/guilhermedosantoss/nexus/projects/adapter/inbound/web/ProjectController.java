@@ -1,9 +1,11 @@
 package com.guilhermedosantoss.nexus.projects.adapter.inbound.web;
 
+import com.guilhermedosantoss.nexus.audit.application.dto.AuditCursor;
 import com.guilhermedosantoss.nexus.projects.application.dto.ArchiveProjectCommand;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreateProjectCommand;
 import com.guilhermedosantoss.nexus.projects.application.dto.CreatedProject;
 import com.guilhermedosantoss.nexus.projects.application.dto.GetProjectQuery;
+import com.guilhermedosantoss.nexus.projects.application.dto.ListProjectHistoryQuery;
 import com.guilhermedosantoss.nexus.projects.application.dto.ListProjectMembersQuery;
 import com.guilhermedosantoss.nexus.projects.application.dto.ListProjectsQuery;
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectCursor;
@@ -14,6 +16,7 @@ import com.guilhermedosantoss.nexus.projects.application.usecase.ArchiveProjectU
 import com.guilhermedosantoss.nexus.projects.application.usecase.AssignProjectMemberUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.CreateProjectUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.GetProjectUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectHistoryUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectMembersUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectsUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ProjectMemberNotFoundException;
@@ -33,12 +36,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Thin controller of {@link ProjectAPI}: converts, delegates, translates. Authorization, scope,
- * quota, preconditions and audit are the use cases'; nothing here inspects the role.
+ * Controller fino de {@link ProjectAPI}: converte, delega, traduz. Autorização, escopo, quota,
+ * precondições e auditoria são dos casos de uso; nada aqui olha o papel.
  *
- * <p>The {@code ETag} is the project's version alone, with no variant: the representation is the
- * same for every member allowed to read it ({@link ProjectResponse}). A project identifier that is
- * not a canonical UUID version 4 names no project and answers as one that does not exist.
+ * <p>O {@code ETag} é só a versão do projeto, sem variante: a representação é a mesma para todo
+ * membro que pode lê-lo ({@link ProjectResponse}). Um identificador de projeto que não é um UUID
+ * versão 4 canônico não nomeia projeto nenhum e responde como um que não existe.
  */
 @RestController
 class ProjectController implements ProjectAPI {
@@ -51,6 +54,7 @@ class ProjectController implements ProjectAPI {
   private final ListProjectMembersUseCase listMembers;
   private final AssignProjectMemberUseCase assignMember;
   private final UnassignProjectMemberUseCase unassignMember;
+  private final ListProjectHistoryUseCase listHistory;
 
   ProjectController(
       CreateProjectUseCase create,
@@ -60,7 +64,8 @@ class ProjectController implements ProjectAPI {
       ArchiveProjectUseCase archive,
       ListProjectMembersUseCase listMembers,
       AssignProjectMemberUseCase assignMember,
-      UnassignProjectMemberUseCase unassignMember) {
+      UnassignProjectMemberUseCase unassignMember,
+      ListProjectHistoryUseCase listHistory) {
     this.create = Objects.requireNonNull(create, "create");
     this.list = Objects.requireNonNull(list, "list");
     this.get = Objects.requireNonNull(get, "get");
@@ -69,6 +74,7 @@ class ProjectController implements ProjectAPI {
     this.listMembers = Objects.requireNonNull(listMembers, "listMembers");
     this.assignMember = Objects.requireNonNull(assignMember, "assignMember");
     this.unassignMember = Objects.requireNonNull(unassignMember, "unassignMember");
+    this.listHistory = Objects.requireNonNull(listHistory, "listHistory");
   }
 
   @Override
@@ -147,7 +153,23 @@ class ProjectController implements ProjectAPI {
     unassignMember.execute(memberCommand(access, projectId, identityId));
   }
 
-  // A route identity that is not a canonical UUID v4 names no member of the organization.
+  @Override
+  public ProjectHistoryPageResponse listHistory(
+      TenantAccess access, String projectId, int limit, String cursor) {
+    TenantId tenantId = access.context().tenantId();
+    ProjectId project = project(projectId);
+    Optional<AuditCursor> after =
+        cursor == null
+            ? Optional.empty()
+            : Optional.of(ProjectHistoryCursorCodec.decode(cursor, tenantId, project));
+    return ProjectHistoryPageResponse.of(
+        listHistory.execute(
+            new ListProjectHistoryQuery(access, project, new PageRequest<>(after, limit))),
+        tenantId,
+        project);
+  }
+
+  // Uma identidade da rota que não é um UUID v4 canônico não nomeia membro da organização.
   private static ProjectMemberCommand memberCommand(
       TenantAccess access, String projectId, String identityId) {
     return new ProjectMemberCommand(

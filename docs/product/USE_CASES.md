@@ -207,7 +207,7 @@ memberships e convites.
 | Campo | Descrição |
 |---|---|
 | Ator | Todos os papéis com visibilidade sobre o projeto |
-| Requisitos | FR-PRJ-04. O histórico do projeto (FR-PRJ-09) ainda não foi implementado: `PRJ-06` no [checklist](../PROJECT_CHECKLIST.md) |
+| Requisitos | FR-PRJ-04 |
 | Fluxo principal | 1. Autorizar. 2. Carregar o projeto. 3. Retornar com `ETag` |
 | Alternativas | A1. Projeto de outro tenant ou não visível → inexistente |
 
@@ -253,6 +253,17 @@ memberships e convites.
 | Alternativas | A1. Dia ausente ou malformado → `400`. A2. Papel que não vê os colaboradores → número de membros ausente, e não zero |
 | Pós-condições | Nenhuma alteração |
 | Regras de negócio | O recorte é o mesmo da lista de projetos: um total nunca conta um projeto que a pessoa não pode abrir ([resumo da organização](../architecture/ORGANIZATION_SUMMARY.md)) |
+
+### UC-PRJ-08 — ListProjectHistoryUseCase
+
+| Campo | Descrição |
+|---|---|
+| Ator | OWNER, ADMIN, MANAGER atribuído |
+| Requisitos | FR-PRJ-09, FR-API-04 |
+| Fluxo principal | 1. Autorizar. 2. Em uma transação de leitura, encontrar o projeto e reavaliar a permissão com a participação atual. 3. Pedir a `ReadProjectTrailUseCase` uma página dos eventos do projeto, do mais antigo ao mais recente. 4. Nomear, num único lote, autores e participantes |
+| Alternativas | A1. Papel que não lê histórico → acesso negado, exista ou não o projeto. A2. Projeto inexistente, de outro tenant ou de que o MANAGER não participa → inexistente. A3. Cursor de outro projeto ou inválido → requisição inválida |
+| Pós-condições | Nenhuma alteração |
+| Regras de negócio | Só criação, edição, arquivamento, entrada e saída de participantes; nada de tarefas nem de pagamentos. Os nomes são os atuais ([histórico do projeto](../architecture/PROJECT_HISTORY.md)) |
 
 ### UC-TSK-01 — CreateTaskUseCase
 

@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`6ad266b`, pull requests up to 119 merged) holds the whole backend planned before payments
+> (`607ca82`, pull requests up to 120 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -52,8 +52,10 @@
 > pipeline green), with three defects found and corrected during the triage of CodeQL alert 13; no
 > real notification has been received. Pull request 119 (merge `6ad266b`, pipeline green) brought the
 > correction of `R-20` (`GOV-43`), by which asking for another payment method asks the provider about
-> the open charge, and the adherence audit. The correction of `R-19` is delivered for review: a change
-> whose result is not known is no longer reported as if nothing had been saved. The owner also added boleto as a
+> the open charge, and the adherence audit. Pull request 120 (merge `607ca82`, on 2026-12-31 UTC,
+> pipeline green) brought the correction of `R-19`: a change whose result is not known is no longer
+> reported as if nothing had been saved. The history of a project (`PRJ-06`, API and screen), a P0
+> requirement the audit found missing, is delivered for review. The owner also added boleto as a
 > fourth payment method, which extends the original scope (`GOV-44`), and changed the language of the
 > technical comments to Brazilian Portuguese (`GOV-42`). The 128 requirements of the blueprint were
 > checked against the code on the same day ([traceability](BLUEPRINT_TRACEABILITY.md)).
@@ -61,8 +63,8 @@
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2026-12-30 · **Estado do repositório:** `main` em `6ad266b` (PRs até o 119
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-dos-prs-118-e-119)).
+**Última atualização:** 2026-12-31 · **Estado do repositório:** `main` em `607ca82` (PRs até o 120
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-120)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -132,7 +134,10 @@ aprovou a correção do `R-20` (`GOV-43`), integrada no PR 119
 ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)), acrescentou o boleto como quarto meio de pagamento (`GOV-44`) e
 passou os comentários técnicos para o português brasileiro (`GOV-42`). Na mesma data, os 128 requisitos do blueprint foram
 conferidos contra o código ([auditoria de aderência](#auditoria-de-aderência-ao-blueprint-v31)). A correção do
-`R-19`, autorizada na mesma data, está entregue para revisão ([registro](#resultado-desconhecido-de-uma-gravação-r-19)).
+`R-19`, autorizada na mesma data, foi integrada no PR 120, em 2026-12-31 UTC
+([registro](#resultado-desconhecido-de-uma-gravação-r-19), [verificação da `main`](#verificação-da-main-depois-do-pr-120)).
+O histórico do projeto (`PRJ-06`), lacuna do P0 achada na auditoria, está entregue para revisão
+([registro](#histórico-do-projeto-prj-06)).
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -340,7 +345,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PRJ-03 | Atualização | `If-Match`; `412` em versão divergente | PRJ-02 | `Concluído` | **Aceito em 2026-12-25** pelo responsável, condicionado à `main` verde e conferido: PR #66 integrado (merge `31d16b6`, head `4ff4a9a`, diff vazio entre os dois), CI 51763147933 (5 jobs) e CodeQL 51763147819 verdes no commit de merge. Critérios confirmados: `ETag`/`If-Match` do `API-04` com a autorização antes da precondição, ausente, `null` e valor distintos, concorrência otimista, alteração sem efeito sem escrita, auditoria na transação, quota intacta, projeto arquivado recusado (`409`). Trigger de versão revisado: a aplicação nunca escreve `version`; `projects_stamp_revision` a move uma vez por `UPDATE`, sem incremento duplo, e o arquivamento (`PRJ-04`) usa o mesmo trigger sem tocar a versão. **Implementado em 2026-12-25** ([consulta e alteração](architecture/PROJECT_ACCESS.md)). `PATCH …/projects/{projectId}` com `If-Match`: nome e descrição; ausente mantém, `null` remove a descrição e é inválido para o nome. OWNER, ADMIN e MANAGER atribuído; MEMBER e VIEWER `403` antes da transação; MANAGER não atribuído `404`. Na transação: projeto `FOR UPDATE` (5 s), membership `FOR SHARE`, matriz de novo (lê → altera), arquivado `409`, precondição (`428`/`400`/`412`), `UPDATE … and version = :lida`, trigger `projects_stamp_revision` move versão e horário, `project.updated` na mesma transação. Edição sem mudança não gera versão nem evento. Dez alterações simultâneas da mesma versão: 1 aplicada, 9 `412`, repetido 3 vezes. Não toca a quota |
 | PRJ-04 | Arquivamento | `DELETE` arquiva, preserva histórico, libera quota | PRJ-03 | `Concluído` | **Aceito em 2026-12-25** pelo responsável: integrado na `main` em `d587439` (PR #67, conteúdo idêntico ao head `6e2cdd1`), CI 51792765829 e CodeQL 51792765755 verdes no commit de merge. **Implementado em 2026-12-25**, branch `feat/project-archiving` ([arquivamento](architecture/PROJECT_ARCHIVING.md)). `DELETE …/projects/{projectId}` com `If-Match` → `204`; nada é apagado. OWNER, ADMIN e MANAGER atribuído; MEMBER e VIEWER `403` antes da transação; MANAGER não atribuído `404`. Uma transação na ordem do ADR-006: `entitlements` trava `usage` (`LockProjectQuotaUseCase`), projeto `FOR UPDATE`, associação `FOR SHARE` e matriz de novo, precondição, já arquivado sem efeito, `UPDATE status` comparando a versão, `ReleaseProjectSlotUseCase` devolve exatamente uma vaga com o piso na instrução, `project.archived`. Changeset `projects/project-archiving.sql`: `UPDATE (status)` para a aplicação e trigger `projects_stamp_archive` (grava `archived_at`, recusa voltar de `ARCHIVED`); a versão é movida uma vez pelo trigger existente. Provas: 13 cenários PostgreSQL (papéis, recusas, suspensa, revogada, repetição, `428`/`412`, definitivo, falha da auditoria e da devolução com rollback, piso do contador, papel perdido na transação, espera de lock, fluxo FREE 5 → recusa → arquivar → 4 → criar → 5), 9 de concorrência (5 arquivamentos simultâneos → 1 e 4 `412`; arquivar × alterar; arquivar × criar no limite; contador = projetos ativos sempre), 3 HTTP, 12 células do `ACC-05`, 11 de 11 mutações reprovadas. Detalhes no registro de testes |
 | PRJ-05 | Atribuição de membros e escopo | Somente membros ativos; política de acesso por projeto | PRJ-02 | `Concluído` | **Aceito em 2026-12-25** pelo responsável: integrado na `main` em `4c83c23` (PR #68, conteúdo idêntico ao head `f7eba59`), CI 51817921248 e CodeQL 51817921283 verdes no commit de merge; critérios da regra de remoção comprovados. **Implementado em 2026-12-25**, branch `feat/project-participants` ([participantes](architecture/PROJECT_PARTICIPANTS.md)). `GET …/projects/{id}/members` (quem lê o projeto, cursor), `PUT` e `DELETE …/members/{identityId}` (idempotentes, `204`): OWNER, ADMIN e MANAGER atribuído; MEMBER e VIEWER `403`; MANAGER não atribuído `404`; arquivado `409`; alvo sem associação ativa `404 project.member_not_found`. Transação: projeto `FOR UPDATE` → associações de quem chama e do alvo `FOR SHARE` (`LockMemberPairUseCase`) → matriz de novo; auditoria `project.member_assigned`/`project.member_unassigned` só com mudança. **Defeito latente corrigido:** a remoção de um membro (`ACC-02`) deixava as atribuições, e a reativação pelo `ACC-04` devolvia os projetos antigos; agora o contrato `MembershipEndedHandler` (em `shared`, implementado por `projects`) apaga todas na mesma transação (GOV-05 Q6). Changeset `projects/project-participants.sql` (`SELECT (assigned_at)`, `DELETE`, índice `project_members_by_identity`). **Decidido em 2026-12-25 pelo responsável:** nenhuma atribuição é protegida (criador e a si mesmo removíveis), preservando `created_by`, histórico e as permissões de OWNER e ADMIN; prova em `ProjectParticipantsIntegrationTest`. Tarefas sem responsável na saída dependem do `TSK`. Provas no registro de testes |
-| PRJ-06 | Histórico do projeto (FR-PRJ-09) | Criação, alterações relevantes e arquivamento em ordem, com autor e data; OWNER e ADMIN leem qualquer projeto, MANAGER só os que gerencia, MEMBER e VIEWER não; sem dado financeiro nem evento de outro projeto | PRJ-05, AUD-03 | `Pendente` | **Lacuna achada na auditoria de aderência, em 2026-12-30:** o PRD o traz como P0 e a permissão `PROJECT_READ_HISTORY` existe na matriz, mas nenhuma rota a usa e nenhuma microtarefa o registrava. Os eventos já são gravados na trilha de auditoria. **Autorizado pelo responsável em 2026-12-30**, em PR próprio depois da integração dos PRs 118 e 119: sobre a trilha de auditoria existente, sem uma segunda estrutura de histórico, com paginação por cursor e a apresentação na tela do projeto |
+| PRJ-06 | Histórico do projeto (FR-PRJ-09) | Criação, alterações relevantes e arquivamento em ordem, com autor e data; OWNER e ADMIN leem qualquer projeto, MANAGER só os que gerencia, MEMBER e VIEWER não; sem dado financeiro nem evento de outro projeto | PRJ-05, AUD-03 | `Entregue para revisão` | Lacuna achada na auditoria de aderência e **autorizada pelo responsável em 2026-12-30**: o PRD trazia o requisito como P0, a permissão existia na matriz e nenhuma rota a usava. **Feito:** `GET …/projects/{projectId}/history`, paginado por cursor, sobre a trilha de auditoria que já existia, sem tabela nem migration; seção "Histórico" na página do projeto ([documento](architecture/PROJECT_HISTORY.md), [registro](#histórico-do-projeto-prj-06)) |
 | TSK-01 | Aggregate e máquina de estados | Transições inválidas rejeitadas no domínio | GOV-05, PRJ-05 | `Concluído` | **Integrado na `main` em `8a34abe`** ([PR #69](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/69); CI `51823341758` e CodeQL `51823341648` do commit de merge verdes, conferidos em 2026-12-25 às 14:45 BRT). Implementado em 2026-12-25, branch `feat/task-domain` ([tarefas](architecture/TASKS.md)). Máquina de estados aprovada (`GOV-05`, com `BLOCKED → DONE`) em `TaskStatus`, Java puro, fixada pelas 25 combinações; o progresso é o próprio estado (nenhum requisito aprovado define outro campo); prazo opcional (`GOV-13`, `date`). Changeset `tasks/tasks.sql`: RLS ativa e forçada, FK composta para projeto, criador e responsável (`project_members`, `NO ACTION`), constraints de título, descrição e estado, trigger de versão, índices `tasks_listing` e `tasks_by_assignee`, grants mínimos sem `DELETE`. `TaskStore` (porta) e `JdbcTaskStore`. Remoção de participante e saída da organização desatribuem as tarefas na mesma transação, com `task.unassigned` por tarefa, arquivados incluídos na saída. Ordem de locks emendada (ADR-006) comprovada sob concorrência. Rotas com `TSK-02` e `TSK-03`. Provas no registro de testes |
 | TSK-02 | Criação, listagem e leitura | Tarefa pertence ao projeto e ao tenant | TSK-01 | `Concluído` | **Integrado na `main` em `b890f6a`** ([PR #70](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/70); CI `51833065575` e CodeQL `51833065561` do commit de merge verdes, conferidos em 2026-12-25 às 16:09 BRT; critério "tarefa pertence ao projeto e ao tenant" provado por `TaskCreationAndReadingIntegrationTest` e pela suíte de autorização). Implementado em 2026-12-25, branch `feat/task-creation-and-listing` ([tarefas](architecture/TASKS.md#8-criar-listar-e-ler-tsk-02), visão 50). `POST …/projects/{p}/tasks` (OWNER, ADMIN, MANAGER atribuído; `201`, `Location`, `ETag "0"`, nasce `TODO`), `GET …/tasks` (cursor preso a organização, projeto e filtros de estado e responsável; mais recentes primeiro, desempate por identificador) e `GET …/tasks/{t}` com `ETag`, para quem lê o projeto. Criação na ordem do ADR-006: projeto `FOR SHARE` (bloqueia o arquivamento, não outras tarefas), associações de quem cria e do responsável, matriz reconferida; arquivado `409`; responsável só participante ativo `422 task.assignee_not_participant`; `task.created` auditado. Sem consulta por tarefa: uma página por instrução, filtros dentro dela. Sem migration nem grant novos. Evidências no [registro](#criar-listar-e-ler-tarefas-tsk-02) |
 | TSK-03 | Atualização, atribuição e status | `If-Match`; responsável é membro autorizado | TSK-02 | `Concluído` | **Integrado na `main` em `6863c0d`** ([PR #71](https://github.com/GuilhermeDoSantoss/nexus-saas/pull/71); CI `51840031540` e CodeQL `51840031504` do commit de merge verdes, conferidos em 2026-12-25 às 17:09 BRT; critérios "`If-Match`" e "responsável é membro autorizado" provados por `TaskUpdateIntegrationTest`, `TaskUpdateConcurrencyIntegrationTest` e `TaskHttpIntegrationTest`). Implementado em 2026-12-25, branch `feat/task-update-and-assignment` ([tarefas](architecture/TASKS.md#9-alterar-transicionar-e-atribuir-tsk-03), visão 51). `PATCH …/tasks/{t}` com `If-Match` (`428`, `412 task.version_mismatch`), merge JSON (`null` remove descrição, responsável e prazo); cada parte com a sua permissão (detalhes `TASK_UPDATE`, responsável `TASK_ASSIGN`, estado `TASK_UPDATE_PROGRESS`): MEMBER responsável só move o estado. Ordem do ADR-006 (projeto `FOR SHARE`, associações de quem chama e do responsável julgado `FOR SHARE`, versão comparada no `UPDATE`); matriz reconferida; arquivado `409`; transição `409`; um evento por tipo de mudança. **Regra do VIEWER (decidida em 2026-12-25, N6):** permissão `TASK_HOLD_ASSIGNMENT` na matriz; VIEWER recusado como responsável na criação e no `PATCH` (`422 task.assignee_not_eligible`); rebaixamento a VIEWER desatribui, na mesma transação e com auditoria, as tarefas abertas de projetos ativos (contrato `MembershipRoleChangedHandler`); `DONE`/`CANCELED` e arquivados preservados; reabrir revalida; promoção não restaura. Atribuições legadas incompatíveis: 0 no laboratório; regularização proposta em [tarefas](architecture/TASKS.md). Sem migration nem grant novos. Evidências no [registro](#alterar-transicionar-e-atribuir-tarefas-tsk-03) |
@@ -468,7 +473,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | R-16 | Recusas do container antes do Spring (cabeçalhos acima de 8 KB, linha de requisição inválida) saem como página HTML mínima do Tomcat, sem Problem Details nem `correlationId` | Baixa | Baixo | Medido em 2026-12-24 com um `If-Match` de 20 KB: `400 text/html`, sem versão do servidor nem dado do pedido. Vale para todas as rotas e já existia antes do `API-04`. Correção proposta para o `API-05`: uma página de erro do container que responda `application/problem+json` com `request.rejected` | **Resolvido** na campanha adversarial (`SEC-03`, PR 91, commit `bc88894`): o container responde `application/problem+json` com `correlationId` e os cabeçalhos de segurança (`ContainerProblemReportValve`, `ContainerLevelRejectionIntegrationTest`). A linha tinha ficado aberta por engano; reconferido no `WEB-10` |
 | R-17 | O `statement_timeout` por transação, previsto no critério original do `ENT-02` e no ADR-006, ainda não existe; só o `lock_timeout` de 5 s é aplicado, localmente, pela reserva de quota, pela administração de membros e pela alteração de projetos | Média | Médio | Uma consulta lenta presa a uma conexão ocupa o pool de 8 até terminar. Proposta: aplicar `lock_timeout` e `statement_timeout` no executor de transação, com valores medidos, numa microtarefa própria (fundação de persistência) | **Resolvido em 2026-12-26** (branch `fix/statement-timeout`): `statement_timeout` de 8 s como padrão de sessão do pool de runtime, valor medido; registro "Limite de execução das instruções (`R-17`)" **Aceito pelo responsável em 2026-12-26** (8 s no pool); cobertura confirmada para M2M, leitura e escrita, fora do executor e fora do pool administrativo ([STACK](architecture/STACK.md), seção 7.8) |
 | R-18 | Carimbos de alteração com `now()` (início da transação) recusados pelas constraints de criação quando a transação esperou um lock e alterou uma linha criada depois que ela começou: um membro removido enquanto uma tarefa era criada para ele tinha a remoção recusada (`500`) e a tarefa ficava atribuída a quem saía. Achado pelo gate do `API-03` (`TaskCreationConcurrencyIntegrationTest`, intermitente: 2 de 2 gates completos, cerca de 1 em 30 isolado) | Média | Alto | Quatro triggers passam a usar `clock_timestamp()` (`tasks`, `projects` alteração e arquivamento, `memberships` revogação), em changesets novos; prova determinística sem threads (`RevisionStampClockIntegrationTest`: 3 de 3 falham antes, 3 de 3 passam depois); a classe que falhava passou 120 de 120 em 10 reexecuções e o gate completo passou 2 de 2 | **Corrigido**: integrado na `main` em `1fe90b9` (PR 77), CI 51889716094 e CodeQL 51889716087 verdes |
-| R-19 | Uma alteração pode ser gravada sem que a aplicação, ou a pessoa, receba a confirmação: a conexão com o banco cai durante o `COMMIT`, ou a resposta HTTP se perde. A resposta e as telas não diziam que o resultado era desconhecido, e algumas afirmavam que nada tinha sido alterado. Achado por leitura de código na revisão do `WEB-02`. **A premissa registrada estava errada:** a leitura dizia que essa falha respondia `503`, "nada foi alterado"; com a conexão cortada de verdade, a resposta era `500 platform.internal_error` | Baixa | Médio | **Correção:** código próprio, `500 platform.outcome_unknown`, só quando o banco não respondeu ao `COMMIT`; `503` só com rollback comprovado; a interface lê o estado real, não envia de novo e diz se repetir é seguro ([catálogo de erros](api/ERROR_CATALOG.md), seção 3; [interface](architecture/WEB_FRONTEND.md#resultado-desconhecido-r-19)). **Residual:** criar projeto e criar tarefa não têm chave de idempotência; quem repetir depois de conferir a lista pode criar um segundo. Uma compra por cartão gravada sem resposta não é cobrada e segura novas compras até um operador agir ([runbook](operations/runbooks/payment-treatment.md#cartão-cuja-resposta-se-perdeu)) | **Corrigido, entregue para revisão** em 2026-12-30 ([registro](#resultado-desconhecido-de-uma-gravação-r-19)). Encerra com a integração |
+| R-19 | Uma alteração pode ser gravada sem que a aplicação, ou a pessoa, receba a confirmação: a conexão com o banco cai durante o `COMMIT`, ou a resposta HTTP se perde. A resposta e as telas não diziam que o resultado era desconhecido, e algumas afirmavam que nada tinha sido alterado. Achado por leitura de código na revisão do `WEB-02`. **A premissa registrada estava errada:** a leitura dizia que essa falha respondia `503`, "nada foi alterado"; com a conexão cortada de verdade, a resposta era `500 platform.internal_error` | Baixa | Médio | **Correção:** código próprio, `500 platform.outcome_unknown`, só quando o banco não respondeu ao `COMMIT`; `503` só com rollback comprovado; a interface lê o estado real, não envia de novo e diz se repetir é seguro ([catálogo de erros](api/ERROR_CATALOG.md), seção 3; [interface](architecture/WEB_FRONTEND.md#resultado-desconhecido-r-19)). **Residual:** criar projeto e criar tarefa não têm chave de idempotência; quem repetir depois de conferir a lista pode criar um segundo. Uma compra por cartão gravada sem resposta não é cobrada e segura novas compras até um operador agir ([runbook](operations/runbooks/payment-treatment.md#cartão-cuja-resposta-se-perdeu)) | **Encerrado** em 2026-12-31, com a integração do PR 120 ([registro](#resultado-desconhecido-de-uma-gravação-r-19), [verificação](#verificação-da-main-depois-do-pr-120)) |
 | R-20 | Trocar de meio de pagamento cancela o Pix sem perguntar ao provedor se ele acabou de ser pago. Se foi, e o cartão passar, o cliente paga duas vezes; o primeiro dinheiro vira divergência a devolver (`GOV-39`). Achado na revisão do `PAY-03` | Baixa | Alto | Com o `PAY-06`, o Pix trocado continua a ser consultado por 24 horas e o dinheiro é achado sozinho; a cobrança dupla em si não é evitada. **Correção** (`GOV-43`): nenhuma cobrança é cancelada por um pedido de compra; o provedor é consultado fora de transação, e a nova só é feita se a anterior terminou sem dinheiro (ADR-007, seção 5) | **Corrigido** e integrado em 2026-12-30 (PR 119, merge `6ad266b`; [registro](#troca-de-meio-de-pagamento-r-20-gov-43)). Sobra o que só o sandbox mostra: se existe um modo de invalidar um Pix não pago |
 
 ## Registro de testes e verificações executados
@@ -1337,6 +1342,57 @@ Keycloak, sem a identidade visual; tema escuro não existe; a direção das depe
 histórico tem teste de módulo, mas não foi observada em navegador (no Chromium dos testes a página
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
+
+### Histórico do projeto (`PRJ-06`)
+
+Branch `feat/project-history`, criada a partir da `main` em `607ca82`. O PRD pedia o histórico de cada projeto no P0 (FR-PRJ-09)
+e ele não existia. Autorizado em 2026-12-30.
+
+**O que a pessoa ganha:** na página do projeto, a seção "Histórico" conta em frases quando ele foi criado, quem o alterou, quem
+entrou, quem saiu e quando foi arquivado.
+
+| Pedido da autorização | Como ficou |
+|---|---|
+| Criação, alterações, arquivamento, participantes adicionados e removidos | Os cinco eventos `project.*` do contrato, em ordem cronológica |
+| Reutilizar a trilha de auditoria, sem uma segunda estrutura | Uma consulta sobre `audit_events`. Nenhuma tabela, migration ou privilégio novo |
+| Isolamento por tenant | Transação da organização, predicado na instrução e Row-Level Security. Projeto de outra organização: `404` |
+| Autorização conforme a matriz | OWNER e ADMIN em qualquer projeto; MANAGER só onde participa (`404` nos demais); MEMBER e VIEWER, `403` |
+| Paginação por cursor, ordem determinística | Desempate pelo identificador; cursor amarrado à organização e ao projeto |
+| Ausência de N+1 | Três consultas de negócio por página, qualquer que seja o tamanho dela |
+| Dados sensíveis e autores | Nome atual e identificador; nunca e-mail, identificador de correlação ou evento financeiro |
+| Contrato OpenAPI | 33 rotas e 39 operações no documento publicado |
+| Apresentação na tela | Seção na página do projeto, só para quem pode ler; aos outros papéis, nem o pedido é feito |
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gate completo do backend | `./gradlew clean check --no-build-cache` | 4.383 testes, 0 falhas, 0 ignorados (2.339 unitários e de arquitetura, 2.044 de integração; eram 4.320) |
+| Autorização da rota | `AuthorizationBoundaryHttpIntegrationTest` | 384 células, 32 rotas por 12 chamadores (eram 372) |
+| Custo da consulta | `EXPLAIN (ANALYZE, BUFFERS)` como `nexus_app`, 210 a 235 mil eventos | 0,2 ms num projeto comum; 3,9 ms com 5.000 participações e 15,9 ms com 25.000 ([medições](architecture/PROJECT_HISTORY.md#4-a-consulta-e-o-seu-custo)) |
+| Testes de módulos da interface | `npm run lint && npm test` | Lint limpo; 1.935 testes aprovados (eram 1.895) |
+| Navegador sobre o build, backend simulado | `npm run e2e -- --trace off` | 1.505 aprovados, 233 ignorados, 0 falhas (eram 1.481 e 233) |
+| Defeitos inseridos de propósito | 38 no backend e 27 na interface | 65 de 65 detectados. Na primeira rodada, cinco escaparam: dois na interface (cancelamento da leitura) e três no backend (leitura fora da transação, limite no lado das participações e cursor que não avança). Cada um virou teste ou simplificação |
+| Ambiente real em volume novo | `scripts/smoke-test.sh`, `npm run e2e:runtime` | Smoke com 65 verificações e 55 de 55 cenários com o Keycloak real |
+
+**Code Review.** Uma revisão independente leu a entrega sem alterá-la e não achou defeito de severidade alta. A minha achou o resto.
+
+| Severidade | Achado | Correção |
+|---|---|---|
+| Média | Um cursor editado com um ano impossível respondia `500`. O defeito já estava na `main`, nas outras cinco listas com data no cursor e nos filtros `from` e `to` da auditoria | Uma classe só confere a hora que vem de quem chama; os sete pontos respondem `400` com o código da lista |
+| Média | Código e documento diziam que o arquivamento encerra o histórico. Quem é removido da organização depois sai também do projeto arquivado | Textos corrigidos e caso novo em PostgreSQL real |
+| Média | A consulta tinha uma cláusula (`materialized`) justificada por uma medição feita em outra forma dela. Medida de novo, a cláusula não ajudava em nenhum volume | Consulta simplificada, justificativa corrigida e medições refeitas |
+| Média | O teste de custo dependia do que a conexão tinha lido antes, e do plano que o banco guardava nela | Mede a diferença dentro da transação, com o modo do plano fixado |
+| Média | Um cursor que não avança fazia o teste de paginação rodar para sempre | O percurso tem limite e reprova |
+| Baixa | O contrato nunca era comparado com um registro que nomeia um participante | O cenário passa a ter uma saída e uma entrada |
+| Baixa | Um teste de navegador não provava o que o título dizia, e ninguém provava o cancelamento da leitura | Refeito, e dois testes novos |
+| Baixa | O histórico era pedido depois de a página descobrir que o projeto sumiu | A mesma guarda das outras leituras, com teste |
+| Baixa | Catálogo de erros e dois comentários desatualizados | Corrigidos |
+
+**Limitações conhecidas:**
+
+- Um registro de alteração não diz qual campo mudou nem os valores: a trilha não os guarda, de propósito.
+- A ordem é do mais antigo ao mais recente, como pede o PRD. Num projeto com mais de 25 registros, os recentes ficam nas páginas
+  seguintes. Inverter é uma mudança pequena, se o uso pedir.
+- Os nomes são os de hoje, e quem saiu da organização aparece pelo final do identificador.
 
 ### Resultado desconhecido de uma gravação (`R-19`)
 
@@ -3011,6 +3067,19 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 120
+
+Sobre `607ca82`, merge do resultado desconhecido de uma gravação (`fix/unknown-write-outcome`, `R-19`) feito pelo responsável em
+2026-12-31, às 01:13 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 856cbfe origin/main` | Vazio: a `main` é igual ao último commit revisado no PR 120 |
+| Pipeline de `607ca82` | GitHub Actions, check runs do commit | 10 de 10 com sucesso, o último concluído às 01:32 UTC |
+| PRs abertos | `GET /pulls?state=open` | Nenhum às 01:26 UTC |
+
+Com a integração, o risco `R-19` está encerrado. O que ficou de fora está dito na linha dele, na tabela de riscos.
 
 ### Verificação da `main` depois dos PRs 118 e 119
 

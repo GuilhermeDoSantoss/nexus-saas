@@ -66,24 +66,25 @@ import org.springframework.beans.factory.annotation.Value;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The authorization boundary of the whole browser API, over HTTP, against the real application,
- * PostgreSQL and the test identity provider ({@code ACC-05}: privilege escalation, IDOR/BOLA,
- * horizontal and vertical access).
+ * A fronteira de autorização de toda a API do navegador, por HTTP, contra a aplicação real, o
+ * PostgreSQL e o provedor de identidade de testes ({@code ACC-05}: escalada de privilégio,
+ * IDOR/BOLA, acesso horizontal e vertical).
  *
- * <p><b>The matrix.</b> Every route of the product is called by every kind of caller: the five
- * roles of organization A; a member of B only; a revoked ADMIN of A; the OWNER of a suspended
- * organization; nobody; and three service principals (linked to A, unlinked, linked without the
- * scope). Each of the 372 cells is a test of its own, named after the expected answer, which comes
- * from {@link AuthorizationBoundaryExpectations}, written by hand from the approved decisions.
- * Every write acts on a fresh target, so a cell never depends on another; every refused cell reads
- * the target's persisted state before and after and requires it unchanged.
+ * <p><b>A matriz.</b> Toda rota do produto é chamada por todo tipo de chamador: os cinco papéis da
+ * organização A; um membro só de B; um ADMIN de A revogado; o OWNER de uma organização suspensa;
+ * ninguém; e três service principals (vinculado a A, sem vínculo, vinculado sem o scope). Cada uma
+ * das 384 células é um teste próprio, com o nome da resposta esperada, que vem de {@link
+ * AuthorizationBoundaryExpectations}, escrita à mão a partir das decisões aprovadas. Toda escrita
+ * age em um alvo novo, então uma célula nunca depende de outra; toda célula recusada lê o estado
+ * persistido do alvo antes e depois e exige que não tenha mudado.
  *
- * <p><b>The scenarios.</b> The escalation and object-level attempts the matrix cannot express: an
- * ADMIN raising anyone to OWNER or acting on an OWNER, a role raising itself, the last OWNER
- * leaving, and identifiers of organization B used through organization A's routes.
+ * <p><b>Os cenários.</b> As tentativas de escalada e de acesso a objetos que a matriz não expressa:
+ * um ADMIN que promove alguém a OWNER ou age sobre um OWNER, um papel que se promove, o último
+ * OWNER que sai, e identificadores da organização B usados pelas rotas da organização A.
  *
- * <p>Fixtures exist only here: organizations, memberships and links are created through the
- * repositories and the operator runbook, as earlier suites do; no production code knows about them.
+ * <p>Os dados de teste só existem aqui: organizações, memberships e vínculos são criados pelos
+ * repositórios e pelo runbook do operador, como nas outras suítes; nenhum código de produção sabe
+ * deles.
  */
 @IntegrationTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -122,16 +123,16 @@ class AuthorizationBoundaryHttpIntegrationTest {
   }
 
   /**
-   * Organization A with one signed-in member of each role, organization B with one member, a
-   * revoked ADMIN of A, a suspended organization whose OWNER is signed in (with a member and a
-   * pending invitation created before the suspension), and three service principal tokens.
+   * A organização A com um membro com sessão em cada papel, a organização B com um membro, um ADMIN
+   * de A revogado, uma organização suspensa cujo OWNER tem sessão (com um membro e um convite
+   * pendente criados antes da suspensão), e três tokens de service principal.
    */
   @BeforeAll
   void everyKindOfCaller() throws SQLException {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
     a = scenario.organization("Limites A");
-    // A creates projects (PRJ-01), so it needs what provisioning gives every organization: the
-    // FREE baseline and its usage counter. Three roles create one project each: well within 5.
+    // A cria projetos (PRJ-01), então precisa do que o provisionamento dá a toda organização: a
+    // base FREE e o contador de consumo. Três papéis criam um projeto cada: bem dentro de 5.
     startFreePlan.execute(new TenantContext(a, new IdentityId(UUID.randomUUID())));
     b = scenario.organization("Limites B");
     suspended = scenario.organization("Limites S");
@@ -148,9 +149,9 @@ class AuthorizationBoundaryHttpIntegrationTest {
     owners.put(suspended, people.get(Caller.SUSPENDED));
     memberOfSuspended = viewer(suspended);
     invitationOfSuspended = invite(suspended, MembershipRole.MEMBER);
-    // Suspended by the operator procedure itself (ORG-04, GOV-35), as in production: a registered
-    // operator with their own login; state, history and audit in one transaction. The suite then
-    // proves every route refuses the organization.
+    // Suspensa pelo próprio procedimento do operador (ORG-04, GOV-35), como em produção: um
+    // operador registrado com o seu próprio login; estado, histórico e auditoria em uma transação.
+    // A suíte então prova que toda rota recusa a organização.
     PlatformOperators.register().suspend(suspended.value(), "TERMS_VIOLATION", "OPS-ACC05-0001");
     browsers.put(Caller.ANONYMOUS, new BrowserSession(port));
 
@@ -170,9 +171,9 @@ class AuthorizationBoundaryHttpIntegrationTest {
         identityProvider.tokenForServicePrincipal(linked, "", Map.of()));
   }
 
-  // -------------------------------------------------------------------------------- the matrix
+  // -------------------------------------------------------------------------------------- a matriz
 
-  /** One test per route and caller: 31 routes × 12 callers. */
+  /** Um teste por rota e chamador: 32 rotas × 12 chamadores. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -206,8 +207,9 @@ class AuthorizationBoundaryHttpIntegrationTest {
   }
 
   /**
-   * The request of one cell, with a fresh target where the action writes, a reading of the target's
-   * persisted state, and what a success must also show (no other organization's data).
+   * A requisição de uma célula, com um alvo novo quando a ação escreve, uma leitura do estado
+   * persistido do alvo, e o que um sucesso também precisa mostrar (nenhum dado de outra
+   * organização).
    */
   private Request prepare(Action action, Caller caller, TenantId tenant) throws SQLException {
     return switch (action) {
@@ -233,9 +235,9 @@ class AuthorizationBoundaryHttpIntegrationTest {
           new Request(
               "PATCH",
               organization(tenant),
-              // The tag of the caller's own representation, as its GET would answer: the
-              // version and its role (API-04). Callers without a role send the OWNER's tag; they
-              // are refused before any precondition is evaluated.
+              // A etiqueta da representação de quem chama, como o GET dele responderia: a versão e
+              // o papel (API-04). Quem não tem papel envia a etiqueta do OWNER; é recusado antes de
+              // qualquer precondição ser avaliada.
               Map.of(
                   "If-Match",
                   "\""
@@ -329,9 +331,10 @@ class AuthorizationBoundaryHttpIntegrationTest {
             Request.NO_CHECK);
       }
       case PROJECT_ARCHIVE -> {
-        // A project that holds its slot, as a real creation leaves it, so a release has a slot to
-        // return; assigned to nobody, like the other project cells. The suspended organization has
-        // no counter and is refused before any statement, so its target need not hold a slot.
+        // Um projeto que ocupa a sua vaga, como uma criação real o deixa, para uma liberação ter o
+        // que devolver; sem participantes, como nas outras células de projeto. A organização
+        // suspensa não tem contador e é recusada antes de qualquer comando, então o alvo dela não
+        // precisa ocupar uma vaga.
         ProjectId target =
             tenant.equals(suspended)
                 ? unassignedProject(tenant)
@@ -352,9 +355,13 @@ class AuthorizationBoundaryHttpIntegrationTest {
           Request.read(
               path(ProjectAPI.MEMBERS_PATH, tenant)
                   .replace("{projectId}", unassignedProject(tenant).toString()));
+      case PROJECT_HISTORY_READ ->
+          Request.read(
+              path(ProjectAPI.HISTORY_PATH, tenant)
+                  .replace("{projectId}", unassignedProject(tenant).toString()));
       case PROJECT_MEMBER_ASSIGN, PROJECT_MEMBER_UNASSIGN -> {
-        // The organization's OWNER, always an active member, on a project nobody is assigned to;
-        // for the removal it is assigned first, so a success really removes a row.
+        // O OWNER da organização, sempre um membro ativo, em um projeto de que ninguém participa;
+        // para a remoção ele é atribuído antes, então um sucesso remove de fato uma linha.
         ProjectId target = unassignedProject(tenant);
         IdentityId assignee = owners.get(tenant).identityId();
         boolean removal = action == Action.PROJECT_MEMBER_UNASSIGN;
@@ -469,16 +476,16 @@ class AuthorizationBoundaryHttpIntegrationTest {
   }
 
   /**
-   * A fresh project of {@code tenant}, created by its OWNER and assigned to nobody (a fixture:
-   * assigning participants is PRJ-05), so the matrix decides by role alone: OWNER and ADMIN reach
-   * it, MANAGER, MEMBER and VIEWER do not.
+   * Um projeto novo de {@code tenant}, criado pelo OWNER e sem participantes (um dado de teste:
+   * atribuir participantes é o PRJ-05), para a matriz decidir só pelo papel: OWNER e ADMIN o
+   * alcançam, MANAGER, MEMBER e VIEWER não.
    */
   private ProjectId unassignedProject(TenantId tenant) throws SQLException {
     return ProjectFixture.project(
         tenant, owners.get(tenant).identityId(), "Limites projeto", Instant.now());
   }
 
-  /** A task of {@code target}, created by the organization's OWNER, assigned to nobody. */
+  /** Uma tarefa de {@code target}, criada pelo OWNER da organização, sem responsável. */
   private UUID taskOf(TenantId tenant, ProjectId target) throws SQLException {
     UUID task = UUID.randomUUID();
     try (Connection connection = PostgresTestDatabase.shared().connectAsSuperuser();
@@ -495,16 +502,16 @@ class AuthorizationBoundaryHttpIntegrationTest {
     return task;
   }
 
-  /** A listing of A never shows the member of B. */
+  /** Uma listagem de A nunca mostra o membro de B. */
   private void nothingOfB(Caller who, String body) {
     assertThat(body).doesNotContain(people.get(Caller.OUTSIDER).identityId().toString());
   }
 
-  // ------------------------------------------------------------------------- vertical escalation
+  // ----------------------------------------------------------------------------- escalada vertical
 
   /**
-   * An ADMIN administers everyone but OWNERs: it can neither make anyone OWNER (itself included)
-   * nor change, remove, invite or uninvite an OWNER. Nothing changes.
+   * Um ADMIN administra todos menos os OWNERs: não pode tornar ninguém OWNER (nem a si mesmo), nem
+   * mudar, remover, convidar ou revogar o convite de um OWNER. Nada muda.
    */
   @Test
   void anAdminCanNeitherCreateAnOwnerNorActOnOne() throws SQLException {
@@ -534,7 +541,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
     assertThat(organizationState(a) + invitationsOf(a)).isEqualTo(before);
   }
 
-  /** No role below ADMIN raises itself, to ADMIN or OWNER. */
+  /** Nenhum papel abaixo de ADMIN se promove, a ADMIN ou a OWNER. */
   @Test
   void noRoleBelowAdminRaisesItself() throws SQLException {
     for (Caller caller : List.of(Caller.MANAGER, Caller.MEMBER, Caller.VIEWER)) {
@@ -549,7 +556,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
     }
   }
 
-  /** The last OWNER can neither demote nor remove themself: the organization keeps an owner. */
+  /** O último OWNER não pode se rebaixar nem se remover: a organização mantém um proprietário. */
   @Test
   void theLastOwnerCannotLeaveTheOrganizationWithoutOne() throws SQLException {
     TenantId alone = scenario.organization("Limites dono único");
@@ -566,13 +573,12 @@ class AuthorizationBoundaryHttpIntegrationTest {
     assertThat(membershipState(alone, self)).isEqualTo("OWNER ACTIVE");
   }
 
-  // --------------------------------------------------------------------------------- IDOR / BOLA
+  // ----------------------------------------------------------------------------------- IDOR / BOLA
 
   /**
-   * Identifiers of organization B used through organization A, by A's OWNER: a member of B is not a
-   * member of A, an invitation of B is not an invitation of A, and B's own routes do not exist for
-   * A's OWNER. Each answer is the not-found of the object or of the organization, and B is
-   * unchanged.
+   * Identificadores da organização B usados pela organização A, pelo OWNER de A: um membro de B não
+   * é membro de A, um convite de B não é convite de A, e as rotas da própria B não existem para o
+   * OWNER de A. Cada resposta é a de objeto ou de organização não encontrada, e B não muda.
    */
   @Test
   void objectsOfAnotherOrganizationAreNotFoundThroughThisOne() throws SQLException {
@@ -616,10 +622,10 @@ class AuthorizationBoundaryHttpIntegrationTest {
   }
 
   /**
-   * Task identifiers used through the wrong route by A's OWNER ({@code TSK-04}): a task of B
-   * through A's project, a task of A's other project through this one, and B's own routes. Each
-   * answer is the not-found of the task, of the project or of the organization; assigning B's
-   * member to A's task is refused as a non-participant; no task of A or B changes.
+   * Identificadores de tarefa usados pela rota errada pelo OWNER de A ({@code TSK-04}): uma tarefa
+   * de B pelo projeto de A, uma tarefa de outro projeto de A por este, e as rotas da própria B.
+   * Cada resposta é a de tarefa, projeto ou organização não encontrada; atribuir o membro de B a
+   * uma tarefa de A é recusado como não participante; nenhuma tarefa de A ou de B muda.
    */
   @Test
   void tasksOfAnotherOrganizationOrProjectAreNotFoundThroughThisOne() throws SQLException {
@@ -689,9 +695,9 @@ class AuthorizationBoundaryHttpIntegrationTest {
     return state.toString();
   }
 
-  // ------------------------------------------------------------------------------------- helpers
+  // ----------------------------------------------------------------------------------------- apoio
 
-  /** One HTTP request of the suite and how to read what it may change. */
+  /** Uma requisição HTTP da suíte e como ler o que ela pode mudar. */
   private record Request(
       String method,
       String path,
@@ -726,8 +732,8 @@ class AuthorizationBoundaryHttpIntegrationTest {
   }
 
   /**
-   * Sends a request as the caller: people through their browser session, with the CSRF token on a
-   * write when the session holds one; service principals with their bearer token and nothing else.
+   * Envia uma requisição como quem chama: as pessoas pela sessão de navegador, com o token CSRF em
+   * uma escrita quando a sessão tem um; os service principals com o bearer token e nada mais.
    */
   private HttpResponse<String> send(Caller caller, Request request) {
     Map<String, String> headers = new HashMap<>(request.headers());
@@ -766,7 +772,9 @@ class AuthorizationBoundaryHttpIntegrationTest {
     people.put(caller, new AuthenticatedIdentity(identity, TestIdentityProvider.ISSUER, subject));
   }
 
-  /** A fresh identity made VIEWER of the organization: a target any administrator may act on. */
+  /**
+   * Uma identidade nova, VIEWER da organização: um alvo em que qualquer administrador pode agir.
+   */
   private IdentityId viewer(TenantId tenant) {
     IdentityId identity =
         identities
@@ -778,7 +786,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
     return identity;
   }
 
-  /** A pending invitation created by the organization's OWNER through the real use case. */
+  /** Um convite pendente criado pelo OWNER da organização pelo caso de uso real. */
   private UUID invite(TenantId tenant, MembershipRole role) {
     String email = "acc05-alvo-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
     return createInvitation
@@ -808,7 +816,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
         identity.value());
   }
 
-  /** Name, version and every membership of the organization, in a stable order. */
+  /** O nome, a versão e todas as memberships da organização, em ordem estável. */
   private static String organizationState(TenantId tenant) throws SQLException {
     return text(
         "select t.name || ' ' || t.version || ' ' || string_agg("
