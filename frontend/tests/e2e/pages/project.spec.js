@@ -1,14 +1,14 @@
 /**
- * One project of an organization (`/project?organization=<id>&project=<id>`): what each role is
- * offered, the edition with what happens when somebody else changed the project meanwhile, the
- * archiving, and the participants. The tasks of the project have their own file (tasks.spec.js).
- * The backend is simulated and keeps state between requests
- * (tests/e2e/support/workspace.js): a project carries a version, and a change made on a version
- * that is no longer the current one is refused with `412`, as the real one does.
+ * Um projeto de uma organização (`/project?organization=<id>&project=<id>`): o que cada papel
+ * recebe, a edição com o que acontece quando outra pessoa mudou o projeto nesse meio tempo, o
+ * arquivamento e os participantes. As tarefas do projeto têm o seu próprio arquivo (tasks.spec.js).
+ * O backend é simulado e guarda estado entre as requisições (tests/e2e/support/workspace.js): um
+ * projeto tem versão, e uma alteração feita sobre uma que não é mais a atual é recusada com `412`,
+ * como o real faz.
  *
- * The rule these tests exist for: nothing a person typed is lost, and nothing somebody else did
- * is overwritten without the person having seen it. What they cannot prove is that the backend
- * refuses the stale version; that is proven by the backend's own suites and, end to end, by
+ * A regra pela qual estes testes existem: nada do que uma pessoa digitou se perde, e nada do que
+ * outra fez é sobrescrito sem que a pessoa tenha visto. O que eles não provam é que o backend
+ * recusa a versão antiga; isso é provado pelas suítes do próprio backend e, de ponta a ponta, por
  * tests/e2e/runtime/projects.spec.js.
  */
 import { expectAccessible } from '../support/accessibility.js';
@@ -42,14 +42,14 @@ const PORTAL = addressOf(PORTAL_ID);
 const PORTAL_ROUTE = `/projects/${PORTAL_ID}`;
 
 /**
- * Opens the page of a project as the signed-in person with a role in the organization.
+ * Abre a página de um projeto como quem está com a sessão aberta, com um papel na organização.
  *
  * @param {import('@playwright/test').Page} page
  * @param {object} [options]
- * @param {string} [options.role] the role of the signed-in person
- * @param {string} [options.projectId] the project of the address
- * @param {object} [options.state] the state of the simulated backend
- * @returns {Promise<Awaited<ReturnType<typeof simulateWorkspace>>>} the simulated backend
+ * @param {string} [options.role] o papel de quem está com a sessão aberta
+ * @param {string} [options.projectId] o projeto do endereço
+ * @param {object} [options.state] o estado do backend simulado
+ * @returns {Promise<Awaited<ReturnType<typeof simulateWorkspace>>>} o backend simulado
  */
 async function openAs(page, { role = 'OWNER', projectId = PORTAL_ID, state = {} } = {}) {
   await signedInWith(page, { organizations: [{ ...AURORA, role }, LUME, VERTICE] });
@@ -74,21 +74,21 @@ const descriptionField = (page) => dialog(page).getByLabel('Descrição (opciona
 const save = (page) => dialog(page).getByRole('button', { name: 'Salvar alterações' }).click();
 const versionNotice = (page) => dialog(page).locator('.nx-version-notice');
 
-/** The names of the people in a list on screen, in order. */
+/** Os nomes das pessoas de uma lista na tela, em ordem. */
 const namesIn = (list) => list.locator('.nx-people__name > span:first-child').allTextContents();
 
-/** The entry of one person in a list. */
+/** O item de uma pessoa em uma lista. */
 const entry = (list, name) => list.getByRole('listitem').filter({ hasText: name });
 
-/** The changes the page asked for, as `METHOD resource`. */
+/** As alterações que a página pediu, como `MÉTODO recurso`. */
 const changesOf = (workspace) =>
   workspace.changes().map(({ method, resource }) => `${method} ${resource}`);
 
 /**
- * The reads of the tasks and of the participants, in any order: what follows a read of the
- * project. The page opens on the board, one read for each column, where the columns fit, and on
- * the list elsewhere (tasks.spec.js). The filter of the tasks offers every participant, and the
- * list of participants shows a page of them.
+ * As leituras das tarefas e dos participantes, em qualquer ordem: o que se segue a uma leitura do
+ * projeto. A página abre no quadro, uma leitura por coluna, onde as colunas cabem, e na lista nos
+ * outros casos (tasks.spec.js). O filtro das tarefas oferece todo participante, e a lista de
+ * participantes mostra uma página deles.
  */
 const readsOfTheParts = (isMobile) =>
   [
@@ -103,10 +103,10 @@ const readsOfTheParts = (isMobile) =>
     .map((read) => `GET ${PORTAL_ROUTE}/${read}`)
     .sort();
 
-/** Requests as `METHOD resource`, in alphabetical order. */
+/** Requisições como `MÉTODO recurso`, em ordem alfabética. */
 const sorted = (requests) => requests.map(({ method, resource }) => `${method} ${resource}`).sort();
 
-/** The simulated project of the address. */
+/** O projeto simulado do endereço. */
 const portalOf = (workspace) => workspace.projects.find(({ id }) => id === PORTAL_ID);
 
 test.describe('project page', () => {
@@ -114,7 +114,7 @@ test.describe('project page', () => {
     await withCsrfCookie(context, baseURL);
   });
 
-  // ------------------------------------------------------------------------ what a role sees
+  // ----------------------------------------------------------------------------- o que um papel vê
 
   test('shows a proprietário the project, who participates in it, and every change', async ({
     page,
@@ -128,7 +128,7 @@ test.describe('project page', () => {
     await expect(facts(page)).toContainText('Ativo');
     await expect(facts(page)).toContainText('Criado em 8 de jan. de 2027');
     await expect(facts(page)).toContainText('Atualizado em 18 de jan. de 2027');
-    // The line break of the description is kept.
+    // A quebra de linha da descrição é mantida.
     await expect(description(page).locator('.nx-project__description-text')).toHaveText(
       'Área em que cada cliente acompanha as entregas.\nPrimeira versão até o fim do trimestre.',
     );
@@ -158,8 +158,8 @@ test.describe('project page', () => {
     await expect(page.getByRole('region', { name: 'Projeto arquivado' })).toBeHidden();
     await expect(page.getByRole('heading', { level: 2, name: 'Tarefas' })).toBeVisible();
 
-    // The project first, then each of its parts and the names of the people: one read of each,
-    // although the names are asked for by several parts at once.
+    // O projeto primeiro, depois cada parte dele e os nomes das pessoas: uma leitura de cada,
+    // embora os nomes sejam pedidos por várias partes ao mesmo tempo.
     await expect.poll(() => workspace.requests.length).toBe(readsOfTheParts(isMobile).length + 2);
     expect(workspace.requests[0].resource).toBe(PORTAL_ROUTE);
     expect(sorted(workspace.requests.slice(1))).toEqual([
@@ -216,13 +216,13 @@ test.describe('project page', () => {
   }) => {
     const workspace = await openAs(page, { role: 'VIEWER' });
 
-    // The person's own name comes from the session; the others are told apart by the identifier.
+    // O nome da própria pessoa vem da sessão; os outros se distinguem pelo identificador.
     expect(await namesIn(participantList(page))).toEqual([
       'Bruno Lima',
       `Pessoa (final ${CARLA.identityId.slice(-4)})`,
       `Pessoa (final ${DAVI.identityId.slice(-4)})`,
     ]);
-    // Visible, not only in the document: the line is hidden when there is nothing to explain.
+    // Visível, e não só no documento: a linha fica escondida quando não há o que explicar.
     await expect(
       page.getByText(
         'Com o papel de leitor, você vê cada participante pelo final do identificador',
@@ -230,7 +230,7 @@ test.describe('project page', () => {
     ).toBeVisible();
     await expect(editButton(page)).toHaveCount(0);
     await expect(addButton(page)).toHaveCount(0);
-    // The list of collaborators would be refused to this role, so it is never asked for.
+    // A lista de colaboradores seria recusada a este papel, então nunca é pedida.
     expect(workspace.requests.map(({ resource }) => resource)).not.toContainEqual(
       expect.stringContaining('/collaborators'),
     );
@@ -248,7 +248,7 @@ test.describe('project page', () => {
     await expect(editButton(page)).toBeHidden();
     await expect(archiveButton(page)).toBeHidden();
     await expect(addButton(page)).toBeHidden();
-    // A person who never signed in with a name is told apart by the end of the identifier.
+    // Quem nunca entrou com um nome se distingue pelo final do identificador.
     expect(await namesIn(participantList(page))).toEqual([
       'Bruno Lima',
       `Pessoa (final ${UNNAMED.identityId.slice(-4)})`,
@@ -270,7 +270,7 @@ test.describe('project page', () => {
 
     await expect(title(page)).toHaveText('Campanha de lançamento');
     await expect(description(page)).toContainText('Este projeto não tem descrição.');
-    // Created and never changed: only one date is worth showing.
+    // Criado e nunca alterado: só uma data vale a pena mostrar.
     await expect(facts(page)).not.toContainText('Atualizado em');
     const people = page.getByRole('region', { name: 'Participantes' });
     await expect(people.getByRole('heading', { name: 'Nenhum participante' })).toBeVisible();
@@ -300,13 +300,13 @@ test.describe('project page', () => {
         .getByRole('region', { name: 'Participantes' })
         .getByText('Os nomes não puderam ser carregados agora'),
     ).toBeVisible();
-    // The removal is still offered, named by what the list shows.
+    // A remoção continua oferecida, nomeada pelo que a lista mostra.
     await expect(
       page.getByRole('button', { name: `Remover Pessoa (final ${CARLA.identityId.slice(-4)})` }),
     ).toBeVisible();
   });
 
-  // ------------------------------------------------------------- what the address may name
+  // ------------------------------------------------------------------ o que o endereço pode nomear
 
   test('answers "project not found" for a project this person is not answered', async ({
     page,
@@ -324,12 +324,12 @@ test.describe('project page', () => {
       'href',
       `/projects?organization=${AURORA.id}`,
     );
-    // The organization is still there: its sections stay, and the title still names it.
+    // A organização continua lá: as seções dela ficam, e o título ainda a nomeia.
     await expect(
       page.getByRole('navigation', { name: 'Seções da organização' }).getByRole('link'),
     ).toHaveText(['Visão geral', 'Projetos', 'Membros', 'Plano', 'Auditoria', 'Configurações']);
     await expect(page).toHaveTitle(`Projeto · ${AURORA.name} · Nexus`);
-    // The project was asked for once, and nothing that belongs to it.
+    // O projeto foi pedido uma vez, e nada do que pertence a ele.
     expect(workspace.requests.map(({ resource }) => resource)).toEqual([
       `/projects/${UNKNOWN_PROJECT_ID}`,
     ]);
@@ -427,7 +427,7 @@ test.describe('project page', () => {
     await expect(title(page)).toHaveText(markup);
     await expect(description(page)).toContainText(`${markup} descrito`);
     await expect(page).toHaveTitle(`${markup} · ${AURORA.name} · Nexus`);
-    // The name also reaches the titles of the dialogs.
+    // O nome também chega aos títulos dos diálogos.
     await archiveButton(page).click();
     await expect(dialog(page)).toHaveAccessibleName(`Arquivar o projeto ${markup}?`);
     await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
@@ -439,7 +439,7 @@ test.describe('project page', () => {
     console.expectClean();
   });
 
-  // ------------------------------------------------------------------------------- editing
+  // ---------------------------------------------------------------------------------------- edição
 
   test.describe('editing the project', () => {
     test('sends only what changed, on the version on screen, and shows the result', async ({
@@ -467,7 +467,7 @@ test.describe('project page', () => {
       await expect(facts(page)).toContainText('Atualizado em 20 de jan. de 2027');
       await expect(editButton(page)).toBeFocused();
 
-      // The description was not touched, so it is not sent: it cannot overwrite anything.
+      // A descrição não foi tocada, então não é enviada: não pode sobrescrever nada.
       expect(workspace.changes()).toEqual([
         {
           method: 'PATCH',
@@ -571,7 +571,7 @@ test.describe('project page', () => {
       await expect(dialog(page).getByRole('button', { name: 'Fechar' })).toBeHidden();
       await page.keyboard.press('Escape');
       if (!isMobile) {
-        // Outside the dialog, on the backdrop.
+        // Fora do diálogo, no fundo.
         await page.mouse.click(5, 5);
       }
       await expect(page.locator('.modal')).toHaveClass(/\bshow\b/);
@@ -582,7 +582,7 @@ test.describe('project page', () => {
       expect(workspace.changes()).toHaveLength(1);
     });
 
-    // ------------------------------------- somebody else changed the project in the meantime
+    // ----------------------------------------------- outra pessoa mudou o projeto nesse meio tempo
 
     test.describe('when somebody else changed the project meanwhile', () => {
       test('keeps what was typed, shows the current value next to it, and saves only when asked again', async ({
@@ -593,16 +593,16 @@ test.describe('project page', () => {
 
         await editButton(page).click();
         await nameField(page).fill('Portal 2.0');
-        // Somebody renames the project while the form is open.
+        // Alguém renomeia o projeto com o formulário aberto.
         workspace.changedElsewhere(PORTAL_ID, { name: 'Portal de clientes' });
         await save(page);
 
-        // The change was refused, and the person is told it is not saved.
+        // A mudança foi recusada, e a pessoa é avisada de que ela não está salva.
         const refusal = dialog(page).getByRole('alert');
         await expect(refusal).toContainText('O projeto mudou enquanto você editava');
         await expect(refusal).toContainText('Suas alterações ainda não foram salvas.');
         await expect(versionNotice(page)).toBeVisible();
-        // What was typed stays; the current value is shown next to it, not over it.
+        // O que foi digitado fica; o valor atual aparece ao lado, não por cima.
         await expect(nameField(page)).toHaveValue('Portal 2.0');
         await expect(versionNotice(page)).toContainText(
           'Outra pessoa alterou o mesmo que você. O que você escreveu continua nos campos, e a versão atual é esta:',
@@ -612,8 +612,8 @@ test.describe('project page', () => {
         await expect(versionNotice(page)).toContainText(
           'Salvar de novo substitui a versão atual pelo que você escreveu.',
         );
-        // Every sentence of the notice, and nothing else: an exact list also catches what a
-        // search for one sentence does not, such as a value that is not text written as one.
+        // Toda frase do aviso, e nada mais: uma lista exata também pega o que a busca por uma frase
+        // não pega, como um valor que não é texto escrito como se fosse.
         await expect
           .poll(() =>
             versionNotice(page).evaluate((notice) =>
@@ -623,14 +623,14 @@ test.describe('project page', () => {
             ),
           )
           .toEqual(['p', 'dl', 'p', 'button']);
-        // The page behind the dialog shows the current version as well.
+        // A página atrás do diálogo também mostra a versão atual.
         await expect(title(page)).toHaveText('Portal de clientes');
-        // Nothing was overwritten, and nothing was sent again by the page on its own.
+        // Nada foi sobrescrito, e nada foi enviado de novo pela página por conta própria.
         expect(portalOf(workspace).name).toBe('Portal de clientes');
         expect(changesOf(workspace)).toEqual([`PATCH ${PORTAL_ROUTE}`]);
         await expectAccessible(page);
 
-        // Only a second save, made after seeing the other value, replaces it.
+        // Só um segundo salvamento, feito depois de ver o outro valor, o substitui.
         const current = workspace.tagOf(PORTAL_ID);
         await save(page);
 
@@ -650,7 +650,7 @@ test.describe('project page', () => {
 
         await editButton(page).click();
         await nameField(page).fill('Portal 2.0');
-        // Somebody rewrites the description, which this person did not touch.
+        // Alguém reescreve a descrição, em que esta pessoa não mexeu.
         workspace.changedElsewhere(PORTAL_ID, {
           description: 'Entregas e prazos de cada cliente.',
         });
@@ -667,7 +667,7 @@ test.describe('project page', () => {
         await save(page);
 
         await expect(toast(page, 'Projeto atualizado')).toBeVisible();
-        // The other person's description survived: it was never part of what this person sent.
+        // A descrição da outra pessoa sobreviveu: ela nunca fez parte do que esta enviou.
         expect(portalOf(workspace)).toMatchObject({
           name: 'Portal 2.0',
           description: 'Entregas e prazos de cada cliente.',
@@ -737,8 +737,8 @@ test.describe('project page', () => {
       test('does not take for an edition a blank that the API keeps and the form does not', async ({
         page,
       }) => {
-        // A non-breaking space at the end, as a paste from a document leaves: the API stores it,
-        // and trimming in the browser removes it.
+        // Um espaço não separável no fim, como uma colagem de documento deixa: a API o guarda, e
+        // aparar no navegador o remove.
         const workspace = await openAs(page);
         portalOf(workspace).description = 'Primeira versão.\u00A0';
         await page.reload();
@@ -753,7 +753,7 @@ test.describe('project page', () => {
         workspace.changedElsewhere(PORTAL_ID, { description: 'Reescrita por outra pessoa.' });
         await save(page);
 
-        // Not a conflict: this person never touched the description.
+        // Não é um conflito: esta pessoa nunca mexeu na descrição.
         await expect(versionNotice(page).locator('dl')).toHaveCount(0);
         await expect(descriptionField(page)).toHaveValue('Reescrita por outra pessoa.');
         await save(page);
@@ -787,8 +787,8 @@ test.describe('project page', () => {
 
         await editButton(page).click();
         await nameField(page).fill('Portal 2.0');
-        // The version moved without a change to the name or the description: the other person
-        // wrote a description and took it back.
+        // A versão se moveu sem mudança no nome nem na descrição: a outra pessoa escreveu uma
+        // descrição e a desfez.
         workspace.changedElsewhere(PORTAL_ID, {});
         await save(page);
 
@@ -816,7 +816,7 @@ test.describe('project page', () => {
         await expect(versionNotice(page)).toBeHidden();
         expect(portalOf(workspace).name).toBe('Portal de clientes');
 
-        // The next save meets the same refusal, and this time the current version is read.
+        // O próximo salvamento encontra a mesma recusa, e desta vez a versão atual é lida.
         await save(page);
         await expect(versionNotice(page).locator('dd')).toHaveText(['Portal de clientes']);
         await expect(nameField(page)).toHaveValue('Portal 2.0');
@@ -830,7 +830,7 @@ test.describe('project page', () => {
 
         await editButton(page).click();
         await nameField(page).fill('Portal 2.0');
-        // Archived between the refusal of the version and the read of the one in force.
+        // Arquivado entre a recusa da versão e a leitura da que está em vigor.
         workspace.refuseNext('PATCH', PORTAL_ROUTE, problem(412, 'project.version_mismatch'));
         workspace.changedElsewhere(PORTAL_ID, {
           name: 'Portal de clientes',
@@ -839,7 +839,7 @@ test.describe('project page', () => {
         await save(page);
 
         await expect(versionNotice(page)).toHaveText(
-          'O projeto foi arquivado por outra pessoa e não pode mais ser alterado. O que você escreveu continua nos campos, para copiar se precisar.',
+          'O projeto foi arquivado e não pode mais ser alterado. O que você escreveu continua nos campos, para copiar se precisar.',
         );
         await expect(nameField(page)).toHaveValue('Portal 2.0');
         await expect(facts(page)).toContainText('Arquivado');
@@ -860,12 +860,12 @@ test.describe('project page', () => {
         await expect(refusal).toContainText('Este projeto está arquivado');
         await expect(refusal).toContainText('Nada foi alterado.');
         await expect(nameField(page)).toHaveValue('Portal 2.0');
-        // The page behind already says so.
+        // A página atrás já diz isso.
         await expect(facts(page)).toContainText('Arquivado');
         expect(portalOf(workspace).name).toBe('Portal do cliente');
 
-        // The control that opened the dialog is gone with the changes: the focus rests on the
-        // main region instead of falling to the document.
+        // O controle que abriu o diálogo se foi com as mudanças: o foco fica na região principal em
+        // vez de cair no documento.
         await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
         await expect(page.locator('.modal')).toHaveCount(0);
         await expect(editButton(page)).toBeHidden();
@@ -905,7 +905,7 @@ test.describe('project page', () => {
       );
       const before = workspace.requests.length;
       await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
-      // The project and, after it, its parts.
+      // O projeto e, depois dele, as suas partes.
       const parts = readsOfTheParts(isMobile);
       await expect.poll(() => workspace.requests.length).toBe(before + 1 + parts.length);
       const [project, ...others] = workspace.requests.slice(before);
@@ -966,7 +966,7 @@ test.describe('project page', () => {
     });
   });
 
-  // ------------------------------------------------------------------------------ archiving
+  // ---------------------------------------------------------------------------------- arquivamento
 
   test.describe('archiving the project', () => {
     const confirm = (page) => pressToClose(dialog(page), 'Arquivar projeto');
@@ -985,7 +985,7 @@ test.describe('project page', () => {
         'Ele deixa de contar no limite de projetos ativos do plano.',
       );
       await expect(question).toContainText('O arquivamento não pode ser desfeito.');
-      // The safe answer has the focus.
+      // A resposta segura tem o foco.
       await expect(question.getByRole('button', { name: 'Cancelar' })).toBeFocused();
       await expectAccessible(page);
       expect(workspace.changes()).toEqual([]);
@@ -1002,7 +1002,7 @@ test.describe('project page', () => {
       await expect(addButton(page)).toBeHidden();
       await expect(participantList(page).getByRole('listitem')).toHaveCount(3);
       await expect(participantList(page).getByRole('button')).toHaveCount(0);
-      // The control that was used is gone: the focus rests on the main region.
+      // O controle que foi usado se foi: o foco fica na região principal.
       await expect(page.locator('main')).toBeFocused();
       expect(workspace.changes()).toEqual([
         {
@@ -1031,8 +1031,8 @@ test.describe('project page', () => {
 
     test('leaves the focus on the page when the button that asked is gone', async ({ page }) => {
       const workspace = await openAs(page);
-      // A read of the project is on its way while the question is on screen, and brings the
-      // news that somebody archived it: the button that opened the question is hidden.
+      // Uma leitura do projeto está a caminho com a pergunta na tela, e traz a notícia de que
+      // alguém o arquivou: o botão que abriu a pergunta fica escondido.
       const held = workspace.hold('GET', PORTAL_ROUTE);
       await page.getByRole('button', { name: 'Remover Carla Mendes' }).click();
       await pressToClose(dialog(page), 'Remover do projeto');
@@ -1072,21 +1072,21 @@ test.describe('project page', () => {
       const workspace = await openAs(page);
 
       await archiveButton(page).click();
-      // Somebody renames the project while the question is on screen.
+      // Alguém renomeia o projeto com a pergunta na tela.
       workspace.changedElsewhere(PORTAL_ID, { name: 'Portal de clientes' });
       await confirm(page);
 
       await expect(toast(page, 'O projeto mudou antes do arquivamento')).toContainText(
-        'Outra pessoa alterou este projeto, e ele não foi arquivado. Confira a versão atual e arquive de novo se ainda fizer sentido.',
+        'Este pedido não foi aplicado, porque o projeto mudou depois da versão que você viu. Confira a versão atual e arquive de novo se ainda fizer sentido.',
       );
       await expect(title(page)).toHaveText('Portal de clientes');
       await expect(facts(page)).toContainText('Ativo');
       expect(portalOf(workspace).status).toBe('ACTIVE');
-      // Asked once, never repeated by the page.
+      // Pedido uma vez, nunca repetido pela página.
       expect(changesOf(workspace)).toEqual([`DELETE ${PORTAL_ROUTE}`]);
       await expect(archiveButton(page)).toBeEnabled();
 
-      // The second decision is made on the version now on screen.
+      // A segunda decisão é tomada sobre a versão que está na tela agora.
       const current = workspace.tagOf(PORTAL_ID);
       await archiveButton(page).click();
       await expect(dialog(page)).toHaveAccessibleName('Arquivar o projeto Portal de clientes?');
@@ -1107,7 +1107,7 @@ test.describe('project page', () => {
       await confirm(page);
 
       await expect(toast(page, 'O projeto já estava arquivado')).toContainText(
-        'Outra pessoa arquivou este projeto antes de você.',
+        'Ele foi arquivado antes deste pedido e fica só para consulta.',
       );
       await expect(page.locator('.nx-toast--danger')).toHaveCount(0);
       await expect(facts(page)).toContainText('Arquivado');
@@ -1121,7 +1121,7 @@ test.describe('project page', () => {
     }) => {
       const workspace = await openAs(page, { role: 'MANAGER' });
       const parts = readsOfTheParts(isMobile);
-      // The project, its parts and the names: everything the opening asks for has arrived.
+      // O projeto, as partes dele e os nomes: chegou tudo o que a abertura pede.
       await expect.poll(() => workspace.requests.length).toBe(parts.length + 2);
       workspace.refuseNext('DELETE', PORTAL_ROUTE, problem(403, 'authorization.permission_denied'));
       const before = workspace.requests.length;
@@ -1133,7 +1133,7 @@ test.describe('project page', () => {
         'Nada foi alterado.',
       );
       await expect(facts(page)).toContainText('Ativo');
-      // The refused change, then the project and its parts again.
+      // A alteração recusada, depois o projeto e as suas partes de novo.
       await expect.poll(() => workspace.requests.length).toBe(before + 2 + parts.length);
       await expect(archiveButton(page)).toBeFocused();
     });
@@ -1155,10 +1155,10 @@ test.describe('project page', () => {
       await confirm(page);
 
       await expect(page.locator('.nx-toast--danger')).toContainText(
-        'não sabemos se a alteração foi salva',
+        'O projeto não foi arquivado até agora',
       );
       expect(attempts).toBe(1);
-      // The page reads the project again, which is how the person finds out.
+      // A página lê o projeto de novo, e é o que ela encontra que decide o texto do aviso.
       await expect(facts(page)).toContainText('Ativo');
       expect(workspace.changes()).toEqual([]);
     });
@@ -1176,7 +1176,7 @@ test.describe('project page', () => {
     });
   });
 
-  // --------------------------------------------------------------------------- participants
+  // --------------------------------------------------------------------------------- participantes
 
   test.describe('adding participants', () => {
     test('offers the people of the organization, marks who already participates and adds one by one', async ({
@@ -1210,7 +1210,7 @@ test.describe('project page', () => {
         'Ana Souza agora participa de Portal do cliente.',
       );
       await expect(entry(candidateList(page), 'Ana Souza')).toContainText('Já participa');
-      // The dialog stays open for the next person.
+      // O diálogo continua aberto para a próxima pessoa.
       await dialog(page)
         .getByRole('button', { name: `Adicionar Pessoa (final ${UNNAMED.identityId.slice(-4)})` })
         .click();
@@ -1261,7 +1261,7 @@ test.describe('project page', () => {
 
       await addButton(page).click();
       await expect(candidateList(page).getByRole('listitem')).toHaveCount(5);
-      // The person left the organization while the dialog was open.
+      // A pessoa saiu da organização com o diálogo aberto.
       workspace.collaborators.splice(
         workspace.collaborators.findIndex(({ identityId }) => identityId === ANA.identityId),
         1,
@@ -1271,7 +1271,7 @@ test.describe('project page', () => {
       await expect(dialog(page).getByRole('alert')).toContainText(
         'Esta pessoa não participa mais da organização',
       );
-      // The list of people is read again and no longer offers that person.
+      // A lista de pessoas é lida de novo e não oferece mais essa.
       await expect(entry(candidateList(page), 'Ana Souza')).toHaveCount(0);
       await expect(candidateList(page).getByRole('listitem')).toHaveCount(4);
       expect(workspace.participants[PORTAL_ID]).toHaveLength(3);
@@ -1331,8 +1331,8 @@ test.describe('project page', () => {
     test('marks nobody in a project with more participants than it reads, and still adds', async ({
       page,
     }) => {
-      // The dialog reads at most ten of the largest pages to know who already participates. Past
-      // that it marks nobody, which is safe: adding who already participates changes nothing.
+      // O diálogo lê no máximo dez das maiores páginas para saber quem já participa. Passado disso
+      // não marca ninguém, o que é seguro: adicionar quem já participa não muda nada.
       const [bruno] = participants()[PORTAL_ID];
       const crowd = Array.from({ length: 1001 }, (_, index) => ({
         identityId: `d3000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
@@ -1349,7 +1349,7 @@ test.describe('project page', () => {
             resource.startsWith(`/projects/${PORTAL_ID}/members?`) &&
             resource.includes('limit=100'),
         ).length;
-      // The filter of the tasks reads under the same bound when the page opens.
+      // O filtro das tarefas lê dentro do mesmo limite quando a página abre.
       await expect.poll(largestPages).toBe(10);
 
       await addButton(page).click();
@@ -1358,7 +1358,7 @@ test.describe('project page', () => {
       await expect(dialog(page).getByText('Já participa')).toHaveCount(0);
       expect(largestPages()).toBe(20);
 
-      // Adding who is already there is answered as done, and the dialog says so.
+      // Adicionar quem já está lá é respondido como feito, e o diálogo diz isso.
       await dialog(page).getByRole('button', { name: 'Adicionar Bruno Lima' }).click();
       await expect(dialog(page)).toContainText('Bruno Lima agora participa de Portal do cliente.');
     });
@@ -1380,7 +1380,7 @@ test.describe('project page', () => {
       const before = workspace.requests.length;
       held.release();
 
-      // Said where the person now is, and the list is read again: it does not have the person.
+      // Dito onde a pessoa está agora, e a lista é lida de novo: ela não tem a pessoa.
       await expect(page.locator('.nx-toast--danger')).toHaveCount(1);
       await expect.poll(() => workspace.requests.length).toBeGreaterThan(before);
       await expect(participantList(page).getByRole('listitem')).toHaveCount(3);
@@ -1420,7 +1420,7 @@ test.describe('project page', () => {
       await openAs(page);
       await addButton(page).click();
       await expect(candidateList(page).getByRole('listitem')).toHaveCount(5);
-      // The dialog takes the focus when it has finished opening; the keys wait for that.
+      // O diálogo recebe o foco quando termina de abrir; as teclas esperam por isso.
       await expect(dialog(page).getByRole('button', { name: 'Concluir' })).toBeFocused();
 
       const visited = [];
@@ -1505,7 +1505,7 @@ test.describe('project page', () => {
         'Você não participa mais de Portal do cliente.',
       );
       await expect(page).toHaveURL(PORTAL);
-      // The list is read again after the notice.
+      // A lista é lida de novo depois do aviso.
       await expect
         .poll(() => namesIn(participantList(page)))
         .toEqual(['Carla Mendes', 'Davi Rocha']);
@@ -1575,18 +1575,18 @@ test.describe('project page', () => {
     await paging.getByRole('button', { name: 'Próxima' }).click();
     await expect(participantList(page).getByRole('listitem')).toHaveCount(5);
 
-    // The names are asked for once: the list of people was read to its end the first time.
+    // Os nomes são pedidos uma vez: a lista de pessoas foi lida até o fim na primeira.
     expect(
       workspace.requests.filter(({ resource }) => resource.startsWith('/collaborators')),
     ).toHaveLength(1);
   });
 
-  // ------------------------------------------------------------------- the whole page, again
+  // --------------------------------------------------------------------- a página inteira, de novo
 
   test('writes the summary again only when the project changed', async ({ page }) => {
     const workspace = await openAs(page);
-    // The summary is in the region of the page that announces its content: what is written there
-    // again is read aloud again by a screen reader, even when it says the same.
+    // O resumo fica na região da página que anuncia o seu conteúdo: o que é escrito ali de novo é
+    // lido em voz alta de novo por um leitor de tela, mesmo quando diz a mesma coisa.
     await page.evaluate(() => {
       globalThis.rewritten = [];
       for (const part of document.querySelectorAll(
@@ -1618,7 +1618,7 @@ test.describe('project page', () => {
     page,
   }) => {
     const workspace = await openAs(page, { role: 'MANAGER' });
-    // Removed from the project by somebody else: the next read of anything of it is refused.
+    // Removido do projeto por outra pessoa: a próxima leitura de qualquer coisa dele é recusada.
     workspace.refuseNext('DELETE', /\/members\//, problem(403, 'authorization.permission_denied'));
     workspace.refuseNext('GET', PORTAL_ROUTE, problem(404, 'project.not_found'));
 
@@ -1626,7 +1626,7 @@ test.describe('project page', () => {
     await pressToClose(dialog(page), 'Remover do projeto');
 
     await expect(title(page)).toHaveText('Não encontramos este projeto');
-    // The participants are not asked for after the project was found gone.
+    // Os participantes não são pedidos depois que o projeto se mostrou inexistente.
     const after = workspace.requests.map(({ resource }) => resource);
     expect(after.at(-1)).toBe(PORTAL_ROUTE);
   });

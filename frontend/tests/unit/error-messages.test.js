@@ -1,6 +1,6 @@
 /**
- * What a failure means for the person: chosen from `status` and `code` only, in Portuguese, and
- * never from the text the API wrote for integrators.
+ * O que uma falha significa para a pessoa: escolhido só por `status` e `code`, em português, e
+ * nunca pelo texto que a API escreveu para quem integra.
  */
 import { describe, expect, it } from 'vitest';
 import { describeError, describeFieldErrors } from '../../src/shared/api/error-messages.js';
@@ -12,7 +12,7 @@ import {
   UNEXPECTED_RESPONSE_CODE,
 } from '../../src/shared/api/problem.js';
 
-/** Text only the API could have written; no description may ever contain it. */
+/** Texto que só a API poderia ter escrito; nenhuma descrição pode contê-lo. */
 const INTERNAL =
   'org.postgresql.util.PSQLException: ERROR: relation "projects" at JdbcProjectRepository.java:88';
 
@@ -109,7 +109,7 @@ describe('describeError', () => {
 
   it.each([
     [0, true],
-    // The session comes back when the person signs in again in another tab.
+    // A sessão volta quando a pessoa entra de novo em outra aba.
     [401, true],
     [429, true],
     [500, true],
@@ -135,7 +135,7 @@ describe('describeError', () => {
   ])(
     'describes a refusal that came without a body by its status (%i)',
     (status, title, retryable) => {
-      // A refused `HEAD`: the application answered, and only the code could not be sent.
+      // Um `HEAD` recusado: a aplicação respondeu, e só o código não pôde ser enviado.
       const description = describeError(refusal(status, BODILESS_REFUSAL_CODE));
 
       expect(description.title).toBe(title);
@@ -167,7 +167,7 @@ describe('describeError', () => {
 
     expect(description).toEqual({
       title: 'Algo deu errado do nosso lado',
-      // There is no code on the screen, so the person is not told to pass one on.
+      // Não há código na tela, então não se pede à pessoa que informe um.
       message:
         'Tente novamente em instantes. Se o problema continuar, avise quem administra o serviço.',
       supportCode: null,
@@ -197,8 +197,11 @@ describe('a change that ended without a verdict', () => {
   ])('tells the person to check before repeating when it %s', (_case, error) => {
     const description = describeError(error);
 
-    expect(description.title).toBe('Não foi possível confirmar a ação');
-    expect(description.message).toContain('confira antes de tentar de novo');
+    expect(description.title).toBe('Não foi possível confirmar o resultado da operação');
+    expect(description.message).toContain('pode ter sido salva ou não');
+    expect(description.message).toContain('Consulte a situação atual antes de tentar novamente');
+    // Nenhum texto deste caso pode afirmar o que não se sabe.
+    expect(description.message).not.toMatch(/nada foi (alterado|salvo|gravado)/i);
     expect(description.retryable).toBe(false);
   });
 
@@ -209,11 +212,33 @@ describe('a change that ended without a verdict', () => {
       },
     });
 
-    expect(description.title).toBe('Não foi possível confirmar a ação');
+    expect(description.title).toBe('Não foi possível confirmar o resultado da operação');
+  });
+
+  it('covers the answer with which the application says that it does not know either', () => {
+    const description = describeError(refusal(500, 'platform.outcome_unknown', { write: true }));
+
+    expect(description.title).toBe('Não foi possível confirmar o resultado da operação');
+    expect(description.message).toContain('pode ter sido salva ou não');
+  });
+
+  it('uses what the screen knows to do in this case, when the screen says it', () => {
+    const unknownOutcome = { title: 'Ainda não sabemos', message: 'Salvar de novo é seguro.' };
+
+    expect(
+      describeError(networkError({ write: true }), { unknownOutcome, safeToRepeat: true }),
+    ).toMatchObject(unknownOutcome);
+    // Só neste caso: uma recusa continua a ser descrita pelo próprio código.
+    expect(
+      describeError(refusal(409, 'project.archived', { write: true }), { unknownOutcome }).title,
+    ).toBe('A ação não pôde ser concluída');
+    expect(describeError(networkError(), { unknownOutcome }).title).toBe(
+      'Sem conexão com o servidor',
+    );
   });
 
   it('does not apply to the unavailability the application reports: it can be repeated', () => {
-    // The contract of every operation: "nada foi alterado e o pedido pode ser repetido".
+    // O contrato de toda operação: "nada foi alterado e o pedido pode ser repetido".
     const description = describeError(
       refusal(503, 'platform.dependency_unavailable', { write: true }),
     );
@@ -238,7 +263,7 @@ describe('a change without a verdict that carries an idempotency key', () => {
   ])('may be sent again when it %s, and the person is told why that is safe', (_case, error) => {
     const description = describeError(error, { safeToRepeat: true });
 
-    expect(description.title).toBe('Não recebemos a confirmação');
+    expect(description.title).toBe('Não foi possível confirmar o resultado da operação');
     expect(description.message).toContain('Envie de novo, sem alterar os dados');
     expect(description.message).toContain('nada é criado outra vez');
     expect(description.message).not.toContain(INTERNAL);

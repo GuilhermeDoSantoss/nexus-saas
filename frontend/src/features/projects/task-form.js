@@ -1,17 +1,16 @@
 /**
- * The forms of a task: the creation and the edition of its title, description, assignee and due
- * date.
+ * Os formulários de uma tarefa: a criação, e a edição de título, descrição, responsável e prazo.
  *
- * The state is in neither. A task is born in "A fazer", which the backend decides, and a change
- * of state is a decision of its own (task-move.js): mixed in a form, saving a corrected title
- * could finish a task.
+ * A situação não está em nenhum dos dois. Uma tarefa nasce em "A fazer", o que o backend decide, e
+ * mudar a situação é uma decisão à parte (task-move.js): misturada em um formulário, salvar um
+ * título corrigido poderia concluir uma tarefa.
  *
- * - The edition works on a version, and what happens when somebody else changed the task in
- *   between is the same as for a project (edit-dialog.js): nothing is overwritten silently and
- *   nothing typed is lost.
- * - The creation has no idempotency key in the API. When its answer is lost the person is told
- *   that it is not known whether the task was created, the list is read again, and nothing is
- *   sent a second time by the page.
+ * - A edição trabalha sobre uma versão, e o que acontece quando outra pessoa mudou a tarefa nesse
+ *   meio tempo é igual ao de um projeto (edit-dialog.js): nada é sobrescrito em silêncio e nada do
+ *   que foi digitado se perde.
+ * - A criação não tem chave de idempotência na API. Quando a resposta se perde, a página não envia
+ *   nada pela segunda vez: procura a tarefa no projeto e diz à pessoa o que encontrou, antes de ela
+ *   decidir se cria de novo (unconfirmed-creation.js).
  */
 import { ApiError } from '../../shared/api/problem.js';
 import { openChangeDialog } from '../../shared/components/change-dialog.js';
@@ -34,30 +33,33 @@ import {
   taskStatusLabel,
   titleProblem,
 } from './task-view.js';
-import { createTask, readTask, updateTask } from './tasks-api.js';
+import { createTask, listTasks, readTask, updateTask } from './tasks-api.js';
+import { TASK_UNCONFIRMED, findOwnTaskTitled } from './unconfirmed-creation.js';
 
 /** @typedef {import('./tasks-api.js').Task} Task */
 /** @typedef {import('./tasks-api.js').TaskDetails} TaskDetails */
 
 /**
- * What the forms need of the screen.
+ * O que os formulários precisam da tela.
  *
  * @typedef {object} TaskFormContext
- * @property {import('../../shared/api/organization-scope.js').OrganizationScope} scope the
- *   organization on screen
- * @property {string} projectId identifier of the project
- * @property {string} ownId identifier of the signed-in person
- * @property {import('../../shared/api/people-directory.js').PeopleDirectory} directory the names of the people
- * @property {Pick<import('../../shared/components/organization-page-host.js').OrganizationPageHost, 'refresh' | 'leavesPage'>} page
- *   what the dialog asks of the page; `refresh` runs once the dialog closed
- * @property {(error: ApiError) => void} onRefused called with every refusal, before the person is
- *   told
+ * @property {import('../../shared/api/organization-scope.js').OrganizationScope} scope a
+ *   organização na tela
+ * @property {string} projectId identificador do projeto
+ * @property {string} ownId identificador de quem entrou
+ * @property {import('../../shared/api/people-directory.js').PeopleDirectory} directory os nomes das
+ *   pessoas
+ * @property {Pick<import('../../shared/components/organization-page-host.js').OrganizationPageHost,
+ *   'refresh' | 'leavesPage'>} page o que o diálogo pede à página; `refresh` roda depois que o
+ *   diálogo fechou
+ * @property {(error: ApiError) => void} onRefused chamado com toda recusa, antes de a pessoa ser
+ *   avisada
  */
 
 /**
- * Builds the four fields of a task.
+ * Monta os quatro campos de uma tarefa.
  *
- * @param {string} idPrefix prefix of the identifiers, unique in the page
+ * @param {string} idPrefix prefixo dos identificadores, único na página
  * @param {TaskFormContext} context
  */
 function taskFields(idPrefix, { ownId, directory }) {
@@ -82,11 +84,11 @@ function taskFields(idPrefix, { ownId, directory }) {
     label: 'Prazo (opcional)',
     help: 'O último dia para concluir. Não há lembrete automático.',
     type: 'date',
-    // The years the API takes: without a limit the browser lets six digits be typed.
+    // Os anos que a API aceita: sem limite, o navegador deixa digitar seis algarismos.
     attrs: { required: false, min: '1000-01-01', max: '9999-12-31' },
   });
 
-  /** The values in the fields, as the API stores them. */
+  /** Os valores dos campos, como a API os guarda. */
   const read = () => ({
     title: normalizeTitle(title.input.value),
     description: normalizeDescription(description.input.value),
@@ -101,7 +103,7 @@ function taskFields(idPrefix, { ownId, directory }) {
     dueDate,
     read,
     /**
-     * Checks made before sending: field name to message.
+     * Conferências feitas antes do envio: nome do campo para mensagem.
      *
      * @returns {Record<string, string>}
      */
@@ -110,7 +112,7 @@ function taskFields(idPrefix, { ownId, directory }) {
       const found = Object.entries({
         title: titleProblem(values.title),
         description: descriptionProblem(values.description),
-        // Half a date reads as no date at all, and saving would remove the one the task had.
+        // Meia data é lida como data nenhuma, e salvar apagaria a que a tarefa tinha.
         dueDate: dueDate.input.validity.badInput
           ? 'Complete a data, com dia, mês e ano, ou apague o campo.'
           : null,
@@ -121,26 +123,26 @@ function taskFields(idPrefix, { ownId, directory }) {
 }
 
 /**
- * Offers in the form the people who may be assigned the task, once they are read.
+ * Oferece no formulário as pessoas a quem a tarefa pode ser atribuída, depois de lidas.
  *
  * @param {ReturnType<typeof assigneeField>} field
  * @param {TaskFormContext} context
- * @param {import('../../shared/components/dialog.js').OpenDialog} dialog the dialog of the form;
- *   closing it drops the read
+ * @param {import('../../shared/components/dialog.js').OpenDialog} dialog o diálogo do formulário;
+ *   fechá-lo abandona a leitura
  */
 async function offerAssignees(field, { scope, projectId, directory, page }, dialog) {
   const closing = new AbortController();
   dialog.closed.then(() => closing.abort());
   const reading = readAssignableMembers(scope, projectId, closing.signal).then((members) => {
-    // The list of members brings the names: they are not asked for again.
+    // A lista de membros já traz os nomes: eles não são pedidos de novo.
     directory.learn(members);
     return members;
   });
   try {
     await field.fill(reading);
   } catch (error) {
-    // The field already says that there is no choice to make. What is left is the refusal that is
-    // news about the whole page.
+    // O campo já diz que não há escolha a fazer. O que resta é a recusa que é notícia sobre a
+    // página inteira.
     if (!isCancellation(error) && page.leavesPage(error)) {
       dialog.close();
     }
@@ -148,11 +150,11 @@ async function offerAssignees(field, { scope, projectId, directory, page }, dial
 }
 
 /**
- * Opens the form that creates a task.
+ * Abre o formulário que cria uma tarefa.
  *
  * @param {TaskFormContext} context
- * @param {(created: Task) => void} onCreated called with the task as stored; the dialog closes
- *   by itself
+ * @param {(created: Task) => void} onCreated chamado com a tarefa como ficou gravada; o diálogo
+ *   fecha sozinho
  * @returns {void}
  */
 export function askTaskCreation(context, onCreated) {
@@ -194,6 +196,13 @@ export function askTaskCreation(context, onCreated) {
         throw error;
       }
     },
+    // Uma resposta perdida não é repetida: a tela procura a tarefa antes (unconfirmed-creation.js).
+    findOutcome: (values, { signal }) =>
+      findOwnTaskTitled(
+        (first) => listTasks(context.scope, context.projectId, { ...first, signal }),
+        { title: normalizeTitle(values.get('title')), ownId: context.ownId },
+      ),
+    unknownOutcome: TASK_UNCONFIRMED,
     onDone(created, { dialog: opened }) {
       onCreated(created);
       opened.close();
@@ -203,10 +212,10 @@ export function askTaskCreation(context, onCreated) {
 }
 
 /**
- * The editable fields of a task as the form reads them back (edit-dialog.js explains why they are
- * not compared raw).
+ * Os campos editáveis de uma tarefa como o formulário os lê de volta (edit-dialog.js explica por
+ * que não são comparados crus).
  *
- * @param {Task} task the task as the API answered it
+ * @param {Task} task a tarefa como a API a respondeu
  * @returns {TaskDetails}
  */
 const editableOf = (task) => ({
@@ -217,13 +226,14 @@ const editableOf = (task) => ({
 });
 
 /**
- * Opens the form that edits a task.
+ * Abre o formulário que edita uma tarefa.
  *
  * @param {TaskFormContext} context
- * @param {{ value: Task, etag: string }} opened the version the person starts from
+ * @param {{ value: Task, etag: string }} opened a versão de que a pessoa parte
  * @param {object} options
- * @param {boolean} options.pageIsStale whether the page shows an older version than `opened`
- * @param {() => void} options.onSaved called once the task was stored; the dialog closes by itself
+ * @param {boolean} options.pageIsStale se a página mostra uma versão mais antiga que `opened`
+ * @param {() => void} options.onSaved chamado depois que a tarefa foi gravada; o diálogo fecha
+ *   sozinho
  * @returns {void}
  */
 export function openTaskEdition(context, opened, { pageIsStale, onSaved }) {
@@ -277,7 +287,7 @@ export function openTaskEdition(context, opened, { pageIsStale, onSaved }) {
         },
       },
     },
-    readCurrent: () => readTask(scope, projectId, id),
+    readCurrent: (options) => readTask(scope, projectId, id, options),
     save: (changes, etag) => updateTask(scope, projectId, id, changes, etag),
     otherChanges: (before, now) =>
       before.status === now.status

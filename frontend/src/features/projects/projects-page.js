@@ -3,33 +3,34 @@
  *
  * Duas partes e uma alteração:
  *
- *   list    os projetos que a pessoa recebe, do mais novo ao mais antigo, ativos e arquivados
- *           juntos, cada um com um link para a sua página. Proprietário e administrador recebem
- *           todos; os demais papéis, aqueles de que participam. O contrato não tem filtro nem
- *           busca, então a página não oferece nenhum dos dois.
- *   usage   o plano em vigor e quanto do limite de projetos ativos está em uso (plan-usage.js).
- *   create  proprietário, administrador ou gestor cria um projeto, em um diálogo.
+ *   lista      os projetos que a pessoa recebe, do mais novo ao mais antigo, ativos e arquivados
+ *              juntos, cada um com um link para a sua página. Proprietário e administrador recebem
+ *              todos; os demais papéis, aqueles de que participam. O contrato não tem filtro nem
+ *              busca, então a página não oferece nenhum dos dois;
+ *   consumo    o plano em vigor e quanto do limite de projetos ativos está em uso (plan-usage.js);
+ *   criação    proprietário, administrador ou gestor cria um projeto, em um diálogo.
  *
  * Depende de `GET /app/api/v1/session` e `GET /app/api/v1/organizations` (app-page.js) e das rotas
  * de projetos e de consumo da organização (projects-api.js). Estados da página:
  *
- *   loading        o esqueleto que já está no documento;
- *   content        a lista e o consumo, cada um com os seus estados de carregamento, vazio e erro;
- *   suspended      a organização está suspensa: nomeada, explicada, e nada mais é mostrado;
- *   not found      o endereço não nomeia nenhuma organização desta pessoa.
+ *   carregando       o esqueleto que já está no documento;
+ *   conteúdo         a lista e o consumo, cada um com os seus estados de carga, vazio e erro;
+ *   suspensa         a organização está suspensa: nomeada, explicada, e nada mais é mostrado;
+ *   não encontrada   o endereço não nomeia nenhuma organização desta pessoa.
  *
  * Regras que importam ao mudar isto:
  *
  * - O que é oferecido segue o papel da pessoa (permissions.js), lido da lista das organizações dela
- *   quando a página abriu. É cortesia, nunca controle: o backend julga cada requisição com o papel em
- *   vigor naquele momento, e toda recusa é tratada aqui.
+ *   quando a página abriu. É cortesia, nunca controle: o backend julga cada requisição com o papel
+ *   em vigor naquele momento, e toda recusa é tratada aqui.
  * - Quem aplica o limite do plano é o backend, sob uma trava, quando um projeto é criado. A página
- *   nunca decide que uma criação será recusada: os números na tela podem ser antigos, então a criação
- *   é sempre oferecida a quem pode criar, e a recusa (`409 entitlements.quota_exceeded`) é explicada
- *   onde acontece, com o que libera uma vaga e quem contrata um limite maior.
- * - A página nunca repete uma criação. A rota não recebe chave de idempotência, então uma criação que
- *   terminou sem resposta é informada como desconhecida e a lista é lida de novo: é assim que a pessoa
- *   descobre se o projeto existe antes de criá-lo outra vez.
+ *   nunca decide que uma criação será recusada: os números na tela podem ser antigos, então a
+ *   criação é sempre oferecida a quem pode criar, e a recusa (`409 entitlements.quota_exceeded`) é
+ *   explicada onde acontece, com o que libera uma vaga e quem contrata um limite maior.
+ * - A página nunca repete uma criação. A rota não recebe chave de idempotência, então repetir uma
+ *   criação que terminou sem resposta pode fazer um segundo projeto. O diálogo procura na lista um
+ *   projeto com o nome enviado e conta à pessoa o que encontrou, antes de ela pedir outra vez
+ *   (unconfirmed-creation.js).
  * - Depois de uma criação as duas partes são lidas de novo: a lista tem um item a mais e o consumo
  *   mudou.
  * - A organização pode deixar de ser mostrada com a página aberta (organization-page-host.js).
@@ -77,6 +78,7 @@ import {
   statusBadge,
 } from './project-view.js';
 import { createProject, listProjects } from './projects-api.js';
+import { PROJECT_UNCONFIRMED, findProjectNamed } from './unconfirmed-creation.js';
 
 /** @typedef {import('./projects-api.js').Project} Project */
 
@@ -96,8 +98,8 @@ const FREES_A_SLOT =
  *
  * A recusa por falta de vaga diz o que libera uma, e a quem recorrer por um limite maior: contratar
  * cabe só ao proprietário (matriz de acesso, PLAN_SUBSCRIBE). O limite do PRO é citado como número,
- * e não como "mais projetos", porque a organização recusada pode já estar no PRO, com as 50 vagas em
- * uso.
+ * e não como "mais projetos", porque a organização recusada pode já estar no PRO, com as 50 vagas
+ * em uso.
  *
  * @param {unknown} role o papel da pessoa na organização
  */
@@ -193,6 +195,14 @@ function showProjects({ organization, scope }) {
           name: normalizeName(values.get('name')),
           description: normalizeDescription(values.get('description')),
         }),
+      // Uma resposta perdida não é repetida: a tela procura o projeto antes
+      // (unconfirmed-creation.js).
+      findOutcome: (values, { signal }) =>
+        findProjectNamed(
+          (first) => listProjects(scope, { ...first, signal }),
+          normalizeName(values.get('name')),
+        ),
+      unknownOutcome: PROJECT_UNCONFIRMED,
       onDone(created, { dialog }) {
         // O nome é dado; o aviso escreve os seus textos como texto. A página da lista na tela é
         // lida de novo quando o diálogo fecha (change-dialog.js); o projeto novo, o mais recente,

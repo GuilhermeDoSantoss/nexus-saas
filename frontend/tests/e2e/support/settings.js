@@ -1,33 +1,31 @@
 /**
- * A simulated organization that can change its name, with the conditional requests of the contract
+ * Uma organização simulada que pode mudar de nome, com as requisições condicionais do contrato
  * (openapi/nexus-api.yaml).
  *
- * It keeps state, because the screen relies on it: the tag names the version and the role of the
- * person, a change is refused with `412` when the version is no longer the one named, and a name
- * equal to the current one changes nothing. Who may change the name is judged first, as in the
- * backend: a person who lost the role is refused with `403`, whatever the version.
+ * Ela guarda estado, porque a tela depende disso: a etiqueta nomeia a versão e o papel da pessoa,
+ * uma mudança é recusada com `412` quando a versão não é mais a nomeada, e um nome igual ao atual
+ * não muda nada. Quem pode mudar o nome é julgado antes, como no backend: quem perdeu o papel é
+ * recusado com `403`, qualquer que seja a versão.
  */
 import { problem } from './backend.js';
 
 /**
- * Starts the simulated organization.
+ * Inicia a organização simulada.
  *
  * @param {import('@playwright/test').Page} page
  * @param {{ id: string, name: string, slug: string, status: string, role: string }} organization
- * @returns {Promise<{
- *   organization: object,
- *   version: number,
- *   requests: Array<{ method: string, body: unknown, ifMatch: string | null, csrf: string | null }>,
- *   changes: () => Array<{ method: string, body: unknown, ifMatch: string | null, csrf: string | null }>,
- *   renamedElsewhere: (name: string) => void,
- *   roleChangedElsewhere: (role: string) => void,
- *   refuseNext: (method: string, answer: object) => void,
- *   hold: (method: string) => { release: () => void },
- * }>} the state, what was asked, what somebody else did meanwhile, and two ways to shape the next
- *   answer
+ * @returns {Promise<{ organization: object, version: number, requests: Array<{ method: string,
+ *   body: unknown, ifMatch: string | null, csrf: string | null }>, changes: () => Array<{ method:
+ *   string, body: unknown, ifMatch: string | null, csrf: string | null }>, renamedElsewhere: (name:
+ *   string) => void, roleChangedElsewhere: (role: string) => void, refuseNext: (method: string,
+ *   answer: object) => void, loseNext: (method: string, options: { applied: boolean }) => void,
+ *   hold: (method: string) => { release: () => void }, }>} o estado, o que foi pedido, o que outra
+ *   pessoa fez nesse meio tempo, e três jeitos de moldar a próxima resposta: uma recusa; uma
+ *   resposta que se perde, com a mudança gravada (`applied`) ou não; e uma que espera até o teste
+ *   liberá-la
  */
 export async function simulateSettings(page, organization) {
-  /** @type {Array<{ method: string, answer?: object, wait?: Promise<void> }>} */
+  /** @type {Array<{ method: string, answer?: object, wait?: Promise<void>, lost?: boolean, applied?: boolean }>} */
   const overrides = [];
   const settings = {
     organization: { ...organization },
@@ -39,10 +37,11 @@ export async function simulateSettings(page, organization) {
       settings.version += 1;
     },
     roleChangedElsewhere(role) {
-      // The version of the organization stays: the tag changes because it carries the role.
+      // A versão da organização fica: a etiqueta muda porque leva o papel.
       settings.organization.role = role;
     },
     refuseNext: (method, answer) => void overrides.push({ method, answer }),
+    loseNext: (method, { applied }) => void overrides.push({ method, lost: true, applied }),
     hold(method) {
       let release = () => {};
       const wait = new Promise((resolve) => {
@@ -55,7 +54,7 @@ export async function simulateSettings(page, organization) {
   const tag = () => `"${settings.version}.${settings.organization.role}"`;
   const current = () => ({ headers: { ETag: tag() }, json: { ...settings.organization } });
 
-  /** The change of name, in the order the backend judges it. */
+  /** A mudança de nome, na ordem em que o backend a julga. */
   function rename({ body, ifMatch }) {
     if (settings.organization.role !== 'OWNER') {
       return problem(403, 'authorization.permission_denied');
@@ -83,7 +82,15 @@ export async function simulateSettings(page, organization) {
     settings.requests.push(request);
     const next = overrides.findIndex(({ method }) => method === request.method);
     const [override] = next === -1 ? [] : overrides.splice(next, 1);
+    if (override?.lost && !override.applied) {
+      await route.abort('connectionreset');
+      return;
+    }
     const answer = override?.answer ?? (request.method === 'PATCH' ? rename(request) : current());
+    if (override?.lost) {
+      await route.abort('connectionreset');
+      return;
+    }
     await override?.wait;
     await route.fulfill(answer).catch(() => {});
   });

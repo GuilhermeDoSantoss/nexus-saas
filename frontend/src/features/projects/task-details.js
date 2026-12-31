@@ -1,23 +1,23 @@
 /**
- * One task, whole: the dialog a click on its title opens.
+ * Uma tarefa inteira: o diálogo que um clique no título dela abre.
  *
- * It reads the task when it opens, so what it shows is current and carries the tag of its
- * version, and offers what the person may do with it: every change of state the life cycle
- * allows, and the edition.
+ * Ele lê a tarefa ao abrir, então o que mostra é atual e traz a etiqueta da versão, e oferece o que
+ * a pessoa pode fazer com ela: toda mudança de situação que o ciclo de vida permite, e a edição.
  *
- * - A change of state made here names the version shown here. When it is no longer the one in
- *   force the change is not made: the dialog shows the task as it is now, says what happened, and
- *   the person decides again (task-move.js).
- * - Cancelling asks first, in this same dialog: a second one over it would break the focus trap
- *   of both (dialog.js).
- * - While a change is in flight the dialog cannot be left, because its answer is shown here and
- *   nowhere else. Reading holds nothing: the dialog can be closed while the task loads.
- * - The edition opens in the place of this dialog, on the version it showed.
- * - The page is read again once this dialog closed, never under it: after a change, after a
- *   refusal, and when the task turned out to be newer here than on the page.
+ * - Uma mudança de situação feita aqui nomeia a versão mostrada aqui. Quando ela não é mais a
+ *   vigente, a mudança não é feita: o diálogo mostra a tarefa como está, diz o que aconteceu, e a
+ *   pessoa decide de novo (task-move.js).
+ * - Cancelar pergunta antes, neste mesmo diálogo: um segundo por cima quebraria o confinamento do
+ *   foco dos dois (dialog.js).
+ * - Com uma mudança em andamento o diálogo não pode ser deixado, porque a resposta aparece aqui e
+ *   em mais nenhum lugar. Ler não prende nada: o diálogo pode ser fechado enquanto a tarefa
+ *   carrega.
+ * - A edição abre no lugar deste diálogo, sobre a versão que ele mostrava.
+ * - A página é lida de novo depois que este diálogo fechou, nunca embaixo dele: depois de uma
+ *   mudança, depois de uma recusa, e quando a tarefa se mostrou mais nova aqui do que na página.
  */
 import { CircleAlert, Info, Pencil } from 'lucide';
-import { describeError } from '../../shared/api/error-messages.js';
+import { OUTCOME_UNKNOWN_TITLE, describeError } from '../../shared/api/error-messages.js';
 import { ApiError, isAnnouncedSessionLoss } from '../../shared/api/problem.js';
 import { attempt } from '../../shared/components/change-dialog.js';
 import { detailItem } from '../../shared/components/detail-list.js';
@@ -35,10 +35,21 @@ import { readTask } from './tasks-api.js';
 /** @typedef {import('./tasks-api.js').Task} Task */
 /** @typedef {import('./task-view.js').TaskMove} TaskMove */
 
-/** One fact of the task: what it is, and its value. */
+/**
+ * A resposta da mudança se perdeu e a tarefa, lida em seguida, não mostrou a mudança feita
+ * (task-move.js). A pessoa pode pedir de novo sem risco: um segundo pedido sobre a mesma versão é
+ * recusado se o primeiro tiver valido.
+ */
+const MOVE_UNCONFIRMED = {
+  title: OUTCOME_UNKNOWN_TITLE,
+  message:
+    'Não recebemos a confirmação do servidor: a situação da tarefa pode ter mudado ou não. Pedir de novo é seguro: o Nexus confere a versão da tarefa antes de mudar a situação.',
+};
+
+/** Um dado da tarefa: o que ele é, e o valor. */
 const fact = (term, value) => detailItem(term, value, { className: 'nx-task-details__value' });
 
-/** A line that tells what became of a request, announced when it appears. */
+/** Uma linha que conta o que foi feito de um pedido, anunciada quando aparece. */
 const outcome = ({ variant, title, message, supportCode = null }) =>
   el(
     'div',
@@ -61,28 +72,28 @@ const outcome = ({ variant, title, message, supportCode = null }) =>
   );
 
 /**
- * Opens the dialog of a task.
+ * Abre o diálogo de uma tarefa.
  *
  * @param {object} context
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   organization on screen
- * @param {string} context.projectId identifier of the project
- * @param {Pick<Task, 'id' | 'title' | 'updatedAt'>} context.task the task, as the page listed it
- * @param {string} context.ownId identifier of the signed-in person
- * @param {import('../../shared/api/people-directory.js').PeopleDirectory} context.directory the names of the
- *   people
- * @param {(task: Task) => boolean} context.mayMove whether the person is offered a change of
- *   state of a task
- * @param {() => boolean} context.mayEdit whether the person is offered the edition
- * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost} context.page
- *   what the dialog asks of the page
- * @param {(shown: { value: Task, etag: string }, stale: boolean) => void} context.onEdit called
- *   once this dialog is gone, to edit the version it showed; `stale` tells that the page behind
- *   is older than what was shown
- * @param {(error: unknown) => void} context.onRefused called with what a change of state was
- *   refused for, which may be news about the project or about the person's role
- * @param {() => void} context.onChanged called once this dialog is gone when the tasks on the
- *   page are no longer as they were read
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope a
+ *   organização na tela
+ * @param {string} context.projectId identificador do projeto
+ * @param {Pick<Task, 'id' | 'title' | 'updatedAt'>} context.task a tarefa, como a página a listou
+ * @param {string} context.ownId identificador de quem entrou
+ * @param {import('../../shared/api/people-directory.js').PeopleDirectory} context.directory os
+ *   nomes das pessoas
+ * @param {(task: Task) => boolean} context.mayMove se a pessoa recebe a oferta de mudar a situação
+ *   de uma tarefa
+ * @param {() => boolean} context.mayEdit se a pessoa recebe a oferta de editar
+ * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost}
+ *   context.page o que o diálogo pede à página
+ * @param {(shown: { value: Task, etag: string }, stale: boolean) => void} context.onEdit chamado
+ *   depois que este diálogo se foi, para editar a versão que ele mostrava; `stale` diz que a página
+ *   atrás é mais antiga do que o que foi mostrado
+ * @param {(error: unknown) => void} context.onRefused chamado com o motivo da recusa de uma mudança
+ *   de situação, que pode ser notícia sobre o projeto ou sobre o papel da pessoa
+ * @param {() => void} context.onChanged chamado depois que este diálogo se foi, quando as tarefas
+ *   da página não estão mais como foram lidas
  * @returns {void}
  */
 export function openTaskDetails({
@@ -98,19 +109,19 @@ export function openTaskDetails({
   onRefused,
   onChanged,
 }) {
-  /** The version on screen; null until the task is read. */
+  /** A versão na tela; null até a tarefa ser lida. */
   let shown = /** @type {{ value: Task, etag: string } | null} */ (null);
-  /** Whether the tasks behind the dialog are known to be old. */
+  /** Se já se sabe que as tarefas atrás do diálogo são antigas. */
   let stale = false;
-  /** Whether the dialog was left for the edition, which then takes care of the page. */
+  /** Se o diálogo foi deixado pela edição, que então cuida da página. */
   let editing = false;
   const latest = createLatestOnly();
 
   const dialog = openDialog({ title: listed.title, content: [loading()] });
 
   /**
-   * Holds the dialog while a change is in flight, and releases it: nothing else can be asked for
-   * meanwhile, and the answer has where to be shown.
+   * Prende o diálogo enquanto uma mudança está em andamento, e o solta: nada mais pode ser pedido
+   * nesse meio tempo, e a resposta tem onde aparecer.
    */
   function hold(held) {
     dialog.setDismissible(!held);
@@ -119,7 +130,7 @@ export function openTaskDetails({
     }
   }
 
-  /** What is shown while the task is read. */
+  /** O que aparece enquanto a tarefa é lida. */
   function loading() {
     return el('div', { className: 'placeholder-glow', attrs: { role: 'status' } }, [
       el('span', { className: 'visually-hidden', text: 'Carregando a tarefa' }),
@@ -130,12 +141,12 @@ export function openTaskDetails({
     ]);
   }
 
-  /** Who a person is, for a fact of the task. */
+  /** Quem é uma pessoa, em um dado da tarefa. */
   const person = (identityId) =>
     `${directory.nameOf(identityId)}${identityId === ownId ? ' (você)' : ''}`;
 
   /**
-   * The facts of the task.
+   * Os dados da tarefa.
    *
    * @param {Task} task
    */
@@ -150,10 +161,11 @@ export function openTaskDetails({
     ]);
 
   /**
-   * Shows the version last read, and what became of the last request when there is something to
-   * say about it.
+   * Mostra a última versão lida, e o que foi feito do último pedido quando há algo a dizer sobre
+   * ele.
    *
-   * @param {{ variant: 'info' | 'danger', title: string, message: string, supportCode?: string | null } | null} [news]
+   * @param {{ variant: 'info' | 'danger', title: string, message: string, supportCode?: string |
+   *   null } | null} [news]
    */
   function draw(news = null) {
     const { value: task } = /** @type {{ value: Task }} */ (shown);
@@ -165,10 +177,11 @@ export function openTaskDetails({
         el('div', { className: 'nx-stack' }, [
           news && outcome(news),
           facts(task),
-          // Not a region: the page behind has one called "Descrição", which is the project's.
+          // Não é uma região: a página atrás tem uma chamada "Descrição", que é a do projeto.
           el('div', {}, [
             el('h3', { className: 'nx-task-details__title', text: 'Descrição' }),
-            // Data typed by a person: written as text, with the line breaks it was typed with.
+            // Dado digitado por uma pessoa: escrito como texto, com as quebras de linha com que foi
+            // digitado.
             task.description
               ? el('p', { className: 'nx-project__description-text', text: task.description })
               : el('p', {
@@ -176,7 +189,7 @@ export function openTaskDetails({
                   text: 'Esta tarefa não tem descrição.',
                 }),
           ]),
-          // The changes of state apart from the edition: the first ones are made on the spot.
+          // As mudanças de situação separadas da edição: as primeiras são feitas na hora.
           buttons.length > 0 &&
             el('div', { attrs: { role: 'group', 'aria-labelledby': 'task-moves-title' } }, [
               el('h3', {
@@ -189,31 +202,31 @@ export function openTaskDetails({
           mayEdit() && el('div', { className: 'nx-task-details__edit' }, [editButton()]),
         ]),
       ],
-      // On the dialog and not on its first button, which changes the task: a second Enter on the
-      // title that opened it would otherwise start or finish the task.
+      // No diálogo, e não no primeiro botão dele, que muda a tarefa: um segundo Enter no título que
+      // o abriu iniciaria ou concluiria a tarefa.
       initialFocus: dialog.element,
     });
   }
 
-  /** Reads the task and shows it; a failure is shown in its place, with a way to try again. */
+  /** Lê a tarefa e a mostra; uma falha aparece no lugar dela, com um jeito de tentar de novo. */
   async function read() {
     dialog.replace({
       title: listed.title,
       content: [loading()],
-      // "Tentar novamente" is gone with the error it was part of: the focus rests on the dialog.
+      // "Tentar novamente" foi embora com o erro de que fazia parte: o foco fica no diálogo.
       initialFocus: dialog.element,
     });
     try {
       shown = await latest.run(async (signal) => {
         const answer = await readTask(scope, projectId, listed.id, { signal });
-        // Whoever created it may be nobody the page has named yet.
+        // Quem a criou pode ser alguém que a página ainda não nomeou.
         await directory.resolve(
           [answer.value.assigneeId, answer.value.createdBy].filter((id) => id !== null),
           signal,
         );
         return answer;
       });
-      // Somebody changed the task since the page listed it.
+      // Alguém mudou a tarefa depois que a página a listou.
       stale ||= shown.value.updatedAt !== listed.updatedAt;
       draw();
     } catch (error) {
@@ -237,7 +250,7 @@ export function openTaskDetails({
     }
   }
 
-  /** The button of a change of state. */
+  /** O botão de uma mudança de situação. */
   function moveButton(move, usual) {
     const destructive = move.to === 'CANCELED';
     const className = usual ? 'btn-primary' : destructive ? 'btn-outline-danger' : 'btn-secondary';
@@ -248,7 +261,7 @@ export function openTaskDetails({
     return button;
   }
 
-  /** The button that leaves this dialog for the edition. */
+  /** O botão que troca este diálogo pela edição. */
   function editButton() {
     const button = el('button', { className: 'btn btn-secondary', attrs: { type: 'button' } }, [
       icon(Pencil),
@@ -262,7 +275,7 @@ export function openTaskDetails({
   }
 
   /**
-   * Asks before the change of state there is no way back from.
+   * Pergunta antes da mudança de situação que não tem volta.
    *
    * @param {TaskMove} move
    */
@@ -291,23 +304,23 @@ export function openTaskDetails({
           el('div', { className: 'nx-form-actions' }, [back, confirm]),
         ]),
       ],
-      // The safe choice, as in every confirmation.
+      // A escolha segura, como em toda confirmação.
       initialFocus: back,
     });
   }
 
   /**
-   * Makes a change of state on the version shown.
+   * Faz uma mudança de situação sobre a versão mostrada.
    *
    * @param {TaskMove} move
-   * @param {HTMLButtonElement} button the control that was activated
+   * @param {HTMLButtonElement} button o controle que foi acionado
    */
   async function send(move, button) {
     const { value: task, etag } = /** @type {{ value: Task, etag: string }} */ (shown);
     /** @type {import('./task-move.js').MoveOutcome | undefined} */
     let answer;
     hold(true);
-    // The button that was activated is the one that shows the wait (busy-button.js).
+    // O botão que foi acionado é o que mostra a espera (busy-button.js).
     button.disabled = false;
     const sent = await attempt(
       button,
@@ -330,9 +343,9 @@ export function openTaskDetails({
   }
 
   /**
-   * Tells the person why a change of state was not made.
+   * Diz à pessoa por que uma mudança de situação não foi feita, ou que não se sabe se foi.
    *
-   * @param {unknown} error what the request threw
+   * @param {unknown} error o que a requisição lançou
    */
   function report(error) {
     hold(false);
@@ -344,17 +357,20 @@ export function openTaskDetails({
       return;
     }
     if (error instanceof ApiError && error.code === 'project.archived') {
-      // Nothing more can be done with the task: the page says why, and shows it. Telling it reads
-      // the whole page again, so the closing asks for nothing more.
+      // Não há mais o que fazer com a tarefa: a página diz por quê, e a mostra. Dizer isso lê a
+      // página inteira de novo; por isso o fechamento não pede mais nada.
       stale = false;
       dialog.close();
       void dialog.closed.then(() => page.reportFailure(error, TASK_MESSAGES));
       return;
     }
     onRefused(error);
-    // Whatever was refused, what is on the page may be what made the person ask for it.
+    // Seja qual for a recusa, o que está na página pode ser o que levou a pessoa a pedir.
     stale = true;
-    draw({ variant: 'danger', ...describeError(error, { messages: TASK_MESSAGES }) });
+    draw({
+      variant: 'danger',
+      ...describeError(error, { messages: TASK_MESSAGES, unknownOutcome: MOVE_UNCONFIRMED }),
+    });
   }
 
   dialog.closed.then(() => {

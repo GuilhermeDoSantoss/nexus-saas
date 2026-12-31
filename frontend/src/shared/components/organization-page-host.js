@@ -1,26 +1,26 @@
 /**
- * What the parts of a page of an organization ask of the page that holds them.
+ * O que as partes de uma página de organização pedem à página que as contém.
  *
- * A page of an organization is made of parts that change each other: removing a member revokes
- * invitations, archiving a project changes the usage of the plan. A part therefore never
- * refreshes itself alone, and never decides alone what a failure means: the refusal of one
- * request may be news about the whole page. The organization may have been suspended, or the
- * person may no longer belong to it, while the page was open. Whatever finds that out, a change
- * or a read of any part, the page has one reaction, and it is here, once for every page:
+ * Uma página de organização é feita de partes que mudam umas às outras: remover um membro revoga
+ * convites, arquivar um projeto muda o consumo do plano. Por isso uma parte nunca se atualiza
+ * sozinha, e nunca decide sozinha o que uma falha significa: a recusa de uma requisição pode ser
+ * notícia sobre a página inteira. A organização pode ter sido suspensa, ou a pessoa pode ter
+ * deixado de pertencer a ela, com a página aberta. Seja quem for que descubra isso, uma alteração
+ * ou uma leitura de qualquer parte, a página tem uma única reação, e ela está aqui, uma vez para
+ * todas as páginas:
  *
- * - the content is replaced by the state that says what happened, and nothing in flight is drawn
- *   over it;
- * - no section of the organization is offered any longer, and the title of the document stops
- *   naming it;
- * - the organization is asked for nothing more: a refresh requested by a change that was still in
- *   flight does nothing;
- * - the keyboard focus, when it was inside what got replaced, goes to the main region instead of
- *   falling to the document.
+ * - o conteúdo é substituído pelo estado que diz o que aconteceu, e nada que esteja a caminho é
+ *   desenhado por cima dele;
+ * - nenhuma seção da organização continua oferecida, e o título do documento deixa de nomeá-la;
+ * - nada mais é pedido à organização: uma atualização pedida por uma alteração que ainda estava em
+ *   andamento não faz nada;
+ * - o foco do teclado, quando estava dentro do que foi substituído, vai para a região principal em
+ *   vez de cair no documento.
  *
- * A page may also have an exit of its own, for what it shows inside the organization: the page of
- * a project whose project is gone. The organization is still there, so its navigation stays.
+ * Uma página pode ter também uma saída só dela, para o que mostra dentro da organização: a página
+ * de um projeto que não existe mais. A organização continua lá, e a navegação dela também.
  */
-import { describeError } from '../api/error-messages.js';
+import { OUTCOME_UNKNOWN_TITLE, describeError } from '../api/error-messages.js';
 import { ApiError, isAnnouncedSessionLoss } from '../api/problem.js';
 import { isCancellation } from '../utils/cancellation.js';
 import { showContent } from './app-page.js';
@@ -34,41 +34,51 @@ import {
 import { showToast } from './toast.js';
 
 /**
+ * Uma alteração sem veredito pedida por um botão da página. A situação atual é a própria página,
+ * que é lida de novo em seguida: o texto manda conferir nela, sem dizer o que ela vai mostrar.
+ */
+const PAGE_BEING_READ = {
+  title: OUTCOME_UNKNOWN_TITLE,
+  message:
+    'Não recebemos a confirmação do servidor: a alteração pode ter sido feita ou não. A página está sendo lida de novo: confira nela a situação atual antes de tentar novamente.',
+};
+
+/**
  * @typedef {object} OrganizationPageHost
- * @property {() => void} refresh reads again what the page shows, after a change; does nothing
- *   once the page showed that it has nothing left to show
- * @property {(error: unknown, messages?: Record<string, { title: string, message: string }>) => void} reportFailure
- *   tells the person about a change that failed and brings the page up to date
- * @property {(error: unknown) => boolean} leavesPage whether a refusal, of a change or of a read,
- *   ended what the page can show; when it did, the page has already drawn that state
- * @property {() => boolean} hasLeft whether the page already showed that it has nothing left to
- *   show
+ * @property {() => void} refresh lê de novo o que a página mostra, depois de uma alteração; não faz
+ *   nada depois que a página mostrou que não tem mais o que mostrar
+ * @property {(error: unknown, messages?: Record<string, { title: string, message: string }>) =>
+ *   void} reportFailure informa a pessoa sobre uma alteração que falhou e põe a página em dia
+ * @property {(error: unknown) => boolean} leavesPage se uma recusa, de uma alteração ou de uma
+ *   leitura, encerrou o que a página pode mostrar; quando encerrou, a página já desenhou esse
+ *   estado
+ * @property {() => boolean} hasLeft se a página já mostrou que não tem mais o que mostrar
  */
 
 /**
- * An exit that belongs to one page: a refusal that ends what that page shows while the
- * organization itself is still there.
+ * Uma saída que pertence a uma página: a recusa que encerra o que ela mostra com a organização
+ * ainda no lugar.
  *
  * @typedef {object} PageExit
- * @property {(error: ApiError) => boolean} matches whether the refusal is this exit
- * @property {() => Node[]} state what the page shows from then on, with its title as the main
- *   heading
+ * @property {(error: ApiError) => boolean} matches se a recusa é esta saída
+ * @property {() => Node[]} state o que a página mostra dali em diante, com o seu título como título
+ *   principal
  */
 
 /**
- * Creates what the parts of a page ask of it.
+ * Cria o que as partes de uma página pedem a ela.
  *
  * @param {object} options
- * @param {HTMLElement} options.content the region the page draws in
- * @param {HTMLElement} options.navigation where the sections of the organization are listed
- * @param {import('./organization-nav.js').OrganizationSection} options.section the section this
- *   page belongs to
- * @param {import('../api/organizations-api.js').MyOrganization} options.organization the
- *   organization on screen, as the backend listed it for this person
- * @param {string} options.pageTitle the title of the document while it names no organization
- * @param {() => void} options.refresh reads again every part on screen
- * @param {() => void} options.cancel drops what every part has in flight
- * @param {PageExit} [options.exit] the exit of this page, when it has one
+ * @param {HTMLElement} options.content a região em que a página desenha
+ * @param {HTMLElement} options.navigation onde as seções da organização são listadas
+ * @param {import('./organization-nav.js').OrganizationSection} options.section a seção a que esta
+ *   página pertence
+ * @param {import('../api/organizations-api.js').MyOrganization} options.organization a organização
+ *   na tela, como o backend a listou para esta pessoa
+ * @param {string} options.pageTitle o título do documento quando ele não nomeia organização
+ * @param {() => void} options.refresh lê de novo toda parte que está na tela
+ * @param {() => void} options.cancel abandona o que cada parte tem em andamento
+ * @param {PageExit} [options.exit] a saída desta página, quando ela tem uma
  * @returns {OrganizationPageHost}
  */
 export function createOrganizationPageHost({
@@ -81,14 +91,14 @@ export function createOrganizationPageHost({
   cancel,
   exit,
 }) {
-  /** True once the page showed that it has nothing left to show: its parts are gone. */
+  /** True depois que a página mostrou que não tem mais o que mostrar: as partes dela se foram. */
   let left = false;
 
   /** @type {OrganizationPageHost} */
   const host = {
     refresh() {
-      // A change that was in flight when the page left may still ask for this: an organization
-      // that accepts no operation, or is no longer the person's, is asked for nothing.
+      // Uma alteração que estava em andamento quando a página saiu ainda pode pedir isto: a uma
+      // organização que não aceita operação, ou que não é mais da pessoa, nada é pedido.
       if (!left) {
         refresh();
       }
@@ -98,12 +108,15 @@ export function createOrganizationPageHost({
         return;
       }
       if (isAnnouncedSessionLoss(error)) {
-        // Nothing was changed and nothing can be read: the page stays as it is.
+        // Nada foi alterado e nada pode ser lido: a página fica como está.
         return;
       }
-      const { title, message } = describeError(error, { messages });
+      const { title, message } = describeError(error, {
+        messages,
+        unknownOutcome: PAGE_BEING_READ,
+      });
       showToast({ variant: 'danger', title, message });
-      // Whatever was refused, what is on screen may be what made the person ask for it.
+      // Seja qual for a recusa, o que está na tela pode ser o que levou a pessoa a pedir.
       host.refresh();
     },
     leavesPage(error) {
@@ -116,22 +129,22 @@ export function createOrganizationPageHost({
         return false;
       }
       if (left) {
-        // Two reads in flight may both bring the news: the state is drawn once.
+        // Duas leituras em andamento podem trazer a mesma notícia: o estado é desenhado uma vez.
         return true;
       }
       left = true;
-      // Nothing in flight may be drawn over the state that replaces the parts.
+      // Nada que esteja a caminho pode ser desenhado sobre o estado que substitui as partes.
       cancel();
-      // The control that asked for the change leaves with the parts. Without this, the keyboard
-      // focus would fall to the document, and the person would be left nowhere in the page.
+      // O controle que pediu a alteração sai junto com as partes. Sem isto, o foco do teclado
+      // cairia no documento, e a pessoa ficaria em lugar nenhum da página.
       const heldFocus = content.contains(document.activeElement);
       if (organizationGone) {
         showContent(
           content,
           ...(suspended ? organizationSuspended(organization) : organizationNotFound()),
         );
-        // As on a fresh load of either state: no section of this organization is offered
-        // anymore, and the title of the document no longer names it.
+        // Como em uma carga nova de qualquer dos dois estados: nenhuma seção desta organização é
+        // oferecida, e o título do documento não a nomeia mais.
         renderOrganizationNav(navigation, { organization: undefined, current: section });
         document.title = pageTitle;
       } else {

@@ -1,11 +1,11 @@
 /**
- * What the parts of a page of an organization ask of the page: one refresh for all of them, one
- * way to report a refused change, and one reaction to the refusal that ends what the page can
- * show (the organization was suspended, is no longer the person's, or what the page showed
- * inside it is gone).
+ * O que as partes de uma página de organização pedem à página: uma atualização para todas, um jeito
+ * de informar uma alteração recusada, e uma reação à recusa que encerra o que a página pode mostrar
+ * (a organização foi suspensa, não é mais da pessoa, ou o que a página mostrava dentro dela se
+ * foi).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../../src/shared/api/problem.js';
+import { ApiError, networkError } from '../../src/shared/api/problem.js';
 import { createOrganizationPageHost } from '../../src/shared/components/organization-page-host.js';
 import { renderOrganizationNav } from '../../src/shared/components/organization-nav.js';
 import { SUSPENDED_CODE } from '../../src/shared/components/organization-states.js';
@@ -29,7 +29,7 @@ let navigation;
 let refresh;
 let cancel;
 
-/** The page as it is while its parts are on screen: a control inside the content has the focus. */
+/** A página como está com as partes na tela: um controle dentro do conteúdo tem o foco. */
 function page(options = {}) {
   const host = createOrganizationPageHost({
     content,
@@ -180,7 +180,7 @@ describe('createOrganizationPageHost', () => {
       expect(host.hasLeft()).toBe(true);
       expect(cancel).toHaveBeenCalledTimes(1);
       expect(content.querySelector('h1').textContent).toBe('Não encontramos este projeto');
-      // The organization is still there: its navigation and the title that names it stay.
+      // A organização continua lá: a navegação dela e o título que a nomeia ficam.
       expect(navigation.hidden).toBe(false);
       expect(navigation.querySelectorAll('a').length).toBeGreaterThan(0);
       expect(document.title).toBe('Projetos · Estúdio Aurora · Nexus');
@@ -223,6 +223,20 @@ describe('createOrganizationPageHost', () => {
 
       expect(toasts()).toHaveLength(1);
       expect(document.body.textContent).not.toContain('internal detail');
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('never says that nothing changed when it is not known, and points to the page', () => {
+      const host = page();
+
+      host.reportFailure(networkError({ write: true }), {
+        'project.archived': { title: 'Este projeto está arquivado', message: 'Nada foi alterado.' },
+      });
+
+      const [{ title, message }] = toasts();
+      expect(title).toBe('Não foi possível confirmar o resultado da operação');
+      expect(message).toContain('pode ter sido feita ou não');
+      expect(message).toContain('confira nela a situação atual antes de tentar novamente');
       expect(refresh).toHaveBeenCalledTimes(1);
     });
 

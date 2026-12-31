@@ -1,26 +1,32 @@
 /**
- * The invitations of the organization on screen: who was invited, the creation of an invitation
- * and the revocation of a pending one.
+ * Os convites da organização na tela: quem foi convidado, a criação de um convite e a revogação de
+ * um pendente.
  *
- * Part of the members page (members-page.js), which explains the rules both lists follow. What
- * is specific to this one:
+ * Parte da página de membros (members-page.js), que explica as regras que as duas listas seguem. O
+ * que é próprio desta:
  *
- * - The backend sends no e-mail. Creating an invitation answers a link, and whoever invited
- *   delivers it. The screen says so before and after the creation.
- * - The link carries the token and exists only in the answer to the creation. It is shown in the
- *   same dialog that created it, which cannot be closed by Escape, by a click outside or by a
- *   close button from the moment the creation is sent (change-dialog.js) until the person presses
- *   the control that says the link was copied. It is kept nowhere: not in a variable that
- *   outlives the dialog, not in storage, not in a toast, not in a log. A link that is lost is
- *   replaced by revoking the invitation and creating another.
- * - An invitation ends at an instant, not at the end of a day. Where the person decides by it
- *   (the dialog of the link, the entry of a pending invitation) the hour is written too.
- * - Copying uses the clipboard of the browser when there is one. When there is not, the link is
- *   selected and the person is told how to copy it.
- * - The list names who issued an invitation only when it was the person looking: the contract
- *   answers an identifier, not a name.
+ * - O backend não envia e-mail. Criar um convite responde um link, e quem convidou o entrega. A
+ *   tela diz isso antes e depois da criação.
+ * - O link leva o token e só existe na resposta da criação. Ele aparece no mesmo diálogo que o
+ *   criou, que não pode ser fechado por Escape, por um clique fora ou por um botão de fechar desde
+ *   o envio da criação (change-dialog.js) até a pessoa acionar o controle que diz que o link foi
+ *   copiado. Ele não é guardado em lugar nenhum: nem em uma variável que sobreviva ao diálogo, nem
+ *   em armazenamento, nem em aviso, nem em log. Um link perdido se resolve revogando o convite e
+ *   criando outro.
+ * - Por isso a resposta perdida de uma criação nunca termina como sucesso, mesmo quando o convite é
+ *   encontrado na lista: sem a resposta não há link. O diálogo diz que o convite existe e como sair
+ *   dessa situação.
+ * - Um convite termina em um instante, não no fim de um dia. Onde a pessoa decide por ele (o
+ *   diálogo do link, o item de um convite pendente), a hora também é escrita.
+ * - Copiar usa a área de transferência do navegador quando há uma. Quando não há, o link é
+ *   selecionado e a pessoa é orientada a copiá-lo.
+ * - A lista só nomeia quem emitiu um convite quando foi a própria pessoa: o contrato responde um
+ *   identificador, não um nome.
  */
 import { Check, Copy, Mail, MailPlus, UserPlus } from 'lucide';
+import { LARGEST_PAGE } from '../../shared/api/cursor-pager.js';
+import { OUTCOME_UNKNOWN_TITLE } from '../../shared/api/error-messages.js';
+import { itemsOf } from '../../shared/api/read-pages.js';
 import { attempt, openChangeDialog } from '../../shared/components/change-dialog.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
 import { emptyState } from '../../shared/components/empty-state.js';
@@ -41,20 +47,19 @@ import { roleBadge } from './people-view.js';
 /** @typedef {import('../../shared/utils/roles.js').RoleCode} RoleCode */
 
 /**
- * How long an invitation is accepted, as the backend defines it
- * (docs/architecture/INVITATIONS.md).
+ * Por quanto tempo um convite é aceito, como o backend define (docs/architecture/INVITATIONS.md).
  */
 export const INVITATION_VALIDITY = '7 dias';
 
-/** The longest e-mail address the API accepts. */
+/** O maior endereço de e-mail que a API aceita. */
 const EMAIL_MAX_LENGTH = 254;
 
-/** Something with one `@` and a dot after it: enough to catch a slip before the request. */
+/** Algo com um `@` e um ponto depois dele: o bastante para pegar um deslize antes da requisição. */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const INVALID_EMAIL = 'Informe um e-mail válido, como nome@empresa.com.';
 
-/** Texts for the refusals of a change to an invitation, by error code. */
+/** Textos das recusas de uma mudança em um convite, por código de erro. */
 const INVITATION_MESSAGES = {
   'invitation.not_pending': {
     title: 'Este convite não está mais pendente',
@@ -66,7 +71,7 @@ const INVITATION_MESSAGES = {
   },
 };
 
-/** The refusals of a creation that are about one field of the form, by error code. */
+/** As recusas de uma criação que falam de um campo do formulário, por código de erro. */
 const INVITATION_FIELDS_BY_CODE = {
   'invitation.already_pending': {
     field: 'email',
@@ -76,7 +81,7 @@ const INVITATION_FIELDS_BY_CODE = {
   'invitation.invalid_email': { field: 'email', message: INVALID_EMAIL },
 };
 
-/** Texts for the refusals of a creation that are about the form as a whole, by error code. */
+/** Textos das recusas de uma criação que falam do formulário inteiro, por código de erro. */
 const CREATION_MESSAGES = {
   'organization.invalid_member_role': {
     title: 'Papel não aceito',
@@ -84,7 +89,37 @@ const CREATION_MESSAGES = {
   },
 };
 
-/** How the status of an invitation is shown: always a word, the color only reinforces it. */
+/**
+ * A resposta da criação se perdeu e a lista de convites também não pôde ser lida. Repetir é seguro
+ * porque o banco aceita um só convite pendente por e-mail na organização.
+ */
+const INVITATION_UNCONFIRMED = {
+  title: OUTCOME_UNKNOWN_TITLE,
+  message:
+    'Não recebemos a confirmação do servidor: o convite pode ter sido criado ou não. Criar de novo é seguro: se ele já existir, o Nexus recusa o segundo e avisa aqui.',
+};
+
+/**
+ * A lista foi lida e o convite não está nela. O texto diz o que foi olhado ("entre os mais
+ * recentes") porque só a primeira página é lida.
+ */
+const INVITATION_NOT_LISTED = {
+  title: OUTCOME_UNKNOWN_TITLE,
+  message:
+    'O convite não aparece entre os mais recentes desta organização. Criar de novo é seguro: se ele já existir, o Nexus recusa o segundo e avisa aqui.',
+};
+
+/**
+ * Há um convite pendente para o e-mail, e o link dele não pode mais ser mostrado. Não se diz que
+ * foi este pedido que o criou: a lista não prova isso, e a saída é a mesma.
+ */
+const INVITATION_WITHOUT_LINK = {
+  title: 'Há um convite pendente para este e-mail, sem o link',
+  message:
+    'O link aparece uma única vez, na resposta do servidor, que não chegou até aqui. Feche esta janela, revogue o convite na lista e crie outro.',
+};
+
+/** Como a situação de um convite é mostrada: sempre uma palavra, a cor só a reforça. */
 const INVITATION_STATUSES = {
   PENDING: { label: 'Pendente', className: 'nx-badge--primary' },
   ACCEPTED: { label: 'Aceito', className: 'nx-badge--success' },
@@ -93,35 +128,29 @@ const INVITATION_STATUSES = {
 };
 const UNKNOWN_STATUS = { label: 'Situação não informada', className: '' };
 
-/** The address of an invitation, as text whatever the answer carried. */
+/** O endereço de um convite, como texto, traga a resposta o que trouxer. */
 const emailOf = (invitation) => (typeof invitation.email === 'string' ? invitation.email : '');
 
 /**
- * Creates the invitations list of the page.
+ * Cria a lista de convites da página.
  *
  * @param {import('./people-view.js').PeopleContext} context
- * @returns {{
- *   element: HTMLElement,
- *   inviteButton: (className: string) => HTMLElement,
- *   open: () => void,
- *   refresh: () => void,
- *   cancel: () => void,
- * }} `element` holds the list; `inviteButton` builds a button that opens the creation, for the
- *   header of the page; `open` starts the list, `refresh` reads its page again, `cancel` drops
- *   what is in flight
+ * @returns {{ element: HTMLElement, inviteButton: (className: string) => HTMLElement, open: () =>
+ *   void, refresh: () => void, cancel: () => void, }} `element` guarda a lista; `inviteButton`
+ *   monta um botão que abre a criação, para o cabeçalho da página; `open` inicia a lista, `refresh`
+ *   lê a sua página de novo, `cancel` abandona o que está em andamento
  */
 export function createInvitationList({ session, organization, scope, page }) {
   const actorRole = organization.role;
 
   /**
-   * Shows, in the dialog that created it, the link of an invitation.
+   * Mostra, no diálogo que o criou, o link de um convite.
    *
-   * The only moment the link exists. The dialog stays as the creation left it, not dismissible,
-   * and the one control that closes it says what the person is confirming.
+   * O único momento em que o link existe. O diálogo fica como a criação o deixou, sem poder ser
+   * dispensado, e o único controle que o fecha diz o que a pessoa está confirmando.
    *
-   * @param {import('../../shared/components/dialog.js').OpenDialog} dialog the dialog of the
-   *   creation
-   * @param {import('./members-api.js').CreatedInvitation} created the invitation and its link
+   * @param {import('../../shared/components/dialog.js').OpenDialog} dialog o diálogo da criação
+   * @param {import('./members-api.js').CreatedInvitation} created o convite e o seu link
    */
   function showInvitationLink(dialog, created) {
     const field = /** @type {HTMLInputElement} */ (
@@ -150,13 +179,13 @@ export function createInvitationList({ session, organization, scope, page }) {
     copy.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(created.link);
-        // Replaced once: on a second copy the first glyph is already out of the button.
+        // Trocado uma vez: em uma segunda cópia o primeiro desenho já saiu do botão.
         copyGlyph.replaceWith(icon(Check));
         copyLabel.textContent = 'Link copiado';
         feedback.textContent = 'Link copiado. Cole na mensagem para a pessoa convidada.';
       } catch {
-        // No clipboard here (an older browser, a refused permission): the link is selected, so
-        // the person copies it with the keyboard or the menu of the device.
+        // Aqui não há área de transferência (um navegador antigo, uma permissão recusada): o link é
+        // selecionado, e a pessoa o copia pelo teclado ou pelo menu do aparelho.
         field.focus();
         field.select();
         feedback.textContent =
@@ -209,7 +238,7 @@ export function createInvitationList({ session, organization, scope, page }) {
     });
   }
 
-  /** Opens the dialog that creates an invitation. */
+  /** Abre o diálogo que cria um convite. */
   function askInvitation() {
     const roles = grantableRoles(actorRole);
     const email = textField({
@@ -259,24 +288,34 @@ export function createInvitationList({ session, organization, scope, page }) {
         fieldMessages: { email: INVALID_EMAIL },
         messages: CREATION_MESSAGES,
       },
-      // Whatever refuses the creation, the lists are read again when the dialog closes
-      // (change-dialog.js): an invitation may exist behind the refusal (an answer that never
-      // arrived, or one another administrator created), and the list is where the person finds
-      // it and revokes it.
+      // Seja o que for que recuse a criação, as listas são lidas de novo quando o diálogo fecha
+      // (change-dialog.js): pode haver um convite por trás da recusa (uma resposta que nunca
+      // chegou, ou um que outro administrador criou), e é na lista que a pessoa o encontra e o
+      // revoga.
       send: (values) =>
         createInvitation(scope, {
           email: String(values.get('email')).trim(),
           role: /** @type {RoleCode} */ (String(values.get('role'))),
         }),
+      findOutcome: async (values, { signal }) => {
+        const address = String(values.get('email')).trim().toLowerCase();
+        const newest = await listInvitations(scope, { cursor: null, limit: LARGEST_PAGE, signal });
+        const pending = itemsOf(newest).some(
+          (invitation) =>
+            invitation?.status === 'PENDING' && emailOf(invitation).toLowerCase() === address,
+        );
+        return { finding: pending ? INVITATION_WITHOUT_LINK : INVITATION_NOT_LISTED };
+      },
+      unknownOutcome: INVITATION_UNCONFIRMED,
       onDone: (created, { dialog }) => showInvitationLink(dialog, created),
     });
   }
 
   /**
-   * Confirms and carries out the revocation of an invitation.
+   * Confirma e executa a revogação de um convite.
    *
-   * @param {Invitation} invitation the invitation, as the list answered it
-   * @param {HTMLButtonElement} button the control that was activated
+   * @param {Invitation} invitation o convite, como a lista o respondeu
+   * @param {HTMLButtonElement} button o controle que foi acionado
    */
   async function askRevocation(invitation, button) {
     const email = emailOf(invitation);
@@ -305,7 +344,7 @@ export function createInvitationList({ session, organization, scope, page }) {
   }
 
   /**
-   * Draws one invitation.
+   * Desenha um convite.
    *
    * @param {Invitation} invitation
    * @returns {HTMLElement}
@@ -334,13 +373,13 @@ export function createInvitationList({ session, organization, scope, page }) {
       el('div', { className: 'nx-people__body' }, [
         el('p', { className: 'nx-people__name' }, [el('span', { text: email })]),
         metaLine([
-          // The contract names who issued it only by identifier: the one name this page can
-          // state for certain is the person's own.
+          // O contrato só diz quem o emitiu por identificador: o único nome que esta página pode
+          // afirmar com certeza é o da própria pessoa.
           created && invitation.invitedBy === session.identityId
             ? el('span', {}, [created, ' por você'])
             : created,
-          // With the hour: a pending invitation is refused from that instant on, not from the
-          // end of that day.
+          // Com a hora: um convite pendente é recusado a partir desse instante, não do fim desse
+          // dia.
           pending && dated('Vence em', invitation.expiresAt, { withTime: true }),
           invitation.status === 'EXPIRED' && dated('Venceu em', invitation.expiresAt),
         ]),
@@ -356,7 +395,7 @@ export function createInvitationList({ session, organization, scope, page }) {
     ]);
   }
 
-  /** The button that opens the creation; the same words wherever it is offered. */
+  /** O botão que abre a criação; as mesmas palavras onde quer que seja oferecido. */
   function inviteButton(className) {
     const button = el('button', { className, attrs: { type: 'button' } }, [
       icon(UserPlus),
@@ -371,8 +410,8 @@ export function createInvitationList({ session, organization, scope, page }) {
     loadingLabel: 'Carregando os convites',
     className: 'nx-people',
     loadPage: ({ cursor, limit, signal }) => listInvitations(scope, { cursor, limit, signal }),
-    // A read may be what finds out that the organization was suspended or is no longer the
-    // person's: the page then replaces both lists with that state.
+    // Uma leitura pode ser o que descobre que a organização foi suspensa ou não é mais da pessoa: a
+    // página então troca as duas listas por esse estado.
     onFailure: page.leavesPage,
     renderItem: invitationItem,
     renderEmpty: () =>

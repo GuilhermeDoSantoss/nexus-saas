@@ -1,11 +1,11 @@
 /**
- * The components that work with the API (form, error state, paginated list, ended session),
- * exercised in a real browser on the design system reference, where they run over data kept in
- * memory. What is asserted here is what a unit test cannot see: real focus, real keyboard
- * operation, the accessibility tree and the rendered states.
+ * Os componentes que trabalham com a API (formulário, estado de erro, lista paginada, sessão
+ * encerrada), exercitados em um navegador real na referência do Design System, onde rodam sobre
+ * dados mantidos em memória. O que se confere aqui é o que um teste de unidade não vê: foco de
+ * verdade, operação pelo teclado de verdade, a árvore de acessibilidade e os estados desenhados.
  *
- * The reference is a development tool and is not in the build, so these tests open it on the
- * development server.
+ * A referência é uma ferramenta de desenvolvimento e não está no build; por isso estes testes a
+ * abrem no servidor de desenvolvimento.
  */
 import { expectAccessible } from '../support/accessibility.js';
 import { problem, SESSION, sessionExpired, signedIn } from '../support/backend.js';
@@ -33,7 +33,7 @@ test.describe('a form that is submitted', () => {
   }) => {
     await name(page).fill('Atlas');
     await name(page).press('Enter');
-    // A second Enter while the first submission is in flight.
+    // Um segundo Enter com o primeiro envio em andamento.
     await name(page).press('Enter');
 
     await expect(submit(page)).toBeDisabled();
@@ -41,7 +41,7 @@ test.describe('a form that is submitted', () => {
     await expect(result(page)).toHaveText('Projeto “Atlas” criado.');
     await expect(submit(page)).toBeEnabled();
     await expect(form(page).getByRole('alert')).toHaveCount(0);
-    // The second Enter reached nothing: one submission was sent.
+    // O segundo Enter não chegou a nada: um envio foi feito.
     await expect(form(page)).toHaveAttribute('data-submissions', '1');
   });
 
@@ -74,7 +74,7 @@ test.describe('a form that is submitted', () => {
       'Até 150 caracteres. Use de 1 a 150 caracteres.',
     );
     await expect(name(page)).toHaveValue('Atlas');
-    // The text the API wrote for integrators is not on the page.
+    // O texto que a API escreveu para quem integra não está na página.
     await expect(form(page)).not.toContainText('size must be');
     await expectAccessible(page);
   });
@@ -101,11 +101,11 @@ test.describe('a form that is submitted', () => {
     await submit(page).click();
 
     const alert = form(page).getByRole('alert');
-    await expect(alert).toContainText('Não foi possível confirmar a ação');
-    await expect(alert).toContainText('confira antes de tentar de novo');
+    await expect(alert).toContainText('Não foi possível confirmar o resultado da operação');
+    await expect(alert).toContainText('Consulte a situação atual antes de tentar novamente.');
     await expect(submit(page)).toBeEnabled();
 
-    // The next attempt replaces the message instead of adding another.
+    // A próxima tentativa troca a mensagem em vez de acrescentar outra.
     await outcome(page).selectOption('accepted');
     await submit(page).click();
     await expect(result(page)).toHaveText('Projeto “Atlas” criado.');
@@ -167,7 +167,7 @@ test.describe('a paginated list', () => {
 
     await next(page).focus();
     await page.keyboard.press('Enter');
-    // While the page loads, neither direction accepts another move.
+    // Enquanto a página carrega, nenhuma das direções aceita outro movimento.
     await expect(next(page)).toHaveAttribute('aria-busy', 'true');
     await expect(previous(page)).toBeDisabled();
     await expect(pages(page).getByRole('status')).toHaveText('Página 2');
@@ -184,7 +184,8 @@ test.describe('a paginated list', () => {
       'Revisão do orçamento',
       'Central de atendimento',
     ]);
-    // The last page: the button that was pressed can no longer be used, focus goes to the other.
+    // A última página: o botão que foi pressionado não pode mais ser usado, o foco vai para o
+    // outro.
     await expect(next(page)).toBeDisabled();
     await expect(previous(page)).toBeFocused();
 
@@ -213,11 +214,11 @@ test.describe('a session that ended', () => {
   const result = (page) => page.locator('#sg-session-result');
   const BRUNO = { ...SESSION, identityId: '9d1f3c7a-5b2e-4a86-9c40-7e6d5f4a3b2c' };
 
-  /** The person comes back to this tab after signing in, or not, in another one. */
+  /** A pessoa volta a esta aba depois de entrar, ou não, em outra. */
   const returnToTab = (page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
   test('sends nothing when the tab gets the focus before any simulation', async ({ page }) => {
-    // The reference page watches no session until asked to: it must work without a backend.
+    // A página de referência só acompanha sessão quando pedem: ela tem de funcionar sem backend.
     const asked = [];
     await page.route('**/app/api/v1/session', (route) => {
       asked.push(route.request().url());
@@ -291,8 +292,8 @@ test.describe('a session that ended', () => {
   test('leaves the page when somebody else signed in after the dialog was dismissed', async ({
     page,
   }) => {
-    // Closing the dialog does not make the page safe to keep: it still shows the data of the
-    // person who left, and would act as whoever signed in next.
+    // Fechar o diálogo não torna seguro manter a página: ela ainda mostra os dados de quem saiu, e
+    // agiria como quem entrou depois.
     await page.route('**/app/api/v1/session', (route) => route.fulfill(signedIn(BRUNO)));
     await opener(page).click();
     await pressToClose(dialog(page), 'Fechar');
@@ -353,7 +354,7 @@ test.describe('a session that ended while a dialog of the page is open', () => {
 
     await simulate(page).click();
 
-    // One dialog on screen: a second one over the first would take its focus trap away.
+    // Um diálogo na tela: um segundo sobre o primeiro tiraria o confinamento de foco dele.
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await expect(notice(page)).toContainText('Sua sessão terminou');
     await expect(notice(page).getByRole('link', { name: 'Entrar em nova aba' })).toBeFocused();
@@ -367,9 +368,9 @@ test.describe('a session that ended while a dialog of the page is open', () => {
     await simulate(page).click();
     await expect(notice(page)).toBeVisible();
 
-    // Two full rounds. After the last control the focus leaves the document for the browser's own
-    // interface (the active element is then the body) and comes back into the dialog: what must
-    // never happen is a control of the page behind receiving it.
+    // Duas voltas completas. Depois do último controle o foco sai do documento para a interface do
+    // próprio navegador (o elemento ativo passa a ser o body) e volta para dentro do diálogo: o que
+    // nunca pode acontecer é um controle da página atrás recebê-lo.
     const visited = [];
     for (let step = 0; step < 14; step += 1) {
       await page.keyboard.press('Tab');
@@ -387,7 +388,7 @@ test.describe('a session that ended while a dialog of the page is open', () => {
     }
 
     expect(visited).not.toContain('page behind');
-    // The ways out of the notice are part of the round, and are reached again after leaving.
+    // As saídas do aviso fazem parte da volta, e são alcançadas de novo depois de sair.
     expect(visited.filter((name) => name === 'Ir para a página de entrada')).toHaveLength(2);
     expect(visited).toContain('Entrar em nova aba');
   });
@@ -398,7 +399,7 @@ test.describe('a session that ended while a dialog of the page is open', () => {
     await page.route('**/app/api/v1/session', (route) => route.fulfill(signedIn()));
     await simulate(page).click();
     await expect(notice(page)).toBeVisible();
-    // Bootstrap locks the scrolling of the page behind a dialog with `overflow: hidden` on the body.
+    // O Bootstrap trava a rolagem da página atrás de um diálogo com `overflow: hidden` no body.
     await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
 
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -410,7 +411,7 @@ test.describe('a session that ended while a dialog of the page is open', () => {
 
     await pressToClose(pageDialog(page), 'Cancelar');
     await expect(pageDialog(page)).toHaveCount(0);
-    // The page behind scrolls again: the notice left nothing that holds the lock.
+    // A página atrás rola de novo: o aviso não deixou nada que mantenha a trava.
     await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
   });
 
@@ -436,8 +437,8 @@ test.describe('a session that ended while a drawer of the page is still opening'
   const signIn = (page) => notice(page).getByRole('link', { name: 'Entrar em nova aba' });
 
   /**
-   * Opens the drawer with the notice and waits for the end of its transition, which is when
-   * Bootstrap marks it as shown, starts keeping the keyboard inside it and takes the focus for it.
+   * Abre a gaveta com o aviso e espera o fim da transição, que é quando o Bootstrap a marca como
+   * mostrada, passa a manter o teclado dentro dela e toma o foco para ela.
    */
   async function openAndWait(page) {
     await page.getByRole('button', { name: 'Abrir painel com a sessão encerrada' }).click();
@@ -447,20 +448,20 @@ test.describe('a session that ended while a drawer of the page is still opening'
   test('is explained inside the drawer, never as a dialog over it', async ({ page }) => {
     const console = watchConsole(page);
 
-    // The notice is asked for while the drawer slides in, as when what the drawer loads on
-    // opening finds the session gone.
+    // O aviso é pedido com a gaveta ainda deslizando, como quando o que ela carrega ao abrir
+    // descobre que a sessão se foi.
     await openAndWait(page);
 
     await expect(drawer(page)).toBeVisible();
     await expect(notice(page)).toContainText('Sua sessão terminou');
     await expect(page.getByRole('dialog')).toHaveCount(1);
-    // Before the body of the drawer, which is the part a screen redraws.
+    // Antes do corpo da gaveta, que é a parte que uma tela redesenha.
     expect(
       await notice(page).evaluate((element) =>
         element.nextElementSibling?.classList.contains('offcanvas-body'),
       ),
     ).toBe(true);
-    // The drawer finished opening and took the focus for itself; the way back in has it again.
+    // A gaveta terminou de abrir e tomou o foco para si; o caminho de volta o recebe de novo.
     await expect(signIn(page)).toBeFocused();
     await expectAccessible(page);
     console.expectClean();
@@ -471,7 +472,7 @@ test.describe('a session that ended while a drawer of the page is still opening'
     await openAndWait(page);
     await expect(signIn(page)).toBeFocused();
 
-    // Two full rounds; see the same check for the dialog above.
+    // Duas voltas completas; veja a mesma conferência do diálogo, acima.
     const visited = [];
     for (let step = 0; step < 12; step += 1) {
       await page.keyboard.press('Tab');
@@ -504,7 +505,7 @@ test.describe('a session that ended while a drawer of the page is still opening'
 
     await expect(notice(page)).toHaveCount(0);
     await expect(page.locator('.nx-toast[role="status"]')).toContainText('Sessão restabelecida');
-    // The button that opened the drawer is behind it: the focus goes to the drawer itself.
+    // O botão que abriu a gaveta está atrás dela: o foco vai para a própria gaveta.
     await expect(drawer(page)).toBeFocused();
 
     await drawer(page).getByRole('button', { name: 'Fechar painel' }).click();

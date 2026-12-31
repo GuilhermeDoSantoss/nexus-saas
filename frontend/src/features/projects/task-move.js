@@ -1,16 +1,20 @@
 /**
- * The change of state of a task: asked for by a button or by dropping a card, on the page or
- * inside the dialog of the task.
+ * A mudança de situação de uma tarefa: pedida por um botão ou ao soltar um cartão, na página ou
+ * dentro do diálogo da tarefa.
  *
- * A change of state names the version the person saw, like any other. An item of a list carries
- * no version, so a change asked for there reads the task first, and that read is also where it is
- * found out that somebody else moved it: a task that is not in the state shown on screen is not
- * changed. Otherwise two people working on the same board could each move the same card and the
- * second would undo the first without either seeing it.
+ * Uma mudança de situação diz qual versão a pessoa viu, como qualquer outra. O item de uma lista
+ * não traz versão; por isso uma mudança pedida ali lê a tarefa antes, e essa leitura também é onde
+ * se descobre que outra pessoa a moveu: uma tarefa que não está na situação mostrada na tela não é
+ * alterada. Sem isso, duas pessoas no mesmo quadro poderiam mover o mesmo cartão, e a segunda
+ * desfaria a primeira sem que nenhuma visse.
  *
- * What a change of state sends is the state and nothing else: it can never overwrite the title,
- * the assignee or anything another person edited at the same time.
+ * O que uma mudança de situação envia é a situação e nada mais: ela nunca sobrescreve o título, o
+ * responsável ou qualquer coisa que outra pessoa tenha editado ao mesmo tempo.
+ *
+ * Quando a resposta se perde, a tarefa é lida: se já está na situação pedida, a mudança conta como
+ * feita. Nada é enviado de novo, e repetir é seguro, porque o pedido nomeia a versão.
  */
+import { isOutcomeUnknown, readRealState } from '../../shared/api/unknown-outcome.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
 import { isSuperseded, taskStatusLabel } from './task-view.js';
 import { readTask, updateTask } from './tasks-api.js';
@@ -20,27 +24,27 @@ import { readTask, updateTask } from './tasks-api.js';
 
 /**
  * @typedef {object} MoveOutcome
- * @property {boolean} moved whether the change was made; false when the task was no longer as the
- *   person saw it, and nothing was changed
- * @property {Task} value the task as it is now
- * @property {string} etag the tag of that version
+ * @property {boolean} moved se a mudança foi feita; false quando a tarefa não estava mais como a
+ *   pessoa a viu, e nada foi alterado por este pedido
+ * @property {Task} value a tarefa como está agora
+ * @property {string} etag a etiqueta dessa versão
  */
 
 /**
- * Asks for a change of state. Never repeats it: when the task had changed, what it is now is
- * handed back, and the person decides again.
+ * Pede uma mudança de situação. Nunca a repete: quando a tarefa tinha mudado, o que ela é agora é
+ * devolvido, e a pessoa decide de novo.
  *
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} scope the
- *   organization on screen
- * @param {string} projectId identifier of the project
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} scope a organização
+ *   na tela
+ * @param {string} projectId identificador do projeto
  * @param {object} change
- * @param {Pick<Task, 'id' | 'status'>} change.task the task as the person saw it
- * @param {string | null} [change.etag] the tag of the version they saw, when it is known; without
- *   it the task is read first and its state compared with the one they saw
- * @param {TaskStatus} change.to the state asked for
+ * @param {Pick<Task, 'id' | 'status'>} change.task a tarefa como a pessoa a viu
+ * @param {string | null} [change.etag] a etiqueta da versão que ela viu, quando conhecida; sem ela
+ *   a tarefa é lida antes, e a situação, comparada com a que ela viu
+ * @param {TaskStatus} change.to a situação pedida
  * @returns {Promise<MoveOutcome>}
- * @throws {import('../../shared/api/problem.js').ApiError} every refusal that is not about the
- *   task having changed
+ * @throws {import('../../shared/api/problem.js').ApiError} toda recusa que não é sobre a tarefa ter
+ *   mudado, e a falha original quando a resposta se perdeu e a leitura não mostrou a mudança feita
  */
 export async function moveTask(scope, projectId, { task, etag = null, to }) {
   let version = etag;
@@ -55,6 +59,12 @@ export async function moveTask(scope, projectId, { task, etag = null, to }) {
     const saved = await updateTask(scope, projectId, task.id, { status: to }, version);
     return { moved: true, ...saved };
   } catch (error) {
+    if (isOutcomeUnknown(error)) {
+      const made = await findMade(scope, projectId, task.id, to);
+      if (made !== null) {
+        return made;
+      }
+    }
     if (!isSuperseded(error)) {
       throw error;
     }
@@ -63,14 +73,31 @@ export async function moveTask(scope, projectId, { task, etag = null, to }) {
 }
 
 /**
- * What to tell the person whose change was not made because the task had changed.
+ * Procura na tarefa, como está agora, a mudança cuja resposta se perdeu.
  *
- * When the task is already in the state asked for, nobody is named: it may have been this same
- * person, in another tab or through a request whose answer never arrived.
+ * Uma leitura que falha não vira erro novo: o que a pessoa precisa saber é que a mudança está em
+ * dúvida, e isso quem diz é a falha original.
  *
- * @param {Pick<Task, 'status'>} seen the task as the person saw it
- * @param {Pick<Task, 'status'>} current the task as it is now
- * @param {TaskStatus} to the state they asked for
+ * @returns {Promise<MoveOutcome | null>} null quando a mudança não foi encontrada feita
+ */
+async function findMade(scope, projectId, taskId, to) {
+  try {
+    const read = await readRealState((signal) => readTask(scope, projectId, taskId, { signal }));
+    return read.value.status === to ? { moved: true, ...read } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * O que dizer à pessoa cuja mudança não foi feita porque a tarefa tinha mudado.
+ *
+ * Ninguém é nomeado como autor da mudança: pode ter sido esta mesma pessoa, em outra aba ou por um
+ * pedido cuja resposta nunca chegou, e a tarefa não diz quem a mudou.
+ *
+ * @param {Pick<Task, 'status'>} seen a tarefa como a pessoa a viu
+ * @param {Pick<Task, 'status'>} current a tarefa como está agora
+ * @param {TaskStatus} to a situação que ela pediu
  * @returns {{ title: string, message: string, variant: 'info' | 'danger' }}
  */
 export function describeSuperseded(seen, current, to) {
@@ -87,14 +114,13 @@ export function describeSuperseded(seen, current, to) {
     title,
     message:
       current.status === seen.status
-        ? 'Outra pessoa alterou esta tarefa. A situação não foi mudada: confira a versão atual e peça de novo se ainda fizer sentido.'
-        : `Outra pessoa alterou esta tarefa, e a situação agora é “${taskStatusLabel(current.status)}”. O que você pediu não foi aplicado.`,
+        ? 'A versão atual não é mais a que você viu. A situação continua a mesma: confira a tarefa e peça de novo se ainda fizer sentido.'
+        : `A situação agora é “${taskStatusLabel(current.status)}”, e o que você pediu não foi aplicado. Confira a tarefa antes de pedir de novo.`,
   };
 }
 
 /**
- * The question asked before a task is cancelled, the one change of state there is no way back
- * from.
+ * A pergunta feita antes de cancelar uma tarefa, a única mudança de situação sem volta.
  *
  * @param {Pick<Task, 'title'>} task
  */
@@ -107,11 +133,11 @@ export const cancellationQuestion = ({ title }) => ({
 });
 
 /**
- * Asks the person to confirm a change of state, when it needs a confirmation.
+ * Pede à pessoa que confirme uma mudança de situação, quando ela precisa de confirmação.
  *
  * @param {Pick<Task, 'title'>} task
- * @param {TaskStatus} to the state asked for
- * @returns {Promise<boolean>} whether to go on
+ * @param {TaskStatus} to a situação pedida
+ * @returns {Promise<boolean>} se é para seguir
  */
 export async function confirmMove(task, to) {
   return to !== 'CANCELED' || confirmAction({ ...cancellationQuestion(task), destructive: true });

@@ -1,28 +1,28 @@
 /**
- * How every internal page starts: who is signed in, which organizations they have, the header,
- * and what happens when there is no session.
+ * Como toda página interna começa: quem entrou, quais organizações tem, o cabeçalho, e o que
+ * acontece quando não há sessão.
  *
- * An internal page is a public, empty document (the backend serves it to anyone); what it shows
- * comes from the browser API, which requires the session cookie. The order below is the same on
- * every page, and it is here so that no page can forget a step:
+ * Uma página interna é um documento público e vazio (o backend o entrega a qualquer um); o que ela
+ * mostra vem da API do navegador, que exige o cookie de sessão. A ordem abaixo é a mesma em toda
+ * página, e está aqui para nenhuma esquecer um passo:
  *
- *   1. read the session. No session: leave for the entry page, which says why when the session
- *      ended by its time limits. Nothing else is requested for a visitor;
- *   2. start watching the session (session-recovery.js), so a `401` later on becomes one notice
- *      that keeps what the person typed, and a page left open is not reused by whoever signs in
- *      next on the same browser;
- *   3. read the person's organizations, which the header needs on every page: the organization on
- *      screen must be named, and the others must be one step away;
- *   4. draw the header and, on a page of an organization, the navigation between its pages
- *      (organization-nav.js), and hand the page what was read.
+ *   1. ler a sessão. Sem sessão: ir para a página de entrada, que diz o motivo quando a sessão
+ *      terminou pelos seus prazos. Nada mais é pedido para um visitante;
+ *   2. passar a acompanhar a sessão (session-recovery.js), para um `401` posterior virar um único
+ *      aviso, que preserva o que a pessoa digitou, e para uma página deixada aberta não ser
+ *      aproveitada por quem entrar em seguida no mesmo navegador;
+ *   3. ler as organizações da pessoa, de que o cabeçalho precisa em toda página: a organização na
+ *      tela tem de ser nomeada, e as outras têm de estar a um passo;
+ *   4. desenhar o cabeçalho e, em uma página de organização, a navegação entre as páginas dela
+ *      (organization-nav.js), e entregar à página o que foi lido.
  *
- * A failure at any step is shown with the shared error state and a way to try again. When the
- * organizations cannot be read the header is still drawn, with the account menu, so the person can
- * at least sign out.
+ * Uma falha em qualquer passo é mostrada com o estado de erro comum e um jeito de tentar de novo.
+ * Quando as organizações não podem ser lidas, o cabeçalho é desenhado mesmo assim, com o menu da
+ * conta: a pessoa consegue ao menos sair.
  *
- * Depends on `GET /app/api/v1/session`, `GET /app/api/v1/organizations` and `POST /app/logout`.
- * Decides nothing about access: every list and every identifier comes from the backend, and the
- * backend judges each request again.
+ * Depende de `GET /app/api/v1/session`, `GET /app/api/v1/organizations` e `POST /app/logout`. Não
+ * decide nada sobre acesso: toda lista e todo identificador vêm do backend, que julga cada
+ * requisição de novo.
  */
 import { listMyOrganizations } from '../api/organizations-api.js';
 import { ENTRY_PATH, providerSignOutTarget, readSession, signOut } from '../api/session-api.js';
@@ -37,29 +37,31 @@ import { watchSession } from './session-recovery.js';
 import { showToast } from './toast.js';
 
 /**
- * What a page receives once it may draw.
+ * O que uma página recebe quando já pode desenhar.
  *
  * @typedef {object} AppPage
- * @property {import('../api/session-api.js').Session} session the signed-in session
- * @property {Array<import('../api/organizations-api.js').MyOrganization>} organizations the
- *   organizations of the signed-in person, as the backend listed them
+ * @property {import('../api/session-api.js').Session} session a sessão de quem entrou
+ * @property {Array<import('../api/organizations-api.js').MyOrganization>} organizations as
+ *   organizações de quem entrou, como o backend as listou
  */
 
 /**
- * True from the activation of "Sair" until the sign-out fails. The button's own busy state would
- * be enough for one control; the flag keeps the rule true if a page offers a second way out.
+ * True desde o acionamento de "Sair" até a saída falhar. O estado ocupado do botão bastaria para um
+ * controle; a variável mantém a regra verdadeira se uma página oferecer uma segunda saída.
  */
 let signingOut = false;
 
 /**
- * Ends the session: the local one through the API, then the identity provider's by navigation.
+ * Encerra a sessão: a local pela API, depois a do provedor de identidade por navegação.
  *
- * The request is sent once: a second activation is ignored while the first is in flight, and the
- * button stays busy until the browser leaves the page. If the local sign-out fails the person is
- * still signed in, is told so, and may try again.
+ * A requisição é enviada uma vez: um segundo acionamento é ignorado com a primeira em andamento, e
+ * o botão continua ocupado até o navegador deixar a página. Se ela falhar, a sessão pode ter sido
+ * encerrada ou não, porque a resposta pode ser só o que se perdeu. A pessoa é avisada de que talvez
+ * continue conectada, nunca de que saiu, e pode tentar de novo: sair duas vezes não tem efeito a
+ * mais.
  *
- * @param {import('../api/session-api.js').Session} session the session being ended
- * @param {HTMLButtonElement} button the control that was activated
+ * @param {import('../api/session-api.js').Session} session a sessão que está sendo encerrada
+ * @param {HTMLButtonElement} button o controle que foi acionado
  * @returns {Promise<void>}
  */
 async function endSession(session, button) {
@@ -73,9 +75,9 @@ async function endSession(session, button) {
   } catch {
     signingOut = false;
     setButtonBusy(button, false);
-    // "Sair" is an item of the account menu, and the menu closed when it was activated: the
-    // button cannot take the focus back while hidden. The control that opens the menu takes it,
-    // so somebody using the keyboard is one key away from trying again.
+    // "Sair" é um item do menu da conta, e o menu fechou quando ele foi acionado: o botão não pode
+    // receber o foco de volta escondido. Quem recebe é o controle que abre o menu, e quem usa o
+    // teclado fica a uma tecla de tentar de novo.
     const held = document.activeElement;
     if (held === null || held === document.body) {
       /** @type {HTMLElement | null | undefined} */ (
@@ -85,7 +87,8 @@ async function endSession(session, button) {
     showToast({
       variant: 'danger',
       title: 'Não foi possível sair',
-      message: 'Sua sessão continua ativa. Verifique a conexão e tente novamente.',
+      message:
+        'Sua sessão pode continuar ativa neste navegador. Verifique a conexão e tente sair de novo.',
     });
     return;
   }
@@ -93,13 +96,12 @@ async function endSession(session, button) {
 }
 
 /**
- * Sends a visitor without a session to the entry page.
+ * Leva um visitante sem sessão à página de entrada.
  *
- * `replace`: the back button must not return to a page that immediately leaves again. Only a
- * session that ended is announced there; a visitor who never signed in is not told that a session
- * expired.
+ * `replace`: o botão de voltar não pode trazer de volta uma página que sai na mesma hora. Só uma
+ * sessão que terminou é anunciada lá; a quem nunca entrou não se diz que uma sessão expirou.
  *
- * @param {boolean} expired whether a session existed and reached its time limits
+ * @param {boolean} expired se havia uma sessão e ela chegou aos seus prazos
  * @returns {void}
  */
 export function leaveForEntryPage(expired) {
@@ -107,14 +109,14 @@ export function leaveForEntryPage(expired) {
 }
 
 /**
- * Draws the header of a signed-in page, with the sign-out wired.
+ * Desenha o cabeçalho de uma página de quem entrou, com a saída ligada.
  *
- * @param {HTMLElement} header the `<header>` element of the page
+ * @param {HTMLElement} header o elemento `<header>` da página
  * @param {object} options
- * @param {import('../api/session-api.js').Session} options.session the signed-in session
+ * @param {import('../api/session-api.js').Session} options.session a sessão de quem entrou
  * @param {Array<import('../api/organizations-api.js').MyOrganization> | null} options.organizations
- *   the person's organizations, or null when the list is not available
- * @param {string | null} [options.organizationId] the organization the page shows, if any
+ *   as organizações da pessoa, ou null quando a lista não está disponível
+ * @param {string | null} [options.organizationId] a organização que a página mostra, se houver
  * @returns {void}
  */
 export function showAppHeader(header, { session, organizations, organizationId = null }) {
@@ -127,9 +129,9 @@ export function showAppHeader(header, { session, organizations, organizationId =
 }
 
 /**
- * The link to the person's organizations: the way out every state that is not the content of a
- * page offers (an organization that was not found or is suspended, an invitation that was
- * refused). One definition, so the destination and the wording cannot drift between pages.
+ * O link para as organizações da pessoa: a saída que todo estado que não é o conteúdo de uma página
+ * oferece (uma organização não encontrada ou suspensa, um convite recusado). Uma única definição,
+ * para o destino e as palavras não se afastarem entre as páginas.
  *
  * @returns {HTMLAnchorElement}
  */
@@ -144,10 +146,10 @@ export function organizationsLink() {
 }
 
 /**
- * Replaces the loading skeleton of a page with its content.
+ * Troca o esqueleto de carregamento de uma página pelo conteúdo dela.
  *
- * @param {HTMLElement} content the region the page draws in (`aria-busy` while loading)
- * @param {...(Node | string)} nodes what the page shows
+ * @param {HTMLElement} content a região em que a página desenha (`aria-busy` enquanto carrega)
+ * @param {...(Node | string)} nodes o que a página mostra
  * @returns {void}
  */
 export function showContent(content, ...nodes) {
@@ -156,13 +158,13 @@ export function showContent(content, ...nodes) {
 }
 
 /**
- * Shows a failure to load the page.
+ * Mostra que a página não pôde ser carregada.
  *
- * The error is all the page shows in this state, so its title is the page's main heading. Trying
- * again reloads the document: the page starts over from the session.
+ * O erro é tudo o que a página mostra neste estado, então o título dele é o título principal.
+ * Tentar de novo recarrega o documento: a página recomeça pela sessão.
  *
- * @param {HTMLElement} content the region the page draws in
- * @param {unknown} error what the request threw
+ * @param {HTMLElement} content a região em que a página desenha
+ * @param {unknown} error o que a requisição lançou
  * @returns {void}
  */
 export function showPageError(content, error) {
@@ -173,19 +175,19 @@ export function showPageError(content, error) {
 }
 
 /**
- * Starts an internal page.
+ * Inicia uma página interna.
  *
  * @param {object} options
- * @param {HTMLElement} options.header the `<header>` element of the page
- * @param {HTMLElement} options.content the region the page draws in
- * @param {string | null} [options.organizationId] the organization the address names, for the
- *   pages that show one
- * @param {HTMLElement | null} [options.navigation] the `<nav>` element of a page of an
- *   organization, where the navigation between its pages is drawn
- * @param {import('./organization-nav.js').OrganizationSection} [options.section] which of those
- *   pages this one is; required with `navigation`
- * @returns {Promise<AppPage | null>} what the page needs to draw, or null when there is nothing
- *   left for it to do: the browser is leaving for the entry page, or the failure is on screen
+ * @param {HTMLElement} options.header o elemento `<header>` da página
+ * @param {HTMLElement} options.content a região em que a página desenha
+ * @param {string | null} [options.organizationId] a organização que o endereço nomeia, nas páginas
+ *   que mostram uma
+ * @param {HTMLElement | null} [options.navigation] o elemento `<nav>` de uma página de organização,
+ *   onde é desenhada a navegação entre as páginas dela
+ * @param {import('./organization-nav.js').OrganizationSection} [options.section] qual dessas
+ *   páginas é esta; obrigatória com `navigation`
+ * @returns {Promise<AppPage | null>} o que a página precisa para desenhar, ou null quando não resta
+ *   nada a fazer: o navegador está indo para a página de entrada, ou a falha está na tela
  */
 export async function openAppPage({
   header,
@@ -194,7 +196,8 @@ export async function openAppPage({
   navigation = null,
   section,
 }) {
-  // A page restored from the browser's history loads again instead of showing what it showed.
+  // Uma página restaurada do histórico do navegador carrega de novo em vez de mostrar o que
+  // mostrava.
   reloadWhenRestoredFromHistory();
 
   let state;

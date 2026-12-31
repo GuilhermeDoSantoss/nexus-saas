@@ -1,53 +1,55 @@
 /**
- * One project of an organization (`/project?organization=<id>&project=<id>`).
+ * Um projeto de uma organização (`/project?organization=<id>&project=<id>`).
  *
- * What the page shows and what each role does with it:
+ * O que a página mostra e o que cada papel faz com isso:
  *
- *   project       name, status, description and dates. A proprietário, an administrador or a
- *                 gestor edits the name and the description and archives the project.
- *   tasks         what is to be done, as a board or as a list (task-section.js). The same roles
- *                 create, edit and assign tasks; a membro changes the state of their own.
- *   participants  who takes part in the project (participant-list.js). The same roles add and
- *                 remove participants.
+ *   projeto        nome, situação, descrição e datas. Um proprietário, administrador ou gestor
+ *                  edita o nome e a descrição e arquiva o projeto;
+ *   tarefas        o que há a fazer, como quadro ou como lista (task-section.js). Os mesmos papéis
+ *                  criam, editam e atribuem tarefas; um membro muda a situação das suas;
+ *   participantes  quem participa do projeto (participant-list.js). Os mesmos papéis adicionam e
+ *                  removem participantes.
  *
- * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations` (app-page.js) and on
- * the project routes of the organization (projects-api.js). States of the page:
+ * Depende de `GET /app/api/v1/session` e `GET /app/api/v1/organizations` (app-page.js) e das rotas
+ * de projeto da organização (projects-api.js). Estados da página:
  *
- *   loading            the skeleton already in the document;
- *   content            the project, its tasks and its participants;
- *   project not found  the address names no project this person is answered. The same state for
- *                      a project that does not exist, one of another organization and one the
- *                      role does not read, because the API answers the three alike;
- *   suspended          the organization is suspended: named, explained, nothing else shown;
- *   not found          the address names no organization of this person;
- *   error              the project could not be read, with a way to try again.
+ *   carregando               o esqueleto que já está no documento;
+ *   conteúdo                 o projeto, as tarefas e os participantes;
+ *   projeto não encontrado   o endereço não nomeia projeto respondido a esta pessoa. O mesmo estado
+ *                            para um projeto que não existe, um de outra organização e um que o
+ *                            papel não lê, porque a API responde igual aos três;
+ *   suspensa                 a organização está suspensa: nomeada, explicada, nada mais mostrado;
+ *   não encontrada           o endereço não nomeia organização desta pessoa;
+ *   erro                     o projeto não pôde ser lido, com um jeito de tentar de novo.
  *
- * Rules that matter when changing this:
+ * Regras que importam ao alterar isto:
  *
- * - A project carries a version. The page keeps the project next to the tag of the version it
- *   read, and every change names that tag (`If-Match`). When somebody else changed the project
- *   in between, the API refuses with `412` and the change is NOT applied. From there:
- *     - an edition keeps everything the person typed, shows what changed and lets them review it
- *       before saving again (edit-dialog.js, which also sends only the fields they changed);
- *     - an archiving is not repeated: the page shows the current version and the person decides
- *       again.
- *   Nothing is ever sent again by the page on its own.
- * - Archiving cannot be undone and makes the project read-only; it is confirmed first, with that
- *   said in the question. An archived project offers no change at all.
- * - What is offered follows the person's role (permissions.js) and is a courtesy; the backend
- *   judges each request, and every refusal is handled here.
- * - After a change the project is read again, and the tasks and the participants after it, in
- *   that order: what an entry of either offers depends on the status of the project.
- * - The project, or the organization, may stop being shown while the page is open
- *   (organization-page-host.js): the project was removed from this person's reach, the
- *   organization was suspended, the person left it.
- * - Names and descriptions are data typed by people, written as text everywhere.
+ * - Um projeto tem versão. A página guarda o projeto junto da etiqueta da versão que leu, e toda
+ *   mudança nomeia essa etiqueta (`If-Match`). Quando o projeto mudou nesse meio tempo, a API
+ *   recusa com `412` e a mudança NÃO é aplicada. Daí em diante: uma edição mantém tudo o que a
+ *   pessoa digitou, mostra o que mudou e a deixa revisar antes de salvar de novo (edit-dialog.js,
+ *   que também envia só os campos mudados); um arquivamento não é repetido, a página mostra a
+ *   versão atual e a pessoa decide de novo. A página nunca envia nada pela segunda vez por conta
+ *   própria.
+ * - Uma resposta que se perde não diz se a mudança foi feita. A página lê o projeto e diz o que ele
+ *   mostra: feito, ainda não, ou que não foi possível saber.
+ * - Arquivar não tem volta e deixa o projeto só para consulta; por isso é confirmado antes, com
+ *   isso dito na pergunta. Um projeto arquivado não oferece mudança nenhuma.
+ * - O que é oferecido segue o papel da pessoa (permissions.js) e é uma cortesia; o backend julga
+ *   cada requisição, e toda recusa é tratada aqui.
+ * - Depois de uma mudança o projeto é lido de novo, e as tarefas e os participantes depois dele,
+ *   nessa ordem: o que um item de qualquer dos dois oferece depende da situação do projeto.
+ * - O projeto, ou a organização, pode deixar de ser mostrado com a página aberta
+ *   (organization-page-host.js): o projeto saiu do alcance desta pessoa, a organização foi
+ *   suspensa, a pessoa saiu dela.
+ * - Nomes e descrições são dados digitados por pessoas, escritos como texto em toda parte.
  */
 import { Archive, ArrowLeft, Pencil, SearchX } from 'lucide';
 import { describeError } from '../../shared/api/error-messages.js';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
 import { createPeopleDirectory } from '../../shared/api/people-directory.js';
 import { ApiError, isAnnouncedSessionLoss } from '../../shared/api/problem.js';
+import { isOutcomeUnknown, readRealState } from '../../shared/api/unknown-outcome.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
 import { attempt } from '../../shared/components/change-dialog.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
@@ -93,18 +95,18 @@ const content = /** @type {HTMLElement} */ (document.getElementById('project-con
 const header = /** @type {HTMLElement} */ (document.getElementById('app-header'));
 const navigation = /** @type {HTMLElement} */ (document.getElementById('section-nav'));
 
-/** The title the document has while it names no organization, as project.html declares it. */
+/** O título do documento quando ele não nomeia organização, como project.html o declara. */
 const PAGE_TITLE = document.title;
 
 /**
- * The editable fields of a project as the form reads them back.
+ * Os campos editáveis de um projeto como o formulário os lê de volta.
  *
- * The version the person started from and the one a refusal brings are compared with what is in
- * the form, and the form trims a little more than the API does (a non-breaking space at the end
- * of a pasted text is one it removes and the API keeps). Compared raw, a field nobody touched
- * would look edited, and saving would overwrite with it what somebody else wrote there.
+ * A versão de que a pessoa partiu e a que uma recusa traz são comparadas com o que está no
+ * formulário, e o formulário apara um pouco mais do que a API (um espaço não separável no fim de um
+ * texto colado é um que ele remove e a API guarda). Comparado cru, um campo em que ninguém mexeu
+ * pareceria editado, e salvar sobrescreveria com ele o que outra pessoa escreveu ali.
  *
- * @param {Project} project the project as the API answered it
+ * @param {Project} project o projeto como a API o respondeu
  * @returns {{ name: string, description: string | null }}
  */
 const editableOf = (project) => ({
@@ -113,8 +115,8 @@ const editableOf = (project) => ({
 });
 
 /**
- * Texts for the refusals of an edition, by error code. The refusal of a version that is no longer
- * the current one points at what the dialog shows under it (the current version).
+ * Textos das recusas de uma edição, por código de erro. A recusa de uma versão que não é mais a
+ * atual aponta para o que o diálogo mostra embaixo dela (a versão atual).
  */
 const EDIT_MESSAGES = {
   ...PROJECT_MESSAGES,
@@ -125,27 +127,37 @@ const EDIT_MESSAGES = {
 };
 
 /**
- * What the person is told when the project changed between what they saw and their archiving.
- * True whether or not the current version could be read afterwards.
+ * O que a pessoa lê quando o projeto mudou entre o que ela viu e o arquivamento. Vale quer a versão
+ * atual tenha podido ser lida depois ou não, e não diz quem mudou: isso a resposta não informa.
  */
 const ARCHIVE_MESSAGES = {
   'project.version_mismatch': {
     title: 'O projeto mudou antes do arquivamento',
     message:
-      'Outra pessoa alterou este projeto, e ele não foi arquivado. Confira a versão atual e arquive de novo se ainda fizer sentido.',
+      'Este pedido não foi aplicado, porque o projeto mudou depois da versão que você viu. Confira a versão atual e arquive de novo se ainda fizer sentido.',
   },
 };
 
-/** The link back to the list of projects of the organization. */
+/**
+ * A resposta do arquivamento se perdeu e o projeto, lido em seguida, continua ativo. "Até agora"
+ * porque o pedido ainda pode estar a caminho do servidor.
+ */
+const NOT_ARCHIVED_SO_FAR = {
+  title: 'O projeto não foi arquivado até agora',
+  message:
+    'Não recebemos a confirmação do servidor, e o projeto continua ativo. Arquivar de novo é seguro: o Nexus confere a versão do projeto antes.',
+};
+
+/** O link de volta à lista de projetos da organização. */
 const projectsLink = (organizationId, className, text) =>
   el('a', { className, text, attrs: { href: projectsAddress(organizationId) } });
 
 /**
- * The state for an address that names no project this person is answered.
+ * O estado de um endereço que não nomeia projeto respondido a esta pessoa.
  *
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} organization the
- *   organization on screen
- * @returns {Node[]} what the page shows, with its title as the main heading
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} organization a
+ *   organização na tela
+ * @returns {Node[]} o que a página mostra, com o seu título como título principal
  */
 function projectNotFound(organization) {
   document.title = `Projeto · ${organization.name} · Nexus`;
@@ -166,30 +178,31 @@ function projectNotFound(organization) {
 }
 
 /**
- * Draws the page of a project that was read.
+ * Desenha a página de um projeto que foi lido.
  *
  * @param {object} context
- * @param {import('../../shared/api/session-api.js').Session} context.session the signed-in session
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization the
- *   organization on screen, as the backend listed it for this person
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
- * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost} context.page
- *   what the parts ask of the page
- * @param {{ value: Project, etag: string }} context.first the project as it was first read
+ * @param {import('../../shared/api/session-api.js').Session} context.session a sessão de quem
+ *   entrou
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization a
+ *   organização na tela, como o backend a listou para esta pessoa
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por que passa toda requisição da página
+ * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost}
+ *   context.page o que as partes pedem à página
+ * @param {{ value: Project, etag: string }} context.first o projeto como foi lido pela primeira vez
  * @param {(parts: { reload: () => Promise<void>, cancel: () => void }) => void} context.attach
- *   hands the page how to read the project again and how to drop what is in flight
+ *   entrega à página como ler o projeto de novo e como abandonar o que está em andamento
  * @returns {void}
  */
 function showProject({ session, organization, scope, page, first, attach }) {
-  /** The project and the tag of the version on screen; replaced together, by every read. */
+  /** O projeto e a etiqueta da versão na tela; trocados juntos, por toda leitura. */
   let { value: project, etag } = first;
   const projectId = project.id;
   const manages = canManageProject(organization.role);
   const latest = createLatestOnly();
 
-  // The parts of the summary are created once and updated in place: a control that holds the
-  // keyboard focus is not replaced by a read that changed nothing about it.
+  // As partes do resumo são criadas uma vez e atualizadas no lugar: um controle que tem o foco do
+  // teclado não é trocado por uma leitura que não mudou nada nele.
   const title = el('h1', { className: 'nx-page-header__title' });
   const facts = el('div', { className: 'nx-project__facts' });
   const description = el('div', { className: 'nx-project__description' });
@@ -245,22 +258,22 @@ function showProject({ session, organization, scope, page, first, attach }) {
     directory,
     project: () => project,
   });
-  /** Everything that changes the project or what is in it, outside the entries of the lists. */
+  /** Tudo o que muda o projeto ou o que há nele, fora dos itens das listas. */
   const controls = [actions, tasks.create, addParticipants].filter((control) => control !== null);
 
-  /** The description on screen; undefined until the first one is drawn. */
+  /** A descrição na tela; undefined até a primeira ser desenhada. */
   let shownDescription = /** @type {string | null | undefined} */ (undefined);
 
   /**
-   * Writes the project on screen from what was last read.
+   * Escreve na tela o projeto como foi lido por último.
    *
-   * It is in the region of the page that announces its content, so it is called only when the
-   * project changed, and the description, which may be long, is written only when it is another
-   * one: a screen reader would read again, unasked, what the person already heard.
+   * Ele fica na região da página que anuncia o seu conteúdo. Por isso só é chamado quando o projeto
+   * mudou, e a descrição, que pode ser longa, só é escrita quando é outra: um leitor de tela leria
+   * de novo, sem ninguém pedir, o que a pessoa já ouviu.
    */
   function drawSummary() {
     const active = project.status === 'ACTIVE';
-    // The name was typed by a person: written as text everywhere.
+    // O nome foi digitado por uma pessoa: escrito como texto em toda parte.
     document.title = `${project.name} · ${organization.name} · Nexus`;
     title.textContent = project.name;
     render(
@@ -282,8 +295,8 @@ function showProject({ session, organization, scope, page, first, attach }) {
       );
     }
     archivedNote.hidden = active;
-    // An archived project offers no change. The control that held the focus leaves with the
-    // others: the focus goes to the main region instead of falling to the document.
+    // Um projeto arquivado não oferece mudança. O controle que tinha o foco sai com os outros: o
+    // foco vai para a região principal em vez de cair no documento.
     const offered = manages && active;
     const heldFocus =
       !offered && controls.some((control) => control.contains(document.activeElement));
@@ -297,9 +310,9 @@ function showProject({ session, organization, scope, page, first, attach }) {
   }
 
   /**
-   * Puts on screen a version of the project that a change or a refusal brought.
+   * Põe na tela uma versão do projeto que uma mudança ou uma recusa trouxe.
    *
-   * @param {{ value: Project, etag: string }} read the project and the tag of that version
+   * @param {{ value: Project, etag: string }} read o projeto e a etiqueta dessa versão
    */
   function showVersion(read) {
     ({ value: project, etag } = read);
@@ -307,19 +320,20 @@ function showProject({ session, organization, scope, page, first, attach }) {
   }
 
   /**
-   * Reads the project again and, after it, its tasks and its participants.
+   * Lê o projeto de novo e, depois dele, as tarefas e os participantes.
    *
-   * The order matters: what an entry of either offers depends on the status of the project, so
-   * they are redrawn only once the project on screen is the current one.
+   * A ordem importa: o que um item de qualquer dos dois oferece depende da situação do projeto,
+   * então eles só são redesenhados quando o projeto na tela é o atual.
    *
-   * @returns {Promise<boolean>} whether the project on screen is now the one just read; false
-   *   when the read failed (the person was told), was replaced by a newer one, or ended the page
+   * @returns {Promise<boolean>} se o projeto na tela é agora o que acabou de ser lido; false quando
+   *   a leitura falhou (a pessoa foi avisada), foi substituída por outra mais nova ou encerrou a
+   *   página
    */
   async function reload() {
     let current = false;
     try {
       const read = await latest.run((signal) => readProject(scope, projectId, { signal }));
-      // The tag names the version: with the same one there is nothing new to write.
+      // A etiqueta nomeia a versão: com a mesma, não há nada novo a escrever.
       const changed = read.etag !== etag;
       ({ value: project, etag } = read);
       if (changed) {
@@ -331,7 +345,7 @@ function showProject({ session, organization, scope, page, first, attach }) {
         return false;
       }
       if (!isAnnouncedSessionLoss(error)) {
-        // The project stays as it was read before, and the person is told it may be old.
+        // O projeto fica como foi lido antes, e a pessoa é avisada de que ele pode estar antigo.
         const { message } = describeError(error);
         showToast({
           variant: 'danger',
@@ -355,7 +369,7 @@ function showProject({ session, organization, scope, page, first, attach }) {
     },
   });
 
-  /** Asks for the new name and description of the project and saves them. */
+  /** Pede o novo nome e a nova descrição do projeto e os salva. */
   function askEdition() {
     const name = textField({
       idPrefix: 'edit-project',
@@ -409,17 +423,17 @@ function showProject({ session, organization, scope, page, first, attach }) {
       },
       unchanged: 'Nada foi alterado. Mude o nome ou a descrição, ou cancele.',
       form: { fieldsByCode: PROJECT_FIELDS_BY_CODE, messages: EDIT_MESSAGES },
-      readCurrent: () => readProject(scope, projectId),
+      readCurrent: (options) => readProject(scope, projectId, options),
       save: (changes, version) => updateProject(scope, projectId, changes, version),
       closedNote: (current) =>
         current.status === 'ARCHIVED'
-          ? 'O projeto foi arquivado por outra pessoa e não pode mais ser alterado.'
+          ? 'O projeto foi arquivado e não pode mais ser alterado.'
           : null,
       onCurrent: showVersion,
       onRefused(error) {
         if (error.code === 'project.archived') {
-          // Somebody archived the project meanwhile. The page behind the dialog says so at once;
-          // the dialog stays, with what was typed, until the person closes it.
+          // Alguém arquivou o projeto nesse meio tempo. A página atrás do diálogo diz isso na hora;
+          // o diálogo fica, com o que foi digitado, até a pessoa fechá-lo.
           void reload();
         }
       },
@@ -431,15 +445,62 @@ function showProject({ session, organization, scope, page, first, attach }) {
   }
 
   /**
-   * Tells the person why the project was not archived.
+   * O projeto como estava logo depois de um arquivamento cuja resposta se perdeu; null quando não
+   * houve essa dúvida, ou não deu para ler.
+   */
+  let seenAfterLoss = /** @type {{ value: Project, etag: string } | null} */ (null);
+
+  /**
+   * Arquiva uma vez. Quando a resposta se perde, lê o projeto antes de repassar a falha: arquivado,
+   * o pedido está feito. A leitura corre com o botão ainda ocupado e tem prazo curto, para a pessoa
+   * não ficar olhando uma tela parada que não diz nada.
+   */
+  async function archiveOnce() {
+    seenAfterLoss = null;
+    try {
+      // A etiqueta da versão na tela quando a pessoa confirmou: um projeto que mudou nesse meio
+      // tempo não é arquivado, e a pessoa vê antes a versão atual.
+      await archiveProject(scope, projectId, etag);
+    } catch (error) {
+      if (isOutcomeUnknown(error)) {
+        try {
+          seenAfterLoss = await readRealState((signal) =>
+            readProject(scope, projectId, { signal }),
+          );
+        } catch (failure) {
+          // A leitura pode descobrir que a página não tem mais o que mostrar; fora isso, uma
+          // leitura que falha não muda o que se sabe.
+          page.leavesPage(failure);
+        }
+        if (seenAfterLoss?.value.status === 'ARCHIVED') {
+          return;
+        }
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Diz à pessoa por que o projeto não foi arquivado, ou que não se sabe se foi.
    *
-   * A version that is no longer the current one is never answered by archiving again: the page
-   * reads the current version and says what it shows. When what somebody else did was archiving
-   * the project, that is said as it is, not as a failure of what the person wanted.
+   * Uma versão que não é mais a atual nunca é respondida arquivando de novo: a página lê a versão
+   * atual e diz o que ela mostra. Quando o projeto já estava arquivado, isso é dito como é, não
+   * como uma falha do que a pessoa queria, e sem nomear ninguém: pode ter sido um pedido anterior
+   * dela mesma, cuja resposta nunca chegou.
    *
-   * @param {unknown} error what the request threw
+   * @param {unknown} error o que a requisição lançou
    */
   async function reportArchivingFailure(error) {
+    if (isOutcomeUnknown(error)) {
+      if (!page.hasLeft()) {
+        const { title: heading, message } = seenAfterLoss
+          ? NOT_ARCHIVED_SO_FAR
+          : describeError(error);
+        showToast({ variant: 'danger', title: heading, message });
+        page.refresh();
+      }
+      return;
+    }
     if (!(error instanceof ApiError && error.status === 412)) {
       page.reportFailure(error, PROJECT_MESSAGES);
       return;
@@ -452,14 +513,14 @@ function showProject({ session, organization, scope, page, first, attach }) {
       showToast({
         variant: 'info',
         title: 'O projeto já estava arquivado',
-        message: 'Outra pessoa arquivou este projeto antes de você. Ele fica só para consulta.',
+        message: 'Ele foi arquivado antes deste pedido e fica só para consulta.',
       });
       return;
     }
     showToast({ variant: 'danger', ...ARCHIVE_MESSAGES['project.version_mismatch'] });
   }
 
-  /** Confirms and carries out the archiving of the project. */
+  /** Confirma e executa o arquivamento do projeto. */
   async function askArchiving() {
     const confirmed = await confirmAction({
       title: `Arquivar o projeto ${project.name}?`,
@@ -472,13 +533,7 @@ function showProject({ session, organization, scope, page, first, attach }) {
       return;
     }
     const { name: archivedName } = project;
-    const archived = await attempt(
-      archive,
-      // The tag of the version on screen when the person confirmed: a project somebody changed
-      // in between is not archived, and the person sees the current version first.
-      () => archiveProject(scope, projectId, etag),
-      reportArchivingFailure,
-    );
+    const archived = await attempt(archive, archiveOnce, reportArchivingFailure);
     if (!archived) {
       return;
     }
@@ -541,16 +596,16 @@ function showProject({ session, organization, scope, page, first, attach }) {
 }
 
 /**
- * Decides which state the page starts in and draws it.
+ * Decide em que estado a página começa e o desenha.
  *
- * The organization comes from the list read when the page opened, so nothing is requested for an
- * address that names no organization of this person or for a suspended one. The project is then
- * read; the refusals of that read lead to the same states a refusal leads to later.
+ * A organização vem da lista lida quando a página abriu; por isso nada é pedido para um endereço
+ * que não nomeia organização desta pessoa, nem para uma suspensa. O projeto é lido em seguida; as
+ * recusas dessa leitura levam aos mesmos estados a que uma recusa leva depois.
  *
- * @param {import('../../shared/components/app-page.js').AppPage} appPage the session and the
- *   person's organizations
- * @param {string | null} organizationId the organization in the address, checked for form
- * @param {string | null} projectId the project in the address, checked for form
+ * @param {import('../../shared/components/app-page.js').AppPage} appPage a sessão e as organizações
+ *   da pessoa
+ * @param {string | null} organizationId a organização do endereço, com a forma já conferida
+ * @param {string | null} projectId o projeto do endereço, com a forma já conferida
  * @returns {Promise<void>}
  */
 async function start(appPage, organizationId, projectId) {
@@ -568,10 +623,10 @@ async function start(appPage, organizationId, projectId) {
     return;
   }
   const scope = createOrganizationScope(organization.id);
-  // Leaving the page closes the scope: nothing in flight is delivered to a page on its way out.
+  // Sair da página fecha o escopo: nada em andamento é entregue a uma página que está saindo.
   window.addEventListener('pagehide', () => scope.close(), { once: true });
 
-  // What the project asks of the page once it is on screen; empty until then.
+  // O que o projeto pede à página depois que está na tela; vazio até lá.
   let parts = { reload: () => Promise.resolve(), cancel: () => {} };
   const page = createOrganizationPageHost({
     content,

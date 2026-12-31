@@ -1,43 +1,46 @@
 /**
- * Acceptance of an invitation (`/invitation#token=<token>`): the page an invitation link opens.
+ * Aceitação de um convite (`/invitation#token=<token>`): a página que o link de um convite abre.
  *
- * Depends on `GET /app/api/v1/session`, `GET /app/api/v1/organizations` (for the header) and
- * `POST /app/api/v1/invitations/accept`. States:
+ * Depende de `GET /app/api/v1/session`, `GET /app/api/v1/organizations` (para o cabeçalho) e `POST
+ * /app/api/v1/invitations/accept`. Estados:
  *
- *   loading      the skeleton already in the document;
- *   no token     the link was cut or is not an invitation link: what to ask for;
- *   signed out   the invitation is explained and a sign-in is offered in another tab; when the
- *                person comes back to this tab signed in, the page goes on by itself;
- *   signed in    who is signed in, what accepting means, and the button that accepts;
- *   refused      the reason, by the code of the refusal, and the way out that fits it. A refusal
- *                that cannot change by trying again takes the button away;
- *   accepted     the browser goes to the page of the organization joined;
- *   error        the shared error state, when the session could not be read.
+ *   carregando   o esqueleto que já está no documento;
+ *   sem token    o link veio cortado ou não é de um convite: o que pedir;
+ *   sem sessão   o convite é explicado e a entrada é oferecida em outra aba; quando a pessoa volta
+ *                a esta aba com a sessão aberta, a página segue sozinha;
+ *   com sessão   quem entrou, o que aceitar significa, e o botão que aceita;
+ *   recusado     o motivo, pelo código da recusa, e a saída que serve para ele. Uma recusa que
+ *                tentar de novo não muda leva o botão embora;
+ *   em dúvida    a resposta da aceitação se perdeu. A página lê a lista de organizações e diz o que
+ *                encontrou: uma nova, com o link para abri-la, ou nenhuma, com o link para a lista.
+ *                O botão continua, porque aceitar de novo é seguro;
+ *   aceito       o navegador vai para a página da organização em que a pessoa entrou;
+ *   erro         o estado de erro comum, quando a sessão não pôde ser lida.
  *
- * Nothing is accepted by opening the link. The request is sent when the person presses the
- * button, once (the button is busy while it runs and stays busy while the browser leaves), and
- * never repeated by the page.
+ * Abrir o link não aceita nada. A requisição é enviada quando a pessoa aciona o botão, uma vez (o
+ * botão fica ocupado enquanto ela corre e enquanto o navegador sai), e nunca é repetida pela
+ * página.
  *
- * The fragment of the address belongs to the token, and the page keeps it that way
- * (`keepTokenInAddress`): the "skip to content" link moves the focus without rewriting the
- * fragment, and an address whose fragment changed under the page (another link pasted in the same
- * tab, or a step in the history) loads the page again, so the invitation the page would accept is
- * always the one the address shows.
+ * O fragmento do endereço é do token, e a página o mantém assim (`keepTokenInAddress`): o link
+ * "pular para o conteúdo" move o foco sem reescrever o fragmento, e um endereço cujo fragmento
+ * mudou com a página aberta (outro link colado na mesma aba, ou um passo no histórico) carrega a
+ * página de novo. O convite que a página aceitaria é sempre o que o endereço mostra.
  *
- * Why the sign-in opens in another tab: a sign-in always comes back to the fixed start address
- * (the backend follows no destination a request could supply), and the token lives only in the
- * address of this tab (invitation-token.js). Leaving this tab to sign in would lose the
- * invitation; keeping the token across the sign-in would mean storing it, which the interface
- * does not do. The session cookie is shared by the tabs of the browser, so signing in there
- * signs in here.
+ * Por que a entrada abre em outra aba: uma entrada sempre volta ao endereço fixo de início (o
+ * backend não segue destino que uma requisição pudesse informar), e o token só existe no endereço
+ * desta aba (invitation-token.js). Sair desta aba para entrar perderia o convite; levar o token
+ * pela entrada exigiria guardá-lo, o que a interface não faz. O cookie de sessão é compartilhado
+ * pelas abas do navegador: entrar lá é entrar aqui.
  *
- * The page decides nothing about the invitation: whether it exists, is still valid and was issued
- * to this person is the backend's answer.
+ * A página não decide nada sobre o convite: se ele existe, se ainda vale e se foi emitido para esta
+ * pessoa é o backend que responde.
  */
 import { MailOpen, Unlink } from 'lucide';
+import { OUTCOME_UNKNOWN_TITLE } from '../../shared/api/error-messages.js';
 import { listMyOrganizations } from '../../shared/api/organizations-api.js';
 import { ApiError, isAnnouncedSessionLoss } from '../../shared/api/problem.js';
 import { HOME_PATH, SIGN_IN_PATH, readSession } from '../../shared/api/session-api.js';
+import { isOutcomeUnknown, readRealState } from '../../shared/api/unknown-outcome.js';
 import {
   organizationsLink,
   showAppHeader,
@@ -63,10 +66,10 @@ const header = /** @type {HTMLElement} */ (document.getElementById('app-header')
 const ASK_FOR_ANOTHER = 'Peça um novo convite a quem administra a organização.';
 
 /**
- * The refusals of an acceptance, in the person's language, by error code.
+ * As recusas de uma aceitação, na língua da pessoa, por código de erro.
  *
- * `invitation.not_found` covers a token the backend does not know and an invitation issued to
- * another address: the backend does not tell them apart, so neither does the text.
+ * `invitation.not_found` cobre um token que o backend não conhece e um convite emitido para outro
+ * endereço: o backend não os distingue, e o texto também não.
  */
 const MESSAGES = {
   'invitation.not_found': {
@@ -80,16 +83,16 @@ const MESSAGES = {
   },
   'invitation.already_member': {
     title: 'Você já participa desta organização',
-    message: 'Nada mudou: a organização já está na sua lista.',
+    message: 'A organização já está na sua lista.',
   },
   'invitation.inviter_not_authorized': {
     title: 'Este convite perdeu a validade',
     message: `Quem convidou não pode mais conceder esse papel. ${ASK_FOR_ANOTHER}`,
   },
-  // Reached only when another request recorded the person's membership at the same moment (the
-  // backend detects it by the primary key, and that other request won). It is not the case of a
-  // membership that was ended before: an acceptance restores that one. The text says only what is
-  // known, and the page takes the button away because the membership now exists.
+  // Só acontece quando outra requisição registrou a participação da pessoa no mesmo instante (o
+  // backend percebe pela chave primária, e a outra requisição venceu). Não é o caso de uma
+  // participação encerrada antes: uma aceitação restaura essa. O texto diz só o que se sabe, e a
+  // página leva o botão embora porque a participação agora existe.
   'organization.membership_already_exists': {
     title: 'Este convite não pôde ser aceito agora',
     message:
@@ -102,7 +105,46 @@ const MESSAGES = {
   },
 };
 
-/** Refusals that trying again cannot change: the button that accepts is taken away. */
+/**
+ * A resposta da aceitação se perdeu e a lista de organizações não mostrou uma nova, ou não pôde ser
+ * lida.
+ */
+const ACCEPTANCE_UNCONFIRMED = {
+  title: OUTCOME_UNKNOWN_TITLE,
+  message:
+    'Não recebemos a confirmação do servidor: o convite pode ter sido aceito ou não. Veja se a organização já está na sua lista. Aceitar de novo é seguro: um convite só pode ser usado uma vez.',
+};
+
+/**
+ * O que dizer quando uma aceitação ficou em dúvida e há uma organização nova na lista.
+ *
+ * O convite não diz à página de qual organização é, e a pessoa pode ter entrado em outra enquanto
+ * esta página estava aberta. O texto conta o que a lista mostra e deixa a conclusão para quem sabe
+ * quem o convidou.
+ *
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} joined a organização nova
+ * @param {boolean} canRepeat se o botão de aceitar continua na página
+ * @returns {import('../../shared/api/error-messages.js').ErrorText}
+ */
+const joinedFinding = ({ name }, canRepeat) => ({
+  title: `Você já participa de ${name}`,
+  message: [
+    'Esta organização entrou na sua lista depois que você abriu esta página. Se é a do convite, ele já foi aceito.',
+    canRepeat && 'Se não é, aceitar de novo é seguro: um convite só pode ser usado uma vez.',
+  ]
+    .filter(Boolean)
+    .join(' '),
+});
+
+/** O link para uma organização da lista, sem a marca que faz a página dela dizer "convite aceito". */
+const openLink = ({ id, name }) =>
+  el('a', {
+    className: 'btn btn-secondary',
+    text: `Abrir ${name}`,
+    attrs: { href: overviewAddress(id) },
+  });
+
+/** Recusas que tentar de novo não muda: o botão que aceita vai embora. */
 const FINAL_REFUSALS = new Set([
   'invitation.not_found',
   'invitation.not_pending',
@@ -112,18 +154,18 @@ const FINAL_REFUSALS = new Set([
 ]);
 
 /**
- * Keeps the fragment of the address for the token, for as long as the page is open.
+ * Mantém o fragmento do endereço para o token enquanto a página estiver aberta.
  *
- * Two things would otherwise take the token out of the address, or change it, without loading the
- * page again (a navigation that changes only the fragment loads nothing):
+ * Duas coisas tirariam o token do endereço, ou o trocariam, sem carregar a página de novo (uma
+ * navegação que só muda o fragmento não carrega nada):
  *
- * - the "skip to content" link is `href="#main"`. Followed as a link it would replace the token by
- *   `#main` and add an entry to the history: a later reload would find no invitation, and "back"
- *   from the organization joined would return to the address with the used token. Here it moves
- *   the focus to the content, which is all it is for, and leaves the address alone;
- * - another invitation link pasted in the same tab, or reached through the history, changes the
- *   fragment under a page that already read the first token. The page would show one address and
- *   accept another invitation. It is loaded again instead, and reads what the address now says.
+ * - o link "pular para o conteúdo" é `href="#main"`. Seguido como link, ele trocaria o token por
+ *   `#main` e acrescentaria uma entrada ao histórico: uma recarga posterior não acharia convite, e
+ *   "voltar" da organização voltaria ao endereço com o token usado. Aqui ele leva o foco ao
+ *   conteúdo, que é tudo para o que serve, e não mexe no endereço;
+ * - outro link de convite colado na mesma aba, ou alcançado pelo histórico, muda o fragmento
+ *   embaixo de uma página que já leu o primeiro token. A página mostraria um endereço e aceitaria
+ *   outro convite. Em vez disso ela é carregada de novo, e lê o que o endereço diz agora.
  *
  * @returns {void}
  */
@@ -137,11 +179,10 @@ function keepTokenInAddress() {
 }
 
 /**
- * Moves the focus to the title of the state just drawn.
+ * Leva o foco ao título do estado que acabou de ser desenhado.
  *
- * For when the control that had the focus was replaced together with its state: without this the
- * focus falls back to the document, and the next Tab of somebody using the keyboard starts at the
- * top of the page.
+ * Para quando o controle que tinha o foco foi substituído junto com o estado dele: sem isto o foco
+ * volta ao documento, e o próximo Tab de quem usa o teclado começa no topo da página.
  *
  * @returns {void}
  */
@@ -149,7 +190,7 @@ function focusTitle() {
   /** @type {HTMLElement | null} */ (content.querySelector('h1'))?.focus();
 }
 
-/** Renders the state for an address without a usable token. */
+/** Desenha o estado de um endereço sem token utilizável. */
 function showNoToken() {
   showContent(
     content,
@@ -168,12 +209,12 @@ function showNoToken() {
 }
 
 /**
- * Renders the signed-out state and goes on when the person comes back signed in.
+ * Desenha o estado sem sessão e segue quando a pessoa volta com ela aberta.
  *
- * The session is read again whenever this tab becomes visible or gets the focus, and when the
- * person says they signed in. The reads stop as soon as one of them finds a session.
+ * A sessão é lida de novo sempre que esta aba fica visível ou recebe o foco, e quando a pessoa diz
+ * que entrou. As leituras param assim que uma delas encontra uma sessão.
  *
- * @param {string} token the token of the invitation
+ * @param {string} token o token do convite
  * @returns {void}
  */
 function showSignedOut(token) {
@@ -182,20 +223,20 @@ function showSignedOut(token) {
   let reading = null;
 
   /**
-   * Reads the session; with one, stops watching and moves on to the acceptance.
+   * Lê a sessão; com uma, para de acompanhar e passa à aceitação.
    *
-   * Only the read itself is allowed to fail quietly. A failure while drawing the acceptance is a
-   * defect of the page and is left to surface.
+   * Só a leitura em si pode falhar em silêncio. Uma falha ao desenhar a aceitação é um defeito da
+   * página, e aparece.
    *
-   * @returns {Promise<'signed-in' | 'signed-out' | 'unknown'>} what the read found; `unknown` when
-   *   the session could not be asked for
+   * @returns {Promise<'signed-in' | 'signed-out' | 'unknown'>} o que a leitura encontrou; `unknown`
+   *   quando a sessão não pôde ser consultada
    */
   async function read() {
     let state;
     try {
       state = await readSession();
     } catch {
-      // Could not ask. Nothing changes, and the next return to the tab asks again.
+      // Não deu para perguntar. Nada muda, e a próxima volta à aba pergunta de novo.
       return 'unknown';
     }
     if (!state.signedIn) {
@@ -207,12 +248,12 @@ function showSignedOut(token) {
   }
 
   /**
-   * Reads the session unless a read is already in flight, in which case that one is awaited:
-   * coming back to the tab and pressing the button at once make one request, and both wait for
-   * its answer.
+   * Lê a sessão, a menos que uma leitura já esteja em andamento; nesse caso espera por ela: voltar
+   * à aba e acionar o botão em seguida fazem uma requisição, e os dois esperam a resposta dela.
    *
-   * @returns {Promise<'signed-in' | 'signed-out' | 'unknown' | 'stopped'>} what the read that
-   *   covers this call found; `stopped` when a session was already found and the page moved on
+   * @returns {Promise<'signed-in' | 'signed-out' | 'unknown' | 'stopped'>} o que encontrou a
+   *   leitura que atende esta chamada; `stopped` quando uma sessão já tinha sido encontrada e a
+   *   página seguiu
    */
   function checkAgain() {
     if (watching.signal.aborted) {
@@ -235,7 +276,7 @@ function showSignedOut(token) {
   const signIn = el('a', {
     className: 'btn btn-primary',
     text: 'Entrar em nova aba',
-    // `noopener`: the tab that signs in gets no handle on this page, which holds the token.
+    // `noopener`: a aba da entrada não recebe acesso a esta página, que guarda o token.
     attrs: { href: SIGN_IN_PATH, target: '_blank', rel: 'noopener' },
   });
   const signedIn = /** @type {HTMLButtonElement} */ (
@@ -246,13 +287,14 @@ function showSignedOut(token) {
     stillOut.textContent = '';
     const found = await runWhileBusy(signedIn, checkAgain);
     if (found === 'signed-in') {
-      // This button is gone with the state it belonged to: the focus goes to the new one.
+      // Este botão se foi com o estado a que pertencia: o foco vai para o novo.
       focusTitle();
     } else if (found === 'signed-out') {
       stillOut.textContent =
         'Ainda não encontramos sua sessão. Entre na outra aba e volte para cá.';
     } else if (found === 'unknown') {
-      // Not "we found no session": the page could not ask, and the person may well be signed in.
+      // Não é "não encontramos sessão": a página não conseguiu perguntar, e a pessoa pode muito bem
+      // ter entrado.
       stillOut.textContent =
         'Não foi possível verificar sua sessão agora. Confira a conexão e tente de novo.';
     }
@@ -283,27 +325,50 @@ function showSignedOut(token) {
 }
 
 /**
- * Renders the acceptance for a signed-in person.
+ * Procura a organização em que a pessoa pode ter entrado por uma aceitação cuja resposta se perdeu.
  *
- * @param {import('../../shared/api/session-api.js').Session} session the signed-in session
- * @param {string} token the token of the invitation
+ * O que a página sabe é quais organizações a pessoa tinha ao abrir. Uma única a mais é candidata;
+ * com nenhuma, ou com mais de uma, nada se diz.
+ *
+ * @param {Array<import('../../shared/api/organizations-api.js').MyOrganization> | null} known as
+ *   organizações lidas quando a página abriu, ou null quando não puderam ser lidas: sem elas não há
+ *   com o que comparar
+ * @returns {Promise<import('../../shared/api/organizations-api.js').MyOrganization | null>}
+ */
+async function findJoined(known) {
+  if (known === null) {
+    return null;
+  }
+  try {
+    const now = await readRealState((signal) => listMyOrganizations({ signal }));
+    const joined = now.filter(({ id }) => !known.some((before) => before.id === id));
+    return joined.length === 1 ? joined[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Desenha a aceitação para quem entrou.
+ *
+ * @param {import('../../shared/api/session-api.js').Session} session a sessão de quem entrou
+ * @param {string} token o token do convite
  * @returns {Promise<void>}
  */
 async function showSignedIn(session, token) {
-  // Another account signed in on another tab while this page was open: the page is drawn again
-  // for whoever is signed in now, instead of leaving for the start page as the other pages do.
-  // The invitation is in the address of this tab and survives the reload; it is the reason the
-  // person came, and changing account is what the page itself suggests to somebody who signed in
-  // with the wrong one.
-  // The watcher also navigates when the person chooses "go to the entry page" in the notice of a
-  // session that ended: that choice is theirs, and it is followed.
+  // Outra conta entrou em outra aba com esta página aberta: a página é desenhada de novo para quem
+  // está com a sessão agora, em vez de ir para a página de início como as outras fazem. O convite
+  // está no endereço desta aba e sobrevive à recarga; é o motivo de a pessoa ter vindo, e trocar de
+  // conta é o que a própria página sugere a quem entrou com a errada. O acompanhamento também
+  // navega quando a pessoa escolhe "ir para a página de entrada" no aviso de sessão encerrada: essa
+  // escolha é dela, e é seguida.
   watchSession({
     identityId: session.identityId,
     navigate: (path) =>
       path === HOME_PATH ? window.location.reload() : window.location.replace(path),
   });
-  // The header needs the person's organizations. Without them it is still drawn, with the account
-  // menu: somebody signed in with the wrong account must be able to sign out from here.
+  // O cabeçalho precisa das organizações da pessoa. Sem elas ele é desenhado mesmo assim, com o
+  // menu da conta: quem entrou com a conta errada tem de conseguir sair daqui.
   let organizations;
   try {
     organizations = await listMyOrganizations();
@@ -327,33 +392,79 @@ async function showSignedIn(session, token) {
   const actions = el('div', { className: 'nx-form-actions' }, [accept, later]);
   const outcome = el('div', { className: 'nx-invitation__outcome' });
 
+  /**
+   * Se alguma aceitação desta página ficou sem resposta. A partir daí, uma recusa pode ser só o
+   * efeito dela: "convite já usado" é também o que o servidor responde a quem acabou de usá-lo.
+   */
+  let unconfirmed = false;
+  /** O que a lista mostrou depois da última falha, quando há uma aceitação em dúvida. */
+  let joined =
+    /** @type {import('../../shared/api/organizations-api.js').MyOrganization | null} */ (null);
+
+  /**
+   * Envia a aceitação uma vez. Quando ela, ou uma anterior, ficou sem resposta, lê a lista de
+   * organizações antes de repassar a falha, com o botão ainda ocupado.
+   */
+  async function acceptOnce() {
+    joined = null;
+    try {
+      return await acceptInvitation(token);
+    } catch (error) {
+      unconfirmed ||= isOutcomeUnknown(error);
+      if (unconfirmed && !isCancellation(error) && !isAnnouncedSessionLoss(error)) {
+        joined = await findJoined(organizations);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Desenha uma aceitação que falhou, ou da qual não se sabe.
+   *
+   * @param {unknown} error o que a requisição lançou
+   * @param {boolean} final se tentar de novo não muda a recusa
+   */
+  function showOutcome(error, final) {
+    const found = joined && joinedFinding(joined, !final);
+    const code = error instanceof ApiError ? error.code : '';
+    outcome.replaceChildren(
+      errorState(error, {
+        messages: found ? { [code]: found } : MESSAGES,
+        unknownOutcome: found ?? ACCEPTANCE_UNCONFIRMED,
+        headingLevel: 2,
+        actions: joined ? [openLink(joined)] : isOutcomeUnknown(error) ? [organizationsLink()] : [],
+      }),
+    );
+  }
+
   accept.addEventListener('click', async () => {
     outcome.replaceChildren();
     try {
-      const accepted = await runWhileBusy(accept, () => acceptInvitation(token));
+      const accepted = await runWhileBusy(accept, acceptOnce);
       if (accepted === undefined) {
-        // A second activation while the first request runs: ignored.
+        // Um segundo acionamento com a primeira requisição em andamento: ignorado.
         return;
       }
-      // Busy until the browser leaves: an activation in that interval would send the used token
-      // again and draw "no longer available" over an invitation that was just accepted.
+      // Ocupado até o navegador sair: um acionamento nesse intervalo enviaria de novo o token usado
+      // e escreveria "não está mais disponível" sobre um convite que acabou de ser aceito.
       setButtonBusy(accept, true);
-      // `replace`: the address that holds a used token leaves the history of this tab.
+      // `replace`: o endereço que tem um token usado sai do histórico desta aba.
       window.location.replace(
         isOrganizationId(accepted.organizationId)
           ? overviewAddress(accepted.organizationId, { joined: '1' })
           : ORGANIZATIONS_PATH,
       );
     } catch (error) {
-      // A session that ended is announced by the page's session notice, once; saying it here too
-      // would leave a second message on the page after the session came back.
+      // Uma sessão que terminou é anunciada pelo aviso de sessão da página, uma vez; dizer aqui
+      // também deixaria uma segunda mensagem na página depois de a sessão voltar.
       if (isCancellation(error) || isAnnouncedSessionLoss(error)) {
         return;
       }
-      outcome.replaceChildren(errorState(error, { messages: MESSAGES, headingLevel: 2 }));
-      if (error instanceof ApiError && FINAL_REFUSALS.has(error.code)) {
-        // The button goes away. When it held the focus, the focus moves to what replaces it;
-        // somebody who moved on to another control meanwhile keeps their place.
+      const final = error instanceof ApiError && FINAL_REFUSALS.has(error.code);
+      showOutcome(error, final);
+      if (final) {
+        // O botão vai embora. Quando ele tinha o foco, o foco passa ao que o substitui; quem foi
+        // para outro controle nesse meio tempo fica onde está.
         const held = document.activeElement;
         const wayOut = organizationsLink();
         actions.replaceChildren(wayOut);
@@ -372,8 +483,8 @@ async function showSignedIn(session, token) {
           el('span', { className: 'nx-empty-state__icon' }, [
             icon(MailOpen, { className: 'nx-icon--lg' }),
           ]),
-          // Focusable by script only: where the focus goes when this state replaces the
-          // signed-out one from its own button (`focusTitle`).
+          // Focável só por código: para onde o foco vai quando este estado substitui o sem sessão a
+          // partir do botão dele (`focusTitle`).
           el('h1', {
             className: 'nx-invitation__title',
             text: 'Aceitar convite',
@@ -382,7 +493,7 @@ async function showSignedIn(session, token) {
         ]),
         el('p', { className: 'mb-0' }, [
           'Você entrou como ',
-          // The name is data recorded from the identity provider: written as text.
+          // O nome é um dado registrado do provedor de identidade: escrito como texto.
           el('strong', { text: session.displayName ?? 'a conta desta sessão' }),
           '. Ao aceitar, você passa a participar da organização que enviou o convite, com o papel definido por quem convidou.',
         ]),
@@ -397,7 +508,7 @@ async function showSignedIn(session, token) {
   );
 }
 
-/** Reads the address and the session and renders the state they lead to. */
+/** Lê o endereço e a sessão e desenha o estado a que eles levam. */
 async function start() {
   reloadWhenRestoredFromHistory();
   keepTokenInAddress();
