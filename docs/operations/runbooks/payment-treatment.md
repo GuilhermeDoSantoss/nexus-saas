@@ -2,10 +2,11 @@
 
 > **Summary (EN):** What a person does about a payment that the platform cannot settle by itself
 > (`PAY-06`, `GOV-39`): money that did not fit its payment, a confirmed payment that the provider
-> now denies, a refund, a chargeback, and a card whose answer was lost. Only a registered platform operator of the payments group acts, connected with
-> **their own PostgreSQL login**, by calling versioned functions that write the record, the change
-> and the audit event in one transaction. **None of them moves money, confirms a payment or starts a
-> plan**: the money goes back at the provider, by hand, and this procedure records that it was done.
+> now denies, a refund, a chargeback, and a card whose answer was lost. Only a registered platform
+> operator of the payments group acts, connected with **their own PostgreSQL login**, by calling
+> versioned functions that write the record, the change and the audit event in one transaction.
+> **None of them moves money, confirms a payment or starts a plan**: the money goes back at the
+> provider, by hand, and this procedure records that it was done.
 > The SQL blocks below are executed verbatim by `PaymentTreatmentIntegrationTest`, so a change to
 > them is tested.
 
@@ -80,7 +81,7 @@ select * from public.payments_to_treat();
 | `LATE_PAYMENT` | Dinheiro de um pagamento que já tinha terminado aqui | [Tratar uma divergência](#tratar-uma-divergência) |
 | `AMOUNT_MISMATCH` | O valor ou a moeda não são os da cobrança | [Tratar uma divergência](#tratar-uma-divergência) |
 | `ANOTHER_CHARGE` | Uma segunda cobrança da mesma contratação | [Tratar uma divergência](#tratar-uma-divergência): devolver a segunda, e não a do pagamento |
-| `DUPLICATE_PAYMENT` | Pagamento válido de quem já tinha o PRO em vigor | [Tratar uma divergência](#tratar-uma-divergência). Não registre como devolução: o plano em vigor é de outro pagamento |
+| `DUPLICATE_PAYMENT` | Pagamento válido de quem já tinha o PRO em vigor | [Tratar uma divergência](#tratar-uma-divergência). Não registre como devolução: o plano em vigor é de outro pagamento. Tratada a divergência, o provedor pode passar a mostrar a cobrança cancelada, e isso não chama mais ninguém |
 | `CONTRADICTED` | O provedor passou a mostrar recusado ou cancelado um pagamento que está confirmado aqui | [Pagamento confirmado que o provedor passou a negar](#pagamento-confirmado-que-o-provedor-passou-a-negar) |
 | `WITHOUT_OUTCOME` | Em aberto 15 minutos além do prazo | Se o mesmo pagamento também aparece com uma divergência, trate a divergência. Senão, ver o pagamento abaixo: `provider_reference` vazio em cartão é [resposta perdida](#cartão-cuja-resposta-se-perdeu); preenchido é o [outro runbook](payment-without-outcome.md) |
 
@@ -132,6 +133,9 @@ apurou.**
 | Devolvida, pela equipe ou pelo provedor | [Devolução](#devolução-ou-contestação-de-um-pagamento-confirmado), `REFUND` | É interrompido na hora |
 | Tomada de volta pelo banco do pagador | [Contestação](#devolução-ou-contestação-de-um-pagamento-confirmado), `CHARGEBACK` | É interrompido na hora |
 | Recusada ou cancelada, sem sinal de que o dinheiro entrou | Nada ainda: abra um chamado no provedor | Continua valendo até haver resposta |
+
+**Se o histórico mostra uma divergência `DUPLICATE_PAYMENT`,** o pagamento não comprou período nenhum, e o que registrar é
+outro: [trate a divergência](#tratar-uma-divergência). Ela encerra também a contradição.
 
 <!-- runbook:dismiss-contradiction -->
 ```sql
@@ -304,9 +308,22 @@ tabela de erros.
 cadastro era recusado. O formato e o erro foram acrescentados aqui e no runbook de
 [suspensão de organização](organization-suspension.md).
 
+**2026-12-31**, o pagamento que o provedor passa a negar, do mesmo modo, por
+`scripts/observability-alerts-demo.sh provider`. O provedor simulado passou a responder que a cobrança de um pagamento
+confirmado está cancelada, e a mudança foi anunciada como uma notificação a anunciaria.
+
+| Situação provocada | O que se observou |
+|---|---|
+| O provedor nega um pagamento confirmado | `NexusPaymentContradicted` disparou em 30 s. O pagamento continuou `CONFIRMED`, a organização continuou no PRO, e o operador o viu em `waiting` como `CONTRADICTED` |
+| Registrado que continua pago | O alerta apagou em 15 s, e o PRO não mudou |
+| O provedor nega o mesmo pagamento de novo | O alerta voltou em 16 s: a resposta já apurada não esconde a nova |
+| Contestação registrada (`CHARGEBACK`) | O alerta apagou em 15 s, e só então a organização voltou ao limite do FREE. O histórico conta as duas negativas e o que foi feito de cada uma |
+
 ## Não validado em runtime
 
 - **O painel do provedor.** Achar a cobrança pelo nosso identificador, devolver e ver uma contestação dependem da conta
   de homologação do PagBank (`EXT-03`).
+- **Uma negativa que o provedor não anuncia.** Um pagamento confirmado só volta a ser perguntado quando chega uma
+  notificação sobre ele, e isso depende do endereço público (`EXT-04`).
 - **Se uma assinatura interrompida pode voltar, e se uma contestação deve impedir nova contratação.** São decisões de
   produto ainda abertas ([ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)). Hoje a resposta é não, para as duas.

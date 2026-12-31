@@ -150,7 +150,9 @@ Limitações:
   afirmado aqui.
 - Estorno e chargeback acontecem **depois** de `CONFIRMED` e não são estados desta máquina: o pagamento continua
   confirmado, e o fato fica em `payment_treatments`. No P0 quem o registra é um operador, por um procedimento
-  auditado (`GOV-39`, `PAY-06`); o comportamento-alvo da automação está
+  auditado (`GOV-39`, `PAY-06`). Quando o provedor passa a mostrar recusado ou cancelado um pagamento confirmado, a
+  plataforma registra a contradição em `payment_contradictions` e alerta, sem mudar o pagamento nem o plano
+  ([pagamentos](../PAYMENTS.md), seção 4.6). O comportamento-alvo da automação está
   no [ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md). Sem ela o sistema não está
   financeiramente pronto para produção.
 

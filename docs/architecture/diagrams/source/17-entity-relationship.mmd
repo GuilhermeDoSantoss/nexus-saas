@@ -1,5 +1,5 @@
-%% Nexus SaaS - entity-relationship model of the core business tables of the migrated schema.
-%% Backed by: backend/src/main/resources/db/changelog/identity/global-identities.sql,
+%% Nexus SaaS - modelo entidade-relacionamento das principais tabelas de negócio do banco migrado.
+%% Vem de: backend/src/main/resources/db/changelog/identity/global-identities.sql,
 %% backend/src/main/resources/db/changelog/organizations/tenants.sql,
 %% backend/src/main/resources/db/changelog/organizations/memberships.sql,
 %% backend/src/main/resources/db/changelog/entitlements/plan-catalog-and-entitlements.sql,
@@ -13,14 +13,14 @@
 %% backend/src/main/resources/db/changelog/projects/project-participants.sql,
 %% backend/src/main/resources/db/changelog/tasks/tasks.sql,
 %% backend/src/main/resources/db/changelog/payments/payments.sql,
-%% docs/architecture/data/relational-model.md (the full planned model).
-%% Entity-relationship diagrams take their colours from theme/<theme>.json. Only implemented tables
-%% are drawn: the planned ones live in the relational model, so nothing here looks functional
-%% before it is.
+%% docs/architecture/data/relational-model.md (o modelo planejado completo).
+%% As cores deste tipo de diagrama vêm de theme/<theme>.json. Só as tabelas que existem são
+%% desenhadas: as planejadas ficam no modelo relacional, para que nada aqui pareça pronto antes
+%% de estar.
 erDiagram
   accTitle: Modelo entidade-relacionamento implementado
   accDescr {
-    Catorze das vinte e uma tabelas do schema migrado. Três são globais: identities, a identidade
+    Catorze das vinte e duas tabelas do schema migrado. Três são globais: identities, a identidade
     global com o par único emissor e sujeito; plans, o catálogo FREE e PRO com o limite de
     projetos ativos e, só no PRO, o preço em centavos, a moeda e os dias de um pagamento, lido
     pela aplicação e alterado só por migration; e provisioning_requests,
@@ -38,10 +38,11 @@ erDiagram
     que o próprio banco escreve; e payment_divergences, o dinheiro recebido que não cabe na
     cobrança, registrado uma vez.
     Existem e não estão desenhadas invitations, service_principal_links, platform_operators e
-    organization_status_changes, descritas nos documentos das suas capacidades, e três de
+    organization_status_changes, descritas nos documentos das suas capacidades, e quatro de
     pagamentos, descritas no modelo relacional: payment_checks, quando perguntar de novo ao
-    provedor; payment_treatments, o que um operador registrou; e payment_notifications, as
-    cobranças que o provedor anunciou.
+    provedor; payment_treatments, o que um operador registrou; payment_notifications, as
+    cobranças que o provedor anunciou; e payment_contradictions, os pagamentos confirmados que
+    ele passou a negar.
   }
 
   identities {

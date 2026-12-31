@@ -206,6 +206,7 @@ erDiagram
         text kind
         uuid divergence_id FK "só quando trata uma divergência"
         text outcome "só quando trata uma divergência"
+        uuid contradiction_id FK "só quando encerra uma contradição"
         text provider_reference "só quando informa a cobrança"
         uuid operator_id FK
         text reference "número da solicitação"
@@ -217,6 +218,13 @@ erDiagram
         text provider_reference PK "a cobrança anunciada"
         timestamptz received_at "a última vez"
         timestamptz answered_at "nulo enquanto falta perguntar"
+    }
+    payment_contradictions {
+        uuid tenant_id PK, FK
+        uuid id PK
+        uuid payment_id FK
+        text answer "o que o provedor passou a mostrar"
+        timestamptz detected_at
     }
     audit_events {
         uuid tenant_id PK, FK
@@ -263,6 +271,8 @@ erDiagram
     payments ||--o{ payment_treatments : "é tratado"
     payment_divergences |o--o| payment_treatments : "é resolvida por"
     payments ||--o{ payment_notifications : "é anunciado"
+    payments ||--o{ payment_contradictions : "é contradito"
+    payment_contradictions |o--o| payment_treatments : "é encerrada por"
     tenants ||--o{ audit_events : "registra"
 ```
 
@@ -332,8 +342,9 @@ dados.
 | `payment_status_changes` | `payments` | `(tenant_id, payment_id, version)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-02`). Append-only, escrita só pelo trigger de `payments`; runtime sem leitura |
 | `payment_divergences` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-02`). Append-only; única por pagamento, referência, valor e moeda; `CHECK` do motivo; runtime com `INSERT` e `SELECT` do que o Proprietário vê, sem a referência da cobrança (`PAY-10`) |
 | `payment_checks` | `payments` | `(tenant_id, payment_id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-06`). Fila da reconciliação: quando perguntar de novo ao provedor. A linha nasce por trigger de `payments`; índice parcial `payment_checks_due (next_check_at)`; runtime sem `DELETE` e sem escolher a primeira hora. `located_charge` e `located_at`: a cobrança que um operador informou, que a runtime lê e não escreve |
-| `payment_treatments` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)`; `(tenant_id, payment_id, divergence_id) → payment_divergences(tenant_id, payment_id, id)`; `operator_id → platform_operators(id)` | **Implementada** (`PAY-06`). O que uma pessoa registrou sobre um pagamento. Append-only; uma divergência é tratada uma vez, e um pagamento é devolvido, contestado ou fechado como não cobrado uma vez cada (índices únicos parciais); `CHECK` do que cada tipo diz; sem texto livre; runtime só com `SELECT` do que o Proprietário vê, sem o operador nem o chamado (`PAY-10`) |
+| `payment_treatments` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)`; `(tenant_id, payment_id, divergence_id) → payment_divergences(tenant_id, payment_id, id)`; `(tenant_id, payment_id, contradiction_id) → payment_contradictions(tenant_id, payment_id, id)`; `operator_id → platform_operators(id)` | **Implementada** (`PAY-06`). O que uma pessoa registrou sobre um pagamento. Append-only; uma divergência é tratada uma vez, uma contradição é desmentida uma vez, e um pagamento é devolvido, contestado ou fechado como não cobrado uma vez cada (índices únicos parciais); `CHECK` do que cada tipo diz; sem texto livre; runtime só com `SELECT` do que o Proprietário vê, sem o operador nem o chamado (`PAY-10`) |
 | `payment_notifications` | `payments` | `(tenant_id, payment_id, provider_reference)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-05`). As cobranças que o provedor anunciou e a última resposta dele sobre cada uma. Substitui a `payment_events` planejada, que dependia de um identificador de evento que a mensagem oficial não traz. Runtime: `SELECT`; `INSERT` sem escolher a hora; `UPDATE` só das duas horas; sem `DELETE` ([pagamentos](../PAYMENTS.md), seção 5.6) |
+| `payment_contradictions` | `payments` | `(tenant_id, id)` | `(tenant_id, payment_id) → payments(tenant_id, id)` | **Implementada** (`PAY-06`, 2026-12-31). As vezes em que o provedor passou a mostrar recusado ou cancelado (`CHECK` de `answer`) um pagamento confirmado aqui. Append-only; no máximo uma à espera por pagamento, garantida pelo lock do pagamento e não por uma constraint; fica encerrada pelo tratamento `STILL_PAID`, pela devolução, pela contestação ou, num pagamento em duplicidade, pelo tratamento da divergência dele. Runtime: `INSERT` sem escolher a hora; `SELECT` só dos três identificadores ([pagamentos](../PAYMENTS.md), seção 5.7) |
 | `audit_events` | `audit` | `(tenant_id, id)` | `tenant_id → tenants(id)`; ator referenciado por valor, para a trilha sobreviver a mudanças de membership | Append-only: runtime com `INSERT` das colunas gravadas e `SELECT` só das exibidas pela consulta, nunca de `correlation_id` (`AUD-03`); sem `UPDATE`/`DELETE`/`TRUNCATE`; trigger de rejeição até para o dono; `CHECK` de formato em `action`, `resource_type`, `resource_id` e `correlation_id`; sem `metadata` livre (`AUD-01`). Troca de papel com `previous_role` e `new_role` tipados, ambos ou nenhum (`ACC-02`). `actor_identity_id` nulo só quando `actor_kind` é `SYSTEM`, que um trigger grava; a runtime não escreve `actor_kind` (`PAY-04`) |
 
 Por que as foreign keys são compostas: com `(tenant_id, project_id) → projects(tenant_id, id)`
@@ -387,6 +398,7 @@ dashboard, foi medido no `WEB-05` e **não foi criado**: os índices existentes 
 | Uma cobrança sem desfecho por organização | Índice único parcial `payments_one_open_per_organization` |
 | Toda cobrança é consultada até ter desfecho, e duas instâncias nunca pegam a mesma consulta | Trigger `payments_schedule_first_check`; lock da linha de `payment_checks` com `SKIP LOCKED` |
 | Toda divergência é tratada no máximo uma vez, e quem a tratou fica registrado | Índice único parcial `payment_treatments_one_per_divergence`; `operator_id` obrigatório, lido do login da sessão |
+| Toda contradição é desmentida no máximo uma vez, e quem a desmentiu fica registrado | Índice único parcial `payment_treatments_one_per_contradiction`; `CHECK` que só aceita `contradiction_id` em `STILL_PAID` |
 | Uma pessoa nunca confirma um pagamento nem ativa um período | Policies de `nexus_payment_operations`: só gravam `CANCELED` e `SUSPENDED` |
 | Desfecho de um pagamento não volta atrás, e o histórico não é reescrito | Triggers `payments_guard_change` e `payments_protect_records` |
 | Idempotência de provisionamento e de pagamento | PK `(identity_id, operation, idempotency_key)` e `UNIQUE (tenant_id, idempotency_key)` + `payload_hash` |

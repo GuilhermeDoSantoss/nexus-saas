@@ -191,7 +191,9 @@ exigiria uma função que listasse **todas** elas); uma role de banco e um proce
 credencial e um segundo pool para proteger dois identificadores; cabe reavaliar com o worker do P1).
 
 `lookup.overdue_payments` alimenta o alerta de pagamento sem desfecho, e `lookup.untreated_divergences` o de dinheiro
-sem tratamento. Cada uma devolve uma contagem, sem dizer de quem.
+sem tratamento. Cada uma devolve uma contagem, sem dizer de quem. As duas de 2026-12-31 seguem a mesma forma:
+`lookup.untreated_contradictions` alimenta o alerta de pagamento confirmado que o provedor passou a negar, e
+`lookup.open_payments` o indicador de pagamentos à espera de um desfecho.
 
 **`lookup.expirations_to_record`** (2026-12-30) faz para o fim do PRO o que `payments_to_check` faz para a
 reconciliação: diz em quais organizações acabou um período que ainda não está na auditoria. Devolve só o `tenant_id`,
@@ -202,10 +204,11 @@ antes.
 
 **`lookup.payments_to_treat`** é a outra que lista linhas de várias organizações, e a única que a role da aplicação
 não executa. Quem a executa é a dona das funções do operador de pagamentos, que só responde a um operador cadastrado e
-ativo ([runbook](../operations/runbooks/payment-treatment.md)). Por isso pode dizer o motivo, que as duas da aplicação não dizem; valor
-e cobrança continuam fora, e só aparecem depois, dentro da organização. Fica no schema `lookup`, e não na role nova, para
-que uma só role continue a ver mais de uma organização de cada vez. As três entram na mesma confirmação pendente da
-emenda.
+ativo ([runbook](../operations/runbooks/payment-treatment.md)). Por isso pode dizer o motivo, que as duas da aplicação
+não dizem; valor e cobrança continuam fora, e só aparecem depois, dentro da organização. Desde 2026-12-31 ela lista
+também a contradição que espera por alguém, com o motivo `CONTRADICTED` e sem dizer o que o provedor respondeu. Fica no
+schema `lookup`, e não na role nova, para que uma só role continue a ver mais de uma organização de cada vez. As três
+entram na mesma confirmação pendente da emenda.
 
 **A cobrança notificada são duas funções** (`PAY-05`, 2026-12-30). `lookup.payment_of_charge` é a prevista na lista
 original: provedor e referência exatos. `lookup.payment_by_identifier` foi acrescentada porque a referência pode não
@@ -227,8 +230,10 @@ regra de precedência dentro do banco, foi descartado: a regra é de negócio e 
 | `lookup.untreated_divergences() returns bigint` | `payments-lookup-untreated-divergences` | `PAY-06`, em `main` (PR 115) |
 | `lookup.payment_of_charge(text, text) returns table (tenant_id uuid, payment_id uuid)` | `payments-lookup-payment-of-charge` | `PAY-05`, em `main` (PR 118) |
 | `lookup.payment_by_identifier(text, uuid) returns table (tenant_id uuid, payment_id uuid)` | `payments-lookup-payment-by-identifier` | `PAY-05`, em `main` (PR 118) |
+| `lookup.untreated_contradictions() returns bigint` | `payments-lookup-contradictions` | `PAY-06`, em revisão |
+| `lookup.open_payments() returns bigint` | `payments-lookup-contradictions` | `PAY-06`, em revisão |
 
-A tabela traz só as funções cuja justificativa está neste ADR. A relação completa das dezesseis, com assinatura, retorno
+A tabela traz só as funções cuja justificativa está neste ADR. A relação completa das dezoito, com assinatura, retorno
 e colunas lidas, é `ApprovedLookupAccess`, conferida contra o catálogo do banco a cada build.
 
 **Por que uma quarta função, não prevista na lista original.** O registro da identidade global
@@ -286,7 +291,7 @@ própria:
 | Decisão arquitetural | **Aprovada** (2026-12-21, `GOV-23`) | Este ADR; [checklist](../PROJECT_CHECKLIST.md#decisões-tomadas) |
 | Infraestrutura | **Implementada, em `main`** (PR 17) | Schema `lookup` no provisionamento; changeset `tenant-isolation-restricted-lookup-schema`; `RestrictedLookupCatalog` (17 regras) e `ApprovedLookupAccess` no build |
 | Validação com fixtures | **Concluída** (`ISO-03`) | Receita executada pelo Liquibase 5.0.5 em PostgreSQL 17.12: transferência, falha no meio sem resíduo, substituição, sequestro por `pg_temp`, enumeração ([lookup restrito](../architecture/RESTRICTED_MEMBERSHIP_LOOKUP.md)) |
-| Validação com tabela real | **Concluída para todas as funções** | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). `lookup.memberships_of_principal` sobre `identities`, `memberships` e `tenants` (`ORG-06`, PR 34, em `main`), com 9 testes em PostgreSQL real e verificação no laboratório de recuperação. `lookup.invitation_by_token_hash` sobre `invitations` (`ACC-04`, em `main`). `lookup.payments_to_check` e `lookup.overdue_payments` sobre `payment_checks` e `payments` (`PAY-06`, PR 113, em `main`); `lookup.payments_to_treat` e `lookup.untreated_divergences` sobre `payments`, `payment_divergences` e `payment_treatments` (`PAY-06`, PR 115, em `main`); `lookup.expirations_to_record` sobre `subscriptions` (`PAY-06`, PR 116, em `main`); `lookup.payment_of_charge` e `lookup.payment_by_identifier` sobre `payments` (`PAY-05`, PR 118, em `main`) |
+| Validação com tabela real | **Concluída para todas as funções** | `lookup.identity_of_principal` sobre `identities` (PR 19, em `main`). `lookup.memberships_of_principal` sobre `identities`, `memberships` e `tenants` (`ORG-06`, PR 34, em `main`), com 9 testes em PostgreSQL real e verificação no laboratório de recuperação. `lookup.invitation_by_token_hash` sobre `invitations` (`ACC-04`, em `main`). `lookup.payments_to_check` e `lookup.overdue_payments` sobre `payment_checks` e `payments` (`PAY-06`, PR 113, em `main`); `lookup.payments_to_treat` e `lookup.untreated_divergences` sobre `payments`, `payment_divergences` e `payment_treatments` (`PAY-06`, PR 115, em `main`); `lookup.expirations_to_record` sobre `subscriptions` (`PAY-06`, PR 116, em `main`); `lookup.payment_of_charge` e `lookup.payment_by_identifier` sobre `payments` (`PAY-05`, PR 118, em `main`); `lookup.untreated_contradictions` sobre `payment_contradictions` e `payment_treatments`, e `lookup.open_payments` sobre `payments` (`PAY-06`, em revisão) |
 | Emenda do `PAY-06`: as três funções que listam linhas de várias organizações | **Implementada; aguarda confirmação do responsável** | "O que cada função pode revelar", acima; `PaymentReconciliationIntegrationTest`, `PaymentTreatmentIntegrationTest`, `PlanExpirationIntegrationTest`, `EffectivePrivilegeInventoryIntegrationTest` |
 | Capacidade funcional | **Implementada no `ISO-06`** (em `main`) | O Tenant Resolver resolve o tenant da rota pela função de memberships e prova que só `issuer` e `subject` do token validado chegam a ela ([resolução do tenant](../architecture/TENANT_ACCESS_RESOLUTION.md)) |
 | Restauração de backup | **Procedimento implementado e exercitado em laboratório** (`VAL-03`, 2026-12-21) | Restauração pelo administrador do cluster, em uma transação, sem `--no-owner`; dono `nexus_lookup`, `SECURITY DEFINER`, `search_path` e `EXECUTE` da função conferidos por impressão digital do catálogo e pela sonda como `nexus_app` ([runbook](../operations/runbooks/database-recovery.md)) |

@@ -161,12 +161,13 @@ parte do P0.
 |---|---|---|
 | Cancelamento de cobrança ainda não paga | Pagamento → `CANCELED`; nenhum efeito no plano | P0 |
 | Cancelamento voluntário do PRO pelo cliente | Sem reembolso; o acesso vale até `ends_at` | P0 (apenas política documentada; não há ação de cancelar no produto) |
-| Estorno após confirmação | Verificação por consulta autenticada → pagamento marcado como estornado → assinatura passa a `SUSPENDED` na data do estorno → auditoria. Dados preservados; vale a regra de "acima do limite" | **P0: registrado por um operador**, que confere no painel do provedor (`PAY-06`). A detecção automática é posterior |
-| Chargeback / disputa | Mesmo tratamento do estorno, com registro distinto e alerta operacional | **P0: registrado por um operador**, com registro distinto (`PAY-06`). A detecção automática e o alerta são posteriores: só o provedor sabe da disputa |
+| Estorno após confirmação | Verificação por consulta autenticada → pagamento marcado como estornado → assinatura passa a `SUSPENDED` na data do estorno → auditoria. Dados preservados; vale a regra de "acima do limite" | **P0: registrado por um operador**, que confere no painel do provedor (`PAY-06`). **Aviso automático desde 2026-12-31:** quando o provedor anuncia a mudança e passa a mostrar a cobrança como cancelada, o alerta `NexusPaymentContradicted` chama alguém. Quem decide continua sendo uma pessoa |
+| Chargeback / disputa | Mesmo tratamento do estorno, com registro distinto e alerta operacional | **P0: registrado por um operador**, com registro distinto (`PAY-06`). O mesmo aviso vale se a disputa cancelar a cobrança. A disputa em si não é detectada: o PagBank documenta notificações próprias dela (API de Chargeback), que não estão integradas |
 
-Enquanto a detecção for **manual**, uma contestação que ninguém viu no painel do provedor mantém o PRO ativo, e o
-sistema **não deve ser considerado financeiramente pronto para produção**. Isso entra como risco residual explícito no
-checklist e no release.
+O aviso depende de o provedor anunciar a mudança, e isso ainda não foi provado contra ele (`EXT-03`, `EXT-04`). Ele também
+não alcança uma devolução **parcial**: a cobrança continua `PAID` no provedor (ADR-007). Enquanto a detecção não for
+**completa**, uma contestação que ninguém viu no painel do provedor mantém o PRO ativo, e o sistema **não deve ser
+considerado financeiramente pronto para produção**. Isso entra como risco residual explícito no checklist e no release.
 
 ## Alternativas consideradas
 
