@@ -15,7 +15,8 @@
 **Estado:** **concluído** (aceito em 2026-12-25; integrado na `main` em `31d16b6`, CI e CodeQL
 verdes). Arquivar (`PRJ-04`) está em [arquivamento de projetos](PROJECT_ARCHIVING.md); um projeto
 arquivado continua na lista e na leitura. Administrar participantes (`PRJ-05`) está em
-[participantes de projetos](PROJECT_PARTICIPANTS.md).
+[participantes de projetos](PROJECT_PARTICIPANTS.md), e o que aconteceu com um projeto (`PRJ-06`), em
+[histórico do projeto](PROJECT_HISTORY.md).
 
 ## 1. O que o cliente ganha
 

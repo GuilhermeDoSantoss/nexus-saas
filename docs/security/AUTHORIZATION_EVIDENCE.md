@@ -3,7 +3,7 @@
 > **English summary.** The authorization boundary of the whole browser API, proved over HTTP against
 > the real application, PostgreSQL and the test identity provider. Every route of the product is
 > called by every kind of caller (the five roles, a member of another organization only, a revoked
-> member, a member of a suspended organization, nobody, and three service principals): 372 cells,
+> member, a member of a suspended organization, nobody, and three service principals): 384 cells,
 > each a test of its own, each refused cell also proving that the persisted state did not change.
 > Scenarios cover what a matrix cannot express: an ADMIN creating or touching an OWNER, a role
 > raising itself, the last OWNER leaving, and identifiers of one organization used through another
@@ -15,8 +15,9 @@ com a listagem, a leitura e a alteração de projetos (`PRJ-02`, `PRJ-03`), com 
 (`PRJ-04`), com os participantes de projeto (`PRJ-05`) e com criar, listar e ler tarefas (`TSK-02`), com
 alterar tarefas (`TSK-03`), com o cenário IDOR/BOLA de tarefas (`TSK-04`), com as consultas de consumo
 e de assinatura (`ENT-05`), com a trilha de auditoria (`AUD-03`), com o resumo da organização
-(`WEB-05`), com criar e ler pagamentos (`PAY-03`) e com o histórico de pagamentos (`PAY-10`). Cobre todas as rotas da
-API do navegador que existem; a exceção é o aceite de convite, que não depende de papel e tem suíte própria (seção 3).
+(`WEB-05`), com criar e ler pagamentos (`PAY-03`), com o histórico de pagamentos (`PAY-10`) e com o histórico de um
+projeto (`PRJ-06`). Cobre todas as rotas da API do navegador que existem; a exceção é o aceite de convite, que não
+depende de papel e tem suíte própria (seção 3).
 
 ## 1. Como ler
 
@@ -70,6 +71,7 @@ vínculo; **SP s/ escopo** = vinculado a A sem escopo. `…` abrevia `/app/api/v
 | `GET …/{tenantId}/projects/{projectId}/members` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `PUT …/{tenantId}/projects/{projectId}/members/{identityId}` | 204 | 204 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
 | `DELETE …/{tenantId}/projects/{projectId}/members/{identityId}` | 204 | 204 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
+| `GET …/{tenantId}/projects/{projectId}/history` | 200 | 200 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `POST …/{tenantId}/projects/{projectId}/tasks` | 201 | 201 | 404 project.not_found | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
 | `GET …/{tenantId}/projects/{projectId}/tasks` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `GET …/{tenantId}/projects/{projectId}/tasks/{taskId}` | 200 | 200 | 404 project.not_found | 404 project.not_found | 404 project.not_found | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |

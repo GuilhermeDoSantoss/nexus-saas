@@ -136,7 +136,7 @@ sandbox.
 | FR-PRJ-06 | Atribuição e remoção de membros do projeto | OWNER, ADMIN, MANAGER (atribuído) | **Dado** uma identidade sem membership ativa na organização, **quando** se tenta atribuí-la ao projeto, **então** a operação é recusada |
 | FR-PRJ-07 | Arquivamento (`DELETE` = arquivar), preservando histórico e liberando quota | OWNER, ADMIN, MANAGER (atribuído) | **Dado** um projeto ativo, **quando** é arquivado, **então** continua consultável, deixa de contar na quota e o evento é auditado |
 | FR-PRJ-08 | Projeto arquivado recusa operações incompatíveis | Todas | **Dado** um projeto arquivado, **quando** se tenta atualizá-lo, atribuir membros ou criar tarefas, **então** a resposta é `409` |
-| FR-PRJ-09 | Histórico básico do projeto (criação, alterações relevantes, arquivamento). **Ainda não implementado:** registrado como microtarefa `PRJ-06` no [checklist](../PROJECT_CHECKLIST.md) | OWNER, ADMIN, MANAGER (atribuído) | **Dado** um projeto com alterações, **quando** o histórico é consultado, **então** as ações aparecem em ordem cronológica com autor e data |
+| FR-PRJ-09 | Histórico básico do projeto (criação, alterações relevantes, arquivamento), com a entrada e a saída de participantes ([histórico](../architecture/PROJECT_HISTORY.md)) | OWNER, ADMIN, MANAGER (atribuído) | **Dado** um projeto com alterações, **quando** o histórico é consultado, **então** as ações aparecem em ordem cronológica com autor e data |
 
 ### 4.6 TSK — Task Management
 

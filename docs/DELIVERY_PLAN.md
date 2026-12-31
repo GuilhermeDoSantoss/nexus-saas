@@ -229,7 +229,7 @@ módulos porque o registro de identidade e a resolução de tenant só fazem sen
 | 28 | `feat(projects): list, read and update projects with optimistic concurrency` | PRJ-02, PRJ-03 | 27 |
 | 29 | `feat(projects): archive projects and release quota` | PRJ-04 | 28 |
 | 30 | `feat(projects): assign members and scope project access` | PRJ-05 | 28 |
-| 30-A | `feat(projects): show the history of a project`. Lacuna do P0 achada na auditoria de aderência de 2026-12-30; a permissão e os eventos de auditoria já existem | PRJ-06 | 30, 50-B |
+| 30-A | `feat(projects): show the history of a project`. Lacuna do P0 achada na auditoria de aderência de 2026-12-30. **Implementado:** rota sobre a trilha de auditoria e seção na página do projeto, sem migration | PRJ-06 | 30, 50-B |
 | 31 | `feat(projects): add tasks with a validated state machine` | TSK-01, TSK-02 | 30 |
 | 32 | `feat(projects): update and assign tasks with optimistic concurrency` | TSK-03, TSK-04 | 31 |
 | 33 | `feat(entitlements): resolve effective plan and handle expiration` | ENT-04, ENT-05 | 27 |

@@ -117,7 +117,7 @@ Consequências práticas:
 | PRJ-C | Atualização com ETag/If-Match (FR-PRJ-05) | Médio | Médio | S | PRJ-A |
 | PRJ-D | Atribuição de membros (FR-PRJ-06) | Alto | Médio | S | PRJ-A, ACC-B |
 | PRJ-E | Arquivamento liberando quota; restrições de projeto arquivado (FR-PRJ-07, 08) | Médio | Médio | S | PRJ-A, ENT-B |
-| PRJ-F | Histórico básico (FR-PRJ-09) — **ainda não implementado**, microtarefa `PRJ-06` | Baixo | Baixo | S | AUD-A |
+| PRJ-F | Histórico básico (FR-PRJ-09) | Baixo | Baixo | S | AUD-A |
 
 ### 3.8 TSK — Task Management
 
