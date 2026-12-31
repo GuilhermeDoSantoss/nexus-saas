@@ -1,5 +1,8 @@
 package com.guilhermedosantoss.nexus.projects.application.usecase;
 
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.awaitLockWaiter;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.awaitLockWaiters;
+import static com.guilhermedosantoss.nexus.testsupport.Concurrently.openConnections;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
@@ -43,20 +46,20 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Creating tasks under concurrency (TSK-02): a creation racing the project's archive, a creation
- * with an assignee racing that assignee's departure, and ten creations in the same project at once.
- * A separate connection holds the row every contender needs first and the test waits until
- * PostgreSQL shows them all waiting before releasing it; each assertion accepts exactly the
- * outcomes the lock order allows.
+ * Criar tarefas sob concorrência (TSK-02): uma criação que disputa com o arquivamento do projeto,
+ * uma criação com responsável que disputa com a saída dele, e dez criações no mesmo projeto ao
+ * mesmo tempo. Outra conexão segura a linha de que todos precisam primeiro, e o teste espera o
+ * PostgreSQL mostrar todos esperando antes de liberá-la; cada asserção aceita exatamente os
+ * desfechos que a ordem dos locks permite.
  */
 @IntegrationTest
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=24")
@@ -75,6 +78,7 @@ class TaskCreationConcurrencyIntegrationTest {
   @Autowired private OrganizationRepository organizations;
   @Autowired private MembershipRepository memberships;
   @Autowired private IdentityRegistry identities;
+  @Autowired private DataSource runtimePool;
 
   private TenantAccessScenario scenario;
   private TenantId a;
@@ -98,12 +102,12 @@ class TaskCreationConcurrencyIntegrationTest {
   }
 
   /**
-   * A creation and the project's archive, both waiting on the project, in either order: the archive
-   * first refuses the creation (409, no task); the creation first commits before the archive, which
-   * then succeeds (one task). Nothing stored shows which committed first: {@code created_at} and
-   * {@code archived_at} are both {@code now()}, the start of each transaction, not its commit, so
-   * they are not compared. The order itself is proven by {@link
-   * #aCreationQueuedBehindTheArchiveIsRefused()}.
+   * Uma criação e o arquivamento do projeto, os dois esperando pelo projeto, em qualquer ordem: o
+   * arquivamento primeiro recusa a criação (409, nenhuma tarefa); a criação primeiro é confirmada
+   * antes do arquivamento, que então consegue (uma tarefa). Nada do que fica gravado mostra qual
+   * foi confirmado primeiro: {@code created_at} e {@code archived_at} são os dois {@code now()}, o
+   * início de cada transação e não o commit dela, então não são comparados. A ordem em si é provada
+   * por {@link #aCreationQueuedBehindTheArchiveIsRefused()}.
    */
   @RepeatedTest(3)
   void aTaskIsNeverCreatedInAnAlreadyArchivedProject() throws Exception {
@@ -131,9 +135,9 @@ class TaskCreationConcurrencyIntegrationTest {
   }
 
   /**
-   * A creation assigning the member races the member's departure, both waiting on its membership:
-   * the departure first refuses the assignee (422); the creation first is then unassigned by the
-   * departure, audited. Either way, no task stays assigned to the departed member.
+   * Uma criação que atribui a tarefa ao membro disputa com a saída dele, as duas esperando pela
+   * membership dele: a saída primeiro recusa o responsável (422); a criação primeiro é desatribuída
+   * pela saída, com auditoria. Nos dois casos, nenhuma tarefa fica atribuída a quem saiu.
    */
   @RepeatedTest(3)
   void aDepartedMemberIsNeverLeftAsAssignee() throws Exception {
@@ -169,10 +173,10 @@ class TaskCreationConcurrencyIntegrationTest {
   }
 
   /**
-   * The archive is queued on the project first, the creation after it. PostgreSQL grants the
-   * project to the archive first, so the creation, which waits for the project with its share lock,
-   * reads it archived and is refused (409). Without that lock the creation would not wait, read the
-   * project still active and land in it after the archive.
+   * O arquivamento entra na fila do projeto primeiro, e a criação depois dele. O PostgreSQL concede
+   * o projeto ao arquivamento primeiro, então a criação, que espera pelo projeto com o lock
+   * compartilhado dela, o lê arquivado e é recusada (409). Sem aquele lock a criação não esperaria,
+   * leria o projeto ainda ativo e entraria nele depois do arquivamento.
    */
   @RepeatedTest(3)
   void aCreationQueuedBehindTheArchiveIsRefused() throws Exception {
@@ -188,10 +192,10 @@ class TaskCreationConcurrencyIntegrationTest {
                           resolver.resolve(admin, a),
                           project,
                           VersionCondition.anyOf(Set.of(0L))))));
-      awaitWaiters(1, "%from public.projects p%");
+      awaitLockWaiter("%from public.projects p%");
       Future<String> creating =
           pool.submit(() -> run(() -> create.execute(command(Optional.empty()))));
-      awaitWaiters(2, "%from public.projects p%");
+      awaitLockWaiters(2, "%from public.projects p%", List.of(archiving, creating));
       holder.rollback();
 
       assertThat(archiving.get(WAIT_LIMIT.toSeconds(), TimeUnit.SECONDS)).isEqualTo(DONE);
@@ -203,21 +207,7 @@ class TaskCreationConcurrencyIntegrationTest {
     assertThat(tasks()).isZero();
   }
 
-  private static void awaitWaiters(int expected, String waiting) throws SQLException {
-    long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
-    while (number(
-            "select count(*) from pg_stat_activity where wait_event_type = 'Lock'"
-                + " and query like ?",
-            waiting)
-        < expected) {
-      if (System.nanoTime() > deadline) {
-        throw new AssertionError("The contenders never all waited on the lock");
-      }
-      LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
-    }
-  }
-
-  /** Ten creations in the same project at once: the share lock lets all of them through. */
+  /** Dez criações no mesmo projeto ao mesmo tempo: o lock compartilhado deixa todas passarem. */
   @RepeatedTest(3)
   void tenCreationsInTheSameProjectAllSucceed() throws Exception {
     List<Callable<String>> contenders = new ArrayList<>();
@@ -237,7 +227,7 @@ class TaskCreationConcurrencyIntegrationTest {
         .isEqualTo(10);
   }
 
-  // ------------------------------------------------------------------------------ the race
+  // ------------------------------------------------------------------------------------- a corrida
 
   private CreateTaskCommand command(Optional<IdentityId> assignee) {
     return new CreateTaskCommand(
@@ -257,6 +247,7 @@ class TaskCreationConcurrencyIntegrationTest {
 
   private Map<String, Long> race(
       ContestedRow lock, List<Callable<String>> contenders, String waiting) throws Exception {
+    openConnections(runtimePool, contenders.size());
     ExecutorService pool = Executors.newFixedThreadPool(contenders.size());
     List<Future<String>> results = new ArrayList<>();
     try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
@@ -265,17 +256,7 @@ class TaskCreationConcurrencyIntegrationTest {
       for (Callable<String> contender : contenders) {
         results.add(pool.submit(contender));
       }
-      long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
-      while (number(
-              "select count(*) from pg_stat_activity where wait_event_type = 'Lock'"
-                  + " and query like ?",
-              waiting)
-          < contenders.size()) {
-        if (System.nanoTime() > deadline) {
-          throw new AssertionError("The contenders never all waited on the lock");
-        }
-        LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
-      }
+      awaitLockWaiters(contenders.size(), waiting, results);
       holder.rollback();
       List<String> outcomes = new ArrayList<>();
       for (Future<String> result : results) {
@@ -303,8 +284,8 @@ class TaskCreationConcurrencyIntegrationTest {
   }
 
   /**
-   * The row every contender needs first, held {@code FOR UPDATE} by a separate connection until the
-   * test releases it. The statement is constant and the identifiers are bound parameters.
+   * A linha de que todos precisam primeiro, presa com {@code FOR UPDATE} por outra conexão até o
+   * teste liberá-la. A instrução é constante e os identificadores são parâmetros.
    */
   private record ContestedRow(String sql, Object... parameters) {
 
@@ -318,7 +299,7 @@ class TaskCreationConcurrencyIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ reading back
+  // --------------------------------------------------------------------------------------- relendo
 
   private long tasks() throws SQLException {
     return number("select count(*) from public.tasks where project_id = ?", project.value());
