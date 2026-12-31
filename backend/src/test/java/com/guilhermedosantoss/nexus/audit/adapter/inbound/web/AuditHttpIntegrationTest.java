@@ -31,10 +31,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The audit trail route over real HTTP and PostgreSQL (AUD-03): pages linked by an opaque cursor,
- * the response shape (identifier and current name of the author, never an e-mail or the correlation
- * id), no caching, and every malformed filter or foreign cursor refused with its own code instead
- * of an empty page. Who may call the route is a row of the authorization suite.
+ * A rota da trilha de auditoria por HTTP e PostgreSQL reais (AUD-03): páginas ligadas por um cursor
+ * opaco, a forma da resposta (identificador e nome atual do autor, nunca o e-mail nem o
+ * identificador de correlação), nada em cache, e cada filtro malformado ou cursor alheio recusado
+ * com o seu código em vez de uma página vazia. Quem pode chamar a rota é uma linha da suíte de
+ * autorização.
  */
 @IntegrationTest
 class AuditHttpIntegrationTest {
@@ -75,8 +76,9 @@ class AuditHttpIntegrationTest {
   }
 
   /**
-   * Five events read two at a time: three pages, newest first, the last without a cursor; each item
-   * names its author by identifier and shows no e-mail, correlation id or price.
+   * Cinco eventos lidos de dois em dois: três páginas, do mais novo ao mais antigo, a última sem
+   * cursor. Cada item nomeia o autor pelo identificador e não mostra e-mail, identificador de
+   * correlação nem preço.
    */
   @Test
   void pagesFollowTheCursorAndShowOnlyTheTrailsClosedFields() {
@@ -119,9 +121,9 @@ class AuditHttpIntegrationTest {
   }
 
   /**
-   * The plan began because a payment was confirmed, and nobody of the organization did it: the
-   * answer says so, instead of naming who once asked for the purchase. It has the period, and
-   * nothing that leads to the payment.
+   * O plano começou porque um pagamento foi confirmado, e ninguém da organização fez isso: a
+   * resposta diz exatamente isso, em vez de nomear quem um dia pediu a compra. Ela traz o período e
+   * nada que leve ao pagamento.
    */
   @Test
   void whatThePlatformDidHasNoAuthor() {
@@ -142,8 +144,9 @@ class AuditHttpIntegrationTest {
   }
 
   /**
-   * Malformed filters are told apart from an empty result: each is a {@code 400} with its code, and
-   * the rejected value is never echoed. A cursor issued for other filters is refused too.
+   * Um filtro malformado não se confunde com um resultado vazio: cada um é {@code 400} com o seu
+   * código, e o valor recusado nunca é repetido. O cursor emitido para outros filtros também é
+   * recusado.
    */
   @Test
   void malformedFiltersAndForeignCursorsAreRefusedWithTheirCodes() {
@@ -153,9 +156,12 @@ class AuditHttpIntegrationTest {
             "?action=project",
             "?resourceType=" + encode("project.created"),
             "?resourceId=" + encode("ana@example.com"),
-            // A token the database could never hold: refused, not an empty page.
+            // Um valor que o banco nunca guardaria: recusado, e não uma página vazia.
             "?resourceId=abc",
             "?from=yesterday",
+            // Horas que o Java lê e o banco não guarda: erro de quem chama, e não do servidor.
+            "?from=-9999-01-01T00:00:00Z",
+            "?to=" + encode("+1000000000-12-31T23:59:59Z"),
             "?from=2026-12-25T10:00:00Z&to=2026-12-25T10:00:00Z")) {
       ProblemDocument problem = ProblemDocument.of(owner.get(audit(filter)));
       assertThat(problem.status()).as(filter).isEqualTo(400);

@@ -15,8 +15,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The project cursor (PRJ-02, FR-API-04): it round-trips at the database's precision, fits the
- * shared length bound, and is refused for any other organization, list or edit.
+ * O cursor da lista de projetos (PRJ-02, FR-API-04): vai e volta na precisão do banco, cabe no
+ * tamanho máximo compartilhado e é recusado para outra organização, outra lista ou uma edição que
+ * não guarda uma posição.
  */
 class ProjectCursorCodecTest {
 
@@ -54,6 +55,9 @@ class ProjectCursorCodecTest {
             OpaqueCursor.encode(
                 "project", List.of("1", POSITION.id().toString().toUpperCase(), fingerprint)),
             OpaqueCursor.encode("project", List.of("x", POSITION.id().toString(), fingerprint)),
+            // Uma hora que o banco não representa.
+            OpaqueCursor.encode(
+                "project", List.of("-9000000000000000000", POSITION.id().toString(), fingerprint)),
             OpaqueCursor.encode("project", List.of("1", POSITION.id().toString())),
             issued.substring(0, issued.length() - 3),
             "not a cursor");
