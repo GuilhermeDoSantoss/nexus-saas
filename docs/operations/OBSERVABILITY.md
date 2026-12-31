@@ -90,11 +90,21 @@ divergência nova deixa também um `WARN` com o identificador do pagamento, e
 ### Logs
 
 JSON ECS no stdout, com `correlationId`, `traceId` e `spanId` em cada linha de requisição. Todo
-valor de texto passa pelo `SensitiveDataRedactor` antes de ser escrito: credenciais `Bearer`, JWT,
-valores de chaves que nomeiam segredos (`password=`, `token=`, `client_secret:`), cookies da
-aplicação, tokens de convite, números de cartão que passam no Luhn e e-mails, mascarados como
-`j***@domínio`. Trade-off aceito: um número de 13 a 19 dígitos que por acaso passe no Luhn (por
-exemplo, um epoch em milissegundos) também é mascarado.
+valor de texto passa pelo `SensitiveDataRedactor` antes de ser escrito. Ele retira:
+
+| O que | Como reconhece |
+|---|---|
+| Credenciais | `Bearer`, JWT, cookies, tokens de convite e o valor de toda chave cujo nome termina como o de um segredo (`password`, `NEXUS_PAGBANK_TOKEN`, `clientSecret`, `security_code`), como propriedade, em JSON ou no cabeçalho `Authorization` |
+| O que serve para pagar | Pix copia e cola, mesmo cortado no meio; linha digitável e código de barras de boleto |
+| Documento | CPF e CNPJ: com pontuação, pela forma; só com dígitos, pelos dígitos verificadores; e o valor de `cpf`, `cnpj` e `tax_id` |
+| Cartão | De 13 a 19 dígitos que passam na conta de Luhn |
+| E-mail | Mostrado como `j***@domínio` |
+
+Trade-off aceito: um em cada dez números de 13 a 19 dígitos passa no Luhn (um instante em
+milissegundos, por exemplo), e um em cada cem de 11 passa na conta do CPF. Esses também são mascarados.
+**O que ele não reconhece:** nome, endereço ou telefone soltos no texto. Eles só ficam de fora porque ninguém os
+registra. O tempo do mascaramento cresce com o tamanho do texto, e não com o quadrado dele: parte do que se registra vem
+de fora.
 
 ### Traces
 
@@ -231,7 +241,7 @@ depois da recuperação, menos `NexusPaymentChecksFailing`, que olha três horas
 
 | Prova | Onde | Resultado |
 |---|---|---|
-| Redação | `SensitiveDataRedactorTest` (7) | Cada padrão removido; identificadores, rotas e códigos preservados; aplicada a valores aninhados pelo customizador |
+| Redação | `SensitiveDataRedactorTest` (49) | Cada padrão removido, em cada forma em que se escreve; identificadores, rotas, durações e códigos preservados; textos de 400 mil caracteres preparados para travar os padrões; aplicada a valores aninhados pelo customizador |
 | Medidores | `TelemetryIntegrationTest` (4) | Problema contado por status e código; provisionamento contado uma vez, por ação; ação depois do commit roda no commit e nunca no rollback, com o gerenciador de transações real; nenhum medidor da suíte tem rótulo de tenant ou identidade, nem valor com identificador |
 | Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 27 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
 | Disparo real | `scripts/observability-alerts-demo.sh` | Falhas reais, tempos na seção 5.1 |
