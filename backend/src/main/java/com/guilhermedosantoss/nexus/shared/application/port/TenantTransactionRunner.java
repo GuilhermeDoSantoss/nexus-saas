@@ -4,74 +4,81 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import java.util.function.Supplier;
 
 /**
- * Runs a unit of work inside a database transaction bound to exactly one tenant.
+ * Executa uma unidade de trabalho dentro de uma transação de banco vinculada a exatamente um
+ * tenant.
  *
- * <p>This port is the only transaction boundary of tenant-scoped code. A use case authorizes the
- * operation, then calls this port; everything the work reads or writes through the persistence
- * adapters happens in one transaction, on one database connection, in which Row-Level Security
- * shows only the rows of {@link TenantContext#tenantId()}.
+ * <p>Esta porta é a única fronteira de transação do código que depende de um tenant. Um caso de uso
+ * autoriza a operação e depois chama esta porta; tudo o que o trabalho lê ou grava pelos
+ * adaptadores de persistência acontece em uma transação, em uma conexão, na qual a Row-Level
+ * Security só mostra as linhas de {@link TenantContext#tenantId()}.
  *
- * <p><strong>Guarantees of every implementation</strong>
+ * <p><strong>Garantias de toda implementação</strong>
  *
  * <ul>
- *   <li>The tenant is bound in the database before the work runs and is local to the transaction:
- *       it disappears on commit and on rollback, so a pooled connection never carries it to the
- *       next caller.
- *   <li>The work commits when it returns and rolls back when it throws any exception.
- *   <li>A missing context fails before a connection is taken (fail closed).
+ *   <li>O tenant é vinculado no banco antes de o trabalho executar e é local à transação: some no
+ *       commit e no rollback, e uma conexão do pool nunca o leva para quem vier depois.
+ *   <li>O trabalho é gravado quando retorna, e desfeito quando lança qualquer exceção.
+ *   <li>Um contexto ausente falha antes de uma conexão ser tomada (falha fechado).
+ *   <li>Uma falha prova que nada foi gravado, com uma única exceção: {@link
+ *       TransactionOutcomeUnknownException}, em que a confirmação foi pedida e não se sabe se
+ *       aconteceu (R-19).
  * </ul>
  *
- * <p><strong>Nested calls.</strong> A call made while a tenant transaction is already active on the
- * same thread joins it when it names the same tenant. It never opens an independent transaction. A
- * nested call that names another tenant, that asks to write inside a read-only transaction, or that
- * finds a transaction this port did not open fails with {@link
- * TenantTransactionViolationException}, and the surrounding transaction can then only roll back,
- * even if the caller catches the exception. The same applies when nested work throws: the whole
- * transaction is doomed, there is no partial success.
+ * <p><strong>Chamadas aninhadas.</strong> Uma chamada feita na mesma thread enquanto uma transação
+ * de tenant está ativa participa dela quando cita o mesmo tenant. Nunca abre uma transação
+ * independente. Uma chamada aninhada que cita outro tenant, que pede para gravar dentro de uma
+ * transação de leitura ou que encontra uma transação que esta porta não abriu falha com {@link
+ * TenantTransactionViolationException}, e a transação externa só pode então ser desfeita, mesmo que
+ * quem chamou capture a exceção. O mesmo vale quando o trabalho aninhado lança: a transação inteira
+ * está condenada, não há sucesso parcial.
  *
- * <p><strong>What the work must not do.</strong> It must not call external systems (HTTP, message
- * brokers): a slow provider would keep a connection and row locks open. It must not hand the
- * transaction to another thread either. Asynchronous work receives the tenant in its own payload
- * and opens its own transaction through this port.
+ * <p><strong>O que o trabalho não pode fazer.</strong> Não pode chamar sistemas externos (HTTP,
+ * mensageria): um provedor lento manteria abertos uma conexão e os locks das linhas. Também não
+ * pode entregar a transação a outra thread. Um trabalho assíncrono recebe o tenant na própria
+ * mensagem e abre a própria transação por esta porta.
  *
- * <p>This port does not authorize anything. Binding a tenant makes the database enforce isolation
- * for work that was already authorized; it is not a permission check.
+ * <p>Esta porta não autoriza nada. Vincular um tenant faz o banco impor o isolamento a um trabalho
+ * que já foi autorizado; não é uma verificação de permissão.
  */
 public interface TenantTransactionRunner {
 
   /**
-   * Runs read-write work and returns its result.
+   * Executa um trabalho de leitura e escrita e devolve o resultado.
    *
-   * @param context who acts on which tenant; never taken directly from client input
-   * @param work the unit of work; runs exactly once
-   * @param <T> type of the result
-   * @return whatever the work returns, possibly {@code null}
-   * @throws TenantTransactionViolationException if the context is missing or the call would mix
-   *     tenants, as described in the class documentation
+   * @param context quem age em qual tenant; nunca tirado diretamente da entrada do cliente
+   * @param work a unidade de trabalho; executa exatamente uma vez
+   * @param <T> tipo do resultado
+   * @return o que o trabalho devolver, inclusive {@code null}
+   * @throws TenantTransactionViolationException se o contexto está ausente ou a chamada misturaria
+   *     tenants, como descrito na documentação da classe
+   * @throws TransactionOutcomeUnknownException se o trabalho terminou e o banco não confirmou a
+   *     gravação; ela pode existir, e quem chama não pode repetir o trabalho nem dizer que nada
+   *     mudou
    */
   <T> T execute(TenantContext context, Supplier<T> work);
 
   /**
-   * Runs work that only reads, in a transaction the database itself treats as read-only: a write
-   * attempted by the work is rejected by the database instead of being silently accepted.
+   * Executa um trabalho que só lê, em uma transação que o próprio banco trata como de leitura: uma
+   * escrita tentada pelo trabalho é recusada pelo banco, em vez de aceita em silêncio.
    *
-   * <p>Joining an active read-write transaction of the same tenant is allowed and does not make
-   * that transaction read-only.
+   * <p>Participar de uma transação ativa de escrita do mesmo tenant é permitido, e não a torna de
+   * leitura.
    *
-   * @param context who acts on which tenant; never taken directly from client input
-   * @param work the unit of work; runs exactly once
-   * @param <T> type of the result
-   * @return whatever the work returns, possibly {@code null}
-   * @throws TenantTransactionViolationException if the context is missing or the call would mix
-   *     tenants, as described in the class documentation
+   * @param context quem age em qual tenant; nunca tirado diretamente da entrada do cliente
+   * @param work a unidade de trabalho; executa exatamente uma vez
+   * @param <T> tipo do resultado
+   * @return o que o trabalho devolver, inclusive {@code null}
+   * @throws TenantTransactionViolationException se o contexto está ausente ou a chamada misturaria
+   *     tenants, como descrito na documentação da classe
    */
   <T> T read(TenantContext context, Supplier<T> work);
 
   /**
-   * Runs read-write work that produces no result. Same rules as {@link #execute}.
+   * Executa um trabalho de leitura e escrita que não produz resultado. Valem as regras de {@link
+   * #execute}.
    *
-   * @param context who acts on which tenant; never taken directly from client input
-   * @param work the unit of work; runs exactly once
+   * @param context quem age em qual tenant; nunca tirado diretamente da entrada do cliente
+   * @param work a unidade de trabalho; executa exatamente uma vez
    */
   default void run(TenantContext context, Runnable work) {
     execute(

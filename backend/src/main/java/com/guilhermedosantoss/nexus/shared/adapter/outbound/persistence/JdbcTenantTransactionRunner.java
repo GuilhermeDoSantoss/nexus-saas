@@ -6,14 +6,18 @@ import com.guilhermedosantoss.nexus.shared.application.port.IntegrationTransacti
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionGuard;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException;
+import com.guilhermedosantoss.nexus.shared.application.port.TransactionOutcomeUnknownException;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.postgresql.core.BaseConnection;
 import org.postgresql.core.TransactionState;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.stereotype.Component;
@@ -27,64 +31,72 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Opens PostgreSQL transactions bound to one tenant and keeps tenant-scoped code inside them.
+ * Abre transações do PostgreSQL vinculadas a um tenant e mantém dentro delas o código que depende
+ * dele.
  *
- * <p><strong>How the tenant reaches the database.</strong> Row-Level Security policies compare each
- * row with the setting {@code app.tenant_id} of the database session. This class sets it with
- * {@code set_config(name, value, true)}; the third argument makes the value local to the
- * transaction, so PostgreSQL discards it on commit and on rollback. Nothing has to be cleaned up
- * when the connection returns to the pool, and no failure path can leave a tenant behind on a
- * pooled connection.
+ * <p><strong>Como o tenant chega ao banco.</strong> As políticas de Row-Level Security comparam
+ * cada linha com a configuração {@code app.tenant_id} da sessão do banco. Esta classe a define com
+ * {@code set_config(name, value, true)}; o terceiro argumento torna o valor local à transação, e o
+ * PostgreSQL o descarta no commit e no rollback. Nada precisa ser limpo quando a conexão volta ao
+ * pool, e nenhum caminho de falha deixa um tenant para trás em uma conexão reaproveitada.
  *
- * <p><strong>Order that must not change.</strong> The transaction is started first, the tenant is
- * bound as its first statement, and only then does the work run. A statement issued before the
- * binding would run with no tenant. Because the binding and the work use the same {@link
- * DataSource} inside one Spring-managed transaction, they share one physical connection.
+ * <p><strong>Ordem que não pode mudar.</strong> A transação começa primeiro, o tenant é vinculado
+ * no primeiro comando dela, e só então o trabalho executa. Um comando enviado antes do vínculo
+ * executaria sem tenant. Como o vínculo e o trabalho usam o mesmo {@link DataSource} dentro de uma
+ * transação gerenciada pelo Spring, os dois usam a mesma conexão física.
  *
- * <p><strong>The in-memory binding is a guard, not the authority.</strong> The tenant of the active
- * transaction is also registered with {@link TransactionSynchronizationManager}, the same
- * thread-bound registry in which Spring keeps the connection of the transaction. It lets nested
- * calls and repositories fail fast without a database round trip. It is never used to decide what a
- * query may see: that is decided by the database setting. If the two ever disagreed, queries would
- * be filtered by the database value, and since repositories also pass the tenant explicitly in
- * their statements, a mismatch yields no rows instead of rows of another tenant.
+ * <p><strong>O vínculo em memória é uma proteção, não a autoridade.</strong> O tenant da transação
+ * ativa também é registrado no {@link TransactionSynchronizationManager}, o mesmo registro por
+ * thread em que o Spring guarda a conexão da transação. Com ele, chamadas aninhadas e repositórios
+ * falham cedo, sem uma ida ao banco. Ele nunca decide o que uma consulta pode ver: quem decide é a
+ * configuração do banco. Se os dois divergissem, as consultas seriam filtradas pelo valor do banco
+ * e, como os repositórios também passam o tenant explicitamente nos comandos, a divergência traria
+ * nenhuma linha, e não linhas de outro tenant.
  *
- * <p><strong>Nested calls.</strong> A call that finds an active transaction never opens another
- * one. It joins when the tenant matches, and fails otherwise. Any failure of a nested call marks
- * the whole transaction as rollback-only: if the outer work swallows the exception, the commit is
- * refused with Spring's {@code UnexpectedRollbackException} instead of silently persisting half a
- * unit of work. Independent inner transactions are deliberately not offered. They would need a
- * second connection while the first one waits, which exhausts a small pool under load, and they
- * would let audit entries or quota counters commit apart from the change they describe.
+ * <p><strong>Chamadas aninhadas.</strong> Uma chamada que encontra uma transação ativa nunca abre
+ * outra. Ela participa quando o tenant é o mesmo, e falha quando não é. Qualquer falha de uma
+ * chamada aninhada condena a transação inteira: se o trabalho externo engolir a exceção, o commit é
+ * recusado com a {@code UnexpectedRollbackException} do Spring, em vez de gravar em silêncio metade
+ * de uma unidade de trabalho. Transações internas independentes não são oferecidas de propósito.
+ * Elas precisariam de uma segunda conexão enquanto a primeira espera, o que esgota um pool pequeno
+ * sob carga, e deixariam a auditoria ou os contadores de quota serem gravados separados da mudança
+ * que descrevem.
  *
- * <p><strong>Returning normally means committed.</strong> PostgreSQL aborts a transaction as soon
- * as one statement fails, and answers the later {@code COMMIT} with a rollback that the JDBC driver
- * does not report. Work that swallowed a statement failure would therefore return normally while
- * nothing was persisted. Before committing, this class asks the driver for the state of the
- * transaction (a local lookup, no round trip) and fails with {@code UnexpectedRollbackException}
- * when the database has already aborted it.
+ * <p><strong>Retornar normalmente significa gravado.</strong> O PostgreSQL aborta a transação assim
+ * que um comando falha, e responde ao {@code COMMIT} seguinte com um rollback que o driver JDBC não
+ * relata. Um trabalho que engolisse a falha de um comando retornaria normalmente sem que nada fosse
+ * gravado. Antes de confirmar, esta classe pergunta ao driver o estado da transação (consulta
+ * local, sem ida ao banco) e falha com {@code UnexpectedRollbackException} quando o banco já a
+ * abortou.
  *
- * <p><strong>Thread confinement.</strong> The transaction and its binding belong to the calling
- * thread. Work started on another thread sees neither and must open its own transaction with a
- * tenant taken from its own payload.
+ * <p><strong>Falhar significa não gravado, com uma exceção que tem nome (R-19).</strong> Toda falha
+ * que sai daqui prova que nada foi gravado, menos a {@link TransactionOutcomeUnknownException}: o
+ * {@code COMMIT} foi pedido e a resposta não chegou, então a gravação pode existir. Sem essa
+ * distinção, perder a conexão antes e depois do {@code COMMIT} daria a mesma resposta, e ela
+ * mentiria em um dos casos.
  *
- * <p><strong>Integrations.</strong> The same class implements {@link IntegrationTransactionRunner}:
- * an integration request has an organization and no person, and gets only read-only transactions.
- * Keeping it here leaves one place in the application that binds an organization to a connection.
+ * <p><strong>Confinamento à thread.</strong> A transação e o vínculo pertencem à thread que chamou.
+ * Um trabalho iniciado em outra thread não vê nenhum dos dois, e precisa abrir a própria transação,
+ * com o tenant que veio na sua própria mensagem.
  *
- * <p>This class never authorizes. It trusts that the {@link TenantContext} was produced by the
- * tenant access resolver, and the {@link IntegrationAccess} by the integration access resolver; an
- * architecture rule restricts who may construct a context.
+ * <p><strong>Integrações.</strong> A mesma classe implementa {@link IntegrationTransactionRunner}:
+ * uma requisição de integração tem uma organização e nenhuma pessoa, e só recebe transações de
+ * leitura. Mantê-la aqui deixa um único lugar da aplicação que vincula uma organização a uma
+ * conexão.
+ *
+ * <p>Esta classe nunca autoriza. Ela confia que o {@link TenantContext} foi produzido pelo
+ * resolvedor de acesso ao tenant, e o {@link IntegrationAccess} pelo resolvedor de acesso de
+ * integração; uma regra de arquitetura restringe quem pode construir um contexto.
  */
 @Component
 final class JdbcTenantTransactionRunner
     implements TenantTransactionRunner, TenantTransactionGuard, IntegrationTransactionRunner {
 
   /**
-   * Binds the tenant to the current transaction. The value is always a bind parameter: this is the
-   * most sensitive statement of the application and must never be built by concatenation. The
-   * {@code true} argument is what confines the value to the transaction; with {@code false} it
-   * would survive the commit and travel with the pooled connection to the next request.
+   * Vincula o tenant à transação corrente. O valor é sempre um parâmetro: este é o comando mais
+   * sensível da aplicação e nunca pode ser montado por concatenação. O argumento {@code true} é o
+   * que confina o valor à transação; com {@code false} ele sobreviveria ao commit e viajaria com a
+   * conexão do pool até a próxima requisição.
    */
   private static final String BIND_TENANT_SQL = "select set_config('app.tenant_id', ?, true)";
 
@@ -94,26 +106,29 @@ final class JdbcTenantTransactionRunner
   private final TransactionTemplate readOnly;
 
   /**
-   * Joins the transaction that is already active and fails when there is none. A failure inside it
-   * marks the surrounding transaction as rollback-only, which is how nested failures doom the whole
-   * unit of work.
+   * Participa da transação que já está ativa, e falha quando não há nenhuma. Uma falha dentro dela
+   * condena a transação externa, e é assim que a falha de uma chamada aninhada condena a unidade de
+   * trabalho inteira.
    */
   private final TransactionTemplate participation;
 
-  /** Key of the in-memory binding; one per runner so two runners never read each other's state. */
+  /**
+   * Chave do vínculo em memória; uma por executor, para dois executores nunca lerem o estado um do
+   * outro.
+   */
   private final Object bindingKey = new Object();
 
   /**
-   * Creates the runner over the runtime connection pool.
+   * Cria o executor sobre o pool de conexões da aplicação.
    *
-   * <p>The statement client is built here from the same {@link DataSource} the transaction manager
-   * controls. Accepting an arbitrary client would allow a configuration in which the tenant is
-   * bound on one connection while the work runs on another, so that mismatch is rejected at startup
-   * instead of being discovered as missing rows in production.
+   * <p>O cliente de comandos é criado aqui, a partir do mesmo {@link DataSource} que o gerenciador
+   * de transações controla. Aceitar um cliente qualquer permitiria uma configuração em que o tenant
+   * é vinculado em uma conexão e o trabalho executa em outra; por isso a divergência é recusada na
+   * subida, em vez de ser descoberta em produção como linhas que não aparecem.
    *
-   * @param transactionManager transaction manager of the runtime {@code DataSource}
-   * @param dataSource runtime connection pool, connected as the least-privileged database role
-   * @throws IllegalStateException if the transaction manager does not manage {@code dataSource}
+   * @param transactionManager gerenciador de transações do {@code DataSource} da aplicação
+   * @param dataSource pool de conexões da aplicação, conectado com a role de menor privilégio
+   * @throws IllegalStateException se o gerenciador de transações não controla {@code dataSource}
    */
   JdbcTenantTransactionRunner(
       PlatformTransactionManager transactionManager, DataSource dataSource) {
@@ -143,7 +158,7 @@ final class JdbcTenantTransactionRunner
     return inTransaction(context, true, work);
   }
 
-  /** Read-only by construction: there is no read-write counterpart for integrations. */
+  /** Só leitura por construção: não existe um equivalente de escrita para integrações. */
   @Override
   public <T> T read(IntegrationAccess access, Supplier<T> work) {
     Objects.requireNonNull(work, "work");
@@ -170,7 +185,7 @@ final class JdbcTenantTransactionRunner
   private <T> T inTransaction(TenantContext context, boolean readOnlyWork, Supplier<T> work) {
     Objects.requireNonNull(work, "work");
     if (context == null) {
-      // Fail closed before a connection is taken: there is no "default tenant" to fall back to.
+      // Falha fechado antes de tomar uma conexão: não existe "tenant padrão" a que recorrer.
       throw violation("A tenant transaction was requested without a tenant context");
     }
     return inTransaction(context.tenantId(), readOnlyWork, work);
@@ -183,29 +198,124 @@ final class JdbcTenantTransactionRunner
     return open(tenantId, readOnlyWork, work);
   }
 
+  /**
+   * Abre a transação e diz, quando ela não termina bem, o que se sabe do que foi gravado (R-19).
+   *
+   * <p>O que separa os casos é um ponto só: se o {@code COMMIT} chegou a ser pedido. Ele é marcado
+   * aqui dentro, e não deduzido da exceção, porque depois de perder a conexão o Spring entrega a
+   * falha do rollback, que é a mesma nos dois casos.
+   */
   private <T> T open(TenantId tenantId, boolean readOnlyWork, Supplier<T> work) {
     TransactionTemplate transaction = readOnlyWork ? readOnly : readWrite;
-    return transaction.execute(status -> {
-      bindInDatabase(tenantId);
-      TransactionSynchronizationManager.bindResource(
-          bindingKey, new Binding(tenantId, readOnlyWork));
-      try {
-        T result = work.get();
-        requireCommittable();
-        return result;
-      } finally {
-        // Removed before the transaction completes, whatever the outcome, so the thread can
-        // never carry the binding of a finished transaction into its next unit of work.
-        TransactionSynchronizationManager.unbindResource(bindingKey);
+    AtomicReference<RuntimeException> interruption = new AtomicReference<>();
+    AtomicBoolean commitRequested = new AtomicBoolean();
+    try {
+      return transaction.execute(status -> {
+        try {
+          T result = runBound(tenantId, readOnlyWork, work);
+          // Uma chamada aninhada que falhou já condenou a transação: o Spring vai desfazê-la, e o
+          // COMMIT nunca será enviado.
+          commitRequested.set(!status.isRollbackOnly());
+          return result;
+        } catch (RuntimeException failure) {
+          interruption.set(failure);
+          throw failure;
+        }
+      });
+    } catch (RuntimeException failure) {
+      if (!commitRequested.get()) {
+        throw beforeTheCommit(interruption.get(), failure);
       }
-    });
+      throw readOnlyWork ? lostWhileReading(failure) : duringTheCommit(failure);
+    } catch (Error failure) {
+      // Falta de memória ou uma classe que não carrega também podem interromper a confirmação, e
+      // provam tão pouco quanto uma conexão perdida.
+      if (commitRequested.get() && !readOnlyWork) {
+        throw new TransactionOutcomeUnknownException(failure);
+      }
+      throw failure;
+    }
+  }
+
+  /** Vincula o tenant, executa o trabalho e confere se o banco ainda aceita a confirmação. */
+  private <T> T runBound(TenantId tenantId, boolean readOnlyWork, Supplier<T> work) {
+    bindInDatabase(tenantId);
+    TransactionSynchronizationManager.bindResource(bindingKey, new Binding(tenantId, readOnlyWork));
+    try {
+      T result = work.get();
+      requireCommittable();
+      return result;
+    } finally {
+      // Retirada antes de a transação terminar, seja qual for o desfecho, para a thread nunca levar
+      // o vínculo de uma transação encerrada para a sua próxima unidade de trabalho.
+      TransactionSynchronizationManager.unbindResource(bindingKey);
+    }
+  }
+
+  /**
+   * Nada foi gravado: o {@code COMMIT} não chegou a ser enviado, e o PostgreSQL desfaz a transação
+   * de uma conexão que cai.
+   *
+   * <p>Quando a conexão caiu, o rollback também falha, e o Spring entrega a falha do rollback no
+   * lugar da que interrompeu o trabalho. Esta é a que diz o que houve, e volta a ser a resposta; a
+   * outra segue junto dela, para o log.
+   *
+   * @param interruption o que interrompeu o trabalho, ou {@code null} se ele não chegou a começar
+   *     ou terminou em uma transação já condenada
+   * @param failure o que o Spring entregou
+   */
+  private static RuntimeException beforeTheCommit(
+      RuntimeException interruption, RuntimeException failure) {
+    if (interruption == null || interruption == failure) {
+      return failure;
+    }
+    interruption.addSuppressed(failure);
+    return interruption;
+  }
+
+  /** Uma leitura não tem o que gravar: perder a conexão no fim dela só pede uma nova tentativa. */
+  private static RuntimeException lostWhileReading(RuntimeException failure) {
+    return new DataAccessResourceFailureException(
+        "The connection was lost while a read-only tenant transaction was ending", failure);
+  }
+
+  /**
+   * O {@code COMMIT} foi pedido e não houve confirmação. Só a resposta do próprio banco, dizendo
+   * por que recusou, prova que nada foi gravado; sem ela, a gravação pode existir.
+   *
+   * <p>A lista é do que se sabe, e o que não está nela é dúvida: um estado novo, ou uma mudança na
+   * forma como o Spring relata a falha, no pior caso faz a pessoa conferir algo que não foi
+   * gravado. O contrário faria a aplicação negar uma gravação que existe.
+   */
+  private static RuntimeException duringTheCommit(RuntimeException failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof SQLException refusal && provesRollback(refusal.getSQLState())) {
+        return failure;
+      }
+    }
+    return new TransactionOutcomeUnknownException(failure);
+  }
+
+  /**
+   * Os estados com que o PostgreSQL recusa um {@code COMMIT} e continua atendendo a conexão: uma
+   * constraint adiada (classe 23), um conflito entre transações (classe 40), uma transação que já
+   * estava abortada ({@code 25P02}) e um cancelamento enquanto a confirmação ainda podia ser
+   * desfeita ({@code 57014}). Da classe 40 fica de fora o {@code 40003}, que o padrão SQL reserva
+   * justamente para "conclusão desconhecida".
+   */
+  private static boolean provesRollback(String state) {
+    return state != null
+        && (state.startsWith("23")
+            || (state.startsWith("40") && !state.equals("40003"))
+            || state.equals("25P02")
+            || state.equals("57014"));
   }
 
   private <T> T join(TenantId tenantId, boolean readOnlyWork, Supplier<T> work) {
     Binding active = activeBinding();
     if (active == null) {
-      // Someone demarcated a transaction without going through this class, so no tenant was bound
-      // in it. Adopting it would run tenant-scoped code in a transaction with no tenant.
+      // Alguém abriu uma transação sem passar por esta classe, então nenhum tenant foi vinculado
+      // nela. Adotá-la executaria código que depende do tenant em uma transação sem tenant.
       throw violation("A transaction that the tenant transaction runner did not open is active");
     }
     if (!active.tenantId().equals(tenantId)) {
@@ -214,18 +324,18 @@ final class JdbcTenantTransactionRunner
               .formatted(active.tenantId(), tenantId));
     }
     if (active.readOnly() && !readOnlyWork) {
-      // The database would reject the write anyway; failing here names the real mistake.
+      // O banco recusaria a escrita de qualquer jeito; falhar aqui dá o nome do erro real.
       throw violation("Read-write work was requested inside a read-only tenant transaction");
     }
     return participation.execute(status -> work.get());
   }
 
   /**
-   * Sets the tenant in the database session and confirms the value the database reports back.
+   * Define o tenant na sessão do banco e confere o valor que o banco devolve.
    *
-   * <p>The comparison costs nothing, because {@code set_config} returns the value it stored. It
-   * turns any future change that stops the statement from taking effect into an immediate rollback
-   * instead of a transaction that runs with no tenant.
+   * <p>A comparação não custa nada, porque {@code set_config} devolve o valor que guardou. Ela
+   * transforma em rollback imediato qualquer mudança futura que tire o efeito do comando, em vez de
+   * deixar a transação executar sem tenant.
    */
   private void bindInDatabase(TenantId tenantId) {
     String requested = tenantId.toString();
@@ -237,19 +347,19 @@ final class JdbcTenantTransactionRunner
   }
 
   /**
-   * Refuses to commit a transaction that PostgreSQL has already aborted.
+   * Recusa confirmar uma transação que o PostgreSQL já abortou.
    *
-   * <p>Called only when the work returned normally. If a statement failed and the work swallowed
-   * the exception, the server would turn the commit into a rollback and the driver would stay
-   * silent, so the caller would be told that its writes were persisted. The state is read from the
-   * driver, which tracks it from the server's replies: no statement is sent.
+   * <p>Só é chamado quando o trabalho retornou normalmente. Se um comando falhou e o trabalho
+   * engoliu a exceção, o servidor transformaria o commit em rollback e o driver ficaria calado, e
+   * quem chamou seria informado de que as escritas foram gravadas. O estado é lido do driver, que o
+   * acompanha pelas respostas do servidor: nenhum comando é enviado.
    *
-   * <p>The lookup needs the PostgreSQL driver API. This class is PostgreSQL-specific anyway (the
-   * tenant binding is), and a connection that is not a PostgreSQL connection fails here rather than
-   * running without this protection.
+   * <p>A consulta precisa da API do driver do PostgreSQL. Esta classe já é específica do PostgreSQL
+   * (o vínculo do tenant é), e uma conexão que não seja do PostgreSQL falha aqui, em vez de
+   * executar sem esta proteção.
    */
   private void requireCommittable() {
-    // Inside a transaction this returns the connection already bound to it, never a new one.
+    // Dentro de uma transação, devolve a conexão já ligada a ela, nunca uma nova.
     Connection connection = DataSourceUtils.getConnection(dataSource);
     try {
       TransactionState state = connection.unwrap(BaseConnection.class).getTransactionState();
@@ -271,11 +381,11 @@ final class JdbcTenantTransactionRunner
   }
 
   /**
-   * Builds the failure and, when a transaction is active, dooms it first.
+   * Monta a falha e, quando há uma transação ativa, condena-a primeiro.
    *
-   * <p>Marking the transaction through a participating scope sets the global rollback-only flag:
-   * even if the caller catches the exception, the outermost commit is refused. A tenant mix-up must
-   * not be something calling code can recover from by accident.
+   * <p>Marcar a transação por um escopo participante liga a marca global de rollback: mesmo que
+   * quem chamou capture a exceção, o commit mais externo é recusado. Uma troca de tenant não pode
+   * ser algo de que o código se recupere por acidente.
    */
   private TenantTransactionViolationException violation(String message) {
     TenantTransactionViolationException failure = new TenantTransactionViolationException(message);
@@ -283,8 +393,8 @@ final class JdbcTenantTransactionRunner
       try {
         participation.executeWithoutResult(TransactionStatus::setRollbackOnly);
       } catch (TransactionException undoomable) {
-        // The active transaction belongs to another transaction manager and cannot be marked from
-        // here. The violation is still reported; whoever opened that transaction sees it fail.
+        // A transação ativa pertence a outro gerenciador e não pode ser marcada daqui. A violação é
+        // relatada do mesmo jeito; quem abriu aquela transação a vê falhar.
         failure.addSuppressed(undoomable);
       }
     }
@@ -292,10 +402,10 @@ final class JdbcTenantTransactionRunner
   }
 
   /**
-   * Tenant and mode of the transaction that is active on the current thread.
+   * Tenant e modo da transação ativa na thread corrente.
    *
-   * @param tenantId tenant bound in the database for this transaction
-   * @param readOnly whether the transaction was opened read-only
+   * @param tenantId tenant vinculado no banco para esta transação
+   * @param readOnly se a transação foi aberta só para leitura
    */
   private record Binding(TenantId tenantId, boolean readOnly) {}
 }

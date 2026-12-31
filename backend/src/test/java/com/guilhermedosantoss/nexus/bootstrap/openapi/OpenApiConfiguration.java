@@ -48,43 +48,43 @@ import org.springframework.web.bind.annotation.ValueConstants;
 import org.springframework.web.method.HandlerMethod;
 
 /**
- * The OpenAPI 3.1 contract of the browser API (API-03) and of the integration API ({@code API-07}):
- * what is common to every route, added once here, so each {@code *API} interface declares only what
- * is its own.
+ * O contrato OpenAPI 3.1 da API do navegador (API-03) e da API de integração ({@code API-07}): o
+ * que é comum a todas as rotas é acrescentado aqui, uma vez, e cada interface {@code *API} declara
+ * só o que é seu.
  *
- * <p>Why the contract is generated and then versioned instead of served: the document describes
- * every route, error code and security rule, which is useful to an attacker probing the API and
- * gives a portfolio reader nothing a file does not. So springdoc and this configuration live on the
- * test classpath only: production carries the OpenAPI annotations of the {@code *API} interfaces
- * and nothing that could serve them (no springdoc, no swagger-core, no Jackson 2; {@code
- * ProductionClasspathTest} checks the lockfile). {@code OpenApiContractIntegrationTest} generates
- * the document and compares it with {@code openapi/nexus-api.yaml} byte for byte, so the code and
- * the published contract cannot drift.
+ * <p>Por que o contrato é gerado e versionado, e não servido: o documento descreve cada rota,
+ * código de erro e regra de segurança, o que ajuda quem procura uma brecha na API e não dá a quem
+ * lê o portfólio nada que um arquivo não dê. Por isso o springdoc e esta configuração vivem só no
+ * classpath de teste: a produção leva as anotações OpenAPI das interfaces {@code *API} e nada capaz
+ * de servi-las (sem springdoc, sem swagger-core, sem Jackson 2; o {@code ProductionClasspathTest}
+ * confere o lockfile). O {@code OpenApiContractIntegrationTest} gera o documento e o compara com
+ * {@code openapi/nexus-api.yaml} byte a byte, e assim o código e o contrato publicado não divergem.
  *
- * <p>What every operation receives from {@link #commonAnswers()}, decided from the route itself:
+ * <p>O que cada operação recebe de {@link #commonAnswers()}, decidido a partir da própria rota:
  *
  * <ul>
- *   <li>the browser session as security requirement, plus the CSRF header for a change; for a route
- *       of the integration API (an {@link IntegrationAccess} parameter), the bearer token with the
- *       exact scope the production route catalog requires for it, and no CSRF;
- *   <li>{@code 401} (no session, or one that expired; for the integration API, no token or one
- *       refused), {@code 403 auth.csrf_rejected} for a change of the browser API, {@code 403
- *       auth.access_denied} for the integration API (wrong scope, undeclared operation);
- *   <li>for a route of an organization (a {@link TenantAccess} or {@link IntegrationAccess}
- *       parameter): {@code 404 tenant.not_found} and {@code 403 tenant.suspended}, resolved before
- *       the route runs (for the integration API, against the service principal's link);
- *   <li>{@code 400} only where the route can produce it: a JSON body (malformed or invalid), a
- *       constrained parameter ({@code limit}), a required or typed parameter or header;
- *   <li>{@code 413 request.body_too_large} for a route with a body and {@code 429
- *       request.rate_limited}, with {@code Retry-After}, for every route (SEC-02);
- *   <li>{@code 503} when the database is unavailable;
- *   <li>the codes the route declares with {@link ProblemResponse}.
+ *   <li>a sessão do navegador como requisito de segurança, mais o cabeçalho CSRF em uma alteração;
+ *       em uma rota da API de integração (um parâmetro {@link IntegrationAccess}), o token com o
+ *       scope exato que o catálogo de rotas de produção exige para ela, e nenhum CSRF;
+ *   <li>{@code 401} (sem sessão, ou com uma que expirou; na API de integração, sem token ou com um
+ *       recusado), {@code 403 auth.csrf_rejected} em uma alteração da API do navegador, {@code 403
+ *       auth.access_denied} na API de integração (scope errado, operação não declarada);
+ *   <li>em uma rota de organização (um parâmetro {@link TenantAccess} ou {@link
+ *       IntegrationAccess}): {@code 404 tenant.not_found} e {@code 403 tenant.suspended},
+ *       resolvidos antes de a rota executar (na API de integração, contra o vínculo do service
+ *       principal);
+ *   <li>{@code 400} só onde a rota pode produzi-lo: um corpo JSON (malformado ou inválido), um
+ *       parâmetro com restrição ({@code limit}), um parâmetro ou cabeçalho obrigatório ou com tipo;
+ *   <li>{@code 413 request.body_too_large} em uma rota com corpo e {@code 429
+ *       request.rate_limited}, com {@code Retry-After}, em toda rota (SEC-02);
+ *   <li>{@code 503} quando o banco está indisponível, e nada foi alterado;
+ *   <li>{@code 500 platform.outcome_unknown} em uma alteração: o banco não a confirmou (R-19);
+ *   <li>os códigos que a rota declara com {@link ProblemResponse}.
  * </ul>
  *
- * <p>Each error status becomes one {@code application/problem+json} response (RFC 9457) whose
- * description lists its codes and which carries one synthetic example per code, plus the list in
- * the extension {@code x-problem-codes}, which the contract test checks against the error
- * catalogue.
+ * <p>Cada status de erro vira uma resposta {@code application/problem+json} (RFC 9457), cuja
+ * descrição lista os códigos e que traz um exemplo sintético por código, mais a lista na extensão
+ * {@code x-problem-codes}, que o teste do contrato compara com o catálogo de erros.
  */
 @Configuration(proxyBeanMethods = false)
 class OpenApiConfiguration {
@@ -116,9 +116,9 @@ class OpenApiConfiguration {
   private static final String CATALOG =
       "https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md";
 
-  // Parameters the server resolves itself and a client never sends: the session's identity, the
-  // e-mail the identity provider verified, and the organization access the tenant resolver
-  // produced from the route. Without this they would appear as query parameters.
+  // Parâmetros que o próprio servidor resolve e que um cliente nunca envia: a identidade da sessão,
+  // o e-mail que o provedor de identidade verificou, e o acesso à organização que o resolvedor
+  // produziu a partir da rota. Sem isto eles apareceriam como parâmetros de consulta.
   static {
     SpringDocUtils.getConfig()
         .addRequestWrapperToIgnore(
@@ -181,7 +181,7 @@ class OpenApiConfiguration {
                 .addSchemas(PROBLEM_SCHEMA, problemSchema()));
   }
 
-  /** Adds the answers every route shares to each operation; see the class description. */
+  /** Acrescenta a cada operação as respostas que todas as rotas têm; ver a descrição da classe. */
   @Bean
   OperationCustomizer commonAnswers() {
     return (operation, handler) -> {
@@ -208,8 +208,8 @@ class OpenApiConfiguration {
       }
       operation.setSecurity(List.of(requirement));
 
-      // The organization of the route is read by the tenant resolver, not by a @PathVariable, so
-      // springdoc does not declare it; every identifier of the path is a canonical UUID.
+      // A organização da rota é lida pelo resolvedor de tenant, e não por um @PathVariable, então o
+      // springdoc não a declara; todo identificador do caminho é um UUID canônico.
       if (tenantScoped) {
         addPathParameter(operation, "tenantId");
       }
@@ -219,9 +219,9 @@ class OpenApiConfiguration {
             .forEach(OpenApiConfiguration::describeIdentifier);
       }
 
-      // 400s only where the route can produce them: a JSON body can be malformed or invalid, a
-      // constrained parameter (limit) invalid, and a typed or required parameter or header
-      // missing or of the wrong type.
+      // 400 só onde a rota pode produzi-lo: um corpo JSON pode ser malformado ou inválido; um
+      // parâmetro com restrição (limit), inválido; e um parâmetro ou cabeçalho com tipo ou
+      // obrigatório pode faltar ou vir com o tipo errado.
       Map<Integer, Set<String>> codes = new TreeMap<>();
       if (hasBody(handler)) {
         add(codes, 400, "request.malformed_body", "request.validation_failed");
@@ -253,6 +253,9 @@ class OpenApiConfiguration {
         add(codes, declared.status(), declared.codes());
       }
       add(codes, 429, "request.rate_limited");
+      if (change) {
+        add(codes, 500, "platform.outcome_unknown");
+      }
       add(codes, 503, "platform.dependency_unavailable");
 
       ApiResponses responses =
@@ -267,8 +270,8 @@ class OpenApiConfiguration {
   }
 
   /**
-   * The two routes of the session that Spring Security serves, not a controller: the start of the
-   * login and the logout. A frontend calls both, so the contract shows them like any other route.
+   * As duas rotas da sessão que o Spring Security atende, e não um controller: o início do login e
+   * a saída. A interface chama as duas, então o contrato as mostra como qualquer outra rota.
    */
   @Bean
   OpenApiCustomizer browserSessionRoutes() {
@@ -328,8 +331,8 @@ class OpenApiConfiguration {
     };
   }
 
-  // The one scope the production catalog requires for this route; a route of the integration API
-  // missing from the catalog would be unreachable, so it fails the generation instead.
+  // O único scope que o catálogo de produção exige para esta rota. Uma rota da API de integração
+  // fora do catálogo seria inalcançável, então a geração falha.
   private static String requiredScope(HandlerMethod handler) {
     RequestMapping mapping =
         AnnotatedElementUtils.findMergedAnnotation(handler.getMethod(), RequestMapping.class);
@@ -374,7 +377,7 @@ class OpenApiConfiguration {
         .anyMatch(parameter -> parameter.hasParameterAnnotation(RequestBody.class));
   }
 
-  // A Bean Validation constraint on a parameter (limit: @Min/@Max) answers
+  // Uma restrição do Bean Validation em um parâmetro (limit: @Min/@Max) responde
   // request.validation_failed.
   private static boolean hasConstrainedParameter(HandlerMethod handler) {
     return Arrays.stream(handler.getMethodParameters())
@@ -383,7 +386,8 @@ class OpenApiConfiguration {
             annotation.annotationType().getPackageName().equals("jakarta.validation.constraints"));
   }
 
-  // A required header or parameter can be missing, and a non-text one (int, enum) mistyped.
+  // Um cabeçalho ou parâmetro obrigatório pode faltar, e um que não é texto (int, enum) pode vir
+  // com o tipo errado.
   private static boolean hasBindableParameter(HandlerMethod handler) {
     return Arrays.stream(handler.getMethodParameters())
         .anyMatch(parameter -> {
@@ -400,7 +404,7 @@ class OpenApiConfiguration {
         });
   }
 
-  // The route of the operation with synthetic identifiers, used as the examples' instance.
+  // A rota da operação com identificadores sintéticos, usada como {@code instance} dos exemplos.
   private static String examplePath(Method method) {
     RequestMapping mapping =
         AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
@@ -417,8 +421,8 @@ class OpenApiConfiguration {
     codes.computeIfAbsent(status, ignored -> new TreeSet<>()).addAll(List.of(values));
   }
 
-  // One response per status: the codes in the description and in x-problem-codes, one example
-  // each, all of the Problem shape.
+  // Uma resposta por status: os códigos na descrição e em x-problem-codes, e um exemplo de cada um,
+  // todos no formato Problem.
   private static ApiResponse problemResponse(int status, Set<String> codes, String instance) {
     ProblemStatus kind = ProblemStatus.of(status);
     MediaType media = new MediaType().schema(new Schema<>().$ref(PROBLEM_SCHEMA));
@@ -452,7 +456,7 @@ class OpenApiConfiguration {
     return response;
   }
 
-  // RFC 9457 problem details with the two extensions every answer of this API carries.
+  // Os detalhes de problema da RFC 9457 com as duas extensões que toda resposta desta API traz.
   @SuppressWarnings({"rawtypes", "unchecked"})
   private static Schema problemSchema() {
     Schema problem =

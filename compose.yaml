@@ -133,6 +133,11 @@ services:
     environment:
       NEXUS_DB_URL: jdbc:postgresql://postgres:5432/nexus
       NEXUS_DB_APP_PASSWORD: ${NEXUS_DB_APP_PASSWORD:?set NEXUS_DB_APP_PASSWORD in .env}
+      # Quanto o banco pode levar numa instrução, e quantos segundos o driver espera por qualquer
+      # resposta dele (R-19). O segundo fica acima do primeiro: assim é o banco que cancela uma
+      # instrução lenta, com prova de que nada foi gravado. Quem aumenta um aumenta o outro.
+      NEXUS_DB_STATEMENT_TIMEOUT: ${NEXUS_DB_STATEMENT_TIMEOUT:-8s}
+      NEXUS_DB_ANSWER_TIMEOUT_SECONDS: ${NEXUS_DB_ANSWER_TIMEOUT_SECONDS:-15}
       # O `iss` esperado nos tokens (a URL pública do Keycloak) e onde as chaves de assinatura são
       # buscadas dentro da rede do Compose.
       NEXUS_OIDC_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8081}/realms/nexus

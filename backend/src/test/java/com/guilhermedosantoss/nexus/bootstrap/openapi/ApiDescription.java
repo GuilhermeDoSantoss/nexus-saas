@@ -1,9 +1,8 @@
 package com.guilhermedosantoss.nexus.bootstrap.openapi;
 
 /**
- * The general description of the contract (API-03): the rules a client needs before reading any
- * route. Kept here, next to the configuration that enforces them in the document, and in PT-BR like
- * the rest of the public documentation.
+ * A descrição geral do contrato (API-03): as regras de que um cliente precisa antes de ler qualquer
+ * rota. Fica aqui, ao lado da configuração que as aplica ao documento.
  */
 final class ApiDescription {
 
@@ -51,6 +50,16 @@ final class ApiDescription {
       `POST /app/api/v1/organizations` exige `Idempotency-Key`: a repetição com a mesma chave e o \
       mesmo corpo devolve o mesmo `201` sem criar nada; a mesma chave com outro corpo é `409 \
       provisioning.idempotency_key_reused`.
+
+      ## Resultado desconhecido
+      Uma alteração respondida com `500 platform.outcome_unknown`, ou que fica sem resposta, pode \
+      ter sido gravada: o servidor executou o pedido e não recebeu do banco a confirmação. Não \
+      repita às cegas; leia o estado atual e decida. A repetição é segura nas rotas com \
+      `Idempotency-Key`, com a mesma chave, e nas que exigem `If-Match`, com a mesma tag: se a \
+      primeira valeu, a segunda é recusada com `412`. Em membros, participantes e convites, o \
+      estado atual recusa a segunda ou a torna sem efeito. Só criar um projeto ou uma tarefa não \
+      tem proteção nenhuma, e repetir pode criar outro. Já um `503 \
+      platform.dependency_unavailable` significa que nada foi alterado.
 
       ## Erros
       Todo erro é `application/problem+json` (RFC 9457) com `code` estável e `correlationId` \

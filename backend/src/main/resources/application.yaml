@@ -54,6 +54,15 @@ spring:
         # banco. Um comando cancelado aborta a sua transação, que é desfeita por inteiro e
         # respondida com 503 platform.dependency_unavailable.
         options: "-c statement_timeout=${NEXUS_DB_STATEMENT_TIMEOUT:8s}"
+        # Quantos segundos o driver espera por uma resposta do banco (R-19). O limite acima é do
+        # banco, e não vale quando é a rede que falha: sem este, uma conexão que ficou muda
+        # prenderia a requisição e uma vaga do pool até o TCP desistir, muitos minutos depois. Fica
+        # acima do limite de comando, com folga: quem cancela um comando lento tem de ser o banco,
+        # que responde e desfaz a transação. O driver só desiste da conexão, e uma gravação cuja
+        # confirmação se perdeu assim é respondida com platform.outcome_unknown. Fica também abaixo
+        # dos 30 s que a interface espera, para a pessoa receber essa resposta. Quem aumentar o
+        # limite de comando aumenta este junto.
+        socketTimeout: ${NEXUS_DB_ANSWER_TIMEOUT_SECONDS:15}
   liquibase:
     # Migrations nunca rodam dentro da aplicação (GOV-36): um job separado as aplica com a role de
     # migração antes de a aplicação subir (DatabaseMigrationJob, o serviço migrate do Compose). A

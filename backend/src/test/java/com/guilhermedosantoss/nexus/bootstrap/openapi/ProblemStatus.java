@@ -18,6 +18,8 @@ enum ProblemStatus {
   UNPROCESSABLE(422, "Regra de negócio violada"),
   PRECONDITION_REQUIRED(428, "If-Match obrigatório"),
   TOO_MANY_REQUESTS(429, "Limite de requisições esgotado; esperar os segundos de Retry-After"),
+  OUTCOME_UNKNOWN(
+      500, "Resultado desconhecido; a alteração pode ter sido gravada. Confira antes de repetir"),
   UNAVAILABLE(503, "Indisponível; nada foi alterado e o pedido pode ser repetido");
 
   private final int status;

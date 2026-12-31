@@ -13,45 +13,51 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link IdentityRegistry} on PostgreSQL, as the runtime role ({@code IAM-04}).
+ * {@link IdentityRegistry} no PostgreSQL, com a role de runtime ({@code IAM-04}).
  *
- * <p>What the runtime role may do with {@code identities}, by design: INSERT the three columns it
- * supplies, nothing else. It cannot SELECT, so it can never list or search identities; it learns
- * the identifier of one principal only through {@code lookup.identity_of_principal}, the restricted
- * lookup of ADR-013. Both are declared and enforced in the build ({@code GlobalTableDeclaration},
- * {@code ApprovedLookupAccess}).
+ * <p>O que a role de runtime pode fazer com {@code identities}, por decisão de projeto: INSERT nas
+ * três colunas que ela informa, e nada mais. Ela não tem SELECT, então nunca pode listar nem
+ * procurar identidades; só descobre o identificador de um principal por {@code
+ * lookup.identity_of_principal}, a consulta restrita do ADR-013. As duas coisas são declaradas e
+ * cobradas no build ({@code GlobalTableDeclaration}, {@code ApprovedLookupAccess}).
  *
- * <p>Two statements, in this order:
+ * <p>Dois comandos, nesta ordem:
  *
  * <ol>
- *   <li>{@code INSERT ... ON CONFLICT DO NOTHING} with a fresh UUID v4. If the principal is new,
- *       the row is created and the statement reports one row. If it exists, nothing happens. If
- *       another session is inserting the same principal at this moment, PostgreSQL makes this
- *       statement wait on the unique index until that session commits (then: nothing happens) or
- *       rolls back (then: this row is created). No duplicate is possible and no error is raised:
- *       the unique constraint, not a check made beforehand, is what decides.
- *   <li>The lookup, which returns the identifier now in place: the one just inserted (visible to
- *       the same transaction even before commit) or the one that won.
+ *   <li>{@code INSERT ... ON CONFLICT DO NOTHING} com um UUID v4 novo. Se o principal é novo, a
+ *       linha é criada e o comando informa uma linha. Se já existe, nada acontece. Se outra sessão
+ *       está inserindo o mesmo principal neste momento, o PostgreSQL faz este comando esperar no
+ *       índice único até ela confirmar (e então nada acontece) ou desfazer (e então esta linha é
+ *       criada). Não há duplicidade possível nem erro: quem decide é a constraint única, e não uma
+ *       consulta feita antes.
+ *   <li>A consulta restrita, que devolve o identificador que vale agora: o que acabou de ser
+ *       inserido (visível para a mesma transação antes mesmo do commit) ou o que chegou primeiro.
  * </ol>
  *
- * <p>Why {@code ON CONFLICT DO NOTHING} without a conflict target: naming the target {@code
- * (issuer, subject)} requires SELECT on those columns (PostgreSQL 17 answers 42501 otherwise), and
- * the runtime role deliberately has none. Without a target the statement also absorbs a primary key
- * collision of two random UUIDs, which the lookup then exposes as an inconsistency instead of
- * hiding it.
+ * <p>Por que {@code ON CONFLICT DO NOTHING} sem dizer qual conflito: citar o alvo {@code (issuer,
+ * subject)} exige SELECT nessas colunas (sem ele, o PostgreSQL 17 responde 42501), e a role de
+ * runtime não o tem de propósito. Sem o alvo, o comando também absorve uma colisão de chave
+ * primária entre dois UUIDs aleatórios, que a consulta seguinte mostra como inconsistência em vez
+ * de esconder.
  *
- * <p>Transactions: none is opened here (only the shared persistence adapter demarcates
- * transactions). Outside a transaction each statement commits on its own, which is safe because the
- * insert is idempotent. Inside one, both join it, so a registration made during a larger unit of
- * work rolls back with it. The table is global, so no tenant context is needed or checked; this is
- * the reason the class does not call {@code TenantTransactionGuard}.
+ * <p>Transações: nenhuma é aberta aqui (só o adaptador de persistência compartilhado as demarca).
+ * Fora de uma transação, cada comando se confirma sozinho. Dentro de uma, os dois participam dela,
+ * e um registro feito em um trabalho maior é desfeito com ele. A tabela é global, então não há
+ * contexto de tenant a exigir nem a conferir, e é por isso que esta classe não chama {@code
+ * TenantTransactionGuard}.
  *
- * <p>Isolation level: READ COMMITTED, the project's default, is what lets the lookup see a row that
- * another session committed while the insert was waiting. Under REPEATABLE READ or SERIALIZABLE
- * PostgreSQL answers that conflict with a serialization failure (40001) instead: the registration
- * fails closed and never duplicates, but the caller would have to retry.
+ * <p><strong>Perder a resposta aqui não deixa dúvida a resolver (R-19).</strong> O login é o único
+ * caminho que grava sem o executor de transações, e a queda da conexão responde {@code 503} mesmo
+ * que o registro tenha sido confirmado. É seguro porque os dois comandos podem ser repetidos: o
+ * registro encontra a identidade que já existe, e o nome é gravado de novo com o mesmo valor. Um
+ * comando novo nesta classe precisa ter a mesma propriedade, ou passar pelo executor.
  *
- * <p>Nothing is logged: the subject identifies a person.
+ * <p>Nível de isolamento: é o READ COMMITTED, padrão do projeto, que deixa a consulta ver uma linha
+ * que outra sessão confirmou enquanto o INSERT esperava. Em REPEATABLE READ ou SERIALIZABLE, o
+ * PostgreSQL responde a esse conflito com uma falha de serialização (40001): o registro falha
+ * fechado e nunca duplica, mas quem chamou teria de repetir.
+ *
+ * <p>Nada vai para o log: o subject identifica uma pessoa.
  */
 @Component
 final class JdbcIdentityRegistry implements IdentityRegistry {
@@ -65,8 +71,8 @@ final class JdbcIdentityRegistry implements IdentityRegistry {
 
   private static final String RESOLVE = "select lookup.identity_of_principal(:issuer, :subject)";
 
-  // The runtime role can neither read nor update identities; this function, owned by the writer
-  // role, changes the display name of exactly this issuer and subject and nothing else (ADR-015).
+  // A role de runtime não lê nem altera identidades; esta função, que pertence à role de escrita,
+  // muda o nome de exibição de exatamente este emissor e subject, e nada mais (ADR-015).
   private static final String RECORD_DISPLAY_NAME =
       "select identity_profile.record_display_name(:issuer, :subject, :displayName)";
 
@@ -78,8 +84,8 @@ final class JdbcIdentityRegistry implements IdentityRegistry {
 
   @Override
   public RegisteredIdentity register(ExternalIdentity externalIdentity) {
-    // UUID.randomUUID() is a version 4 UUID from a cryptographically strong generator; the table
-    // rejects any other version.
+    // UUID.randomUUID() é um UUID versão 4 de um gerador criptograficamente forte; a tabela recusa
+    // qualquer outra versão.
     UUID candidate = UUID.randomUUID();
     int inserted =
         jdbc.sql(REGISTER)
@@ -96,8 +102,9 @@ final class JdbcIdentityRegistry implements IdentityRegistry {
             .list();
     UUID identity = resolved.isEmpty() ? null : resolved.get(0);
 
-    // Either outcome below means the store's integrity is broken (a primary key collision absorbed
-    // by the insert, or a lookup that no longer sees the table); failing is the only safe answer.
+    // Qualquer um dos dois casos abaixo significa que a integridade do repositório está quebrada
+    // (uma colisão de chave primária absorvida pelo INSERT, ou uma consulta que deixou de enxergar
+    // a tabela); falhar é a única resposta segura.
     if (identity == null) {
       throw new IllegalStateException("Identity was neither created nor found");
     }
