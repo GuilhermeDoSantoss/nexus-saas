@@ -45,33 +45,34 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Shapes of the contract's documents that the generator cannot infer from the code (API-05): what a
- * client may rely on in a response, and the real limits of each request field.
+ * Formas dos documentos do contrato que o gerador não consegue deduzir do código (API-05): com o
+ * que um cliente pode contar em uma resposta, e os limites reais de cada campo de requisição.
  *
- * <p>Responses:
+ * <p>Respostas:
  *
  * <ul>
- *   <li><strong>every field is required</strong>: the application serializes every component of a
- *       response record, {@code null} included (Jackson's default inclusion, which the application
- *       does not change), so a field is never absent;
- *   <li><strong>the fields that can be {@code null} are listed here</strong> ({@link #NULLABLE})
- *       and declared as {@code [type, "null"]}; every other field is never {@code null};
- *   <li>formats by meaning: identifiers are UUIDs, instants are ISO-8601 date-times, a due date is
- *       a date; and the values of every enumerated field, taken from the domain's own enums so the
- *       contract cannot drift from the code.
+ *   <li><strong>todo campo é obrigatório</strong>: a aplicação serializa todo componente de um
+ *       record de resposta, inclusive {@code null} (a inclusão padrão do Jackson, que a aplicação
+ *       não muda), então um campo nunca falta;
+ *   <li><strong>os campos que podem ser {@code null} estão listados aqui</strong> ({@link
+ *       #NULLABLE}) e são declarados como {@code [type, "null"]}; nenhum outro campo é {@code
+ *       null};
+ *   <li>formatos pelo significado: identificadores são UUIDs, instantes são data e hora ISO-8601,
+ *       um prazo é uma data; e os valores de cada campo enumerado, tirados dos próprios enums do
+ *       domínio, para o contrato não se afastar do código.
  * </ul>
  *
- * <p>Requests: the generator publishes the raw bounds Bean Validation applies before normalization
- * (a name up to 600 characters, so the domain can answer with its own code). Clients need the real
- * rule, so the contract publishes the domain's limits, read from the domain's constants: a request
- * within them is accepted, one outside them is refused with {@code 400}.
+ * <p>Requisições: o gerador publica os limites brutos que o Bean Validation aplica antes da
+ * normalização (um nome de até 600 caracteres, para o domínio poder responder com o seu próprio
+ * código). Um cliente precisa da regra real, então o contrato publica os limites do domínio, lidos
+ * das constantes dele: uma requisição dentro deles é aceita, uma fora é recusada com {@code 400}.
  *
- * <p>{@code OpenApiResponseConformanceIntegrationTest} checks real responses of every route against
- * these shapes, so a field that turns out nullable, or a value outside its enum or format, fails
- * the build instead of surprising a client.
+ * <p>{@code OpenApiResponseConformanceIntegrationTest} confere respostas reais de toda rota contra
+ * estas formas, então um campo que se revela nulo, ou um valor fora do enum ou do formato, falha o
+ * build em vez de surpreender um cliente.
  */
-// The swagger model exposes its maps of schemas with a raw Schema type; reading and editing them
-// cannot be done without raw types and unchecked conversions.
+// O modelo do swagger expõe os mapas de schemas com um tipo Schema cru; lê-los e editá-los não é
+// possível sem tipos crus e conversões não verificadas.
 @SuppressWarnings({"rawtypes", "unchecked"})
 @Configuration(proxyBeanMethods = false)
 class ContractShapesConfiguration {
@@ -79,47 +80,54 @@ class ContractShapesConfiguration {
   private static final String UUID_FORMAT = "uuid";
   private static final String DATE_TIME_FORMAT = "date-time";
 
-  /** Fields that may be {@code null}, per schema; each with the reason in the response record. */
+  /** Campos que podem ser {@code null}, por schema; cada um com o motivo no record da resposta. */
   static final Map<String, Set<String>> NULLABLE =
       Map.ofEntries(
-          // The last page of every listing.
+          // A última página de toda listagem.
           Map.entry("AuditPageResponse", Set.of("nextCursor")),
           Map.entry("CollaboratorPageResponse", Set.of("nextCursor")),
           Map.entry("InvitationPageResponse", Set.of("nextCursor")),
           Map.entry("MemberPageResponse", Set.of("nextCursor")),
           Map.entry("PaymentPageResponse", Set.of("nextCursor")),
+          Map.entry("ProjectHistoryPageResponse", Set.of("nextCursor")),
           Map.entry("ProjectMemberPageResponse", Set.of("nextCursor")),
           Map.entry("ProjectPageResponse", Set.of("nextCursor")),
           Map.entry("TaskPageResponse", Set.of("nextCursor")),
-          // Optional content of projects and tasks.
+          // Conteúdo opcional de projetos e tarefas.
           Map.entry("ProjectResponse", Set.of("description")),
           Map.entry("TaskResponse", Set.of("description", "assigneeId", "dueDate")),
-          // A person without a name from the identity provider, or a removed member.
+          // Uma pessoa sem nome no provedor de identidade, ou um membro removido.
           Map.entry("CollaboratorResponse", Set.of("displayName")),
           Map.entry("MemberResponse", Set.of("displayName", "revokedAt")),
           Map.entry("SessionResponse", Set.of("displayName")),
-          // Roles only on role changes; an operator has no identifier or name.
+          // Papéis só em mudanças de papel; um operador não tem identificador nem nome.
           Map.entry("AuditEventResponse", Set.of("previousRole", "newRole")),
           Map.entry("Actor", Set.of("identityId", "currentDisplayName")),
-          // A role that may not see the collaborators is not told how many there are.
+          // Só quem entra ou sai do projeto é um membro no histórico, e quem não tem nome atual
+          // fica só com o identificador.
+          Map.entry("ProjectHistoryEvent", Set.of("member")),
+          Map.entry("ProjectHistoryActor", Set.of("identityId", "currentDisplayName")),
+          Map.entry("ProjectHistoryMember", Set.of("currentDisplayName")),
+          // Um papel que não pode ver os colaboradores não é informado de quantos são.
           Map.entry("OrganizationSummaryResponse", Set.of("activeMembers")),
-          // Only a Pix that can still be paid has a code, only a Pix has a deadline, and only a
-          // confirmed payment has the instant of its confirmation.
+          // Só um Pix que ainda pode ser pago tem código, só um Pix tem prazo, e só um pagamento
+          // confirmado tem o instante da confirmação.
           Map.entry("PaymentResponse", Set.of("pixCode", "expiresAt", "confirmedAt")),
           Map.entry("PaymentHistoryEntryResponse", Set.of("expiresAt", "confirmedAt")),
-          // Money that did not fit has no outcome until somebody deals with it.
+          // Dinheiro que não conferiu não tem desfecho até alguém tratá-lo.
           Map.entry("PaymentDivergence", Set.of("outcome", "treatedAt")),
-          // The FREE baseline has no period.
+          // A base FREE não tem período.
           Map.entry("SubscriptionResponse", Set.of("period")));
 
-  /** Fields whose values are a closed set, per schema. */
+  /** Campos cujos valores são um conjunto fechado, por schema. */
   static final Map<String, Map<String, List<String>>> ENUMERATED =
       Map.ofEntries(
           Map.entry("AcceptedInvitationResponse", Map.of("role", names(MembershipRole.values()))),
           Map.entry(
               "AuditEventResponse",
               Map.of(
-                  // A financial event is never in this answer, so its names are not promised.
+                  // Um evento financeiro nunca está nesta resposta, então os nomes deles não são
+                  // prometidos.
                   "action", listed().map(AuditAction::code).toList(),
                   "resourceType",
                       listed().map(AuditAction::resourceType).distinct().sorted().toList(),
@@ -168,18 +176,20 @@ class ContractShapesConfiguration {
                   "method", names(PaymentMethod.values()),
                   "status", names(PaymentStatus.values()),
                   "currency", List.of(Money.BRL.getCurrencyCode()))),
-          // Its currency is any one: money in another currency is precisely a divergence.
+          // A moeda é qualquer uma: dinheiro em outra moeda é justamente uma divergência.
           Map.entry(
               "PaymentDivergence",
               Map.of(
                   "reason", names(DivergenceReason.values()),
                   "outcome", names(DivergentMoney.Outcome.values()))),
           Map.entry("PaymentReversal", Map.of("kind", names(Reversal.Kind.values()))),
+          Map.entry("ProjectHistoryEvent", Map.of("action", inAProjectHistory())),
+          Map.entry("ProjectHistoryActor", Map.of("kind", names(AuditActorKind.values()))),
           Map.entry("ProjectResponse", Map.of("status", names(ProjectStatus.values()))),
           Map.entry("SubscriptionResponse", Map.of("plan", names(PlanCode.values()))),
           Map.entry("TaskResponse", Map.of("status", names(TaskStatus.values()))),
           Map.entry("UsageResponse", Map.of("plan", names(PlanCode.values()))),
-          // Requests.
+          // Requisições.
           Map.entry("ChangeMemberRoleRequest", Map.of("role", names(MembershipRole.values()))),
           Map.entry("CreateInvitationRequest", Map.of("role", names(MembershipRole.values()))),
           Map.entry(
@@ -187,7 +197,7 @@ class ContractShapesConfiguration {
               Map.of("plan", names(PaidPlan.values()), "method", names(PaymentMethod.values()))),
           Map.entry("UpdateTaskRequest", Map.of("status", names(TaskStatus.values()))));
 
-  /** Real limits of the request fields: minimum and maximum length, from the domain. */
+  /** Limites reais dos campos de requisição: comprimento mínimo e máximo, do domínio. */
   private static final Map<String, Map<String, int[]>> REQUEST_LENGTHS =
       Map.ofEntries(
           Map.entry(
@@ -239,7 +249,8 @@ class ContractShapesConfiguration {
     };
   }
 
-  // Every field required, the listed ones nullable, formats by meaning, enums from the domain.
+  // Todo campo obrigatório, os listados podendo ser nulos, formatos pelo significado, enums do
+  // domínio.
   private static void shapeResponse(String name, Schema schema) {
     Map<String, Schema> properties = schema.getProperties();
     if (properties == null) {
@@ -298,8 +309,8 @@ class ContractShapesConfiguration {
     }
   }
 
-  // The header that creating an organization and starting a purchase require: the domain's accepted
-  // shape (a UUID fits).
+  // O cabeçalho que criar uma organização e iniciar uma compra exigem: a forma que o domínio aceita
+  // (um UUID serve).
   private static void shapeIdempotencyKey(OpenAPI openApi) {
     openApi.getPaths().values().stream()
         .flatMap(path -> path.readOperations().stream())
@@ -310,7 +321,7 @@ class ContractShapesConfiguration {
         .forEach(schema -> schema.setPattern("^" + IdempotencyKey.FORMAT_PATTERN + "$"));
   }
 
-  /** The schemas reachable from a response body, nested ones included. */
+  /** Os schemas alcançáveis a partir do corpo de uma resposta, inclusive os aninhados. */
   private static Set<String> responseSchemas(OpenAPI openApi) {
     Map<String, Schema> schemas = openApi.getComponents().getSchemas();
     Deque<String> pending = new ArrayDeque<>();
@@ -349,7 +360,7 @@ class ContractShapesConfiguration {
     return Stream.concat(own, referencesOf(schema.getItems()));
   }
 
-  // A nullable string becomes [string, null]; a nullable object reference becomes anyOf.
+  // Um texto que pode ser nulo vira [string, null]; uma referência a objeto vira anyOf.
   private static void makeNullable(Map<String, Schema> properties, String field, Schema property) {
     if (property.get$ref() != null) {
       Schema reference = new Schema<>().$ref(property.get$ref());
@@ -360,8 +371,8 @@ class ContractShapesConfiguration {
     Set<String> types = new LinkedHashSet<>(typesOf(property));
     types.add("null");
     property.setTypes(types);
-    // JSON Schema checks enum on its own: a nullable enumerated field needs null among its values,
-    // otherwise a valid null would fail validation.
+    // O JSON Schema confere o enum à parte: um campo enumerado que pode ser nulo precisa de null
+    // entre os valores, senão um null válido falharia na validação.
     if (property.getEnum() != null && !property.getEnum().contains(null)) {
       List<Object> values = new ArrayList<>(property.getEnum());
       values.add(null);
@@ -370,7 +381,8 @@ class ContractShapesConfiguration {
   }
 
   private static String formatOf(String field) {
-    // resourceId is a UUID or a pair of them (a project member), so it has no single format.
+    // resourceId é um UUID ou um par deles (um participante de projeto), então não tem um formato
+    // só.
     if (field.equals("id")
         || (field.endsWith("Id") && !field.equals("resourceId"))
         || field.equals("createdBy")
@@ -407,9 +419,21 @@ class ContractShapesConfiguration {
     return (Schema<?>) schemas.get(schema).getProperties().get(field);
   }
 
-  /** The actions that the general audit trail can answer with. */
+  /** As ações com que a trilha geral de auditoria pode responder. */
   private static Stream<AuditAction> listed() {
     return Arrays.stream(AuditAction.values()).filter(action -> !action.financial());
+  }
+
+  /** As ações que o histórico de um projeto pode contar: as do projeto e as das participações. */
+  private static List<String> inAProjectHistory() {
+    Set<String> resources =
+        Set.of(
+            AuditAction.PROJECT_CREATED.resourceType(),
+            AuditAction.PROJECT_MEMBER_ASSIGNED.resourceType());
+    return Arrays.stream(AuditAction.values())
+        .filter(action -> resources.contains(action.resourceType()))
+        .map(AuditAction::code)
+        .toList();
   }
 
   private static List<String> names(Enum<?>[] values) {

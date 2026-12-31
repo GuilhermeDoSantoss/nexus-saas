@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.projects.adapter.config;
 
+import com.guilhermedosantoss.nexus.audit.application.usecase.ReadProjectTrailUseCase;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProjectQuotaUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ReleaseProjectSlotUseCase;
@@ -18,11 +19,13 @@ import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultArchiveP
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultAssignProjectMemberUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultCreateProjectUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultGetProjectUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultListProjectHistoryUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultListProjectMembersUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultListProjectsUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultUnassignProjectMemberUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.DefaultUpdateProjectUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.GetProjectUseCase;
+import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectHistoryUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectMembersUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ListProjectsUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.ReleaseAssignmentsOnMembershipEnd;
@@ -30,6 +33,7 @@ import com.guilhermedosantoss.nexus.projects.application.usecase.ReleaseTasksOnR
 import com.guilhermedosantoss.nexus.projects.application.usecase.UnassignProjectMemberUseCase;
 import com.guilhermedosantoss.nexus.projects.application.usecase.UpdateProjectUseCase;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
+import com.guilhermedosantoss.nexus.shared.application.usecase.MemberDisplayNames;
 import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipEndedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.MembershipRoleChangedHandler;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
@@ -37,9 +41,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the project use cases (PRJ-01 to PRJ-05). They depend on other modules only through their
- * use cases: the quota of {@code entitlements} (creation and archiving), the membership checks of
- * {@code organizations} and the trail of {@code audit}.
+ * Liga os casos de uso de projetos (PRJ-01 a PRJ-06). Eles dependem dos outros módulos só pelos
+ * casos de uso deles: a quota de {@code entitlements} (criação e arquivamento), a verificação de
+ * membership de {@code organizations} e a trilha de {@code audit}, para gravar e, no histórico,
+ * para ler.
  */
 @Configuration(proxyBeanMethods = false)
 class ProjectsConfiguration {
@@ -91,6 +96,16 @@ class ProjectsConfiguration {
   }
 
   @Bean
+  ListProjectHistoryUseCase listProjectHistoryUseCase(
+      PermissionGuard guard,
+      TenantTransactionRunner transactions,
+      ProjectQueries queries,
+      ReadProjectTrailUseCase trail,
+      MemberDisplayNames names) {
+    return new DefaultListProjectHistoryUseCase(guard, transactions, queries, trail, names);
+  }
+
+  @Bean
   AssignProjectMemberUseCase assignProjectMemberUseCase(
       PermissionGuard guard,
       TenantTransactionRunner transactions,
@@ -118,8 +133,8 @@ class ProjectsConfiguration {
   }
 
   /**
-   * The project side of a member leaving the organization (GOV-05 Q6): {@code organizations} calls
-   * it through the {@code shared} contract, inside the removal's transaction.
+   * O lado dos projetos quando um membro sai da organização (GOV-05 Q6): {@code organizations} o
+   * chama pelo contrato em {@code shared}, dentro da transação da remoção.
    */
   @Bean
   MembershipEndedHandler membershipEndedHandler(

@@ -140,9 +140,14 @@ class OpenApiResponseConformanceIntegrationTest {
         PROJECT,
         Map.of("If-Match", etag(owner, project, PROJECT)),
         "{\"name\":\"Com descrição revista\"}");
-    assertThat(owner.send("PUT", project + "/members/" + ownerId, csrf(owner)).statusCode())
-        .isEqualTo(204);
+    // Quem cria já participa: só sair e voltar faz o histórico trazer registros com `member`.
+    for (String method : List.of("DELETE", "PUT")) {
+      assertThat(owner.send(method, project + "/members/" + ownerId, csrf(owner)).statusCode())
+          .isEqualTo(204);
+    }
     get(owner, project + "/members", PROJECT + "/members");
+    get(owner, project + "/history?limit=1", PROJECT + "/history");
+    get(owner, project + "/history", PROJECT + "/history");
 
     // Tarefas: uma com todos os campos opcionais, outra com nenhum.
     String fullTask =

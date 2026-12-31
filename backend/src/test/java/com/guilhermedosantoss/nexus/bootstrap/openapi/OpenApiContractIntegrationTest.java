@@ -32,19 +32,20 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * The OpenAPI 3.1 contract (API-03): generated from the running application, it must be byte for
- * byte the versioned {@code openapi/nexus-api.yaml}, so the code and the published contract cannot
- * drift; and it must be a complete, honest contract.
+ * O contrato OpenAPI 3.1 (API-03): gerado da aplicação em execução, precisa ser byte a byte o
+ * {@code openapi/nexus-api.yaml} versionado, para o código e o contrato publicado não se afastarem;
+ * e precisa ser um contrato completo e honesto.
  *
- * <p>To regenerate the file after a deliberate change to a route, run the integration tests with
- * {@code -PupdateOpenApi}: the test then writes the document instead of comparing it, and the diff
- * of the file is reviewed in the pull request like code.
+ * <p>Para regenerar o arquivo depois de uma mudança deliberada em uma rota, rode os testes de
+ * integração com {@code -PupdateOpenApi}: o teste então grava o documento em vez de compará-lo, e o
+ * diff do arquivo é revisado no pull request como código.
  *
- * <p>Quality checks, each failing with the offending operations: every browser route of the
- * application is in the contract; every operation has a unique id, a summary, one known tag, the
- * session as security (and the CSRF header for a change), a success answer and a 401; every error
- * code the contract names exists in {@code docs/api/ERROR_CATALOG.md} with the same status, and
- * every example carries its own code and status; no type the server resolves itself leaks in.
+ * <p>Verificações de qualidade, cada uma falhando com as operações em falta: toda rota de navegador
+ * da aplicação está no contrato; toda operação tem um id único, um resumo, uma tag conhecida, a
+ * sessão como segurança (e o cabeçalho CSRF para uma mudança), uma resposta de sucesso e um 401;
+ * todo código de erro que o contrato nomeia existe em {@code docs/api/ERROR_CATALOG.md} com o mesmo
+ * status, e todo exemplo traz o seu próprio código e status; nenhum tipo que o próprio servidor
+ * resolve vaza para dentro.
  */
 @IntegrationTest
 class OpenApiContractIntegrationTest {
@@ -90,7 +91,7 @@ class OpenApiContractIntegrationTest {
 
     assertThat(documented).containsAll(browser).containsAll(integration);
     assertThat(documented).contains("GET /oauth2/authorization/keycloak", "POST /app/logout");
-    assertThat(browser).hasSize(32);
+    assertThat(browser).hasSize(33);
     assertThat(integration).hasSize(4);
   }
 
@@ -141,7 +142,7 @@ class OpenApiContractIntegrationTest {
                   ? List.of()
                   : List.copyOf(operation.getSecurity().getFirst().keySet());
           if (key.contains(" /api/v1/")) {
-            // Integration API: the bearer token with exactly one scope, never the session or CSRF.
+            // API de integração: o bearer token com exatamente um scope, nunca a sessão nem o CSRF.
             List<String> scopes =
                 schemes.equals(List.of(OpenApiConfiguration.INTEGRATION_SCHEME))
                     ? operation
