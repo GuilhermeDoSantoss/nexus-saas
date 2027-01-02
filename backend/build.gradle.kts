@@ -157,7 +157,11 @@ tasks.test {
         // PublishedContentPrivacyTest: nada do que é publicado parece um segredo ou um dado de quem
         // paga.
         "README.md",
+        "docs/product/CAPABILITIES.md",
+        "docs/product/VISUAL_TOUR.md",
+        "docs/architecture/VISUAL_GUIDE.md",
         "docs/assets/screenshots/README.md",
+        "scripts/demo-data.sh",
         // ObservabilityConfigurationFilesTest: todo alerta cita um runbook que existe, e nenhuma
         // consulta de dashboard ou de alerta usa um label de alta cardinalidade (OBS-04, OBS-07).
         "infra/observability/prometheus/alerts.yml",

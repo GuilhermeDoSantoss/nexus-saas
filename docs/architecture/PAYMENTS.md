@@ -933,7 +933,8 @@ no log como a imagem o escreve, nos spans exportados, nos rótulos das métricas
 `PagBankPurchaseIntegrationTest` repete a mesma procura (`PlatformWrites`) com o adaptador do PagBank, que recebe o nome e o
 documento de quem pagou e, no cartão, o cartão cifrado, o portador e as pontas do número.
 `scripts/observability-demo.sh` repete a procura no Loki, no Tempo e no Prometheus em execução.
-`PublishedContentPrivacyTest` aplica o mesmo detector ao contrato OpenAPI, ao README e ao texto da galeria.
+`PublishedContentPrivacyTest` aplica o mesmo detector ao contrato OpenAPI, ao README, aos documentos que
+completam a apresentação (funcionalidades, telas e guia visual), ao texto da galeria e à massa de demonstração.
 
 **Limites:**
 

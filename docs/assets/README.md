@@ -10,7 +10,7 @@ fontes e regras de geração, ficam em [`docs/architecture/diagrams/`](../archit
 | Pasta | Conteúdo | Regra |
 |---|---|---|
 | [`brand/`](brand/) | Banner do projeto | SVG, com a mesma marca e as mesmas cores da interface |
-| [`screenshots/`](screenshots/README.md) | Capturas reais do sistema em execução | Cada uma com a origem registrada na política da pasta |
+| [`screenshots/`](screenshots/README.md) | Capturas reais do sistema em execução e a demonstração animada | Cada uma com a origem registrada na política da pasta |
 
 ## Banner
 
