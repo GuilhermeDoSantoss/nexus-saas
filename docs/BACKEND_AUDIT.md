@@ -1191,7 +1191,9 @@ seção 13.27), no PR 124 (merge `60aa365`), também com os 10 check runs verdes
 13.28), no PR 125 (merge `552c732`), depois de repetir um job de navegador
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-125)), e o cartão de débito pelo PagBank (`PAY-09`),
 desligado por padrão, no PR 126 (merge `0fc3072`), com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-126)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-126)). Os comentários de todo o código passaram ao
+português no PR 127 (merge `ca45aeb`), sem mudar comportamento
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-127)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` está encerrado; fica
 para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.
