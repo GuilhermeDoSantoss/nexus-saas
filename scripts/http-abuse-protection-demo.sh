@@ -1,26 +1,27 @@
 #!/usr/bin/env bash
+# Demonstração em laboratório da proteção contra abuso HTTP (SEC-02, ADR-019), contra o ambiente do
+# Compose em execução, com os limites de produção de application.yaml e o provedor de identidade
+# real: cabeçalhos de segurança em toda superfície, o limite do corpo da requisição (413) e os
+# limites de frequência (429 com Retry-After) por pessoa, por service principal, por endereço do
+# cliente, para chamadores anônimos, para inícios de entrada e para a criação de organizações.
 #
-# Laboratory demonstration of the HTTP abuse protection (SEC-02, ADR-019) against the running
-# Compose environment, with the production limits of application.yaml and the real identity
-# provider: security headers on every surface, the request body limit (413), and the rate limits
-# (429 with Retry-After) per person, per service principal, per client address, for anonymous
-# callers, for starts of a sign-in and for creating organizations.
+# Cada rajada vai em um ritmo controlado (curl --rate), escolhido para só o limite em teste poder
+# recusar: a de uma pessoa, com 60 requisições por segundo, fica abaixo do limite por endereço (100
+# por segundo), então todo 429 que ela recebe vem do limite da própria pessoa (20 por segundo depois
+# de uma rajada de 300). Sem o controle do ritmo, o limite por endereço, contado primeiro, recusaria
+# antes, e a verificação passaria pelo motivo errado (achado pela métrica de recusas por limite,
+# OBS-02).
 #
-# Each flood runs at a controlled rate (curl --rate) chosen so that only the limit under test can
-# refuse: a person's flood at 60 requests per second stays below the client-address limit (100 per
-# second), so every 429 it gets comes from the person's own limit (20 per second after a burst of
-# 300). Without the rate control the address limit, charged first, would refuse first and the
-# check would pass for the wrong reason (found through the per-limit refusal metric, OBS-02).
-#
-# Usage (with the Compose environment running: docker compose up --detach --wait):
+# Uso (com o ambiente do Compose em execução: docker compose up --detach --wait):
 #   scripts/http-abuse-protection-demo.sh
 #
-# Run it last, or wait one minute before another laboratory: it spends the sign-in and anonymous
-# budgets of this machine's address on purpose, and they refill within a minute.
+# Rode este por último, ou espere um minuto antes de outro laboratório: ele gasta de propósito os
+# limites de entrada e de anônimos do endereço desta máquina, que se recuperam em um minuto.
 #
-# Evidence, labelled in the output: HTTP, what the application answered. Data is synthetic (Ana and
-# Bruno, created in the local realm for this run and deleted at the end, and the sample integration
-# client). Nothing secret is printed: no cookie, token or password. Exit status 1 if any check fails.
+# Evidência, com rótulo na saída: HTTP, o que a aplicação respondeu. Os dados são sintéticos (Ana e
+# Bruno, criados no realm local para esta execução e apagados no fim, e o cliente de integração de
+# exemplo). Nada secreto é impresso: nem cookie, nem token, nem senha. O script sai com 1 se alguma
+# verificação falhar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
@@ -36,7 +37,7 @@ jars=$(mktemp -d)
 trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -45,13 +46,13 @@ check() { # check <label> <expected> <actual>
   fi
 }
 
-browser() { # browser <person> <curl args...>: one cookie jar per person, redirects not followed
+browser() { # browser <pessoa> <args do curl...>: cookies por pessoa, sem seguir redirecionamentos
   local person=$1
   shift
   curl -sS --noproxy '*' --max-time 15 -c "$jars/$person" -b "$jars/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization page action callback
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   page=$(browser "$1" "$authorization")
@@ -63,14 +64,14 @@ sign_in() { # sign_in <person> <username>
   browser "$1" -o /dev/null "$callback"
 }
 
-header_of() { # header_of <header> <curl args...>: the value of one response header
+header_of() { # header_of <cabeçalho> <args do curl...>: o valor de um cabeçalho da resposta
   local name=$1
   shift
   curl -sS --noproxy '*' --max-time 15 -o /dev/null -D - "$@" | tr -d '\r' \
     | awk -v n="$(printf '%s' "$name" | tr 'A-Z' 'a-z')" -F': ' 'tolower($1) == n { print $2 }'
 }
 
-flood() { # flood <count> <parallelism> <curl args...>: prints "<n200> <n429> <other>"
+flood() { # flood <quantidade> <paralelismo> <args do curl...>: imprime "<n200> <n429> <outros>"
   local count=$1 parallel=$2
   shift 2
   seq "$count" | xargs -P "$parallel" -I{} curl -sS --noproxy '*' --max-time 30 -o /dev/null \
@@ -78,9 +79,9 @@ flood() { # flood <count> <parallelism> <curl args...>: prints "<n200> <n429> <o
   counts
 }
 
-paced() { # paced <count> <rate per second> <url> <curl args...>: one curl, one request after the
-  # other on a reused connection, started at the given rate; prints "<n200> <n429> <other>".
-  # Sequential on purpose: curl ignores --rate together with --parallel.
+paced() { # paced <quantidade> <por segundo> <url> <args do curl...>: um curl, uma requisição após a
+  # outra em uma conexão reaproveitada, iniciadas no ritmo informado; imprime "<n200> <n429>
+  # <outros>". Em sequência de propósito: o curl ignora --rate junto com --parallel.
   local count=$1 rate=$2 url=$3
   shift 3
   curl -sS --noproxy '*' --max-time 120 --rate "$rate/s" \
@@ -94,7 +95,7 @@ counts() {
     "$(grep -vc '^200$\|^429$' "$jars/flood" || true)"
 }
 
-token_for() { # token_for <scope>: a Client Credentials token of the sample integration client
+token_for() { # token_for <scope>: um token de Client Credentials do cliente de exemplo
   curl -sS --noproxy '*' --max-time 10 \
     --data-urlencode "grant_type=client_credentials" \
     --data-urlencode "client_id=nexus-integration-sample" \
@@ -122,7 +123,7 @@ check "HTTP  413 for an anonymous caller (not 401)" 413 "${large##* }"
 check "HTTP  problem code" request.body_too_large \
   "$(printf '%s' "${large% *}" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p')"
 
-create_organization() { # create_organization <person>: prints "<status> <Retry-After, if any>"
+create_organization() { # create_organization <pessoa>: imprime "<status> <Retry-After, se houver>"
   browser "$1" -o /dev/null -D - -X POST "$APP/app/api/v1/organizations" \
     -H "X-XSRF-TOKEN: $(awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1")" \
     -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
@@ -143,7 +144,7 @@ done
 check "HTTP  Ana's first five organizations are created" 5 "$created"
 read -r status wait <<< "$(create_organization ana)"
 check "HTTP  the sixth is refused" 429 "$status"
-# One token takes 360 s; the seconds the first five took are already discounted.
+# Um crédito leva 360 s; os segundos que os cinco primeiros levaram já estão descontados.
 check "HTTP  Retry-After is the wait for one token, about six minutes" true \
   "$([ "${wait:-0}" -gt 330 ] && [ "${wait:-0}" -le 360 ] && echo true || echo false)"
 read -r status _ <<< "$(create_organization bruno)"
@@ -153,7 +154,8 @@ check "HTTP  Ana keeps using the product" 200 \
 
 echo "== HTTP  a person is limited by identity: Ana floods, Bruno is unaffected"
 cp "$jars/ana" "$jars/ana-flood"
-# 600 requests at 60 per second: under the address limit, over the person's sustained 20 per second.
+# 600 requisições a 60 por segundo: abaixo do limite por endereço e acima dos 20 por segundo da
+# pessoa.
 read -r admitted refused other <<< "$(paced 600 60 "$APP/app/api/v1/session" -b "$jars/ana-flood")"
 check "HTTP  Ana's flood: some refused with 429 (by her own limit)" true \
   "$([ "$refused" -gt 0 ] && echo true || echo false)"
@@ -161,10 +163,11 @@ check "HTTP  Ana's flood: at least the burst (300) admitted" true \
   "$([ "$admitted" -ge 300 ] && echo true || echo false)"
 check "HTTP  Ana's flood: nothing but 200 or 429" 0 "$other"
 echo "      (600 requests at 60/s: $admitted admitted, $refused refused)"
-# The headers of a refused request itself are checked: one probe after the flood can find the
-# bucket refilled (20 tokens per second) and prove nothing, so requests go out back to back, without
-# pacing, until one is refused (at most 40). Before this loop the two checks below were skipped
-# whenever the probe arrived after the refill, which hid the guarantee instead of failing.
+# Os cabeçalhos conferidos são os de uma requisição recusada: uma sondagem depois da rajada pode
+# encontrar o balde cheio de novo (20 créditos por segundo) e não provar nada, então as requisições
+# saem uma atrás da outra, sem ritmo, até uma ser recusada (no máximo 40). Antes deste laço, as duas
+# verificações abaixo eram puladas sempre que a sondagem chegava depois da recuperação, o que
+# escondia a garantia em vez de falhar.
 refusal=""
 for _ in $(seq 40); do
   answer=$(curl -sS --noproxy '*' --max-time 15 -D - -b "$jars/ana-flood" "$APP/app/api/v1/session" \
@@ -188,7 +191,8 @@ check "HTTP  Ana is admitted again after the wait" 200 \
 
 echo "== HTTP  a service principal is limited by identity"
 token=$(token_for projects:read)
-# 1,200 requests at 90 per second: under the address limit (100/s), over the client's 50/s.
+# 1.200 requisições a 90 por segundo: abaixo do limite por endereço (100/s), acima dos 50/s do
+# cliente.
 read -r admitted refused other <<< "$(paced 1200 90 \
   "$APP/api/v1/organizations/$(cat /proc/sys/kernel/random/uuid)/projects" \
   -H "Authorization: Bearer $token")"
@@ -197,17 +201,20 @@ check "HTTP  the client's flood: some refused with 429 (by its own limit)" true 
 echo "      (1200 requests at 90/s: $refused refused; the others answered by the API, here 404 for an unlinked organization)"
 
 echo "== HTTP  anonymous callers are limited per address"
-# 150 requests at 50 per second: far under the address limit, over the anonymous 2/s after 60.
+# 150 requisições a 50 por segundo: bem abaixo do limite por endereço, acima dos 2/s de anônimos
+# depois das 60 primeiras.
 read -r admitted refused other <<< "$(paced 150 50 "$APP/actuator/health/liveness")"
 check "HTTP  probe flood from one address: some refused with 429 (anonymous limit)" true \
   "$([ "$refused" -gt 0 ] && echo true || echo false)"
 echo "      (150 requests at 50/s: $admitted admitted, $refused refused)"
 
 echo "== HTTP  starts of a sign-in are limited per address, and a refused start creates no session"
-# Each start is also charged to the anonymous limit, which the probe flood above emptied; waiting
-# for it to refill (60 at 2 per second) leaves the sign-in limit (30) as the only one that can refuse.
+# Cada início também conta no limite de anônimos, que a rajada de sondagem acima esvaziou; esperar
+# ele se recuperar (60, a 2 por segundo) deixa o limite de entrada (30) como o único que pode
+# recusar.
 sleep 35
-# The headers of the refused start itself are kept: checking a later request would race the refill.
+# Os cabeçalhos guardados são os do próprio início recusado: conferir uma requisição posterior
+# disputaria com a recuperação do limite.
 refused_start=""
 for _ in $(seq 40); do
   curl -sS --noproxy '*' --max-time 15 -o /dev/null -D "$jars/start" "$APP/oauth2/authorization/keycloak"

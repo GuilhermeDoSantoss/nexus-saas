@@ -1,4 +1,4 @@
--- Fixed identifiers of the throwaway model (no real data).
+-- Identificadores fixos do modelo descartável (nenhum dado real).
 \set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 \set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 \set identity_1 '11111111-1111-4111-8111-111111111111'

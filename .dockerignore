@@ -1,4 +1,4 @@
-# Keep the build context minimal and free of local state and secrets.
+# Mantém o contexto do build mínimo e sem estado local nem segredos.
 *
 !settings.gradle.kts
 !gradle.properties
@@ -8,8 +8,8 @@
 !backend/gradle.lockfile
 !backend/buildscript-gradle.lockfile
 !backend/src/main/**
-# The interface: manifest, lockfile, build configuration, the page files and the sources. Tests,
-# lint configuration, node_modules and any local build output stay out.
+# A interface: manifesto, lockfile, configuração do build, os arquivos das páginas e o código-fonte.
+# Testes, configuração de lint, node_modules e qualquer saída local de build ficam de fora.
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/.npmrc

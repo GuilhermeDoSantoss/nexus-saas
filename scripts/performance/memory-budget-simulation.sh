@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
+# Simulação da memória da máquina de desenvolvimento de referência (FND-10): roda o ciclo de
+# trabalho do notebook de 4 GB (o ambiente core do Compose a partir do zero, o smoke test e
+# ./gradlew :backend:test, ao mesmo tempo) dentro de um único cgroup de memória do Linux com limite
+# rígido, e registra o pico, a pressão de recuperação de memória e qualquer encerramento por falta
+# dela.
 #
-# Simulation of the reference development machine's memory (FND-10): runs the developer loop of the
-# 4 GB notebook (the core Compose environment from zero, the smoke test and ./gradlew :backend:test,
-# at the same time) inside one Linux memory cgroup with a hard limit, and records the peak, the
-# reclaim pressure and any out-of-memory kill.
+# Uso (Linux, como root, Docker com o driver cgroupfs; nada mais pode estar usando o projeto do
+# Compose, porque o ambiente é recriado com o volume apagado):
+#   scripts/performance/memory-budget-simulation.sh [limite, padrão 4G] [diretório de saída]
 #
-# Usage (Linux, as root, Docker with the cgroupfs driver; nothing else may be using the Compose
-# project, because the environment is recreated with its volume deleted):
-#   scripts/performance/memory-budget-simulation.sh [budget, default 4G] [output directory]
+# O que faz disto uma simulação, e não o notebook: o limite é imposto pelo kernel, então o ambiente
+# tem mesmo só aquela memória, mas a CPU, o disco e o sistema operacional são os desta máquina. O
+# daemon do Docker, o containerd e os processos auxiliares dos contêineres rodam fora do cgroup, e
+# não há sessão gráfica, IDE nem navegador em execução. Para reservar memória para eles, informe um
+# limite menor (o relatório usa 4G e 2,75G; o segundo reserva 1,25G, como suposição). A medição no
+# próprio notebook continua com o responsável pelo projeto.
 #
-# What makes it a simulation and not the notebook: the limit is enforced by the kernel, so the
-# environment really has only that much memory, but the CPU, the disk and the operating system
-# are this machine's. The Docker daemon, containerd and the container shims run outside the cgroup,
-# and a desktop session, an IDE and a browser are not running at all; pass a smaller budget to
-# reserve memory for them (the report runs 4G and 2.75G, the latter reserving 1.25G as an
-# assumption). The measurement on the notebook itself stays with the project owner.
-#
-# How the containers join the budget: a temporary Compose override sets cgroup_parent of every core
-# service to the simulation cgroup, so each container's own memory limit still applies and their
-# sum is also capped by the budget. The Gradle daemon is started from a shell inside the cgroup.
+# Como os contêineres entram no limite: um override temporário do Compose põe o cgroup_parent de
+# cada serviço do core no cgroup da simulação. O limite de memória de cada contêiner continua
+# valendo, e a soma deles também é contida. O daemon do Gradle é iniciado por um shell que já está
+# no cgroup.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -63,7 +64,7 @@ services:
   app: { cgroup_parent: /$name }
 EOF
 
-anonymous_memory() { # resident memory of the group, without the page cache the kernel can reclaim
+anonymous_memory() { # memória residente do grupo, sem o cache de páginas que o kernel recupera
   if [ "$version" = 1 ]; then
     awk '$1 == "total_rss" { r = $2 } $1 == "total_mapped_file" { m = $2 } END { print r + m }' \
       "$group/memory.stat"
@@ -84,7 +85,7 @@ sampler=$!
 ./gradlew --stop > /dev/null 2>&1 || true
 docker compose down --volumes --remove-orphans > /dev/null 2>&1 || true
 
-step() { # step <label> <command...>: runs the command, records its exit status and duration
+step() { # step <rótulo> <comando...>: roda o comando, registra o código de saída e a duração
   local label=$1 started status
   shift
   started=$(date +%s)
@@ -99,9 +100,10 @@ step() { # step <label> <command...>: runs the command, records its exit status 
 step compose-up docker compose -f compose.yaml -f "$override" up --detach --no-build --wait \
   --wait-timeout 600
 step smoke-test scripts/smoke-test.sh
-# The unit and architecture tests, with the environment still running, from a shell that joins
-# the cgroup first, so the Gradle daemon and its test workers are counted in the budget. Every task
-# runs again (compilation included): the worst case of the developer loop, not a cached one.
+# Os testes de unidade e de arquitetura, com o ambiente ainda em execução, a partir de um shell que
+# entra antes no cgroup, para o daemon do Gradle e os processos de teste dele contarem no limite.
+# Toda tarefa roda de novo, compilação incluída: o pior caso do ciclo de trabalho, não um
+# aproveitado do cache.
 step backend-test bash -c "echo \$\$ > '$group/cgroup.procs' && exec ./gradlew :backend:test --no-build-cache --rerun-tasks"
 step smoke-test-after-tests scripts/smoke-test.sh
 

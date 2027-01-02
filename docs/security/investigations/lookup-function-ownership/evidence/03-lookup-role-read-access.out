@@ -1,5 +1,5 @@
 \ir shared/constants.inc.sql
--- Fixed identifiers of the throwaway model (no real data).
+-- Identificadores fixos do modelo descartável (nenhum dado real).
 \set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 \set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 \set identity_1 '11111111-1111-4111-8111-111111111111'
@@ -100,7 +100,7 @@ select count(*) = 3 as ok from public.memberships \gset
 CHECK [t] with grants and FOR SELECT policies nexus_lookup reads the three memberships
 savepoint s;
 SAVEPOINT
--- a column that was not granted
+-- uma coluna que não foi concedida
 select slug from public.tenants;
 psql:03-lookup-role-read-access.sql:45: ERROR:  42501: permission denied for table tenants
 LOCATION:  aclcheck_error, aclchk.c:2843
@@ -108,7 +108,7 @@ LOCATION:  aclcheck_error, aclchk.c:2843
 CHECK-SQLSTATE expected=42501 observed=42501
 rollback to savepoint s;
 ROLLBACK
--- no write privilege
+-- nenhum privilégio de escrita
 update public.memberships set role = 'OWNER';
 psql:03-lookup-role-read-access.sql:49: ERROR:  42501: permission denied for table memberships
 LOCATION:  aclcheck_error, aclchk.c:2843
@@ -123,7 +123,7 @@ LOCATION:  aclcheck_error, aclchk.c:2843
 CHECK-SQLSTATE expected=42501 observed=42501
 rollback to savepoint s;
 ROLLBACK
--- no DDL: it owns no table
+-- nenhum DDL: ela não é dona de tabela nenhuma
 alter table public.memberships no force row level security;
 psql:03-lookup-role-read-access.sql:56: ERROR:  42501: must be owner of table memberships
 LOCATION:  aclcheck_error, aclchk.c:2981

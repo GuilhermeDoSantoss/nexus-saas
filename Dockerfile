@@ -1,29 +1,31 @@
-# Nexus SaaS application image: the backend and the interface it serves on the same origin.
+# Imagem da aplicação Nexus SaaS: o backend e a interface que ele serve na mesma origem.
 #
-# Four build steps, one runtime image:
-#   build    compiles and packages the executable jar from source with the pinned Gradle version.
-#            The CI pipeline replaces this stage with the jar its test job built and tested
-#            (`--build-context build=<dir>`), so the image build downloads nothing from Maven
-#            Central there; local builds still run it (FND-13);
-#   web      builds the interface (frontend/) with the pinned Node.js version. The CI pipeline
-#            replaces this stage too, with the build output its frontend job linted, tested and
-#            built (`--build-context web=<dir>`); local builds still run it (WEB-01);
-#   layers   splits the jar into layers ordered by change frequency (dependencies first);
-#   runtime  JRE only, non-root user, no build tooling, no Node.js and no source code.
+# Quatro etapas de build, uma imagem de execução:
+#   build    compila e empacota o jar executável a partir do código, com a versão fixada do Gradle.
+#            O pipeline de CI troca esta etapa pelo jar que o job de testes construiu e testou
+#            (`--build-context build=<dir>`), e assim o build da imagem não baixa nada do Maven
+#            Central lá; builds locais ainda a executam (FND-13);
+#   web      constrói a interface (frontend/) com a versão fixada do Node.js. O pipeline de CI
+#            também troca esta etapa, pela saída do build que o job de frontend passou pelo lint,
+#            testou e construiu (`--build-context web=<dir>`); builds locais ainda a executam
+#            (WEB-01);
+#   layers   separa o jar em camadas ordenadas pela frequência de mudança (dependências primeiro);
+#   runtime  só a JRE, usuário sem privilégios, sem ferramenta de build, sem Node.js e sem o código.
 #
-# The runtime base is the Ubuntu (glibc) variant of Temurin, the JDK's reference platform. The
-# Alpine variant of the same JRE carried 19 fixable HIGH findings in OS packages when this file
-# was written; this one carried 2, all removed by the patch step below (docs/architecture/STACK.md).
+# A base de execução é a variante Ubuntu (glibc) do Temurin, a plataforma de referência do JDK. A
+# variante Alpine da mesma JRE trazia 19 achados HIGH com correção disponível em pacotes do sistema
+# quando este arquivo foi escrito; esta trazia 2, os dois removidos pelo passo de correções abaixo
+# (docs/architecture/STACK.md).
 #
-# Every base image is pinned by tag AND digest (enforced by InfrastructureImagePinningTest).
-# The Gradle version below must match gradle/wrapper/gradle-wrapper.properties (same test).
+# Toda imagem base é fixada por tag E digest (cobrado por InfrastructureImagePinningTest). A versão
+# do Gradle abaixo precisa ser a mesma de gradle/wrapper/gradle-wrapper.properties (mesmo teste).
 
 FROM gradle:8.14.9-jdk21-alpine@sha256:86055155d352a434da0de8dd7705536fc7c56a27929a11ffbf70f257f1a3af61 AS build
 WORKDIR /workspace
 
-# Optional, for networks that intercept TLS and require an HTTP proxy (corporate or sandboxed
-# builders). Both are no-ops by default:
-#   --secret id=extra_ca_cert,src=<pem>   CA certificate trusted only inside this build step
+# Opcional, para redes que interceptam TLS e exigem um proxy HTTP (ambientes de build corporativos
+# ou isolados). Por padrão os dois não fazem nada:
+#   --secret id=extra_ca_cert,src=<pem>   certificado de CA aceito só dentro deste passo do build
 #   --build-arg BUILD_JVM_OPTS="-Dhttps.proxyHost=... -Dhttps.proxyPort=..."
 ARG BUILD_JVM_OPTS=""
 RUN --mount=type=secret,id=extra_ca_cert,required=false \
@@ -32,46 +34,46 @@ RUN --mount=type=secret,id=extra_ca_cert,required=false \
         -alias build-extra-ca -file /run/secrets/extra_ca_cert; \
     fi
 
-# Build definition first: the plugins and every jar needed to compile and package are downloaded
-# in this layer, which is reused until the build definition, the catalog or a lockfile changes. In
-# CI the layer comes from the GitHub Actions cache, so a source-only change downloads nothing from
-# Maven Central (FND-13).
+# Primeiro a definição do build: os plugins e todo jar necessário para compilar e empacotar são
+# baixados nesta camada, que é reaproveitada até a definição, o catálogo ou um lockfile mudar. No CI
+# a camada vem do cache do GitHub Actions, e assim uma mudança só de código não baixa nada do Maven
+# Central (FND-13).
 COPY settings.gradle.kts gradle.properties settings-gradle.lockfile ./
 COPY gradle/libs.versions.toml gradle/libs.versions.toml
 COPY backend/build.gradle.kts backend/gradle.lockfile backend/buildscript-gradle.lockfile backend/
 RUN JAVA_TOOL_OPTIONS="${BUILD_JVM_OPTS}" gradle --no-daemon :backend:resolveImageDependencies
 
-# Tests are a gate of the pipeline (./gradlew check), not of the image build.
-# --offline: packaging must use only what the layer above downloaded. A dependency it missed fails
-# here, visibly, instead of being fetched on every source change.
+# Os testes são um gate do pipeline (./gradlew check), e não do build da imagem. --offline: o
+# empacotamento só pode usar o que a camada acima baixou. Uma dependência que ela tenha deixado
+# passar falha aqui, à vista, em vez de ser buscada a cada mudança de código.
 COPY backend/src/main backend/src/main
 RUN JAVA_TOOL_OPTIONS="${BUILD_JVM_OPTS}" gradle --no-daemon --offline :backend:bootJar
 
-# Builds the interface. Node.js exists in this stage only: the runtime image receives the build
-# output (static files) and nothing else. The version is the one frontend/.nvmrc names.
+# Constrói a interface. O Node.js existe só nesta etapa: a imagem de execução recebe a saída do
+# build (arquivos estáticos) e mais nada. A versão é a que frontend/.nvmrc nomeia.
 FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS web
 WORKDIR /workspace/frontend
 
-# Manifest and lockfile first: the dependencies are installed in this layer, which is reused until
-# one of them changes. `npm ci` installs exactly what the lockfile records and verifies every
-# package against the integrity hash stored there; a lockfile that does not match the manifest
-# fails the build instead of being rewritten.
+# Primeiro o manifesto e o lockfile: as dependências são instaladas nesta camada, que é
+# reaproveitada até um deles mudar. O `npm ci` instala exatamente o que o lockfile registra e
+# confere cada pacote com o hash de integridade guardado ali; um lockfile que não corresponde ao
+# manifesto falha o build em vez de ser reescrito.
 #
-# NODE_EXTRA_CA_CERTS: same optional secret as the build stage above, for networks that intercept
-# TLS. Added to the trust of this step only. A proxy is taken from the standard
-# `--build-arg https_proxy=...`.
+# NODE_EXTRA_CA_CERTS: o mesmo segredo opcional da etapa de build acima, para redes que interceptam
+# TLS. É somado à confiança só deste passo. Um proxy é lido do `--build-arg https_proxy=...` padrão.
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN --mount=type=secret,id=extra_ca_cert,required=false \
     if [ -s /run/secrets/extra_ca_cert ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca_cert; fi \
     && npm ci
 
-# Only what the build reads: the pages, the build configuration and the sources. Lint, unit and
-# browser tests are gates of the pipeline, not of the image build.
+# Só o que o build lê: as páginas, a configuração do build e os fontes. Lint, testes de módulos e
+# testes de navegador são gates do pipeline, e não do build da imagem.
 #
-# Every page file is copied, by pattern, and vite.config.js decides which ones are built. A list of
-# names here would have to follow each new page, and the pipeline would not notice it lagging
-# behind: its image job replaces this stage with the output of the frontend job, so only a local
-# `docker compose up --build` would fail. The style guide page comes along and is not built.
+# Todo arquivo de página é copiado, por padrão de nome, e é o vite.config.js que decide quais são
+# construídas. Uma lista de nomes aqui teria de acompanhar cada página nova, e o pipeline não
+# notaria que ela ficou para trás: o job de imagem de lá troca esta etapa pela saída do job de
+# frontend, então só um `docker compose up --build` local falharia. A página do guia de estilo vem
+# junto e não é construída.
 COPY frontend/*.html frontend/vite.config.js frontend/content-security-policy.js ./
 COPY frontend/src src
 RUN npm run build
@@ -83,22 +85,24 @@ RUN java -Djarmode=tools -jar application.jar extract --layers --destination ext
 
 FROM eclipse-temurin:21.0.13.1_2-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25 AS runtime
 
-# Operating-system security patches. A digest-pinned base is immutable, so fixes published after
-# it was built only reach the image through this step; the vulnerability gate in CI is what tells
-# whether it is still enough. Trade-off: the layer depends on the distribution mirror at build
-# time and is not bit-for-bit reproducible. Bumping the base digest stays the primary fix.
+# Correções de segurança do sistema operacional. Uma base fixada por digest é imutável, então as
+# correções publicadas depois dela só chegam à imagem por este passo; quem diz se ele ainda basta é
+# o gate de vulnerabilidades do CI. O custo: a camada depende do espelho da distribuição na hora do
+# build e não é reproduzível bit a bit. Subir o digest da base continua sendo a correção principal.
 #
-# Fail closed: by default `apt-get update` exits 0 when the mirror is unreachable, which would
-# turn this step into a silent no-op and ship the unpatched base; Error-Mode=any makes it fail.
+# Recusa por segurança: por padrão o `apt-get update` termina com 0 quando o espelho não responde.
+# Este passo ficaria sem efeito, em silêncio, e a base seria entregue sem correções; Error-Mode=any
+# o faz falhar.
 #
-# HTTPS is used for the mirror so the step also works behind proxies that only tunnel TLS, which
-# take the standard `--build-arg https_proxy=...`. The optional extra_ca_cert secret is ADDED to
-# the system trust for this step only (never replacing it, never persisted in the image).
+# O espelho é usado por HTTPS para o passo também funcionar atrás de proxies que só encaminham TLS,
+# que recebem o `--build-arg https_proxy=...` padrão. O segredo opcional extra_ca_cert é SOMADO à
+# confiança do sistema só neste passo (nunca a substitui, nunca fica na imagem).
 #
-# Freshness: with a layer cache, this step would be reused for as long as the base image stays
-# the same, freezing the patch level of the first build. OS_PATCH_DATE is part of the step's cache
-# key: the CI pipeline passes the current UTC date, so the patches are fetched again at least once
-# a day (FND-13). Local builds leave it empty and keep their own cache; `--no-cache` refreshes them.
+# Atualidade: com cache de camadas, este passo seria reaproveitado enquanto a imagem base fosse a
+# mesma, congelando as correções do primeiro build. OS_PATCH_DATE faz parte da chave de cache do
+# passo: o pipeline de CI passa a data UTC atual, e assim as correções são buscadas de novo ao menos
+# uma vez por dia (FND-13). Builds locais a deixam vazia e mantêm o próprio cache; `--no-cache` as
+# atualiza.
 ARG OS_PATCH_DATE=""
 RUN --mount=type=secret,id=extra_ca_cert,required=false \
     echo "OS patch level requested for: ${OS_PATCH_DATE:-local build}" \
@@ -111,38 +115,39 @@ RUN --mount=type=secret,id=extra_ca_cert,required=false \
     && DEBIAN_FRONTEND=noninteractive apt-get ${APT_OPTS} upgrade -y --no-install-recommends \
     && rm -rf /tmp/apt-trust.pem /var/lib/apt/lists/* /var/cache/apt/archives/*
 
-# Fixed numeric identity: orchestrators can enforce "run as non-root" without resolving names.
+# Identidade numérica fixa: orquestradores podem exigir "rodar sem root" sem resolver nomes.
 RUN groupadd --system --gid 10001 nexus \
     && useradd --system --uid 10001 --gid nexus --no-create-home --shell /usr/sbin/nologin nexus \
     && mkdir -p /var/log/nexus && chown 10001:10001 /var/log/nexus
-# /var/log/nexus: where the application also writes its structured logs when LOGGING_FILE_NAME
-# points there (Compose does), for the collector of the observability profile (OBS-03). Created
-# here, owned by the application user, so a named volume mounted on it starts with that owner and
-# the read-only root filesystem stays read-only.
+# /var/log/nexus: onde a aplicação também escreve os logs estruturados quando LOGGING_FILE_NAME
+# aponta para lá (o Compose aponta), para o coletor do profile de observabilidade (OBS-03). Criado
+# aqui, pertencendo ao usuário da aplicação, para que um volume nomeado montado nele comece com esse
+# dono e o sistema de arquivos raiz continue só para leitura.
 WORKDIR /application
 
-# Least-changing layers first so a code-only change reuses the dependency layers.
+# Primeiro as camadas que menos mudam, para uma mudança só de código reaproveitar a das
+# dependências.
 COPY --from=layers /workspace/extracted/dependencies/ ./
 COPY --from=layers /workspace/extracted/spring-boot-loader/ ./
 COPY --from=layers /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=layers /workspace/extracted/application/ ./
 
-# The built interface, next to the application and outside its archive: the pages of the catalog
-# and their assets/ directory. Owned by root and only readable by the application user, like the
-# rest of /application. NEXUS_WEB_ROOT is how the application finds it (nexus.web.root has no
-# default: it refuses to start without the pages, or over an incomplete copy of them).
+# A interface construída, ao lado da aplicação e fora do arquivo dela: as páginas do catálogo e o
+# diretório assets/. Pertence ao root e só pode ser lida pelo usuário da aplicação, como o resto de
+# /application. É por NEXUS_WEB_ROOT que a aplicação a encontra (nexus.web.root não tem valor
+# padrão: ela recusa subir sem as páginas, ou sobre uma cópia incompleta delas).
 COPY --from=web /workspace/frontend/dist/ ./web/
 ENV NEXUS_WEB_ROOT="file:/application/web/"
 
 USER 10001:10001
 EXPOSE 8080
 
-# Heap is sized from the container memory limit; an OutOfMemoryError terminates the process so the
-# orchestrator restarts it instead of leaving a half-alive instance in rotation.
+# O heap é dimensionado pelo limite de memória do contêiner; um OutOfMemoryError encerra o processo
+# para o orquestrador reiniciá-lo, em vez de deixar uma instância meio viva recebendo requisições.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
 
-# Liveness only: readiness (which includes the database) is for the orchestrator, and a database
-# outage must not make the container runtime kill a healthy process.
+# Só a liveness: a readiness (que inclui o banco) é para o orquestrador, e uma indisponibilidade do
+# banco não pode fazer o runtime de contêineres matar um processo saudável.
 HEALTHCHECK --interval=15s --timeout=3s --start-period=60s --retries=5 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/actuator/health/liveness || exit 1
 

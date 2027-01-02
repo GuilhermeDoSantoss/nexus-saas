@@ -1,5 +1,5 @@
-# Tempo of the observability profile (OBS-03): stores the traces the collector forwards, on the
-# local volume, for a short laboratory retention.
+# Tempo do profile de observabilidade (OBS-03): guarda os traces que o collector encaminha, no
+# volume local, por uma retenção curta de laboratório.
 server:
   http_listen_port: 3200
 
@@ -18,14 +18,14 @@ storage:
     wal:
       path: /var/tempo/wal
 
-# Memory, measured under the load of VAL-02 (50 requests per second, every request traced):
-#   - With the defaults, the ingester keeps its head block in memory for up to 30 minutes or 500 MB.
-#     Cutting a block that large went past the container limit about 38 minutes after start, and
-#     every restart replayed the same block from the write-ahead log and was killed again (66
-#     restarts). Blocks of at most 5 minutes or 16 MiB keep each cut small.
-#   - Compacting three of those blocks (about 10 MB each on disk, much more decoded) still went
-#     past 256 MiB. The compactor now reads fewer traces ahead and writes through a smaller buffer,
-#     and the container has 384 MiB with the Go heap capped below it (compose.yaml).
+# Memória, medida sob a carga da VAL-02 (50 requisições por segundo, todas com trace):
+#   - Com os valores padrão, o ingester mantém o bloco atual em memória por até 30 minutos ou
+#     500 MB. Fechar um bloco desse tamanho passou do limite do contêiner cerca de 38 minutos
+#     depois do início, e cada reinício relia o mesmo bloco do write-ahead log e era encerrado de
+#     novo (66 reinícios). Blocos de no máximo 5 minutos ou 16 MiB mantêm cada fechamento pequeno.
+#   - Compactar três desses blocos (cerca de 10 MB cada em disco, muito mais decodificados) ainda
+#     passava de 256 MiB. O compactador agora lê menos traces adiante e grava por um buffer menor,
+#     e o contêiner tem 384 MiB, com o heap do Go limitado abaixo disso (compose.yaml).
 ingester:
   max_block_duration: 5m
   max_block_bytes: 16777216

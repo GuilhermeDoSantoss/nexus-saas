@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 210" width="1100" height="210" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif">
   <title id="title">Nexus SaaS</title>
   <desc id="desc">Banner do projeto: plataforma B2B multi-tenant para organizações, equipes, projetos e tarefas. Dois blocos separados por uma linha representam duas organizações isoladas.</desc>
-  <!-- Mark: two tenants side by side, kept apart by a boundary. Colours come from the diagram
-       palette (docs/architecture/diagrams/source/theme). -->
+  <!-- Símbolo: duas organizações lado a lado, separadas por um limite. As cores vêm da paleta dos
+       diagramas (docs/architecture/diagrams/source/theme). -->
   <rect x="24" y="36" width="104" height="104" rx="14" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
   <rect x="40" y="56" width="30" height="64" rx="5" fill="none" stroke="#0969da" stroke-width="2"/>
   <rect x="82" y="56" width="30" height="64" rx="5" fill="none" stroke="#0969da" stroke-width="2"/>

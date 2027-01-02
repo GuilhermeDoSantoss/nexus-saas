@@ -1,35 +1,34 @@
 #!/usr/bin/env bash
+# Restaura um backup feito por backup-postgres.sh em um banco NOVO, provisionado e vazio (VAL-03).
 #
-# Restores a backup made by backup-postgres.sh into a NEW, provisioned, empty database (VAL-03).
-#
-# Usage:
+# Uso:
 #   PGPASSWORD=... scripts/operations/restore-postgres.sh \
 #     --backup /secure/backups/nexus-20261221T090000Z.dump \
 #     --host 127.0.0.1 --port 5433 --database nexus --user postgres \
 #     --confirm-target nexus@127.0.0.1:5433
 #
-# The target must already be provisioned exactly like a new environment
-# (infra/postgres/init/10-provision-roles.sh): roles nexus_migrator, nexus_app and nexus_lookup,
-# schema lookup and schema public owned by nexus_migrator. Roles are cluster objects and are never
-# taken from a dump; that keeps their attributes (no superuser, no BYPASSRLS) under the
-# provisioning script's control. The restore then recreates every object with its original owner
-# and privileges (no --no-owner, no --no-privileges: they would silently drop the ownership and
-# grants the isolation model depends on, ADR-013).
+# O destino já precisa estar provisionado exatamente como um ambiente novo
+# (infra/postgres/init/10-provision-roles.sh): roles nexus_migrator, nexus_app e nexus_lookup, e os
+# schemas lookup e public pertencendo a nexus_migrator. Roles são objetos do cluster e nunca vêm de
+# um dump; isso mantém os atributos delas (sem superusuário, sem BYPASSRLS) sob o controle do script
+# de provisionamento. A restauração então recria cada objeto com o dono e os privilégios originais
+# (sem --no-owner nem --no-privileges, que descartariam em silêncio a propriedade e os grants de que
+# o isolamento depende, ADR-013).
 #
-# Who runs it: the cluster administrator. The migration role cannot: transferring a lookup
-# function to nexus_lookup needs CREATE on schema lookup, which no application role holds outside
-# its own migration (ADR-013). No application role ever receives superuser, BYPASSRLS or a
-# permanent extra privilege for a restore.
+# Quem roda: o administrador do cluster. A role de migrations não consegue: transferir uma função de
+# lookup para nexus_lookup exige CREATE no schema lookup, que nenhuma role da aplicação tem fora da
+# própria migration (ADR-013). Nenhuma role da aplicação recebe superusuário, BYPASSRLS ou um
+# privilégio permanente a mais para uma restauração.
 #
-# Refuses, before writing anything:
-#   - a backup that is missing, whose checksum does not match, or whose table of contents is unreadable;
-#   - a target that is the source cluster (same system identifier), whatever its address;
-#   - a target other than the one named in --confirm-target (typed by the operator);
-#   - a target that already holds application objects (no overwrite, ever);
-#   - a target that is not provisioned (roles, their attributes, schema ownership);
-#   - a target server older than the source.
-# The restore itself runs in ONE transaction (--single-transaction --exit-on-error): it either
-# completes or leaves the target exactly as it was. There is no partial restore to clean up.
+# Recusa, antes de gravar qualquer coisa:
+#   - um backup que não existe, cujo checksum não confere ou cujo índice não pode ser lido;
+#   - um destino que é o cluster de origem (mesmo identificador do sistema), em qualquer endereço;
+#   - um destino diferente do informado em --confirm-target (digitado pelo operador);
+#   - um destino que já tem objetos da aplicação (nunca sobrescreve);
+#   - um destino que não está provisionado (roles, atributos delas, donos dos schemas);
+#   - um servidor de destino mais antigo que o de origem.
+# A restauração roda em UMA transação (--single-transaction --exit-on-error): ou termina, ou deixa o
+# destino exatamente como estava. Não há restauração parcial para limpar.
 
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=lib/postgres-tools.sh
@@ -51,7 +50,7 @@ done
   || die "usage: restore-postgres.sh --backup FILE --host H --port P --database D --user U --confirm-target D@H:P"
 require_env PGPASSWORD
 
-# --- The backup -------------------------------------------------------------------------------
+# --- O backup ---------------------------------------------------------------------------------
 [ -f "$backup" ] || die "backup file $backup does not exist"
 backup_dir=$(cd "$(dirname "$backup")" && pwd -P)
 base=$(basename "$backup" .dump)
@@ -65,7 +64,7 @@ pg_tool "$backup_dir" pg_restore --list "/work/$base.dump" >/dev/null 2>&1 \
 source_identifier=$(manifest_value "$backup_dir/$base.manifest" source_system_identifier)
 source_version=$(manifest_value "$backup_dir/$base.manifest" source_server_version)
 
-# --- The target -------------------------------------------------------------------------------
+# --- O destino --------------------------------------------------------------------------------
 [ "$confirm" = "$database@$host:$port" ] \
   || die "--confirm-target must be exactly $database@$host:$port, to name the database that will receive the data"
 check_connection target "$host" "$port" "$database" "$user"
@@ -100,10 +99,10 @@ public_owner=$(q "select pg_get_userbyid(nspowner) from pg_namespace where nspna
   && [ "$public_owner" = nexus_migrator ] \
   || die "the target is not provisioned (roles: $provisioned of 8, lookup owner: ${lookup_owner:-none}, identity_profile owner: ${profile_owner:-none}, public owner: $public_owner); run the provisioning script first"
 
-# --- Restore, in one transaction ----------------------------------------------------------------
-# The three schemas already exist, created by provisioning with their owner: their own CREATE
-# SCHEMA entries are left out of the list. Everything else, including ownership and grants, is
-# restored as dumped.
+# --- Restauração, em uma transação ------------------------------------------------------------
+# Os três schemas já existem, criados pelo provisionamento com o dono deles: as entradas CREATE
+# SCHEMA ficam fora da lista. Todo o resto, com propriedade e grants, é restaurado como está no
+# dump.
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 pg_tool "$backup_dir" pg_restore --list "/work/$base.dump" \

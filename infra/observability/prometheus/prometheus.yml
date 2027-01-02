@@ -1,9 +1,10 @@
-# Prometheus of the observability profile (OBS-03). Reads the application's metrics from the
-# collector (the application pushes them there over OTLP) and evaluates the alert rules (OBS-07).
+# Prometheus do profile de observabilidade (OBS-03). Lê as métricas da aplicação no collector (a
+# aplicação as envia para lá por OTLP) e avalia as regras de alerta (OBS-07).
 #
-# It also scrapes the observability stack itself, one job per component, so a component that stops
-# raises an alert instead of leaving empty dashboards. Prometheus cannot report its own absence:
-# that needs an observer outside this stack (docs/operations/OBSERVABILITY.md, limits).
+# Ele também coleta a própria pilha de observabilidade, um job por componente, para um componente
+# que para acender um alerta em vez de deixar painéis vazios. O Prometheus não consegue avisar da
+# própria ausência: isso exige um observador fora desta pilha (docs/operations/OBSERVABILITY.md,
+# limites).
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
@@ -15,7 +16,7 @@ scrape_configs:
   - job_name: nexus-backend
     static_configs:
       - targets: ["otel-collector:8889"]
-  # The collector's own metrics, on a port of their own: 8889 carries the application's.
+  # As métricas do próprio collector, numa porta só delas: a 8889 leva as da aplicação.
   - job_name: otel-collector
     static_configs:
       - targets: ["otel-collector:8888"]

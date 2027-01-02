@@ -1,14 +1,14 @@
-# OpenTelemetry Collector of the observability profile (OBS-03).
+# OpenTelemetry Collector do profile de observabilidade (OBS-03).
 #
-# What comes in, and where it goes:
-#   metrics: OTLP from the application (Micrometer OTLP registry) -> exposed for Prometheus to scrape
-#   traces:  OTLP from the application (Micrometer tracing, OpenTelemetry bridge) -> Tempo
-#   logs:    the application's structured JSON file (shared volume, read-only) -> Loki (OTLP)
+# O que entra, e para onde vai:
+#   métricas: OTLP da aplicação (registro OTLP do Micrometer) -> expostas para o Prometheus coletar
+#   traces:   OTLP da aplicação (Micrometer tracing, ponte para o OpenTelemetry) -> Tempo
+#   logs:     o arquivo JSON estruturado da aplicação (volume comum, só leitura) -> Loki (OTLP)
 #
-# The application opens no metrics endpoint: it pushes to this collector inside the Compose network,
-# and only Prometheus reads what the collector exposes. Logs are read from the file the application
-# writes with the same redacted JSON as its standard output (OBS-01), so nothing reaches Loki that
-# was not redacted first, and no host path or root user is needed.
+# A aplicação não abre nenhum endpoint de métricas: ela as envia a este coletor dentro da rede do
+# Compose, e só o Prometheus lê o que ele expõe. Os logs são lidos do arquivo em que a aplicação
+# escreve o mesmo JSON, já sem dados sensíveis, da saída padrão dela (OBS-01), e assim nada chega ao
+# Loki sem ter passado por essa remoção, e não é preciso nenhum caminho do host nem usuário root.
 receivers:
   otlp:
     protocols:
@@ -16,16 +16,16 @@ receivers:
         endpoint: 0.0.0.0:4318
   file_log:
     include: [/var/log/nexus/app.log]
-    # Only what is written after the collector starts; a restart does not resend old lines.
+    # Só o que é escrito depois que o coletor inicia; um reinício não reenvia linhas antigas.
     start_at: end
     operators:
-      # One ECS JSON document per line (Spring Boot structured logging).
+      # Um documento JSON no formato ECS por linha (log estruturado do Spring Boot).
       - type: json_parser
         timestamp:
           parse_from: attributes["@timestamp"]
           layout_type: gotime
           layout: "2006-01-02T15:04:05.999999999Z07:00"
-        # The ECS file writer nests the level: {"log": {"level": "INFO", "logger": "..."}}.
+        # O escritor ECS de arquivo aninha o nível: {"log": {"level": "INFO", "logger": "..."}}.
         severity:
           parse_from: attributes.log.level
       - type: move
@@ -33,7 +33,7 @@ receivers:
         to: body
 
 processors:
-  # Below the container limit (160 MiB), so the collector sheds load instead of being killed.
+  # Abaixo do limite do contêiner (160 MiB), para o coletor descartar carga em vez de ser morto.
   memory_limiter:
     check_interval: 1s
     limit_mib: 120
@@ -47,17 +47,18 @@ processors:
 exporters:
   prometheus:
     endpoint: 0.0.0.0:8889
-    # Resource attributes (service.name, host) stay out of every series: they are constant here and
-    # would only multiply labels.
+    # Os atributos de recurso (service.name, host) ficam fora de toda série: aqui eles são
+    # constantes e só multiplicariam os rótulos.
     resource_to_telemetry_conversion:
       enabled: false
-    # How long a series is still exposed after its last push. The application pushes every 15 s, so
-    # one minute tolerates three lost pushes. The default (5 minutes) kept showing the last values
-    # of a dead application, and the missing-telemetry alert fired more than 8 minutes after the
-    # stop instead of about 3 (OBS-07).
+    # Quanto tempo uma série ainda é exposta depois do último envio dela. A aplicação envia a cada
+    # 15 s, então um minuto tolera três envios perdidos. O padrão (5 minutos) continuava mostrando
+    # os últimos valores de uma aplicação morta, e o alerta de telemetria ausente disparava mais de
+    # 8 minutos depois da parada, em vez de cerca de 3 (OBS-07).
     metric_expiration: 1m
-  # Batching happens in each push exporter's sending queue (the batch processor is deprecated since
-  # 0.16x); the Prometheus exporter is scraped, so there is nothing to batch for it.
+  # O agrupamento acontece na fila de envio de cada exportador (o processador batch está obsoleto
+  # desde a 0.16x); o exportador do Prometheus é lido por coleta, e por isso não há o que agrupar
+  # para ele.
   otlp_http/tempo:
     endpoint: http://tempo:4318
     sending_queue:
@@ -71,9 +72,9 @@ service:
   telemetry:
     logs:
       level: warn
-    # The collector's own metrics, scraped by Prometheus: what it received, sent and lost. Without
-    # them, telemetry dropped on the way to Tempo or Loki would be noticed only when someone looks
-    # for a trace that is not there. Port reachable only inside the Compose network.
+    # As métricas do próprio coletor, lidas pelo Prometheus: o que ele recebeu, enviou e perdeu. Sem
+    # elas, uma telemetria descartada a caminho do Tempo ou do Loki só seria notada quando alguém
+    # procurasse um trace que não está lá. A porta só é alcançável dentro da rede do Compose.
     metrics:
       level: normal
       readers:
@@ -82,8 +83,9 @@ service:
               prometheus:
                 host: 0.0.0.0
                 port: 8888
-                # Counters named *_total, as Prometheus expects and the alert rules query. A reader
-                # declared here drops the suffix unless told otherwise.
+                # Contadores com nome *_total, como o Prometheus espera e as regras de alerta
+                # consultam. Um leitor declarado aqui retira o sufixo, a menos que se diga o
+                # contrário.
                 without_type_suffix: false
   pipelines:
     metrics:

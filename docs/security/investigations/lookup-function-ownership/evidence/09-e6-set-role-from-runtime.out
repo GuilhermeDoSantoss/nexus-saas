@@ -1,5 +1,5 @@
 \ir shared/constants.inc.sql
--- Fixed identifiers of the throwaway model (no real data).
+-- Identificadores fixos do modelo descartável (nenhum dado real).
 \set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 \set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 \set identity_1 '11111111-1111-4111-8111-111111111111'
@@ -54,7 +54,7 @@ select current_user, session_user;
  nexus_app    | nexus_app
 (1 row)
 
--- INHERIT FALSE: nothing changes until the role is assumed.
+-- INHERIT FALSE: nada muda até a role ser assumida.
 select count(*) as memberships_before_set_role from public.memberships;
  memberships_before_set_role 
 -----------------------------
@@ -73,7 +73,7 @@ select current_user, session_user;
  nexus_lookup | nexus_app
 (1 row)
 
--- Not the narrow lookup: ANY statement runs with the read access of nexus_lookup.
+-- Não é a consulta estreita: QUALQUER comando roda com o acesso de leitura de nexus_lookup.
 select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
               tenant_id               |             identity_id              |  role  |  status   
 --------------------------------------+--------------------------------------+--------+-----------

@@ -1,17 +1,17 @@
-%% Nexus SaaS - database roles: who connects when, what each role may do, what PUBLIC lost.
-%% Backed by: infra/postgres/init/10-provision-roles.sh,
+%% Nexus SaaS - roles do banco: quem conecta quando, o que cada role pode fazer, o que PUBLIC perdeu.
+%% Sustentado por: infra/postgres/init/10-provision-roles.sh,
 %% backend/src/main/resources/db/changelog/platform/schema-privileges-baseline.sql,
 %% backend/src/main/resources/db/changelog/identity/display-name.sql,
 %% backend/src/main/resources/db/changelog/organizations/organization-lifecycle-operators.sql,
 %% backend/src/main/resources/db/changelog/payments/payment-treatments.sql,
-%% backend/src/main/resources/application.yaml (runtime datasource; Liquibase disabled),
+%% backend/src/main/resources/application.yaml (datasource de runtime; Liquibase desligado),
 %% backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/migration/DatabaseMigrationJob.java, compose.yaml (migrate),
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/persistence/DatabaseFoundationIntegrationTest.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/persistence/DisplayNameStoreIntegrationTest.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/persistence/OperatorAccessCatalogIntegrationTest.java,
 %% docs/adr/ADR-002, ADR-013, ADR-015; docs/architecture/ORGANIZATION_SUSPENSION.md (GOV-35),
-%% docs/architecture/PAYMENTS.md (section 4.6).
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% docs/architecture/PAYMENTS.md (seção 4.6).
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart LR
   accTitle: Roles e privilégios do banco de dados do Nexus SaaS
   accDescr {

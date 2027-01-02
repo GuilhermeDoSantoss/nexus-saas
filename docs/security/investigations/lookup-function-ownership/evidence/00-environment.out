@@ -7,7 +7,7 @@ server command  : postgres -c shared_buffers=96MB -c max_connections=40
 mounts          :
   <repository>/infra/postgres/init -> /docker-entrypoint-initdb.d (rw=false)
   <anonymous volume> -> /var/lib/postgresql/data (rw=true)
-sha256 provisioning script : f5bbe7b75323ff74911bd51a44e5b9fd8adef468e4a20960dd39ef095ccbbfdd
+sha256 provisioning script : e895eccd710956507db4e700adf9f5bce3d5f46f1cf9ac0ae6a0246bbde786c4
 sha256 baseline changeset  : 9f3655c1a877e8b40fd87fe5bfa4082896edf78aefdb6c93e750f7c032391606
 
 ==== init log of the container (role provisioning by the project script)
@@ -15,7 +15,17 @@ sha256 baseline changeset  : 9f3655c1a877e8b40fd87fe5bfa4082896edf78aefdb6c93e75
 CREATE ROLE
 CREATE ROLE
 CREATE ROLE
+CREATE ROLE
 GRANT ROLE
+GRANT ROLE
+CREATE ROLE
+GRANT ROLE
+CREATE ROLE
+CREATE ROLE
+GRANT ROLE
+CREATE ROLE
+CREATE SCHEMA
+CREATE SCHEMA
 REVOKE
 REVOKE
 REVOKE

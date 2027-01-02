@@ -2,7 +2,7 @@
 \c nexus postgres
 select current_user, session_user;
 select pg_sleep(2);
--- The writer is inside its transaction, sleeping.
+-- Quem grava está dentro da transação dele, dormindo.
 select usename, state, (xact_start is not null) as in_transaction, wait_event
   from pg_stat_activity
  where usename = 'nexus_migrator' and query like '%pg_sleep(6)%';
@@ -15,7 +15,7 @@ select (not has_schema_privilege('nexus_lookup', 'public', 'CREATE')) as ok \gse
 \echo CHECK [:ok] the uncommitted CREATE grant is not visible to another session
 select count(*) as probe_functions_visible from pg_proc where proname = 'transient_grant_probe';
 select pg_sleep(6);
--- The writer has committed by now.
+-- Quem grava já confirmou a esta altura.
 select pg_get_userbyid(p.proowner) as owner, has_schema_privilege('nexus_lookup', 'public', 'CREATE') as lookup_create_on_public
   from pg_proc p where p.proname = 'transient_grant_probe';
 select (pg_get_userbyid(p.proowner) = 'nexus_lookup' and not has_schema_privilege('nexus_lookup', 'public', 'CREATE')) as ok

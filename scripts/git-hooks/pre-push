@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
-# Pre-push gate (INC-01, INC-02): refuses to publish commits unless the mandatory gates pass.
+# Gate pré-push (INC-01, INC-02): recusa publicar commits sem que os gates obrigatórios passem.
 #
-# Why a hook and not only a written rule: twice a synthetic value that the secret scanner classifies
-# as a credential reached a pushed branch, once because a chained command read the scanner's last
-# line instead of its exit code. CI scans every branch of the repository, so one such branch turns
-# every run red, main included. This hook runs the same scanner, on exactly the commits being
-# published, before they leave the machine, and decides by exit codes only.
+# Por que um hook, e não só uma regra escrita: duas vezes um valor sintético que o scanner de
+# segredos classifica como credencial chegou a uma branch publicada, uma delas porque um comando
+# encadeado leu a última linha do scanner em vez do código de saída. O CI examina todas as branches
+# do repositório, então uma branch dessas deixa toda execução vermelha, inclusive a de main. Este
+# hook roda o mesmo scanner, sobre exatamente os commits que vão ser publicados, antes de eles
+# saírem da máquina, e decide só por códigos de saída.
 #
-# Gates, in order (NEXUS_PRE_PUSH_GATES, default "secrets naming build"):
-#   secrets  Gitleaks, the image pinned in .github/workflows/ci.yml, over the commits of this push
-#            that no remote branch has yet (all of them for a new branch).
-#   naming   scripts/check-naming.sh, the chronological-label gate of CI.
-#   build    ./gradlew clean check --no-build-cache, the full gate CI runs.
-# Every gate fails closed: a missing tool, an unreadable configuration or a scanner error blocks the
-# push like a finding does. Only exit code 0 passes, and for the secret scan only when it reports
-# having scanned commits whenever the push carries some.
+# Gates, em ordem (NEXUS_PRE_PUSH_GATES, padrão "secrets naming build"):
+#   secrets  Gitleaks, a imagem fixada em .github/workflows/ci.yml, sobre os commits deste push que
+#            nenhuma branch remota tem ainda (todos eles, numa branch nova).
+#   naming   scripts/check-naming.sh, o gate de rótulos cronológicos do CI.
+#   build    ./gradlew clean check --no-build-cache, o gate completo que o CI roda.
+# Todo gate recusa por segurança: uma ferramenta ausente, uma configuração ilegível ou um erro do
+# scanner barram o push como um achado barra. Só o código de saída 0 passa e, na busca de segredos,
+# só quando ela relata ter examinado commits sempre que o push leva algum.
 #
-# Limits: git itself lets a person skip hooks (git push --no-verify, or another core.hooksPath), and
-# narrowing NEXUS_PRE_PUSH_GATES skips gates on purpose; both are loud below and CI stays the
-# authority. Install with scripts/install-git-hooks.sh.
+# Limites: o próprio git deixa uma pessoa pular hooks (git push --no-verify, ou outro
+# core.hooksPath), e estreitar NEXUS_PRE_PUSH_GATES pula gates de propósito; os dois casos aparecem
+# com destaque abaixo, e o CI continua sendo a autoridade. Instale com scripts/install-git-hooks.sh.
 set -euo pipefail
 
 remote_name=${1:-origin}
@@ -37,14 +38,15 @@ if [ "$gates" != "secrets naming build" ]; then
   say "WARNING: gates narrowed by NEXUS_PRE_PUSH_GATES to '$gates'; CI still runs every gate."
 fi
 
-# The refs of this push, as git hands them over: <local ref> <local sha> <remote ref> <remote sha>.
+# As referências deste push, como o git as entrega: <ref local> <sha local> <ref remota> <sha
+# remoto>.
 ranges=()
 while read -r local_ref local_sha remote_ref remote_sha; do
   if [ "$local_sha" = "$zero" ]; then
-    continue # a deletion publishes no commit
+    continue # uma exclusão não publica commit
   fi
   if [ "$remote_sha" = "$zero" ]; then
-    # A new branch or tag: every commit that no branch of this remote already has.
+    # Uma branch ou tag nova: todo commit que nenhuma branch deste remoto já tem.
     ranges+=("$local_sha --not --remotes=$remote_name")
   else
     ranges+=("$remote_sha..$local_sha")
@@ -61,12 +63,14 @@ if has_gate secrets && [ "${#ranges[@]}" -gt 0 ]; then
   scan_log=$(mktemp)
   trap 'rm -f "$scan_log"' EXIT
   for range in "${ranges[@]}"; do
-    # shellcheck disable=SC2086 # the range is a list of rev-list arguments on purpose
-    # A remote commit unknown here (a force push over work never fetched) cannot be ranged: block.
+    # shellcheck disable=SC2086 # a faixa é uma lista de argumentos do rev-list de propósito
+    # Um commit remoto desconhecido aqui (um push forçado sobre trabalho que nunca foi buscado) não
+    # permite calcular a faixa: barra.
     expected=$(git -C "$root" rev-list --no-merges --count $range 2>/dev/null) ||
       block "cannot list the commits of $range; fetch the remote and push again"
     say "secrets: scanning $range ($expected commit(s))"
-    # Exit code 1 is a finding, anything else but 0 is a scanner failure: both block.
+    # O código de saída 1 é um achado, e qualquer outro que não seja 0 é uma falha do scanner: os
+    # dois barram.
     set +e
     docker run --rm --volume "$root:/repository:ro" "$image" \
       git /repository --redact --verbose --no-banner --exit-code 1 --log-opts="$range" \
@@ -79,9 +83,9 @@ if has_gate secrets && [ "${#ranges[@]}" -gt 0 ]; then
       1) block "the secret scan found a credential-like value in the commits being pushed" ;;
       *) block "the secret scan could not run (exit $status)" ;;
     esac
-    # Exit code 0 with no commit read is not a clean scan (for example, git inside the container
-    # could not read the repository): when the push carries commits, it also blocks. This only adds
-    # a reason to block; passing still needs exit 0.
+    # Código de saída 0 sem commit lido não é uma busca limpa (por exemplo, o git dentro do
+    # contêiner não conseguiu ler o repositório): quando o push leva commits, isso também barra.
+    # Isto só acrescenta um motivo para barrar; passar continua exigindo a saída 0.
     scanned=$(sed -n 's/.*[^0-9]\([0-9][0-9]*\) commits\{0,1\} scanned.*/\1/p' "$scan_log" | tail -n 1)
     if [ "$expected" -gt 0 ] && [ "${scanned:-0}" -eq 0 ]; then
       block "the secret scan reported no commit scanned for $expected commit(s) to publish"

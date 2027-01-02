@@ -1,27 +1,28 @@
 #!/usr/bin/env bash
-# Reproduces every experiment behind ADR-013 (ownership of the pre-context lookup functions)
-# against a FRESH PostgreSQL container and writes evidence/NN-<name>.out next to each
-# evidence/NN-<name>.sql.
+# Repete todos os experimentos por trás do ADR-013 (quem é dono das funções de consulta usadas antes
+# do contexto) contra um contêiner de PostgreSQL NOVO, e grava evidence/NN-<nome>.out ao lado de
+# cada evidence/NN-<nome>.sql.
 #
-#   ./run-all.sh                    run everything, remove the container at the end
-#   KEEP_CONTAINER=1 ./run-all.sh   leave the container running for manual inspection
+#   ./run-all.sh                    roda tudo e remove o contêiner no fim
+#   KEEP_CONTAINER=1 ./run-all.sh   deixa o contêiner em execução, para inspeção manual
 #
-# The container is provisioned exactly like the project's local environment: same pinned image,
-# same environment variables, the project's own init directory mounted read-only, the project's
-# baseline changeset applied as nexus_migrator. No port is published and the passwords are
-# random values generated for the run and never printed.
+# O contêiner é preparado exatamente como o ambiente local do projeto: a mesma imagem fixada, as
+# mesmas variáveis de ambiente, o diretório de inicialização do projeto montado só para leitura e o
+# changeset inicial do projeto aplicado como nexus_migrator. Nenhuma porta é publicada, e as senhas
+# são valores aleatórios gerados para a execução e nunca impressos.
 #
-# Side effects: rewrites evidence/*.out and RUN-SUMMARY.txt next to this script. The outputs carry
-# the container address and backend process ids of the run, so a re-run changes those lines.
-# Requires Docker and the pinned image already present locally; the script never pulls.
-# The exit status is 0 only when every assertion printed by the scripts holds.
+# Efeitos colaterais: regrava evidence/*.out e RUN-SUMMARY.txt ao lado deste script. As saídas
+# trazem o endereço do contêiner e os identificadores de processo daquela execução, então repetir
+# muda essas linhas. Exige o Docker e a imagem fixada já presente na máquina: o script nunca a
+# baixa. O status de saída só é 0 quando toda afirmação impressa pelos scripts se confirma.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 EVIDENCE="$HERE/evidence"
 REPO=${NEXUS_REPO:-$(cd "$HERE/../../../.." && pwd)}
-# The image is read from compose.yaml, so the experiments always run on the version and digest the
-# project pins (and that InfrastructureImagePinningTest guards) instead of a copy that could drift.
+# A imagem é lida do compose.yaml, então os experimentos sempre rodam na versão e no digest que o
+# projeto fixa (e que o InfrastructureImagePinningTest guarda), em vez de numa cópia que poderia
+# divergir.
 IMAGE=$(sed -n 's/^ *image: \(postgres:[^ ]*\) *$/\1/p' "$REPO/compose.yaml" | head -n 1)
 [ -n "$IMAGE" ] || { echo "could not read the PostgreSQL image from $REPO/compose.yaml" >&2; exit 1; }
 NAME=${LOOKUP_EXPERIMENT_CONTAINER:-nexus-lookup-ownership-pg}
@@ -49,9 +50,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# psql inside the container. stderr is merged INSIDE the container so that every error stays right
-# after the statement that caused it. Connections use the Unix socket of the official image
-# (local trust authentication); password authentication over TCP is exercised separately below.
+# O psql dentro do contêiner. A saída de erro é juntada à outra DENTRO dele, para cada erro ficar
+# logo depois do comando que o causou. As conexões usam o socket Unix da imagem oficial
+# (autenticação local por confiança); a autenticação por senha, via TCP, é exercitada à parte, mais
+# abaixo.
 run_sql() {
   local script=$1 out="$EVIDENCE/${1%.sql}.out"
   docker exec "$NAME" sh -c "cd /experiment/evidence && psql -X -U postgres -d nexus \
@@ -61,7 +63,7 @@ run_sql() {
 
 test -f "$INIT_DIR/10-provision-roles.sh"
 test -f "$BASELINE"
-docker image inspect "$IMAGE" >/dev/null   # must already be cached: this script never pulls
+docker image inspect "$IMAGE" >/dev/null   # já tem de estar em cache: este script nunca baixa
 
 remove_own_container
 rm -f "$EVIDENCE"/*.out "$HERE/RUN-SUMMARY.txt"
@@ -81,7 +83,8 @@ docker run --detach --pull never --name "$NAME" --label "$LABEL" \
   --volume "$INIT_DIR:/docker-entrypoint-initdb.d:ro" \
   "$IMAGE" postgres -c shared_buffers=96MB -c max_connections=40 >/dev/null
 
-# Same probe as the compose healthcheck: TCP, so the temporary init server is not taken for ready.
+# A mesma sonda do healthcheck do Compose: por TCP, para o servidor temporário da inicialização não
+# ser tomado por pronto.
 ready=0
 for _ in $(seq 1 60); do
   if docker exec "$NAME" pg_isready --host 127.0.0.1 --username postgres --dbname nexus >/dev/null 2>&1; then
@@ -95,7 +98,7 @@ done
 docker exec "$NAME" mkdir -p /experiment
 (cd "$HERE" && find evidence -name '*.sql' -print0 | tar --null -cf - -T -) | docker exec -i "$NAME" tar -C /experiment -xf -
 
-# ---- environment evidence -------------------------------------------------------------------
+# ---- evidência do ambiente -----------------------------------------------------------------
 {
   echo "==== environment"
   echo "image requested : $IMAGE"
@@ -103,8 +106,8 @@ docker exec "$NAME" mkdir -p /experiment
   echo "repo digests    : $(docker image inspect --format '{{join .RepoDigests " "}}' "$IMAGE")"
   echo "published ports : '$(docker port "$NAME")' (empty = none)"
   echo "server command  : $(docker inspect --format '{{join .Config.Cmd " "}}' "$NAME")"
-  # Host paths are printed relative to the repository and the anonymous data volume without its
-  # id, so the versioned evidence does not depend on where the checkout lives.
+  # Os caminhos da máquina são impressos relativos ao repositório, e o volume anônimo de dados sem o
+  # seu identificador: assim, a evidência versionada não depende de onde está o checkout.
   echo "mounts          :"
   docker inspect --format '{{range .Mounts}}{{.Source}} -> {{.Destination}} (rw={{.RW}}){{"\n"}}{{end}}' "$NAME" \
     | sed -e "s#^$REPO/#<repository>/#" \
@@ -136,29 +139,29 @@ docker exec "$NAME" mkdir -p /experiment
 } >"$EVIDENCE/00-environment.out"
 log "  environment -> evidence/00-environment.out"
 
-# ---- baseline changeset, exactly as written, as the migration role, in one transaction --------
+# ---- changeset inicial, exatamente como escrito, com a role de migração e em uma transação ---
 docker exec -i "$NAME" sh -c "psql -X -U nexus_migrator -d nexus -v ON_ERROR_STOP=1 -v VERBOSITY=verbose \
   --echo-all --single-transaction -f - 2>&1" <"$BASELINE" >"$EVIDENCE/00-baseline.out"
 log "  baseline changeset -> evidence/00-baseline.out"
 
-# ---- experiments ----------------------------------------------------------------------------
+# ---- experimentos --------------------------------------------------------------------------
 for script in $(cd "$EVIDENCE" && ls [0-9][0-9]-*.sql | sort); do
   case "$script" in
     *-concurrent-writer.sql)
-      # Runs together with the observer: proves what other sessions see while the transaction that
-      # holds the transient grant is still open.
+      # Roda junto com o observador: prova o que as outras sessões veem enquanto a transação que tem
+      # a concessão temporária ainda está aberta.
       observer=${script%-concurrent-writer.sql}-concurrent-observer.sql
       run_sql "$script" &
       writer_pid=$!
       run_sql "$observer"
       wait "$writer_pid"
       ;;
-    *-concurrent-observer.sql) ;;  # started together with its writer
+    *-concurrent-observer.sql) ;;  # iniciado junto com quem grava
     *) run_sql "$script" ;;
   esac
 done
 
-# ---- schema-only dump: how ownership appears in a backup --------------------------------------
+# ---- dump só do schema: como a propriedade aparece num backup ------------------------------
 {
   echo "==== pg_dump --schema-only: statements that involve nexus_lookup"
   docker exec "$NAME" sh -c "pg_dump -U postgres -d nexus --schema-only 2>&1" \
@@ -166,12 +169,12 @@ done
 } >"$EVIDENCE/98-pg-dump-ownership.out"
 log "  pg_dump -> evidence/98-pg-dump-ownership.out"
 
-# ---- self-check -----------------------------------------------------------------------------
-# Scripts print "CHECK [t|f] <claim>" for value assertions and
-# "CHECK-SQLSTATE expected=<code> observed=<code>" after statements whose outcome matters.
-# Every ERROR line in an instrumented output must be announced by a CHECK-SQLSTATE with a non-zero
-# code. Only the .sql-derived outputs are instrumented; 00-environment.out deliberately contains
-# FATAL lines (wrong password, NOLOGIN) and 00-baseline/98-pg-dump are not instrumented.
+# ---- autoverificação -----------------------------------------------------------------------
+# Os scripts imprimem "CHECK [t|f] <afirmação>" para conferir valores e "CHECK-SQLSTATE
+# expected=<código> observed=<código>" depois dos comandos cujo desfecho importa. Toda linha ERROR
+# de uma saída instrumentada tem de ser anunciada por um CHECK-SQLSTATE com código diferente de
+# zero. Só as saídas vindas de .sql são instrumentadas: 00-environment.out contém linhas FATAL de
+# propósito (senha errada, NOLOGIN), e 00-baseline e 98-pg-dump não são instrumentadas.
 outs=$(cd "$EVIDENCE" && for f in *.sql; do echo "$EVIDENCE/${f%.sql}.out"; done)
 total_bool=$(cat $outs | grep -cE '^CHECK \[' || true)
 failed_bool=$(cat $outs | grep -cE '^CHECK \[[^t]' || true)

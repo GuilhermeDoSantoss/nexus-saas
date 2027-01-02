@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
+# Demonstração em laboratório da leitura e da alteração de projetos (PRJ-02, PRJ-03), dos
+# participantes deles (PRJ-05) e das tarefas (TSK-02) numa empresa com várias pessoas: quem vê qual
+# projeto, como uma atribuição abre um projeto, como a versão protege uma alteração, como duas
+# empresas ficam separadas e como um membro que sai e volta não recupera nenhum projeto antigo.
+# Provedor de identidade real, API real do navegador com sessão e CSRF, e PostgreSQL real por trás
+# do ambiente do Compose.
 #
-# Laboratory demonstration of reading and changing projects (PRJ-02, PRJ-03) and of their
-# participants (PRJ-05) and of tasks (TSK-02) in a company with several people: who sees which project, how an
-# assignment opens a project, how a change is protected by its version, how two companies stay
-# apart, and how a member who leaves and returns gets no old project back. Real identity provider, real browser API with session and CSRF, real
-# PostgreSQL behind the Compose environment.
-#
-# Usage (with the Compose environment running: docker compose up --detach --wait):
+# Uso (com o ambiente do Compose em execução: docker compose up --detach --wait):
 #   scripts/project-workspace-demo.sh
 #
-# Cast (synthetic people created in the local realm for this run and deleted at the end,
-# scripts/lib/laboratory-identities.sh): Ana plays the company's owner; Bruno accepts an
-# invitation as MANAGER; Carla accepts one as MEMBER. Bruno also owns another company.
+# Elenco (pessoas sintéticas, criadas no realm local para esta execução e apagadas no fim,
+# scripts/lib/laboratory-identities.sh): Ana é a proprietária da empresa; Bruno aceita um convite
+# como MANAGER; Carla aceita um como MEMBER. Bruno também é dono de outra empresa.
 #
-# Four kinds of evidence, labelled in the output:
-#   HTTP     what the browser API answered, through real endpoints only;
-#   DB       what PostgreSQL holds, read by the container's administrator;
-#   NOT YET  what the product does not do yet, stated instead of simulated.
+# Três tipos de evidência, identificados na saída:
+#   HTTP     o que a API do navegador respondeu, só por endpoints reais;
+#   DB       o que o PostgreSQL guarda, lido pelo administrador do contêiner;
+#   NOT YET  o que fica fora deste laboratório, declarado em vez de simulado.
 #
-# Nothing secret is printed: no cookie, token, password or invitation token. Exit status 1 if any
-# check fails.
+# Nada secreto é impresso: nem cookie, token, senha ou token de convite. O status de saída é 1 se
+# alguma verificação falhar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
@@ -34,7 +34,7 @@ jars=$(mktemp -d)
 trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -43,13 +43,13 @@ check() { # check <label> <expected> <actual>
   fi
 }
 
-browser() { # browser <person> <curl args...>: one cookie jar per person, redirects not followed
+browser() { # browser <pessoa> <args do curl...>: cookies por pessoa, sem seguir redirecionamentos
   local person=$1
   shift
   curl -sS --noproxy '*' --max-time 30 -c "$jars/$person" -b "$jars/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization page action callback
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   page=$(browser "$1" "$authorization")
@@ -64,7 +64,7 @@ sign_in() { # sign_in <person> <username>
 
 csrf_of() { awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1"; }
 
-call() { # call <person> <method> <path> [body]: prints "<body> <status>"
+call() { # call <pessoa> <método> <caminho> [corpo]: imprime "<corpo> <status>"
   if [ $# -ge 4 ]; then
     browser "$1" -w ' %{http_code}' -X "$2" "$APP$3" -H "X-XSRF-TOKEN: $(csrf_of "$1")" \
       -H "Content-Type: application/json" --data "$4"
@@ -73,8 +73,9 @@ call() { # call <person> <method> <path> [body]: prints "<body> <status>"
   fi
 }
 
-# patch_as <person> <path> <if-match> <body> <headers file>: prints "<body> <status>"; the token is
-# read before the call, so parallel calls of one person never write the cookie jar concurrently.
+# patch_as <pessoa> <caminho> <if-match> <corpo> <arquivo de cabeçalhos>: imprime "<corpo>
+# <status>". O token é lido antes da chamada, para que chamadas simultâneas de uma pessoa nunca
+# escrevam os cookies ao mesmo tempo.
 patch_as() {
   local token=${6:-$(csrf_of "$1")}
   curl -sS --noproxy '*' --max-time 30 -b "$jars/$1" -D "$5" -w ' %{http_code}' \
@@ -90,13 +91,13 @@ header_of() { tr -d '\r' <"$1" | sed -n "s/^$2: //Ip" | head -n 1; }
 admin() { docker compose exec -T postgres psql -U postgres -d nexus -At -c "$1"; }
 identity_of() { browser "$1" "$APP/app/api/v1/session" | sed -n 's/.*"identityId":"\([^"]*\)".*/\1/p'; }
 
-create_org() { # create_org <person> <name>: prints the organization id
+create_org() { # create_org <pessoa> <nome>: imprime o identificador da organização
   browser "$1" -X POST "$APP/app/api/v1/organizations" -H "X-XSRF-TOKEN: $(csrf_of "$1")" \
     -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
     --data "{\"name\":\"$2\",\"slug\":\"prj-$(cat /proc/sys/kernel/random/uuid | cut -c1-8)\"}" \
     | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
 }
-invite_to() { # invite_to <inviter> <org> <email> <role>: prints the token, never shown
+invite_to() { # invite_to <quem convida> <org> <e-mail> <papel>: imprime o token, nunca mostrado
   field_of "$(call "$1" POST "/app/api/v1/organizations/$2/invitations" \
     "{\"email\":\"$3\",\"role\":\"$4\"}")" token
 }

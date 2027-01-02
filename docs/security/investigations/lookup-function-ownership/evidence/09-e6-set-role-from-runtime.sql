@@ -17,13 +17,13 @@ select r.rolname as role, m.rolname as member, a.admin_option, a.inherit_option,
 
 \c nexus nexus_app
 select current_user, session_user;
--- INHERIT FALSE: nothing changes until the role is assumed.
+-- INHERIT FALSE: nada muda até a role ser assumida.
 select count(*) as memberships_before_set_role from public.memberships;
 begin;
 set local role nexus_lookup;
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
 select current_user, session_user;
--- Not the narrow lookup: ANY statement runs with the read access of nexus_lookup.
+-- Não é a consulta estreita: QUALQUER comando roda com o acesso de leitura de nexus_lookup.
 select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
 select id, issuer, subject from public.identities order by subject;
 select id, status from public.tenants order by id;

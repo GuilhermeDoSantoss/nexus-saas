@@ -1,5 +1,5 @@
 \ir shared/constants.inc.sql
--- Fixed identifiers of the throwaway model (no real data).
+-- Identificadores fixos do modelo descartável (nenhum dado real).
 \set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 \set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 \set identity_1 '11111111-1111-4111-8111-111111111111'
@@ -127,9 +127,9 @@ select current_user, session_user;
 (1 row)
 
 \ir shared/create-lookup-function.inc.sql
--- Creates <fn_schema>.memberships_of_principal. The caller sets :fn_schema. The body is identical in
--- every alternative: exact-match lookup by (issuer, subject), four output columns, schema-qualified
--- references, search_path pinned with pg_temp last.
+-- Cria <fn_schema>.memberships_of_principal. Quem chama define :fn_schema. O corpo é idêntico em
+-- todas as alternativas: busca exata por (issuer, subject), quatro colunas de saída, referências
+-- com o schema no nome e search_path fixado com pg_temp por último.
 create function :fn_schema.memberships_of_principal(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql
@@ -148,7 +148,7 @@ $$;
 CREATE FUNCTION
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
 CHECK-SQLSTATE expected=00000 observed=00000
--- The baseline default privileges belong to nexus_migrator. This function was created by nexus_lookup.
+-- Os privilégios padrão da base são de nexus_migrator. Esta função foi criada por nexus_lookup.
 select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl,
        has_function_privilege('public', p.oid, 'EXECUTE') as public_may_execute
   from pg_proc p where p.oid = 'lookup_a1.memberships_of_principal(text, text)'::regprocedure;
@@ -391,9 +391,9 @@ BEGIN
 grant usage on schema lookup_a2 to nexus_app;
 GRANT
 \ir shared/create-lookup-function.inc.sql
--- Creates <fn_schema>.memberships_of_principal. The caller sets :fn_schema. The body is identical in
--- every alternative: exact-match lookup by (issuer, subject), four output columns, schema-qualified
--- references, search_path pinned with pg_temp last.
+-- Cria <fn_schema>.memberships_of_principal. Quem chama define :fn_schema. O corpo é idêntico em
+-- todas as alternativas: busca exata por (issuer, subject), quatro colunas de saída, referências
+-- com o schema no nome e search_path fixado com pg_temp por último.
 create function :fn_schema.memberships_of_principal(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql
@@ -410,7 +410,7 @@ as $$
      and i.subject = p_subject
 $$;
 CREATE FUNCTION
--- Created by nexus_migrator: the baseline default privileges apply, PUBLIC gets nothing.
+-- Criada por nexus_migrator: valem os privilégios padrão da base, e PUBLIC não recebe nada.
 select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl,
        has_function_privilege('public', p.oid, 'EXECUTE') as public_may_execute
   from pg_proc p where p.oid = 'lookup_a2.memberships_of_principal(text, text)'::regprocedure;
@@ -426,7 +426,7 @@ grant execute on function lookup_a2.memberships_of_principal(text, text) to nexu
 GRANT
 savepoint before_owner_change;
 SAVEPOINT
--- nexus_lookup has no privilege on the dedicated schema yet
+-- nexus_lookup ainda não tem privilégio nenhum no schema dedicado
 alter function lookup_a2.memberships_of_principal(text, text) owner to nexus_lookup;
 psql:04-e2-dedicated-schema.sql:159: ERROR:  42501: permission denied for schema lookup_a2
 LOCATION:  aclcheck_error, aclchk.c:2843
@@ -440,7 +440,7 @@ alter function lookup_a2.memberships_of_principal(text, text) owner to nexus_loo
 ALTER FUNCTION
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
 CHECK-SQLSTATE expected=00000 observed=00000
--- CREATE was needed only for the transfer; it is taken back before the transaction commits.
+-- O CREATE só era necessário para a passagem; ele é retirado antes de a transação confirmar.
 revoke create on schema lookup_a2 from nexus_lookup;
 REVOKE
 select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl
@@ -525,7 +525,8 @@ LOCATION:  aclcheck_error, aclchk.c:2981
 CHECK-SQLSTATE expected=42501 observed=42501
 rollback;
 ROLLBACK
--- Under the identity of nexus_lookup: without USAGE on the schema the owner cannot even name its own function.
+-- Com a identidade de nexus_lookup: sem USAGE no schema, a dona não consegue nem citar a própria
+-- função.
 begin;
 BEGIN
 set local role nexus_lookup;
@@ -537,13 +538,13 @@ select current_user, session_user;
 (1 row)
 
 alter function lookup_a2.memberships_of_principal(text, text) set search_path = pg_catalog, pg_temp;
-psql:04-e2-dedicated-schema.sql:205: ERROR:  42501: permission denied for schema lookup_a2
+psql:04-e2-dedicated-schema.sql:206: ERROR:  42501: permission denied for schema lookup_a2
 LOCATION:  aclcheck_error, aclchk.c:2843
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 CHECK-SQLSTATE expected=42501 observed=42501
 rollback;
 ROLLBACK
--- With USAGE (granted for the duration of this transaction) an attribute change needs ownership only...
+-- Com USAGE (concedido enquanto dura esta transação), mudar um atributo só exige ser a dona...
 begin;
 BEGIN
 grant usage on schema lookup_a2 to nexus_lookup;
@@ -556,18 +557,19 @@ ALTER FUNCTION
 CHECK-SQLSTATE expected=00000 observed=00000
 savepoint s;
 SAVEPOINT
--- ...but CREATE OR REPLACE needs CREATE on the schema again.
+-- ...mas CREATE OR REPLACE exige CREATE no schema de novo.
 create or replace function lookup_a2.memberships_of_principal(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql stable strict security definer set search_path = pg_catalog, pg_temp
 as $$ select null::uuid, null::text, null::text, null::text where false $$;
-psql:04-e2-dedicated-schema.sql:219: ERROR:  42501: permission denied for schema lookup_a2
+psql:04-e2-dedicated-schema.sql:220: ERROR:  42501: permission denied for schema lookup_a2
 LOCATION:  aclcheck_error, aclchk.c:2843
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 CHECK-SQLSTATE expected=42501 observed=42501
 rollback;
 ROLLBACK
--- The schema owner may drop the function it does not own: replace = drop + create + grant + transfer.
+-- A dona do schema pode apagar a função que não é dela: substituir = drop + create + grant +
+-- passagem.
 begin;
 BEGIN
 drop function lookup_a2.memberships_of_principal(text, text);
@@ -594,7 +596,8 @@ create function lookup_a2.created_with_standing_create() returns integer languag
 CREATE FUNCTION
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
 CHECK-SQLSTATE expected=00000 observed=00000
--- (looked up through the catalog: with CREATE but no USAGE the role cannot resolve the name it just created)
+-- (procurada pelo catálogo: com CREATE mas sem USAGE, a role não resolve o nome que acabou de
+-- criar)
 select n.nspname as schema, p.proname as function, pg_get_userbyid(p.proowner) as owner,
        has_function_privilege('public', p.oid, 'EXECUTE') as public_may_execute
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

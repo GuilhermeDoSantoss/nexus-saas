@@ -45,7 +45,7 @@ select current_user, session_user;
 alter function public.e1_probe() owner to nexus_lookup;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 
--- Same root cause when the function is created directly under the identity of nexus_lookup.
+-- A mesma causa raiz quando a função é criada diretamente com a identidade de nexus_lookup.
 begin;
 set local role nexus_lookup;
 select current_user, session_user;

@@ -52,7 +52,7 @@ set local role nexus_lookup;
 alter function public.memberships_of_principal(text, text) rename to memberships_of_principal_renamed;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 rollback;
--- The owner of the schema (nexus_migrator) can always drop and start over.
+-- A dona do schema (nexus_migrator) sempre pode apagar e recomeçar.
 begin;
 drop function public.memberships_of_principal(text, text);
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE

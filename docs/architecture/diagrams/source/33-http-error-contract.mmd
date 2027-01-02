@@ -1,10 +1,10 @@
-%% Nexus SaaS - HTTP error contract: where each kind of failure becomes an RFC 9457 problem, and the
-%% format it leaves in.
-%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/error/*,
+%% Nexus SaaS - contrato de erros HTTP: onde cada tipo de falha vira um problema da RFC 9457 e o
+%% formato em que ele sai.
+%% Sustentado por: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/error/*,
 %% bootstrap/observability/CorrelationIdFilter.java, bootstrap/security/Problem*.java,
 %% bootstrap/web/ErrorPages.java, shared/domain/error/*, docs/api/ERROR_CATALOG.md,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/error/*Test.java.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Contrato de erros HTTP do Nexus SaaS
   accDescr {

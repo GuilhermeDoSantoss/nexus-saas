@@ -18,19 +18,19 @@ select (not has_database_privilege('nexus_app', 'nexus', 'TEMPORARY')) as ok \gs
 select current_user, session_user;
 \set body '$$ select m.tenant_id, m.role, m.status, t.status from identities i join memberships m on m.identity_id = i.id join tenants t on t.id = m.tenant_id where i.issuer = p_issuer and i.subject = p_subject $$'
 begin;
--- no SET search_path: resolves with the caller search_path
+-- sem SET search_path: resolve com o search_path de quem chama
 create function lookup_a2.sp_unpinned(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql stable strict security definer as :body ;
--- the exact form of the example in guidelines_database.md: pg_temp is NOT listed
+-- a forma exata do exemplo de guidelines_database.md: pg_temp NÃO é listado
 create function lookup_a2.sp_catalog_public(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql stable strict security definer set search_path = pg_catalog, public as :body ;
--- pg_temp listed explicitly LAST
+-- pg_temp listado explicitamente POR ÚLTIMO
 create function lookup_a2.sp_catalog_public_temp(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql stable strict security definer set search_path = pg_catalog, public, pg_temp as :body ;
--- SQL-standard body: parsed and bound to the real tables at creation time
+-- Corpo no padrão SQL: interpretado e ligado às tabelas reais na criação
 create function lookup_a2.sp_atomic_body(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql stable strict security definer
@@ -68,7 +68,7 @@ create temporary view memberships as
   select :'tenant_a'::uuid as tenant_id, :'identity_2'::uuid as identity_id, 'OWNER'::text as role, 'ACTIVE'::text as status;
 create temporary view tenants as
   select :'tenant_a'::uuid as id, 'ACTIVE'::text as status;
--- the definer runs as nexus_lookup, so the shadow relations must be readable by it
+-- a função roda como nexus_lookup, então as relações que fazem sombra têm de ser legíveis por ela
 grant select on pg_temp.identities, pg_temp.memberships, pg_temp.tenants to nexus_lookup;
 
 select 'unpinned' as variant, tenant_id, role, membership_status, tenant_status

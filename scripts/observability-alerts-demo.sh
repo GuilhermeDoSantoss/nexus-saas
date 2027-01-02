@@ -66,7 +66,7 @@ operator_password=""
 
 admin() { docker compose exec -T postgres psql -U postgres -d nexus -Atqc "$1"; }
 
-create_organization() { # create_organization <person> <name> <slug prefix>: prints its identifier
+create_organization() { # create_organization <pessoa> <nome> <prefixo do slug>: imprime o id dela
   browser "$1" -X POST "$APP/app/api/v1/organizations" \
     -H "X-XSRF-TOKEN: $(csrf_of "$1")" -H "Content-Type: application/json" \
     -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
@@ -76,7 +76,7 @@ create_organization() { # create_organization <person> <name> <slug prefix>: pri
 
 # Um pagamento nunca muda de data, e um trigger recusa a mudança. Só aqui, só para este pagamento e
 # só como o superusuário do laboratório, em vez de esperar quinze minutos. Imprime quantos.
-age_payment() { # age_payment <payment>
+age_payment() { # age_payment <pagamento>
   admin "begin;
     set local session_replication_role = replica;
     with aged as (update public.payments set created_at = created_at - interval '16 minutes'
@@ -84,7 +84,7 @@ age_payment() { # age_payment <payment>
     commit;"
 }
 
-buy() { # buy <person> <organization>: a PRO by credit card, prints the identifier of the payment
+buy() { # buy <pessoa> <organização>: um PRO no crédito, imprime o identificador do pagamento
   browser "$1" -X POST "$APP/app/api/v1/organizations/$2/payments" \
     -H "X-XSRF-TOKEN: $(csrf_of "$1")" -H "Content-Type: application/json" \
     -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
@@ -92,11 +92,11 @@ buy() { # buy <person> <organization>: a PRO by credit card, prints the identifi
     | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
 }
 
-plan_of() { # plan_of <person> <organization>: the plan in force, as the person sees it
+plan_of() { # plan_of <pessoa> <organização>: o plano em vigor, como a pessoa o vê
   browser "$1" "$APP/app/api/v1/organizations/$2/usage" | sed -n 's/.*"plan":"\([^"]*\)".*/\1/p'
 }
 
-simulate() { # simulate <scenario> [<name=value>...]: recreates the application with this answer of the provider
+simulate() { # simulate <cenário> [<nome=valor>...]: recria a aplicação com essa resposta
   env NEXUS_PAYMENTS_SIMULATED_SCENARIO="$1" "${@:2}" \
     docker compose up --detach --no-build --no-deps app > /dev/null 2>&1
   wait_for_application
@@ -105,7 +105,7 @@ simulate() { # simulate <scenario> [<name=value>...]: recreates the application 
 # O provedor passa a mostrar como cancelada uma cobrança que mostrava como paga, e avisa. O provedor
 # simulado escreve na referência da cobrança como ela termina, então a mudança é feita ali, só para
 # este pagamento e só como o superusuário do laboratório. Imprime quantos.
-deny_payment() { # deny_payment <payment>
+deny_payment() { # deny_payment <pagamento>
   admin "begin;
     set local session_replication_role = replica;
     update public.payments set provider_reference = replace(provider_reference, 'SIM-PAID-', 'SIM-VOID-')
@@ -126,7 +126,7 @@ notify() { # notify <x-authenticity-token>
 }
 
 # O bloco de um runbook como o administrador do banco, em uma transação, como ele pede.
-as_administrator() { # as_administrator <document> <block> <name=value>...
+as_administrator() { # as_administrator <documento> <bloco> <nome=valor>...
   local variables=()
   for variable in "${@:3}"; do variables+=(-v "$variable"); done
   runbook_block "$1" "$2" | docker compose exec -T postgres psql -U postgres -d nexus -Atq \
@@ -135,7 +135,7 @@ as_administrator() { # as_administrator <document> <block> <name=value>...
 
 # Um bloco do runbook de tratamento como o operador o executaria: por TCP, com login e senha
 # próprios.
-as_operator() { # as_operator <block> <name=value>...
+as_operator() { # as_operator <bloco> <nome=valor>...
   local variables=()
   for variable in "${@:2}"; do variables+=(-v "$variable"); done
   runbook_block "$TREATMENT" "$1" | docker compose exec -T -e PGPASSWORD="$operator_password" \
@@ -144,7 +144,7 @@ as_operator() { # as_operator <block> <name=value>...
 }
 
 # Um operador de pagamentos com login próprio, como o runbook registra um.
-register_operator() { # register_operator <what for>
+register_operator() { # register_operator <para quê>
   operator="payments_$1_$laboratory_run"
   operator_password=$(tr -d - < /proc/sys/kernel/random/uuid)
   # O nome do login, com os hífens que o identificador público tem.
@@ -160,7 +160,7 @@ disable_operator() {
   fi
 }
 
-hold_table() { # hold_table <table>: another session keeps it locked until release_database
+hold_table() { # hold_table <tabela>: outra sessão a mantém travada até release_database
   docker compose exec -T -e PGAPPNAME=nexus-alerts-demo postgres psql -U postgres -d nexus -qc \
     "begin; lock table public.$1 in access exclusive mode; select pg_sleep(1200);" \
     > /dev/null 2>&1 &
@@ -190,7 +190,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -200,18 +200,18 @@ check() { # check <label> <expected> <actual>
 }
 
 get() { curl -sS --noproxy '*' --max-time 15 "$@"; }
-value_of() { # value_of <query>: number of series the query returns
+value_of() { # value_of <consulta>: quantidade de séries que a consulta devolve
   get -G "$PROM/api/v1/query" --data-urlencode "query=$1" \
     | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]["result"]))'
 }
-firing() { # names of the alerts firing now, one per line
+firing() { # os nomes dos alertas acesos agora, um por linha
   get "$PROM/api/v1/alerts" | python3 -c '
 import json,sys
 print("\n".join(sorted({a["labels"]["alertname"] for a in json.load(sys.stdin)["data"]["alerts"] if a["state"]=="firing"})))'
 }
 is_firing() { grep -qx "$1" <<< "$(firing)"; }
 
-fires() { # fires <alert> <epoch of the symptom> <expected from (s)> <expected to (s)>
+fires() { # fires <alerta> <instante do sintoma, em epoch> <esperado de (s)> <esperado até (s)>
   local elapsed
   while ! is_firing "$1"; do
     if [ $(($(date +%s) - $2)) -gt $(($4 + 120)) ]; then break; fi
@@ -229,7 +229,7 @@ fires() { # fires <alert> <epoch of the symptom> <expected from (s)> <expected t
 
 # Perguntado logo antes de cada recuperação. Um alerta que se apagou sozinho durante o sintoma é um
 # defeito da regra, e "apagou depois de 0 s" contaria isso como sucesso.
-still_firing() { # still_firing <alert>...
+still_firing() { # still_firing <alerta>...
   local alert
   for alert in "$@"; do
     check "ALERT $alert is still firing when the recovery starts" yes \
@@ -237,7 +237,7 @@ still_firing() { # still_firing <alert>...
   done
 }
 
-clears() { # clears <alert> <epoch of the recovery> <at most (s)>
+clears() { # clears <alerta> <instante da recuperação, em epoch> <no máximo (s)>
   local elapsed
   while is_firing "$1" && [ $(($(date +%s) - $2)) -le $(($3 + 60)) ]; do sleep 3; done
   elapsed=$(($(date +%s) - $2))
@@ -278,7 +278,7 @@ browser() {
   get -c "$work/$person" -b "$work/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization action callback
   # Uma aplicação reiniciada esqueceu a sessão, e o provedor de identidade não: com os mesmos
   # cookies ele não mostraria o formulário que esta função preenche.
@@ -598,7 +598,7 @@ treatment_group() {
   disable_operator
 }
 
-wait_for_payment() { # wait_for_payment <payment> <status>
+wait_for_payment() { # wait_for_payment <pagamento> <situação>
   local _
   for _ in $(seq 60); do
     if [ "$(admin "select status from public.payments where id = '$1'")" = "$2" ]; then break; fi

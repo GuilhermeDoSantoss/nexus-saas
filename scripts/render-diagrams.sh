@@ -1,71 +1,73 @@
 #!/usr/bin/env bash
-# Renders the architecture diagrams of Nexus SaaS from their text sources.
+# Renderiza os diagramas de arquitetura do Nexus SaaS a partir dos fontes em texto.
 #
-#   docs/architecture/diagrams/source/NN-name.mmd      one Mermaid source per diagram
-#   docs/architecture/diagrams/source/theme/           visual identity (see below)
+#   docs/architecture/diagrams/source/NN-name.mmd      um fonte Mermaid por diagrama
+#   docs/architecture/diagrams/source/theme/           identidade visual (veja abaixo)
 #   docs/architecture/diagrams/rendered/               NN-name.{light,dark}.{svg,png}
 #
-# Usage:
-#   scripts/render-diagrams.sh                 render every diagram (4 files each)
-#   scripts/render-diagrams.sh NN-name ...     render only the named diagrams
-#   scripts/render-diagrams.sh --check         verify that rendered/ is complete and up to date
+# Uso:
+#   scripts/render-diagrams.sh                 renderiza todos os diagramas (4 arquivos cada)
+#   scripts/render-diagrams.sh NN-name ...     renderiza só os diagramas nomeados
+#   scripts/render-diagrams.sh --check         confere que rendered/ está completo e atualizado
 #
-# Requirements: Node.js 22 with npm, and a Chrome or Chromium binary. Nothing else is installed on
-# the machine and nothing is installed inside the repository.
+# Requisitos: Node.js 22 com npm, e um executável do Chrome ou do Chromium. Nada mais é instalado na
+# máquina e nada é instalado dentro do repositório.
 #
-# Why the tool version is pinned
-#   The position of every box and line is computed by Mermaid at render time. A different Mermaid
-#   release may move elements, wrap a label differently or rename a theme variable, which would
-#   turn an unrelated change into a diff of every image. mermaid-cli declares its `mermaid` and
-#   `puppeteer` dependencies as ranges, so those two are pinned here as well. Transitive packages
-#   are not locked: a lockfile would have to live in the repository, where the dependency scanner
-#   of the pipeline would treat a documentation tool as application code.
+# Por que a versão da ferramenta é fixada
+#   A posição de cada caixa e de cada linha é calculada pelo Mermaid na renderização. Outra versão
+#   dele pode mover elementos, quebrar um rótulo em outro ponto ou renomear uma variável de tema, o
+#   que transformaria uma mudança sem relação em um diff de todas as imagens. O mermaid-cli declara
+#   `mermaid` e `puppeteer` como faixas de versão, e por isso os dois também são fixados aqui. Os
+#   pacotes transitivos não são travados: um lockfile teria de ficar no repositório, onde o scanner
+#   de dependências do pipeline trataria uma ferramenta de documentação como código da aplicação.
 #
-# How the two themes are derived from one source
-#   A source never contains a colour. It only assigns semantic classes (implemented, planned,
-#   validation, future, person, external, neutral, note, boundary...). For each theme the script
-#   builds a temporary copy of the source and
-#     1. appends theme/<theme>.classes.mmd, the classDef lines that give those classes their
-#        colours and border styles (flowcharts only: classDef is flowchart syntax);
-#     2. passes theme/<theme>.json as the Mermaid configuration (base theme + themeVariables),
-#        which colours everything a class cannot reach: canvas, lines, labels, other diagram types;
-#     3. passes theme/shared.css, structural rules that are identical in both themes;
-#     4. sets an explicit background colour, so an image opened on its own looks right.
+# Como os dois temas saem de um fonte só
+#   Um fonte nunca contém uma cor. Ele só atribui classes semânticas (implemented, planned,
+#   validation, future, person, external, neutral, note, boundary...). Para cada tema o script monta
+#   uma cópia temporária do fonte e
+#     1. acrescenta theme/<theme>.classes.mmd, as linhas classDef que dão a essas classes as cores e
+#        os estilos de borda (só em fluxogramas: classDef é sintaxe de flowchart);
+#     2. passa theme/<theme>.json como configuração do Mermaid (tema base + themeVariables), que
+#        colore tudo o que uma classe não alcança: tela, linhas, rótulos, outros tipos de diagrama;
+#     3. passa theme/shared.css, regras estruturais iguais nos dois temas;
+#     4. define uma cor de fundo explícita, para uma imagem aberta sozinha ficar certa.
 #
-# How --check decides that an image is stale
-#   File modification times do not survive `git clone`, so "the source is newer" is decided by
-#   content: rendering records, per diagram, a SHA-256 over its source, the theme files and the
-#   render recipe in rendered/source-fingerprints.txt. --check re-renders everything into a
-#   temporary directory (proving that every source still renders with the pinned tool) and fails
-#   when an output is missing, a fingerprint differs, or an image has no source. Image bytes are
-#   not compared: text is measured with the fonts of the machine that renders, so coordinates are
-#   only reproducible on the same machine (see docs/architecture/diagrams/README.md).
+# Como --check decide que uma imagem está desatualizada
+#   As datas de modificação não sobrevivem a um `git clone`, então "o fonte é mais novo" é decidido
+#   pelo conteúdo: a renderização registra, por diagrama, um SHA-256 sobre o fonte, os arquivos de
+#   tema e a receita em rendered/source-fingerprints.txt. --check renderiza tudo de novo em um
+#   diretório temporário (o que prova que todo fonte ainda renderiza com a ferramenta fixada) e
+#   falha quando falta uma saída, uma impressão digital é diferente ou uma imagem não tem fonte. Os
+#   bytes das imagens não são comparados: o texto é medido com as fontes da máquina que renderiza,
+#   então as coordenadas só se reproduzem na mesma máquina (veja
+#   docs/architecture/diagrams/README.md).
 #
-# Environment variables:
-#   NEXUS_DIAGRAMS_CHROMIUM     path of the Chrome/Chromium executable. Default: the first of
-#                               PUPPETEER_EXECUTABLE_PATH, CHROME_BIN, a Playwright-managed
-#                               Chromium, a browser found in PATH, the usual macOS locations.
-#   NEXUS_DIAGRAMS_TOOLING_DIR  where mermaid-cli is installed. Default:
+# Variáveis de ambiente:
+#   NEXUS_DIAGRAMS_CHROMIUM     caminho do executável do Chrome/Chromium. Padrão: o primeiro entre
+#                               PUPPETEER_EXECUTABLE_PATH, CHROME_BIN, um Chromium do Playwright, um
+#                               navegador encontrado no PATH e os lugares habituais do macOS.
+#   NEXUS_DIAGRAMS_TOOLING_DIR  onde o mermaid-cli é instalado. Padrão:
 #                               ${XDG_CACHE_HOME:-$HOME/.cache}/nexus-saas/diagram-tooling
-#   NEXUS_DIAGRAMS_NO_SANDBOX   1 starts Chromium with --no-sandbox, 0 keeps the sandbox. Default: 1
-#                               when running as root or in CI (where the sandbox cannot start),
-#                               0 otherwise.
+#   NEXUS_DIAGRAMS_NO_SANDBOX   1 inicia o Chromium com --no-sandbox, 0 mantém o sandbox. Padrão: 1
+#                               como root ou no CI (onde o sandbox não consegue iniciar), 0 nos
+#                               demais casos.
 set -euo pipefail
 
 readonly MERMAID_CLI_VERSION="12.2.0"
 readonly MERMAID_VERSION="12.4.1"
 readonly PUPPETEER_VERSION="25.19.0"
 
-# Device scale factor of the browser, used for BOTH formats. For the PNG it is the pixel density.
-# For the SVG it changes no unit, but it must be the same value: Mermaid lays a diagram out from
-# text sizes measured in the browser, and those differ slightly between scale factors (glyph
-# advances are rounded to device pixels), enough to move boxes. Rendering the SVG at 1 and the PNG
-# at 2 produced two different layouts of the same source.
+# Fator de escala do navegador, usado nos DOIS formatos. No PNG ele é a densidade de pixels. No SVG
+# ele não muda nenhuma unidade, mas precisa ser o mesmo valor: o Mermaid dispõe um diagrama a partir
+# de tamanhos de texto medidos no navegador, e esses diferem um pouco entre fatores de escala (o
+# avanço das letras é arredondado para pixels do dispositivo), o bastante para mover caixas.
+# Renderizar o SVG em 1 e o PNG em 2 produzia duas disposições diferentes do mesmo fonte.
 readonly RENDER_SCALE="2"
 readonly THEMES="light dark"
 readonly OUTPUT_SUFFIXES="light.svg dark.svg light.png dark.png"
 
-# Part of every fingerprint: changing a value here makes every rendered image stale.
+# Faz parte de toda impressão digital: mudar um valor aqui torna toda imagem renderizada
+# desatualizada.
 readonly RENDER_RECIPE="mermaid-cli=${MERMAID_CLI_VERSION};mermaid=${MERMAID_VERSION};scale=${RENDER_SCALE};light=#ffffff;dark=#0d1117"
 
 REPOSITORY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -95,7 +97,8 @@ usage() {
   sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
-# Canvas colour of a theme. The light variant sits on white; the dark one on the GitHub dark canvas.
+# A cor de fundo de um tema. A variante clara fica sobre branco; a escura, sobre o fundo escuro do
+# GitHub.
 background_of() {
   case "$1" in
     light) echo "#ffffff" ;;
@@ -104,7 +107,7 @@ background_of() {
   esac
 }
 
-# Prints the diagram names (file name without .mmd), sorted.
+# Imprime os nomes dos diagramas (o nome do arquivo sem .mmd), em ordem.
 list_sources() {
   local file
   for file in "$SOURCE_DIR"/*.mmd; do
@@ -113,8 +116,8 @@ list_sources() {
   done | LC_ALL=C sort
 }
 
-# Prints the first keyword of a diagram definition (flowchart, sequenceDiagram, ...), skipping
-# blank lines, %% comments and an optional YAML front matter block.
+# Imprime a primeira palavra-chave de uma definição de diagrama (flowchart, sequenceDiagram, ...),
+# pulando linhas em branco, comentários %% e um bloco YAML opcional no início.
 diagram_kind() {
   awk '
     /^[[:space:]]*$/ { next }
@@ -126,8 +129,8 @@ diagram_kind() {
   ' "$1"
 }
 
-# SHA-256 over the render recipe and the content of every input of one diagram. Node is used
-# instead of sha256sum/shasum so the script behaves the same on Linux and macOS.
+# SHA-256 sobre a receita de renderização e o conteúdo de toda entrada de um diagrama. O Node é
+# usado em vez de sha256sum/shasum para o script se comportar igual no Linux e no macOS.
 fingerprint_of() {
   node -e '
     const fs = require("node:fs");
@@ -147,7 +150,8 @@ fingerprint_of() {
     "$THEME_DIR/shared.css"
 }
 
-# Fingerprint recorded for a diagram in a fingerprint file; empty when there is none.
+# A impressão digital registrada para um diagrama em um arquivo de impressões; vazia quando não há
+# nenhuma.
 recorded_fingerprint() {
   local file="$1" name="$2"
   [ -f "$file" ] || return 0
@@ -156,8 +160,8 @@ recorded_fingerprint() {
 
 find_chromium() {
   local candidate name
-  # An explicit setting is never second-guessed: a wrong path is an error, not a reason to pick
-  # another browser silently.
+  # Uma configuração explícita nunca é posta em dúvida: um caminho errado é um erro, e não um motivo
+  # para escolher outro navegador em silêncio.
   for candidate in "${NEXUS_DIAGRAMS_CHROMIUM:-}" "${PUPPETEER_EXECUTABLE_PATH:-}" "${CHROME_BIN:-}"; do
     if [ -n "$candidate" ]; then
       [ -x "$candidate" ] || die "configured browser is not an executable file: $candidate"
@@ -191,7 +195,7 @@ find_chromium() {
   return 1
 }
 
-# Installs the pinned mermaid-cli once, outside the repository, and sets MMDC.
+# Instala uma vez o mermaid-cli fixado, fora do repositório, e define MMDC.
 ensure_tooling() {
   local base="${NEXUS_DIAGRAMS_TOOLING_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/nexus-saas/diagram-tooling}"
   local tooling_dir="$base/mermaid-cli-${MERMAID_CLI_VERSION}_mermaid-${MERMAID_VERSION}_puppeteer-${PUPPETEER_VERSION}"
@@ -211,7 +215,7 @@ ensure_tooling() {
 
   echo "Installing @mermaid-js/mermaid-cli $MERMAID_CLI_VERSION into $tooling_dir"
   rm -f "$tooling_dir/.install-complete"
-  # `overrides` forces the exact versions even where mermaid-cli asks for a range.
+  # `overrides` força as versões exatas mesmo onde o mermaid-cli pede uma faixa.
   cat > "$tooling_dir/package.json" << EOF
 {
   "name": "nexus-saas-diagram-tooling",
@@ -227,7 +231,7 @@ ensure_tooling() {
   }
 }
 EOF
-  # No browser download and no install scripts: the browser is the one already on the machine.
+  # Sem baixar navegador e sem scripts de instalação: o navegador é o que já está na máquina.
   (
     cd "$tooling_dir"
     PUPPETEER_SKIP_DOWNLOAD=true npm install --no-audit --no-fund --ignore-scripts --loglevel=error
@@ -236,7 +240,8 @@ EOF
   touch "$tooling_dir/.install-complete"
 }
 
-# Writes the Puppeteer launch configuration (browser path and sandbox flag) into WORK_DIR.
+# Escreve a configuração de início do Puppeteer (caminho do navegador e opção de sandbox) em
+# WORK_DIR.
 write_puppeteer_config() {
   local chromium="$1" no_sandbox="${NEXUS_DIAGRAMS_NO_SANDBOX:-}"
   if [ -z "$no_sandbox" ]; then
@@ -254,8 +259,8 @@ write_puppeteer_config() {
   ' "$chromium" "$no_sandbox" > "$PUPPETEER_CONFIG"
 }
 
-# Guarantees that hold for every published SVG: real text, nothing executable, nothing fetched
-# from the network and no path of the machine that rendered it.
+# Garantias que valem para todo SVG publicado: texto de verdade, nada executável, nada buscado na
+# rede e nenhum caminho da máquina que o renderizou.
 verify_svg() {
   local svg="$1" problems=0 local_path
   if grep -q -i '<script' "$svg"; then
@@ -270,7 +275,7 @@ verify_svg() {
     echo "  $svg references an external stylesheet, font or file" >&2
     problems=1
   fi
-  # The two XML namespace identifiers are names, not addresses: nothing is downloaded from them.
+  # Os dois identificadores de namespace XML são nomes, e não endereços: nada é baixado deles.
   if sed -e 's#http://www\.w3\.org/2000/svg##g' -e 's#http://www\.w3\.org/1999/xlink##g' "$svg" \
     | grep -q -i -E '(https?:)?//[a-z0-9]'; then
     echo "  $svg references an external URL" >&2
@@ -285,7 +290,7 @@ verify_svg() {
   return "$problems"
 }
 
-# render_diagram <name> <output directory>: writes the four images of one diagram.
+# render_diagram <nome> <diretório de saída>: escreve as quatro imagens de um diagrama.
 render_diagram() {
   local name="$1" output_dir="$2"
   local source="$SOURCE_DIR/$name.mmd" kind theme composed background svg png
@@ -310,7 +315,7 @@ render_diagram() {
         ;;
     esac
 
-    # The id prefixes every CSS rule and marker of the SVG; it must not start with a digit.
+    # O id prefixa toda regra CSS e todo marcador do SVG; ele não pode começar com um dígito.
     "$MMDC" --quiet \
       --input "$composed" --output "$svg" --scale "$RENDER_SCALE" \
       --configFile "$THEME_DIR/$theme.json" --cssFile "$THEME_DIR/shared.css" \
@@ -328,9 +333,9 @@ render_diagram() {
   done
 }
 
-# Rewrites the fingerprint file: a fresh value for each diagram rendered in this run, the recorded
-# value for diagrams that were not part of the run, and no line for a diagram that failed (so
-# --check reports it) or whose source no longer exists.
+# Reescreve o arquivo de impressões digitais: um valor novo para cada diagrama renderizado nesta
+# execução, o valor registrado para os que não fizeram parte dela, e nenhuma linha para um diagrama
+# que falhou (para --check o apontar) ou cujo fonte não existe mais.
 write_fingerprints() {
   local rendered_names="$1" failed_names="$2" name value
   local target="$RENDERED_DIR/$FINGERPRINT_FILE_NAME" draft="$WORK_DIR/$FINGERPRINT_FILE_NAME"
