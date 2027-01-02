@@ -23,6 +23,7 @@ import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.Simulated
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
@@ -467,6 +468,11 @@ class PaymentCreationIntegrationTest {
 
     int charges() {
       return charges.get();
+    }
+
+    @Override
+    public PaymentEnvironment environment() {
+      return PaymentEnvironment.SIMULATED;
     }
 
     @Override

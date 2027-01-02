@@ -1,13 +1,13 @@
 /*
- * Nexus theme over Bootstrap 5.3: maps the design tokens onto the variables Bootstrap components
- * read, and replaces the few values Bootstrap compiles as literals (button variants, the focus
- * glow of fields, the checked color of checkboxes).
+ * O tema do Nexus sobre o Bootstrap 5.3: leva os tokens do design system às variáveis que os
+ * componentes do Bootstrap leem, e substitui os poucos valores que o Bootstrap compila como
+ * literais (as variantes de botão, o brilho de foco dos campos, a cor de uma caixa marcada).
  *
- * Rule of this file: no raw color and no raw size. A value that is missing here is added to
- * tokens.css first.
+ * Regra deste arquivo: nenhuma cor e nenhum tamanho escritos aqui. Um valor que falta é
+ * acrescentado antes em tokens.css.
  */
 
-/* ------------------------------------------------------------------------ global variables */
+/* ---------------------------------------------------------------------------- variáveis globais */
 :root,
 [data-bs-theme='light'] {
   --bs-font-sans-serif: var(--nx-font-sans);
@@ -35,7 +35,7 @@
   --bs-code-color: var(--nx-indigo-800);
   --bs-highlight-bg: var(--nx-amber-50);
 
-  /* Theme colors and their translucent twins. */
+  /* As cores do tema e as versões translúcidas delas. */
   --bs-primary: var(--nx-color-primary);
   --bs-primary-rgb: var(--nx-indigo-600-rgb);
   --bs-success: var(--nx-color-success);
@@ -51,7 +51,10 @@
   --bs-dark-rgb: var(--nx-neutral-900-rgb);
   --bs-white-rgb: var(--nx-neutral-0-rgb);
 
-  /* Subtle surfaces, borders and readable text of each status (alerts, badges, list items). */
+  /*
+   * As superfícies suaves, as bordas e o texto legível de cada situação (alertas, selos, itens de
+   * lista).
+   */
   --bs-primary-text-emphasis: var(--nx-color-info-text);
   --bs-primary-bg-subtle: var(--nx-color-primary-subtle);
   --bs-primary-border-subtle: var(--nx-color-primary-subtle-border);
@@ -71,7 +74,7 @@
   --bs-secondary-bg-subtle: var(--nx-color-surface-sunken);
   --bs-secondary-border-subtle: var(--nx-color-border);
 
-  /* Shape, borders and depth. */
+  /* Forma, bordas e profundidade. */
   --bs-border-color: var(--nx-color-border);
   --bs-border-color-translucent: var(--nx-color-border);
   --bs-border-radius: var(--nx-radius-md);
@@ -85,18 +88,18 @@
   --bs-focus-ring-color: var(--nx-color-focus);
   --bs-focus-ring-width: 2px;
 
-  /* Field validation: the message and the border share the status color. */
+  /* A validação de um campo: a mensagem e a borda têm a mesma cor. */
   --bs-form-valid-color: var(--nx-color-success-text);
   --bs-form-valid-border-color: var(--nx-color-success);
   --bs-form-invalid-color: var(--nx-color-danger-text);
   --bs-form-invalid-border-color: var(--nx-color-danger);
 }
 
-/* ---------------------------------------------------------------------------------- buttons */
+/* --------------------------------------------------------------------------------------- botões */
 
 /*
- * One height for buttons and fields, so a button next to an input lines up without per-screen
- * fixes. `inline-flex` centers an icon and its label on the same baseline.
+ * Uma altura só para botões e campos, para um botão ao lado de um campo se alinhar sem ajuste em
+ * cada tela. `inline-flex` centraliza o ícone e o rótulo na mesma linha.
  */
 .btn {
   --bs-btn-font-size: var(--nx-font-size-md);
@@ -121,6 +124,13 @@
     box-shadow var(--nx-duration-fast) var(--nx-easing-standard);
 }
 
+/* Abaixo de 360 px um rótulo comum já não cabe em uma linha: ele quebra em vez de alargar a página. */
+@media (width < 22.5rem) {
+  .btn {
+    white-space: normal;
+  }
+}
+
 .btn-sm {
   --bs-btn-font-size: var(--nx-font-size-sm);
   --bs-btn-padding-x: var(--nx-space-3);
@@ -138,8 +148,8 @@
 }
 
 /*
- * A disabled button keeps full opacity and gets its own muted colors instead: Bootstrap's 65 %
- * opacity drops the label below the contrast floor on every variant.
+ * Um botão desabilitado mantém a opacidade e recebe cores apagadas próprias: a opacidade de 65 % do
+ * Bootstrap deixa o rótulo abaixo do contraste mínimo em toda variante.
  */
 .btn:disabled,
 .btn.disabled {
@@ -150,7 +160,7 @@
   cursor: not-allowed;
 }
 
-/* The main action of a screen: one per view. */
+/* A ação principal de uma tela: uma por vista. */
 .btn-primary {
   --bs-btn-color: var(--nx-color-on-primary);
   --bs-btn-bg: var(--nx-color-primary);
@@ -165,7 +175,7 @@
   box-shadow: var(--nx-shadow-xs);
 }
 
-/* Secondary actions: a quiet surface button, never a second colored block. */
+/* As ações secundárias: um botão discreto, nunca um segundo bloco colorido. */
 .btn-secondary {
   --bs-btn-color: var(--nx-color-text);
   --bs-btn-bg: var(--nx-color-surface);
@@ -181,19 +191,21 @@
 }
 
 /*
- * Keyboard focus on any button. Bootstrap draws the ring with a rule inside `@layer bootstrap`,
- * and the resting shadow of the two variants above is declared outside any layer, where it
- * outranks every layered rule whatever the specificity: without this rule those buttons kept the
- * resting shadow under focus and showed no indicator at all (base.css removes the outline of a
- * button, because the ring replaces it). Declared here, unlayered and after the variants, so the
- * ring wins for every variant and state, and for the label of a toggle button.
+ * O foco do teclado em qualquer botão. O Bootstrap desenha o anel com uma regra dentro de `@layer
+ * bootstrap`, e a sombra em repouso das duas variantes acima é declarada fora de qualquer camada,
+ * onde vence toda regra em camada, qualquer que seja a especificidade: sem esta regra aqueles
+ * botões mantinham a sombra em repouso sob o foco e não mostravam indicador nenhum (base.css retira
+ * o contorno de um botão, porque o anel o substitui). Declarada aqui, fora das camadas e depois das
+ * variantes, para o anel valer em toda variante e estado, e no rótulo de um botão de alternância.
  */
 .btn:focus-visible,
 .btn-check:focus-visible + .btn {
   box-shadow: var(--nx-focus-ring);
 }
 
-/* Destructive confirmation. Used inside a confirmation dialog, not as a first-level button. */
+/*
+ * A confirmação destrutiva. Usada dentro de um diálogo de confirmação, e não como botão de entrada.
+ */
 .btn-danger {
   --bs-btn-color: var(--nx-color-on-primary);
   --bs-btn-bg: var(--nx-color-danger);
@@ -206,7 +218,7 @@
   --bs-btn-active-border-color: var(--nx-color-danger-active);
 }
 
-/* The entry point of a destructive action in a list or toolbar: visible, not alarming. */
+/* A entrada de uma ação destrutiva em uma lista ou barra: visível, sem alarmar. */
 .btn-outline-danger {
   --bs-btn-color: var(--nx-color-danger-text);
   --bs-btn-bg: var(--nx-color-surface);
@@ -226,7 +238,7 @@
   --bs-btn-font-weight: var(--nx-font-weight-medium);
 }
 
-/* -------------------------------------------------------------------------- form controls */
+/* ------------------------------------------------------------------------- campos de formulário */
 .form-label {
   margin-bottom: var(--nx-space-1);
   font-size: var(--nx-font-size-sm);
@@ -241,8 +253,8 @@
 }
 
 /*
- * The border of a field is what tells a person where to type, so it uses the control border
- * (3:1 against the page) instead of the decorative separator color.
+ * A borda de um campo é o que diz onde digitar, e por isso usa a borda de controle (3:1 contra a
+ * página) em vez da cor decorativa dos separadores.
  */
 .form-control,
 .form-select {
@@ -273,9 +285,9 @@
 }
 
 /*
- * `:focus-within` as well as `:focus`: a date field has inner keyboard stops (day, month, year and
- * the calendar button). On the calendar button the field itself no longer matches `:focus`, and
- * without this rule the indicator would vanish while focus is still inside the field.
+ * `:focus-within` além de `:focus`: um campo de data tem paradas internas de teclado (dia, mês, ano
+ * e o botão do calendário). No botão do calendário o campo deixa de atender a `:focus`, e sem esta
+ * regra o indicador sumiria com o foco ainda dentro dele.
  */
 .form-control:focus,
 .form-control:focus-within,
@@ -315,11 +327,11 @@ textarea.form-control {
 }
 
 /*
- * The status of a field that was validated is on its border in every state, and the focus is on
- * the ring around it, so a field that is wrong and has the focus says both. Said here because the
- * rules above set the border and the padding of every field and win over Bootstrap's: without
- * these, only the message and a small icon told a refused field from the others, and the icon was
- * drawn over the text and over the button of a date field.
+ * A situação de um campo conferido está na borda dele em todo estado, e o foco está no anel em
+ * volta, para um campo errado e com foco dizer as duas coisas. Dito aqui porque as regras acima
+ * definem a borda e o espaço interno de todo campo e vencem as do Bootstrap: sem estas, só a
+ * mensagem e um ícone pequeno distinguiam um campo recusado, e o ícone era desenhado sobre o texto
+ * e sobre o botão de um campo de data.
  */
 .form-control.is-invalid,
 .form-select.is-invalid {
@@ -331,7 +343,7 @@ textarea.form-control {
   border-color: var(--bs-form-valid-border-color);
 }
 
-/* Room for the icon of the status, on the right of what the field holds. */
+/* Espaço para o ícone da situação, à direita do que o campo contém. */
 .form-control.is-invalid,
 .form-control.is-valid {
   padding-right: var(--nx-space-10);
@@ -348,7 +360,7 @@ textarea.form-control {
   font-size: var(--nx-font-size-sm);
 }
 
-/* --------------------------------------------------------------------- cards and surfaces */
+/* ------------------------------------------------------------------------ cartões e superfícies */
 .card {
   --bs-card-bg: var(--nx-color-surface);
   --bs-card-border-color: var(--nx-color-border);
@@ -370,7 +382,7 @@ textarea.form-control {
   letter-spacing: var(--nx-letter-spacing-snug);
 }
 
-/* ----------------------------------------------------------------------------------- tables */
+/* -------------------------------------------------------------------------------------- tabelas */
 .table {
   --bs-table-bg: transparent;
   --bs-table-color: var(--nx-color-text);
@@ -387,7 +399,7 @@ textarea.form-control {
   vertical-align: middle;
 }
 
-/* Column headings read as labels, not as a second row of data. */
+/* Os títulos das colunas são lidos como rótulos, e não como mais uma linha de dados. */
 .table > thead > tr > th {
   font-size: var(--nx-font-size-xs);
   font-weight: var(--nx-font-weight-semibold);
@@ -402,12 +414,12 @@ textarea.form-control {
   border-bottom-width: 0;
 }
 
-/* ------------------------------------------------------------------------------ list groups */
+/* ------------------------------------------------------------------------------ grupos de lista */
 
 /*
- * A list sits on the surface that contains it (a card, a panel), separated by the same hairline
- * the tables use. Bootstrap would paint each row with the page background, which is not the
- * colour of a surface here.
+ * Uma lista fica sobre a superfície que a contém (um cartão, um painel), separada pela mesma linha
+ * fina das tabelas. O Bootstrap pintaria cada linha com o fundo da página, que aqui não é a cor de
+ * uma superfície.
  */
 .list-group {
   --bs-list-group-bg: transparent;
@@ -419,7 +431,7 @@ textarea.form-control {
   font-size: var(--nx-font-size-md);
 }
 
-/* ----------------------------------------------------------------------------------- badges */
+/* ---------------------------------------------------------------------------------------- selos */
 .badge {
   --bs-badge-font-size: var(--nx-font-size-xs);
   --bs-badge-font-weight: var(--nx-font-weight-medium);
@@ -434,7 +446,7 @@ textarea.form-control {
   border: 1px solid transparent;
 }
 
-/* ----------------------------------------------------------------------------------- alerts */
+/* -------------------------------------------------------------------------------------- alertas */
 .alert {
   --bs-alert-padding-x: var(--nx-space-4);
   --bs-alert-padding-y: var(--nx-space-3);
@@ -451,7 +463,7 @@ textarea.form-control {
   color: inherit;
 }
 
-/* -------------------------------------------------------------- overlays: modal and drawer */
+/* -------------------------------------------------------------- sobreposições: diálogo e painel */
 .modal {
   --bs-modal-bg: var(--nx-color-surface);
   --bs-modal-border-width: 0;
@@ -486,9 +498,9 @@ textarea.form-control {
 }
 
 /*
- * On a phone the actions of a dialog are stacked and as wide as the dialog: two labelled buttons
- * rarely fit side by side, and a wrapped row leaves them misaligned. The order stays the one of
- * the document, so what the eye and the keyboard meet first is the same control.
+ * No telefone as ações de um diálogo ficam empilhadas e com a largura dele: dois botões com rótulo
+ * raramente cabem lado a lado, e uma linha quebrada os deixa desalinhados. A ordem continua a do
+ * documento, para o olho e o teclado encontrarem primeiro o mesmo controle.
  */
 @media (width < 576px) {
   .modal-footer {
@@ -520,7 +532,7 @@ textarea.form-control {
   letter-spacing: var(--nx-letter-spacing-snug);
 }
 
-/* Keeps the close control at the size of a comfortable target; the icon stays small. */
+/* Mantém o controle de fechar com o tamanho de um alvo confortável; o ícone continua pequeno. */
 .btn-close {
   --bs-btn-close-focus-shadow: var(--nx-focus-ring);
   --bs-btn-close-opacity: 0.6;
@@ -533,8 +545,9 @@ textarea.form-control {
 }
 
 /*
- * Under a finger, as tall and as wide as every other control. The size is set on the whole box
- * because a dialog and a drawer give this control paddings of their own; the icon stays small.
+ * Sob o dedo, tão alto e tão largo quanto os outros controles. O tamanho é definido na caixa
+ * inteira porque um diálogo e um painel dão a este controle espaços próprios; o ícone continua
+ * pequeno.
  */
 @media (pointer: coarse) {
   .btn-close {
@@ -544,7 +557,7 @@ textarea.form-control {
   }
 }
 
-/* -------------------------------------------------------------------------------- dropdowns */
+/* ---------------------------------------------------------------------------------------- menus */
 .dropdown-menu {
   --bs-dropdown-min-width: 13rem;
   --bs-dropdown-padding-x: var(--nx-space-1);
@@ -581,7 +594,7 @@ textarea.form-control {
   outline-offset: -2px;
 }
 
-/* ---------------------------------------------------------------------- tooltips and toasts */
+/* ------------------------------------------------------------------------------- dicas e avisos */
 .tooltip {
   --bs-tooltip-bg: var(--nx-neutral-900);
   --bs-tooltip-color: var(--nx-neutral-0);
@@ -605,7 +618,7 @@ textarea.form-control {
   --bs-toast-max-width: 24rem;
 }
 
-/* ------------------------------------------------------------------------------ breadcrumb */
+/* -------------------------------------------------------------------------- trilha de navegação */
 .breadcrumb {
   --bs-breadcrumb-font-size: var(--nx-font-size-sm);
   --bs-breadcrumb-margin-bottom: 0;
@@ -624,11 +637,12 @@ textarea.form-control {
   text-decoration: underline;
 }
 
-/* ------------------------------------------------------------------------ loading skeleton */
+/* -------------------------------------------------------------------- esqueleto de carregamento */
 
 /*
- * Bootstrap's placeholder is `currentcolor` at 50 % opacity, which reads as dark text on a light
- * surface. A skeleton should be a quiet block, so it gets a fixed neutral tone.
+ * O espaço reservado do Bootstrap é `currentcolor` com 50 % de opacidade, que parece texto escuro
+ * em uma superfície clara. Um esqueleto deve ser um bloco discreto, e por isso tem um tom neutro
+ * fixo.
  */
 .placeholder {
   background-color: var(--nx-neutral-200);

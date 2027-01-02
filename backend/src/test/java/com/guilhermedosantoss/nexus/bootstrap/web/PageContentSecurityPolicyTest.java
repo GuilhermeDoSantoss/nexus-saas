@@ -5,48 +5,41 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.guilhermedosantoss.nexus.testsupport.RepositoryFiles;
 import java.util.Arrays;
 import java.util.List;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * Guards the content security policy of the pages, which is what stands between injected markup and
- * script execution in the interface.
+ * Guarda as políticas de segurança de conteúdo das páginas, que são o que existe entre uma marcação
+ * injetada e a execução de script na interface.
  *
- * <p>Two properties. The policy never contains a source that would defeat it (inline script or
- * style, {@code eval}, a wildcard, another origin); and the frontend's development server sends the
- * very same text, so a page that works while it is being written cannot fail, or rely on something
- * the application refuses, once it is served by the application.
+ * <p>Duas propriedades. Uma política nunca contém uma origem que a anularia (script ou estilo na
+ * própria página, {@code eval}, um curinga, outra origem que não a aprovada); e o servidor de
+ * desenvolvimento do frontend envia exatamente o mesmo texto, para que uma página que funciona
+ * enquanto é escrita não falhe, nem dependa de algo que a aplicação recusa, quando é servida por
+ * ela.
  */
 class PageContentSecurityPolicyTest {
 
-  /** The file the frontend's development and preview servers take their policy from. */
+  /**
+   * O arquivo de onde os servidores de desenvolvimento e de prévia do frontend tiram as políticas.
+   */
   private static final String FRONTEND_POLICY_FILE = "frontend/content-security-policy.js";
 
-  private static final Pattern FRONTEND_POLICY =
-      Pattern.compile("DOCUMENT_CONTENT_SECURITY_POLICY\\s*=\\s*\"([^\"]*)\"");
-
   @Test
-  void theFrontendDevelopmentServerSendsTheSamePolicyAsTheApplication() {
-    Matcher declared = FRONTEND_POLICY.matcher(RepositoryFiles.read(FRONTEND_POLICY_FILE));
-
-    assertThat(declared.find()).as("policy constant found in %s", FRONTEND_POLICY_FILE).isTrue();
-    assertThat(declared.group(1)).isEqualTo(PageResponseHeaders.CONTENT_SECURITY_POLICY);
-    assertThat(declared.find()).as("a single declaration").isFalse();
-  }
-
-  @Test
-  void everythingNotListedIsRefused() {
-    assertThat(directives()).first().isEqualTo("default-src 'none'");
+  void theFrontendDevelopmentServerSendsTheSamePoliciesAsTheApplication() {
+    assertThat(inTheFrontend("DOCUMENT_CONTENT_SECURITY_POLICY"))
+        .isEqualTo(PageResponseHeaders.CONTENT_SECURITY_POLICY);
+    assertThat(inTheFrontend("CHECKOUT_CONTENT_SECURITY_POLICY"))
+        .isEqualTo(PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY);
   }
 
   /**
-   * Every source is this origin, nothing, or (for images only) an embedded image. A new source is a
-   * decision with its own review, not an edit that slips through: this list is the approval.
+   * Toda origem é esta, nenhuma ou (só para imagens) uma imagem embutida. Uma origem nova é uma
+   * decisão com revisão própria, e não uma edição que passa despercebida: esta lista é a aprovação.
    */
   @Test
   void noDirectiveAllowsInlineCodeEvalAWildcardOrAnotherOrigin() {
-    assertThat(directives())
+    assertThat(directives(PageResponseHeaders.CONTENT_SECURITY_POLICY))
         .containsExactly(
             "default-src 'none'",
             "script-src 'self'",
@@ -61,9 +54,38 @@ class PageContentSecurityPolicyTest {
         .doesNotContain("unsafe-inline", "unsafe-eval", "unsafe-hashes", "*", "http:", "https:");
   }
 
-  private static List<String> directives() {
-    return Arrays.stream(PageResponseHeaders.CONTENT_SECURITY_POLICY.split(";"))
-        .map(String::strip)
-        .toList();
+  /**
+   * WEB-09: a página de contratação difere em uma diretiva, e nela por um arquivo só. O servidor do
+   * provedor inteiro permitiria executar qualquer coisa publicada ali.
+   */
+  @Test
+  void theCheckoutAddsOnlyTheFileThatEncryptsTheCard() {
+    List<String> checkout = directives(PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY);
+    List<String> everyPage = directives(PageResponseHeaders.CONTENT_SECURITY_POLICY);
+
+    assertThat(checkout)
+        .hasSameSizeAs(everyPage)
+        .filteredOn(directive -> !everyPage.contains(directive))
+        .containsExactly(
+            "script-src 'self'"
+                + " https://assets.pagseguro.com.br/checkout-sdk-js/rc/dist/browser/pagseguro.min.js");
+    assertThat(PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY)
+        .doesNotContain("unsafe-inline", "unsafe-eval", "unsafe-hashes", "*", "http:");
+  }
+
+  private static List<String> directives(String policy) {
+    return Arrays.stream(policy.split(";")).map(String::strip).toList();
+  }
+
+  /** A política como o frontend a declara, uma vez só. */
+  private static String inTheFrontend(String constant) {
+    List<String> declared =
+        Pattern.compile("export const " + constant + "\\s*=\\s*\"([^\"]*)\"")
+            .matcher(RepositoryFiles.read(FRONTEND_POLICY_FILE))
+            .results()
+            .map(found -> found.group(1))
+            .toList();
+    assertThat(declared).as("%s in %s", constant, FRONTEND_POLICY_FILE).hasSize(1);
+    return declared.getFirst();
   }
 }

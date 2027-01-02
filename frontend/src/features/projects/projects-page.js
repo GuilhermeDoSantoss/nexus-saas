@@ -108,7 +108,7 @@ const creationMessages = (role) => ({
   'entitlements.quota_exceeded': {
     title: 'O plano não tem vaga para outro projeto ativo',
     message: canContractPlan(role)
-      ? `${FREES_A_SLOT} O plano PRO permite até ${PLANS.PRO.activeProjectLimit} projetos ativos, e a contratação pelo Nexus ainda não está disponível.`
+      ? `${FREES_A_SLOT} O plano PRO permite até ${PLANS.PRO.activeProjectLimit} projetos ativos. Veja em Plano e consumo o que está em vigor e como contratar.`
       : `${FREES_A_SLOT} O plano PRO permite até ${PLANS.PRO.activeProjectLimit} projetos ativos, e quem o contrata é quem tem o papel de Proprietário nesta organização.`,
   },
   'authorization.permission_denied': {

@@ -1,22 +1,21 @@
 /**
- * The usage of the plan of the organization on screen: how many active projects it has and how
- * many the plan in force allows.
+ * O consumo do plano da organização na tela: quantos projetos ativos ela tem e quantos o plano em
+ * vigor permite.
  *
- * A card of two pages, the projects of the organization and its overview, and the pieces it is
- * made of (the meter and what the situation means), which the page of the plan shows with more
- * room (features/plan). Every role reads the usage (`GET /usage`), and nothing in it is financial.
- * What it must get right:
+ * Um cartão de duas páginas, a dos projetos da organização e a visão geral dela, e as peças de que
+ * ele é feito (o medidor e o que a situação significa), que a página do plano mostra com mais
+ * espaço (features/plan). Todo papel lê o consumo (`GET /usage`), e nada nele é financeiro. O que
+ * precisa estar certo:
  *
- * - The numbers are the backend's, read when the page opens and again after every change that
- *   may have moved them (a project created or archived). Nothing is counted here.
- * - At the limit, the card says what frees a slot (archiving a project). Contracting belongs to
- *   the proprietário, so only a proprietário reads that the PRO plan allows more, together with
- *   the truth about it: it cannot be contracted in the interface yet.
- * - Above the limit (a PRO period that ended with more active projects than FREE allows), it
- *   says that nothing was deleted and when creations come back.
- * - The card is a courtesy next to the rest of the page. A failure to read it is shown in the
- *   card and replaces nothing else (loaded-region.js); a change that moves the numbers is
- *   announced by its own notice, and not by the card.
+ * - Os números são os do backend, lidos quando a página abre e outra vez depois de toda alteração
+ *   que pode tê-los mudado (um projeto criado ou arquivado). Nada é contado aqui.
+ * - No limite, o cartão diz o que libera uma vaga (arquivar um projeto). Contratar cabe só ao
+ *   proprietário, então só ele lê que o PRO permite mais e onde o contrata.
+ * - Acima do limite (um período do PRO que terminou com mais projetos ativos do que o FREE
+ *   permite), ele diz que nada foi excluído e quando as criações voltam.
+ * - O cartão é uma cortesia ao lado do resto da página. A falha em lê-lo aparece nele e não
+ *   substitui mais nada (loaded-region.js); uma alteração que move os números é anunciada pelo
+ *   próprio aviso, e não pelo cartão.
  */
 import { isUsage, readUsage } from '../api/plan-usage-api.js';
 import { planAddress } from '../utils/app-routes.js';
@@ -29,21 +28,22 @@ import { createLoadedRegion } from './loaded-region.js';
 
 /**
  * @typedef {object} UsageGuidance
- * @property {'neutral' | 'warning'} tone `warning` when no project can be created now
- * @property {string[]} lines what the numbers mean, one paragraph each
+ * @property {'neutral' | 'warning'} tone `warning` quando nenhum projeto pode ser criado agora
+ * @property {string[]} lines o que os números significam, um parágrafo em cada
  */
 
 /** "1 projeto ativo", "3 projetos ativos". */
 const activeProjects = (count) => (count === 1 ? '1 projeto ativo' : `${count} projetos ativos`);
 
 /**
- * What the numbers mean, for the situation of the plan and the person's role: how many slots are
- * left, or why there is none and what frees one.
+ * O que os números significam, pela situação do plano e pelo papel da pessoa: quantas vagas restam,
+ * ou por que não há nenhuma e o que libera uma.
  *
- * The wording per situation and per role is a business rule, the same wherever the usage is shown.
+ * O texto de cada situação e de cada papel é regra de negócio, o mesmo onde quer que o consumo
+ * apareça.
  *
- * @param {Usage} usage the usage as the API answered it
- * @param {unknown} role the person's role in the organization
+ * @param {Usage} usage o consumo como a API o respondeu
+ * @param {unknown} role o papel da pessoa na organização
  * @returns {UsageGuidance}
  */
 export function usageSituation(usage, role) {
@@ -80,11 +80,11 @@ export function usageSituation(usage, role) {
 }
 
 /**
- * What the card says under the numbers: the situation and, for a proprietário whose plan is full,
- * that the PRO plan allows more.
+ * O que o cartão diz abaixo dos números: a situação e, para um proprietário com o plano cheio, que
+ * o PRO permite mais.
  *
- * @param {Usage} usage the usage as the API answered it
- * @param {unknown} role the person's role in the organization
+ * @param {Usage} usage o consumo como a API o respondeu
+ * @param {unknown} role o papel da pessoa na organização
  * @returns {UsageGuidance}
  */
 export function usageGuidance(usage, role) {
@@ -95,15 +95,15 @@ export function usageGuidance(usage, role) {
     lines: offersPro
       ? [
           ...lines,
-          `O plano PRO permite até ${PLANS.PRO.activeProjectLimit} projetos ativos. A contratação pelo Nexus ainda não está disponível.`,
+          `O plano PRO permite até ${PLANS.PRO.activeProjectLimit} projetos ativos. A contratação é feita em Plano e consumo.`,
         ]
       : lines,
   };
 }
 
 /**
- * How much of the limit is in use, drawn. The numbers are always next to it as text: the bar
- * repeats them and is never the only place where they are.
+ * Quanto do limite está em uso, desenhado. Os números estão sempre ao lado como texto: a barra os
+ * repete e nunca é o único lugar onde eles estão.
  *
  * @param {Usage} usage
  * @returns {HTMLElement}
@@ -116,7 +116,8 @@ export function usageMeter({ activeProjects: active, activeProjectLimit: limit, 
     attrs: {
       min: 0,
       max: limit,
-      // Above the limit the bar is simply full: the numbers next to it say by how much.
+      // Acima do limite a barra fica apenas cheia: os números ao lado dizem em quanto ele foi
+      // passado.
       value: Math.min(active, limit),
       'aria-label': 'Projetos ativos em relação ao limite do plano',
       'aria-valuetext': figure,
@@ -125,7 +126,7 @@ export function usageMeter({ activeProjects: active, activeProjectLimit: limit, 
 }
 
 /**
- * What the numbers mean, drawn; a warning stands out from an ordinary situation.
+ * O que os números significam, desenhado; um aviso se destaca de uma situação comum.
  *
  * @param {UsageGuidance} guidance
  * @returns {HTMLElement}
@@ -139,21 +140,21 @@ export function usageNote({ tone, lines }) {
 }
 
 /**
- * Creates the usage card of a page.
+ * Cria o cartão de consumo de uma página.
  *
  * @param {object} context
- * @param {import('../api/organizations-api.js').MyOrganization} context.organization
- *   the organization on screen
- * @param {import('../api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
- * @param {import('./organization-page-host.js').OrganizationPageHost} context.page
- *   what the card asks of the page
+ * @param {import('../api/organizations-api.js').MyOrganization} context.organization a organização
+ *   na tela
+ * @param {import('../api/organization-scope.js').OrganizationScope} context.scope o escopo por onde
+ *   passa toda requisição da página
+ * @param {import('./organization-page-host.js').OrganizationPageHost} context.page o que o cartão
+ *   pede à página
  * @returns {{ element: HTMLElement, open: () => void, refresh: () => void, cancel: () => void }}
- *   `element` is the card; `open` reads it for the first time, `refresh` reads it again, `cancel`
- *   drops what is in flight
+ *   `element` é o cartão; `open` o lê pela primeira vez, `refresh` o lê de novo, `cancel` descarta
+ *   o que está em andamento
  */
 export function createPlanUsage({ organization, scope, page }) {
-  /** The title of the card, with the plan next to it once it is known. */
+  /** O título do cartão, com o plano ao lado assim que ele é conhecido. */
   const heading = (plan) =>
     el('div', { className: 'nx-section-header' }, [
       el('h2', {
@@ -165,7 +166,7 @@ export function createPlanUsage({ organization, scope, page }) {
     ]);
 
   /**
-   * The numbers, a meter that repeats them, what to do about them, and the way to the plan.
+   * Os números, um medidor que os repete, o que fazer a respeito deles, e o caminho para o plano.
    *
    * @param {Usage} usage
    * @returns {Node[]}
@@ -192,7 +193,8 @@ export function createPlanUsage({ organization, scope, page }) {
     read: (signal) => readUsage(scope, { signal }),
     accepts: isUsage,
     draw: usageContent,
-    // The title of the card is there before the plan is known, and stays there when it cannot be.
+    // O título do cartão está lá antes de o plano ser conhecido, e continua lá quando ele não pode
+    // ser.
     frame: (state) => [heading(null), state],
     page,
   });

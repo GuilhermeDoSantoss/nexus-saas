@@ -11,6 +11,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSub
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
@@ -1183,6 +1184,11 @@ class DefaultConfirmPaymentUseCaseTest {
 
     private RecordingGateway(PaymentProvider name) {
       this.name = name;
+    }
+
+    @Override
+    public PaymentEnvironment environment() {
+      throw new AssertionError("A confirmation does not depend on the environment");
     }
 
     @Override

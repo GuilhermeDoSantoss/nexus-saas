@@ -1,36 +1,34 @@
 /**
- * FREE and PRO side by side, and the contracting of PRO.
+ * FREE e PRO lado a lado, e a contratação do PRO.
  *
- * What it must get right:
+ * O que precisa acertar:
  *
- * - The numbers of the offer are written once (shared/utils/plans.js). The comparison does not
- *   wait for the backend, and stays on screen when the plan in force could not be read: it only
- *   does not say which of the two it is.
- * - Everybody compares; only a proprietário contracts. For the other roles the page says who does,
- *   instead of leaving them looking for a button.
- * - It promises nothing the product does not do. PRO cannot be contracted in the interface yet, so
- *   there is no button that leads nowhere: the place of the contracting says so to every role,
- *   because who is told only "ask the proprietário" would send them after something that does not
- *   exist. The checkout (WEB-09) puts the way to it here, for the proprietário and under the same
- *   rule of the period.
- * - While a PRO period is in force there is nothing to contract: there is no early renewal, and
- *   the proprietário reads when a new contracting becomes possible.
+ * - Os números da oferta estão escritos uma vez (shared/utils/plans.js). A comparação não espera o
+ *   backend, e continua na tela quando o plano em vigor não pôde ser lido: ela só deixa de dizer
+ *   qual dos dois é.
+ * - Todo mundo compara; só quem é Proprietário contrata. Para os outros papéis a página diz quem
+ *   contrata, em vez de deixar a pessoa procurando um botão.
+ * - Enquanto um período PRO está em vigor não há o que contratar: não existe renovação antecipada,
+ *   e a pessoa lê quando uma nova contratação passa a ser possível.
+ * - O botão leva à contratação (/checkout), que lê tudo de novo e decide o que mostrar. Esta página
+ *   não sabe se há uma cobrança em aberto, nem por quais meios se pode pagar.
  */
+import { checkoutAddress } from '../../shared/utils/app-routes.js';
 import { formatDateTime } from '../../shared/utils/dates.js';
 import { el, render } from '../../shared/utils/dom.js';
 import { formatReais } from '../../shared/utils/money.js';
 import { canContractPlan } from '../../shared/utils/permissions.js';
 import { PLANS } from '../../shared/utils/plans.js';
 
-/** @typedef {import('./plan-api.js').Subscription} Subscription */
+/** @typedef {import('../../shared/api/subscription-api.js').Subscription} Subscription */
 
 /** @typedef {keyof typeof PLANS} PlanCode */
 
-/** The plans, in the order they are shown. */
+/** Os planos, na ordem em que aparecem. */
 const PLAN_CODES = /** @type {PlanCode[]} */ (['FREE', 'PRO']);
 
 /**
- * What is compared: the question, and the answer of each plan.
+ * O que é comparado: a pergunta, e a resposta de cada plano.
  *
  * @type {Array<{ topic: string, FREE: string, PRO: string }>}
  */
@@ -54,59 +52,68 @@ const TOPICS = [
   },
 ];
 
-/** True for every role, until the checkout exists (WEB-09). */
-const NOT_AVAILABLE_YET = 'A contratação pelo Nexus ainda não está disponível.';
-
 /**
- * What a person reads about contracting PRO.
+ * O que uma pessoa lê sobre contratar o PRO, e se ela pode fazer isso agora.
  *
- * Exported for its tests: who contracts and when there is something to contract are business rules
+ * Exportada para os testes: quem contrata, e quando há o que contratar, são regras de negócio
  * (GOV-38).
  *
- * @param {unknown} role the person's role in the organization
- * @param {Subscription | null} subscription the plan in force, or null while it is not known
- * @returns {string}
+ * @param {unknown} role o papel da pessoa na organização
+ * @param {Subscription | null} subscription o plano em vigor, ou null enquanto não se sabe
+ * @returns {{ text: string, available: boolean }} `available` diz se o caminho para a contratação
+ *   aparece
  */
-export function contractingText(role, subscription) {
+export function contractingOf(role, subscription) {
   if (!canContractPlan(role)) {
-    return `Quem contrata o PRO é quem tem o papel de Proprietário nesta organização. ${NOT_AVAILABLE_YET}`;
+    return {
+      text: 'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização.',
+      available: false,
+    };
   }
   if (subscription?.period) {
-    return `O PRO está em vigor até ${formatDateTime(subscription.period.endsAt)}. Uma nova contratação só é possível depois do fim do período.`;
+    return {
+      text: `O PRO está em vigor até ${formatDateTime(subscription.period.endsAt)}. Uma nova contratação só é possível depois do fim do período.`,
+      available: false,
+    };
   }
-  return `Só quem tem o papel de Proprietário contrata o PRO, e esse é o seu papel nesta organização. ${NOT_AVAILABLE_YET}`;
+  return {
+    text: `Pagamento único de ${formatReais(PLANS.PRO.priceInCents)}, sem renovação automática. O período de ${PLANS.PRO.periodInDays} dias começa quando o pagamento é confirmado.`,
+    // Enquanto não se sabe qual plano está em vigor, não se oferece contratar outro.
+    available: subscription !== null,
+  };
 }
 
 /**
- * Creates the comparison.
+ * Cria a comparação.
  *
  * @param {object} options
- * @param {unknown} options.role the person's role in the organization
+ * @param {{ id: string, role: unknown }} options.organization a organização na tela, com o papel da
+ *   pessoa nela
  * @returns {{ element: HTMLElement, showCurrent: (subscription: Subscription) => void }}
- *   `element` is the card, complete without knowing the plan in force; `showCurrent` marks it
+ *   `element` é o cartão, completo mesmo sem saber o plano em vigor; `showCurrent` o marca
  */
-export function createPlanComparison({ role }) {
-  /** The cells of each plan, heading first, to be marked when the plan is known. */
+export function createPlanComparison({ organization }) {
+  /** As células de cada plano, com o título primeiro, para marcar quando o plano é conhecido. */
   const cells = /** @type {Record<PlanCode, HTMLElement[]>} */ ({ FREE: [], PRO: [] });
 
-  /** Creates a cell of a plan and keeps it. */
+  /** Cria uma célula de um plano e a guarda. */
   function planCell(plan, tag, options, children) {
     const cell = el(tag, options, children);
     cells[plan].push(cell);
     return cell;
   }
 
-  /** Where the mark of the plan in force is written, in the heading of each plan. */
+  /** Onde a marca do plano em vigor é escrita, no título de cada plano. */
   const marks = { FREE: el('span'), PRO: el('span') };
 
-  const contracting = el('p', { className: 'mb-0' });
+  const contracting = el('div', { className: 'nx-stack nx-stack--sm' });
 
   const table = el('table', { className: 'table nx-plan-table' }, [
     el('caption', { className: 'visually-hidden', text: 'O que cada plano oferece' }),
     el('thead', {}, [
       el('tr', {}, [
-        // The column of the topics needs a name for a screen reader; whoever sees the table reads
-        // what it is from its cells.
+        // A coluna das condições precisa de um nome para o leitor de tela; quem vê a tabela sabe o
+        // que ela é pelas células.
         el('th', { attrs: { scope: 'col' } }, [
           el('span', { className: 'visually-hidden', text: 'Condição' }),
         ]),
@@ -132,7 +139,7 @@ export function createPlanComparison({ role }) {
     ),
   ]);
 
-  /** @param {Subscription | null} subscription the plan in force, or null while it is not known */
+  /** @param {Subscription | null} subscription o plano em vigor, ou null enquanto não se sabe */
   function show(subscription) {
     for (const plan of PLAN_CODES) {
       const inForce = plan === subscription?.plan;
@@ -144,15 +151,27 @@ export function createPlanComparison({ role }) {
         cell.classList.toggle('nx-plan-table__current', inForce);
       }
     }
-    render(contracting, contractingText(role, subscription));
+    const { text, available } = contractingOf(organization.role, subscription);
+    render(
+      contracting,
+      el('p', { className: 'mb-0', text }),
+      available &&
+        el('div', {}, [
+          el('a', {
+            className: 'btn btn-primary',
+            text: 'Contratar o PRO',
+            attrs: { href: checkoutAddress(organization.id) },
+          }),
+        ]),
+    );
   }
   show(null);
 
   return {
     element: el(
       'section',
-      // Out of the region of the page that announces its content, like the regions that load:
-      // marking the plan in force must not make a screen reader read the whole comparison.
+      // Fora da região da página que anuncia o que chega, como as partes que carregam: marcar o
+      // plano em vigor não pode fazer o leitor de tela ler a comparação inteira.
       { className: 'card', attrs: { 'aria-labelledby': 'comparison-title', 'aria-live': 'off' } },
       [
         el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
@@ -168,17 +187,11 @@ export function createPlanComparison({ role }) {
         ]),
         table,
         el('div', { className: 'card-body nx-plan-contracting' }, [
-          el('div', { className: 'nx-section-header' }, [
-            el('h3', { className: 'nx-plan-contracting__title', text: 'Contratação do PRO' }),
-            el('span', {
-              className: 'badge nx-badge nx-badge--warning',
-              text: 'Ainda não disponível',
-            }),
-          ]),
+          el('h3', { className: 'nx-plan-contracting__title', text: 'Contratação do PRO' }),
           contracting,
           el('p', {
             className: 'nx-plan-contracting__note',
-            text: 'O valor do PRO é o definido para a homologação do produto. Nenhuma cobrança é feita nesta versão.',
+            text: 'O valor do PRO é o definido para a homologação do produto. Nenhum dinheiro real é cobrado nesta versão.',
           }),
         ]),
       ],

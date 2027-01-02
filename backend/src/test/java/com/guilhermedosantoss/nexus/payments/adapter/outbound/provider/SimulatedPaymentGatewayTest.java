@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
@@ -208,6 +209,8 @@ class SimulatedPaymentGatewayTest {
   @Test
   void itsPaymentsAreStoredAsSimulated() {
     assertThat(gateway(SimulatedScenario.APPROVED).provider()).isEqualTo(PaymentProvider.SIMULATED);
+    assertThat(gateway(SimulatedScenario.APPROVED).environment())
+        .isEqualTo(PaymentEnvironment.SIMULATED);
   }
 
   private static SimulatedPaymentGateway gateway(SimulatedScenario scenario) {

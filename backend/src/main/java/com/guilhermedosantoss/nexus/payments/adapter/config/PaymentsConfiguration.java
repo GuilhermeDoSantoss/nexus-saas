@@ -37,6 +37,7 @@ import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentOpti
 import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReconcilePaymentUseCase;
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ProviderCardLibrary;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess;
@@ -179,6 +180,18 @@ class PaymentsConfiguration {
     return gateway
         .<CardPublicKeys>map(provider -> new RememberedCardPublicKey(provider, clock))
         .orElse(Optional::empty);
+  }
+
+  /**
+   * Diz à segurança HTTP se a página de contratação carrega a biblioteca do provedor. Sai do que o
+   * provedor exige, e não do nome dele, para os dois nunca discordarem.
+   */
+  @Bean
+  ProviderCardLibrary providerCardLibrary(Optional<PaymentGateway> gateway) {
+    return new ProviderCardLibrary(
+        gateway
+            .filter(provider -> provider.methods().stream().anyMatch(provider::needsCard))
+            .isPresent());
   }
 
   @Bean

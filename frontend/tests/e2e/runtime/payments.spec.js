@@ -1,12 +1,10 @@
 /**
  * A compra de um plano, de ponta a ponta, contra a aplicação em execução, com o provedor de
- * identidade real e o provedor de pagamento simulado do laboratório: um Proprietário começa a
- * compra, a aplicação descobre sozinha que ela foi paga, o plano vira PRO na página que o mostra, e
- * ninguém além de um Proprietário vê o pagamento.
+ * identidade real e o provedor de pagamento simulado do laboratório: um Proprietário vai do plano à
+ * contratação e compra com Pix, volta depois à mesma cobrança, a página descobre sozinha que ela
+ * foi paga, o plano vira PRO, e ninguém além de um Proprietário vê o pagamento.
  *
- * Ainda não há página de checkout: a compra fala o contrato com a sessão de um navegador
- * autenticado, como essa página vai fazer. Nenhum dinheiro se move, e nada aqui afirma que o
- * provedor real responderia o mesmo.
+ * Nenhum dinheiro se move, e nada aqui afirma que o provedor real responderia o mesmo.
  *
  * Pré-condições: as de ./overview.spec.js. Dados: uma organização própria a cada execução, porque o
  * plano pago dura trinta dias e não pode ser comprado duas vezes nesse tempo, e porque a
@@ -44,7 +42,10 @@ let payment;
 
 const apiOf = (id) => `/app/api/v1/organizations/${id}`;
 
-/** Pede o plano PRO por Pix; quem chama decide o que espera. */
+/** O endereço da contratação da organização destes cenários. */
+const checkout = () => `/checkout?organization=${organization.id}`;
+
+/** Pede o plano PRO por Pix direto à API; quem chama decide o que espera. */
 async function buy(page, key) {
   return page.request.post(`${apiOf(organization.id)}/payments`, {
     headers: { ...(await csrfHeader(page)), 'Idempotency-Key': key },
@@ -66,12 +67,22 @@ test('an owner starts a purchase at the price of the server, and repeating it is
     })) ?? undefined;
   test.skip(!organization, 'The creation limit of this person is spent.');
   carlaId = await withCarlaAsMember(page, browser, organization.id);
-  const key = randomUUID();
 
-  const created = await buy(page, key);
+  const console = watchConsole(page);
+  await page.goto(`/plan?organization=${organization.id}`);
+  await page.getByRole('link', { name: 'Contratar o PRO' }).click();
+  await expect(page).toHaveURL(checkout());
+  await expect(page.locator('#checkout-content')).toContainText('Ambiente de demonstração');
+  await page.getByLabel('CPF ou CNPJ de quem paga').fill('123.456.789-09');
+  const answered = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/payments'),
+  );
+  await page.getByRole('button', { name: /^Gerar Pix/ }).click();
+  const created = await answered;
   test.skip(created.status() === 429, 'The purchase limit of this person is spent.');
   expect(created.status(), await created.text()).toBe(201);
   const bought = await created.json();
+  const key = await created.request().headerValue('idempotency-key');
   expect(bought).toMatchObject({
     plan: 'PRO',
     method: 'PIX',
@@ -82,7 +93,12 @@ test('an owner starts a purchase at the price of the server, and repeating it is
   });
   expect(bought.pixCode).toMatch(/^PIX SIMULADO - SEM VALOR/);
   expect(created.headers()['cache-control']).toContain('no-store');
+  const waiting = page.getByRole('region', { name: 'Aguardando o pagamento' });
+  await expect(waiting.getByLabel('Pix Copia e Cola')).toHaveValue(bought.pixCode);
+  await expect(waiting.getByRole('img', { name: /^QR Code de demonstração/ })).toBeVisible();
+  console.expectClean();
 
+  // A mesma chave e a mesma compra, com outro valor no corpo: é a cobrança que já existe.
   const repeated = await buy(page, key);
   expect(repeated.status(), await repeated.text()).toBe(201);
   expect((await repeated.json()).id).toBe(bought.id);
@@ -97,18 +113,18 @@ test('the application finds the money by itself, and the plan page shows PRO', a
   test.skip(!payment, NEEDS_PURCHASE);
   await signIn(page, BRUNO);
   const address = `${apiOf(organization.id)}/payments/${payment.id}`;
-  const read = async () => {
-    const answer = await page.request.get(address);
-    expect(answer.status(), await answer.text()).toBe(200);
-    return answer.json();
-  };
 
-  // Ler nunca confirma: só faz a rotina da aplicação perguntar antes. Ela roda a cada dez segundos,
-  // e sem ninguém lendo só perguntaria um minuto depois da compra.
-  await expect
-    .poll(async () => (await read()).status, { timeout: 40_000, intervals: [2_000] })
-    .toBe('CONFIRMED');
-  const confirmed = await read();
+  // Outro navegador, sem nada guardado: a página encontra a cobrança aberta e a acompanha. Ler
+  // nunca confirma: só faz a rotina da aplicação perguntar antes. Ela roda a cada dez segundos, e
+  // sem ninguém lendo só perguntaria um minuto depois da compra.
+  await page.goto(checkout());
+  const paid = page.getByRole('region', { name: 'Pagamento confirmado' });
+  await expect(paid).toContainText('O PRO está em vigor até', { timeout: 40_000 });
+  await expect(page.getByLabel('Pix Copia e Cola')).toHaveCount(0);
+
+  const answer = await page.request.get(address);
+  expect(answer.status(), await answer.text()).toBe(200);
+  const confirmed = await answer.json();
   expect(confirmed).toMatchObject({ id: payment.id, amountCents: 4990, pixCode: null });
 
   // A mesma compra no histórico, que não tem campo para um código que paga.
@@ -136,6 +152,12 @@ test('the application finds the money by itself, and the plan page shows PRO', a
   await expect(page.getByRole('region', { name: 'FREE e PRO' })).toContainText(
     'Uma nova contratação só é possível depois do fim do período.',
   );
+  await expect(page.getByRole('link', { name: 'Contratar o PRO' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Pagamentos da organização' })).toContainText('Pago');
+  // Quem abre a contratação com o PRO em vigor lê até quando, e não tem o que pagar.
+  await page.goto(checkout());
+  await expect(page.locator('#checkout-content')).toContainText('O PRO está em vigor');
+  await expect(page.getByLabel('CPF ou CNPJ de quem paga')).toHaveCount(0);
   console.expectClean();
 
   const another = await buy(page, randomUUID());
@@ -155,6 +177,9 @@ test('an administrator learns that the plan changed, and nothing about the payme
     const carla = await carlas.newPage();
     await signIn(carla, CARLA);
 
+    await carla.goto(checkout());
+    await expect(carla.locator('#checkout-content')).toContainText('Seu papel não contrata planos');
+    await expect(carla.getByLabel('CPF ou CNPJ de quem paga')).toHaveCount(0);
     const purchase = await buy(carla, randomUUID());
     expect(purchase.status()).toBe(403);
     const read = await carla.request.get(`${apiOf(organization.id)}/payments/${payment.id}`);

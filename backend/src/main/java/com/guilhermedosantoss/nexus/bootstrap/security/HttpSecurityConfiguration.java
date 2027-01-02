@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.bootstrap.security;
 import com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders;
 import com.guilhermedosantoss.nexus.bootstrap.web.PageResponseHeaders;
 import com.guilhermedosantoss.nexus.bootstrap.web.StaticPage;
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ProviderCardLibrary;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
@@ -38,7 +39,9 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.HeaderWriterFilter;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
 import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -378,7 +381,8 @@ class HttpSecurityConfiguration {
    *       junto ao pedir uma página é ignorado, então pedir uma página não mantém uma sessão viva,
    *       e as regras de logout, expiração e fixação ficam inteiras na cadeia do navegador;
    *   <li>a política de segurança de conteúdo dos documentos ({@link PageResponseHeaders}), que
-   *       deixa uma página carregar e chamar só esta origem.
+   *       deixa uma página carregar e chamar só esta origem. A única exceção é um arquivo, em uma
+   *       página, e só com um provedor que peça cartão ({@link #pageHeaders}).
    * </ul>
    *
    * <p>A proteção de CSRF fica no padrão do framework (ligada). Ela nunca confere nada aqui, porque
@@ -393,7 +397,8 @@ class HttpSecurityConfiguration {
    */
   @Bean
   @Order(4)
-  SecurityFilterChain staticPagesSecurityFilterChain(HttpSecurity http, RateLimitPolicy rateLimits)
+  SecurityFilterChain staticPagesSecurityFilterChain(
+      HttpSecurity http, RateLimitPolicy rateLimits, ProviderCardLibrary cardLibrary)
       throws Exception {
     http.securityMatcher(pagesAndTheirFiles())
         .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
@@ -401,7 +406,7 @@ class HttpSecurityConfiguration {
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .requestCache(AbstractHttpConfigurer::disable)
         .logout(AbstractHttpConfigurer::disable)
-        .headers(HttpSecurityConfiguration::pageHeaders)
+        .headers(headers -> pageHeaders(headers, cardLibrary))
         .addFilterAfter(
             rateLimitFilter(rateLimits, List.of(RateLimitPolicy.Stage.BEFORE_AUTHENTICATION)),
             HeaderWriterFilter.class)
@@ -512,15 +517,27 @@ class HttpSecurityConfiguration {
    * os próprios scripts, folhas de estilo, fontes e imagens e chamar o próprio backend ({@link
    * PageResponseHeaders}).
    *
+   * <p><b>A página de contratação pode ter uma política própria</b> ({@code WEB-09}). A dela é
+   * escrita primeiro, e a de todas só onde ainda não há nenhuma: o que não for aquela página, ou
+   * for ela sem um provedor que peça cartão, cai na mais estrita sem que nada precise lembrá-lo.
+   *
    * <p>O padrão {@code Cache-Control: no-store} do framework continua ligado. Ele só é escrito
    * quando a resposta não tem um cabeçalho de cache próprio, então uma página ({@code no-cache} com
    * etiqueta de entidade) e um arquivo (imutável por um ano) mantêm os seus, enquanto um erro desta
    * cadeia, como um arquivo que não existe ou uma recusa do limite de taxa, nunca é guardado.
    */
-  private static void pageHeaders(HeadersConfigurer<HttpSecurity> headers) {
+  private static void pageHeaders(
+      HeadersConfigurer<HttpSecurity> headers, ProviderCardLibrary cardLibrary) {
+    if (cardLibrary.needed()) {
+      headers.addHeaderWriter(
+          new DelegatingRequestMatcherHeaderWriter(
+              PathPatternRequestMatcher.withDefaults().matcher(StaticPage.CHECKOUT.path()),
+              new ContentSecurityPolicyHeaderWriter(
+                  PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY)));
+    }
     headers
-        .contentSecurityPolicy(
-            csp -> csp.policyDirectives(PageResponseHeaders.CONTENT_SECURITY_POLICY))
+        .addHeaderWriter(
+            new ContentSecurityPolicyHeaderWriter(PageResponseHeaders.CONTENT_SECURITY_POLICY))
         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
         .crossOriginResourcePolicy(
             resource -> resource.policy(CrossOriginResourcePolicy.SAME_ORIGIN));

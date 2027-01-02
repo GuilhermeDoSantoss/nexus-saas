@@ -16,6 +16,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentComma
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
@@ -1193,6 +1194,11 @@ class DefaultCreatePaymentUseCaseTest {
   }
 
   private final class RecordingGateway implements PaymentGateway {
+
+    @Override
+    public PaymentEnvironment environment() {
+      throw new AssertionError("A purchase does not depend on the environment");
+    }
 
     @Override
     public PaymentProvider provider() {

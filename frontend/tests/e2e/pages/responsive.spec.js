@@ -1,10 +1,10 @@
 /**
- * Layout at the widths the product commits to: 1440, 1366, 1024, 768, 390 and 360 px.
+ * O desenho de cada página nas larguras que o produto se compromete a atender, de 1920 a 320 px.
  *
- * For each page and width the test asserts what can be asserted mechanically (no horizontal
- * scrolling, nothing wider than the screen, targets large enough for a finger on touch widths) and
- * saves a full-page screenshot under test-results/screens. The screenshots are for a person: a
- * layout can pass every assertion here and still look wrong.
+ * Para cada página e largura, o teste afirma o que pode ser afirmado por conta (nenhuma rolagem
+ * horizontal, nada mais largo que a tela, alvos grandes o bastante para um dedo nas larguras de
+ * toque) e grava uma captura da página inteira em test-results/screens. As capturas são para uma
+ * pessoa: um desenho pode passar em tudo isto e ainda assim estar errado.
  */
 import { expect, test } from '@playwright/test';
 import { auditEvent, simulateAudit } from '../support/audit.js';
@@ -24,6 +24,8 @@ import {
   simulateOverview,
   summaryOf,
 } from '../support/overview.js';
+import { CARD_PUBLIC_KEY, simulateCardLibrary } from '../support/card-library.js';
+import { asEntry, payment, simulateCheckout } from '../support/payments.js';
 import { ANA, CARLA, invitations, members, simulatePeople } from '../support/people.js';
 import { DEVELOPMENT_URL } from '../support/servers.js';
 import { FREE_ABOVE_THE_LIMIT, PRO_IN_FORCE, simulatePlan } from '../support/plan.js';
@@ -38,25 +40,44 @@ import {
   tasks,
 } from '../support/workspace.js';
 
-const WIDTHS = [1440, 1366, 1024, 768, 390, 360];
+const WIDTHS = [1920, 1440, 1366, 1024, 768, 390, 360, 320];
 
-/** Touch targets are at least 44 px, on the widths where the interface is used by touch. */
+/** Um alvo de toque tem pelo menos 44 px, nas larguras em que a interface é usada com o dedo. */
 const TOUCH_WIDTH_LIMIT = 768;
 const MINIMUM_TARGET = 44;
 
 /**
- * The hardest name the product accepts: 150 characters (the limit of the form) with no space nor
- * hyphen, so a browser has nowhere to break it. It has to wrap or be cut, never to widen the page.
+ * O nome mais difícil que o produto aceita: 150 caracteres (o limite do formulário), sem espaço nem
+ * hífen, para o navegador não ter onde o partir. Ele precisa quebrar ou ser cortado, e nunca
+ * alargar a página.
  */
 const LONG_NAME = { ...AURORA, name: 'Agroindustrial'.repeat(11).slice(0, 150) };
 
-/** A token of the right form for the invitation link. */
+/** Um token com a forma certa para o link de convite. */
 const TOKEN = 'Ab-_'.repeat(11).slice(0, 43);
 
-/** The organizations every internal page of this file is drawn with. */
+/** As organizações com que toda página interna deste arquivo é desenhada. */
 const withOrganizations = (page) => answerOrganizations(page, [LONG_NAME, VERTICE]);
 
-/** The people of the members page, with a name and an address as long as the fields accept. */
+/** Um Pix pago depois do prazo: a situação com a explicação mais longa do histórico. */
+const LATE_PAYMENT = payment({
+  id: 'a1000000-0000-4000-8000-000000000009',
+  status: 'EXPIRED',
+  divergences: [
+    {
+      reason: 'LATE_PAYMENT',
+      amountCents: 4990,
+      currency: 'BRL',
+      detectedAt: '2027-01-11T10:00:00Z',
+      outcome: null,
+      treatedAt: null,
+    },
+  ],
+});
+
+/**
+ * As pessoas da página de membros, com um nome e um endereço tão longos quanto os campos aceitam.
+ */
 const LONG_PEOPLE = {
   members: members().map((member) =>
     member.identityId === ANA.identityId
@@ -74,8 +95,8 @@ const LONG_PEOPLE = {
 };
 
 /**
- * Events with the longest name as who acted and as who was acted upon, and enough of them for a
- * second page.
+ * Eventos com o nome mais longo como quem agiu e como quem sofreu a ação, e em número suficiente
+ * para uma segunda página.
  */
 const LONG_EVENTS = Array.from({ length: 30 }, (_, index) => {
   const actor = {
@@ -98,13 +119,13 @@ const LONG_EVENTS = Array.from({ length: 30 }, (_, index) => {
       );
 });
 
-/** A project with a name and a description as hard for a layout as the name of the organization. */
+/** Um projeto com nome e descrição tão difíceis para o desenho quanto o nome da organização. */
 const LONG_PROJECT_NAME = 'Reestruturação-do-atendimento-ao-cliente-corporativo-e-governamental';
 
 /**
- * The projects of the pages of projects: one long name, one long participant who also has a task,
- * one task with a long title, and the plan at its limit, which is when the usage card shows the
- * most text.
+ * Os projetos das páginas de projetos: um nome longo, um participante de nome longo que também tem
+ * uma tarefa, uma tarefa de título longo, e o plano no limite, que é quando o cartão de consumo
+ * mostra mais texto.
  */
 const LONG_WORKSPACE = {
   projects: projects().map((project) =>
@@ -130,13 +151,13 @@ const LONG_WORKSPACE = {
   },
 };
 
-/** An organization with no slot left: the usage card with the most text it shows. */
+/** Uma organização sem nenhuma vaga: o cartão de consumo com o maior texto que ele mostra. */
 const AT_THE_LIMIT = {
   summary: { ...summaryOf('OWNER'), projects: { active: 5, archived: 1 } },
   usage: { ...USAGE, activeProjects: 5, slotsLeft: 0 },
 };
 
-/** An organization just created: nothing in it yet but its creation. */
+/** Uma organização recém-criada: nada nela além da própria criação. */
 const JUST_CREATED = {
   summary: emptySummaryOf('OWNER'),
   usage: { ...USAGE, activeProjects: 0, slotsLeft: 5 },
@@ -148,7 +169,7 @@ const JUST_CREATED = {
   },
 };
 
-/** The overview with its numbers, the usage of the plan and the activity drawn. */
+/** A visão geral com os números, o consumo do plano e a atividade desenhados. */
 const overviewDrawn = (page) =>
   page
     .getByRole('main')
@@ -156,11 +177,11 @@ const overviewDrawn = (page) =>
     .filter({ has: page.getByRole('meter') })
     .filter({ hasText: 'arquivou um projeto' });
 
-/** The participants of a project, drawn. */
+/** Os participantes de um projeto, desenhados. */
 const participantsOf = (page) =>
   page.getByRole('list', { name: 'Participantes do projeto' }).getByRole('listitem').first();
 
-/** A project with its participants and its tasks drawn, in every column of the board. */
+/** Um projeto com os participantes e as tarefas desenhados, em todas as colunas do quadro. */
 const projectWithTasks = (page) =>
   page
     .getByRole('main')
@@ -170,11 +191,11 @@ const projectWithTasks = (page) =>
     .filter({ hasNot: page.locator('.placeholder-glow') });
 
 /**
- * The pages and where each is served. `origin` is given only for the design system reference,
- * which is not in the build; the others use the built pages of the project. `prepare` answers
- * what the page asks for besides the session. `drawn` is what a page that fills itself after its
- * heading shows when it is complete. The start page (`/home`) is not here: it shows nothing of
- * its own and forwards to one of the pages below.
+ * As páginas e onde cada uma é servida. `origin` só é dado para o guia do design system, que não
+ * está no build; as outras são as páginas construídas do projeto. `prepare` responde ao que a
+ * página pede além da sessão. `drawn` é o que uma página que se preenche depois do título mostra
+ * quando está completa. A página de início (`/home`) não está aqui: ela não mostra nada próprio e
+ * encaminha para uma das páginas abaixo.
  */
 const PAGES = [
   {
@@ -216,7 +237,7 @@ const PAGES = [
     drawn: overviewDrawn,
   },
   {
-    // The first access of whoever creates an organization.
+    // O primeiro acesso de quem cria uma organização.
     name: 'overview-first-access',
     path: `/overview?organization=${LONG_NAME.id}`,
     session: signedIn,
@@ -232,7 +253,7 @@ const PAGES = [
         .filter({ has: page.getByRole('meter') }),
   },
   {
-    // Three numbers and no activity: what a leitor is answered.
+    // Três números e nenhuma atividade: o que um leitor recebe.
     name: 'overview-reader',
     path: `/overview?organization=${LONG_NAME.id}`,
     session: signedIn,
@@ -344,7 +365,7 @@ const PAGES = [
     drawn: participantsOf,
   },
   {
-    // The longest texts of the page: the two instants of a period, and the end of it again.
+    // Os textos mais longos da página: os dois instantes de um período, e o fim dele outra vez.
     name: 'plan-pro',
     path: `/plan?organization=${LONG_NAME.id}`,
     session: signedIn,
@@ -367,6 +388,53 @@ const PAGES = [
     drawn: (page) => page.getByRole('region', { name: 'Consumo' }),
   },
   {
+    // O histórico com um pagamento em aberto e outro que precisa de explicação.
+    name: 'plan-payments',
+    path: `/plan?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulatePlan(page, LONG_NAME.id, {
+        payments: { items: [payment(), LATE_PAYMENT].map(asEntry), nextCursor: null },
+      });
+    },
+    ready: 'Plano e consumo',
+    drawn: (page) => page.getByRole('list', { name: 'Pagamentos da organização' }),
+  },
+  {
+    // A compra com os campos do cartão abertos.
+    name: 'checkout-card',
+    path: `/checkout?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateCardLibrary(page);
+      await simulateCheckout(page, LONG_NAME.id, {
+        options: {
+          environment: 'SANDBOX',
+          methods: [
+            { method: 'CREDIT_CARD', cardPublicKey: CARD_PUBLIC_KEY },
+            { method: 'PIX', cardPublicKey: null },
+          ],
+        },
+        payments: [LATE_PAYMENT],
+      });
+    },
+    ready: 'Contratar o PRO',
+    drawn: (page) => page.getByLabel('Nome impresso no cartão'),
+  },
+  {
+    name: 'checkout-pix',
+    path: `/checkout?organization=${LONG_NAME.id}`,
+    session: signedIn,
+    prepare: async (page) => {
+      await withOrganizations(page);
+      await simulateCheckout(page, LONG_NAME.id, { payments: [payment()] });
+    },
+    ready: 'Contratar o PRO',
+    drawn: (page) => page.getByRole('img', { name: /^QR Code/ }),
+  },
+  {
     name: 'audit',
     path: `/audit?organization=${LONG_NAME.id}`,
     session: signedIn,
@@ -378,7 +446,7 @@ const PAGES = [
     drawn: (page) => page.getByRole('list', { name: 'Eventos da organização' }),
   },
   {
-    // The note of a single item, with a name in it, above the events.
+    // O aviso de um item só, com um nome dentro, acima dos eventos.
     name: 'audit-of-one-item',
     path: `/audit?organization=${LONG_NAME.id}&type=membership&item=${ANA.identityId}`,
     session: signedIn,
@@ -441,7 +509,7 @@ const PAGES = [
 ];
 
 test.describe('responsive layout', () => {
-  // The viewport is set by each test; one project is enough to run them.
+  // A largura é definida por cada teste; um projeto basta para executá-los.
   test.skip(({ isMobile }) => isMobile, 'Widths are iterated inside the desktop project.');
 
   for (const { name, path, origin, session, prepare, ready, drawn } of PAGES) {
@@ -475,9 +543,9 @@ test.describe('responsive layout', () => {
               const box = element.getBoundingClientRect();
               return box.width > 0 && (box.right > root.clientWidth + 1 || box.left < -1);
             })
-            // A scrollable table wrapper is allowed to hold content wider than the screen, and so
-            // are the board of tasks and the row of sections, which scroll inside themselves. The
-            // board and the row are not.
+            // O contorno rolável de uma tabela pode ter conteúdo mais largo que a tela, e também o
+            // quadro de tarefas e a fileira de seções, que rolam por dentro. O quadro e a fileira
+            // em si não podem.
             .filter(
               (element) =>
                 !element.closest(
@@ -492,10 +560,10 @@ test.describe('responsive layout', () => {
 
         if (touch) {
           const small = await page.evaluate((minimum) => {
-            // Buttons and fields of every page, the links between the pages of an organization,
-            // the options of a filter, the title that opens a task and the links of an event and
-            // of a card, plus what a finger operates on the landing page: the questions and the
-            // footer links, the only links to its sections on a phone.
+            // Os botões e campos de toda página, os links entre as páginas de uma organização, as
+            // opções de um filtro, o título que abre uma tarefa e os links de um evento e de um
+            // cartão, mais o que um dedo usa na página pública: as perguntas e os links do rodapé,
+            // os únicos para as seções em um telefone.
             const interactive =
               'a.btn, button.btn, .form-control, .form-select, summary, .nx-entry__footer-link, .nx-section-nav__link, .nx-segmented__option, .nx-task__title, .nx-event-links a, .nx-card-more a';
             return [...document.querySelectorAll(interactive)]
@@ -510,8 +578,8 @@ test.describe('responsive layout', () => {
           expect(small, 'touch targets under 44 px').toEqual([]);
         }
 
-        // The whole page in the viewport, and not `fullPage`: that option turns the emulation of
-        // touch off, and the picture would show the smaller controls of a mouse.
+        // A página inteira na janela, e não `fullPage`: essa opção desliga a emulação do toque, e a
+        // imagem mostraria os controles menores, de mouse.
         await page.setViewportSize({
           width,
           height: await page.evaluate(() => document.documentElement.scrollHeight),

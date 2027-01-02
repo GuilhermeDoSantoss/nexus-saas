@@ -23,12 +23,13 @@
  * - A lista só nomeia quem emitiu um convite quando foi a própria pessoa: o contrato responde um
  *   identificador, não um nome.
  */
-import { Check, Copy, Mail, MailPlus, UserPlus } from 'lucide';
+import { Mail, MailPlus, UserPlus } from 'lucide';
 import { LARGEST_PAGE } from '../../shared/api/cursor-pager.js';
 import { OUTCOME_UNKNOWN_TITLE } from '../../shared/api/error-messages.js';
 import { itemsOf } from '../../shared/api/read-pages.js';
 import { attempt, openChangeDialog } from '../../shared/components/change-dialog.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
+import { copyField } from '../../shared/components/copy-field.js';
 import { emptyState } from '../../shared/components/empty-state.js';
 import { choiceField, textField } from '../../shared/components/fields.js';
 import { icon } from '../../shared/components/icon.js';
@@ -153,44 +154,15 @@ export function createInvitationList({ session, organization, scope, page }) {
    * @param {import('./members-api.js').CreatedInvitation} created o convite e o seu link
    */
   function showInvitationLink(dialog, created) {
-    const field = /** @type {HTMLInputElement} */ (
-      el('input', {
-        className: 'form-control nx-code',
-        attrs: {
-          id: 'invitation-link',
-          type: 'text',
-          readonly: true,
-          value: created.link,
-          autocomplete: 'off',
-          spellcheck: 'false',
-        },
-      })
-    );
-    field.addEventListener('focus', () => field.select());
-    const copyLabel = el('span', { text: 'Copiar link' });
-    const copyGlyph = icon(Copy);
-    const copy = /** @type {HTMLButtonElement} */ (
-      el('button', { className: 'btn btn-primary', attrs: { type: 'button' } }, [
-        copyGlyph,
-        copyLabel,
-      ])
-    );
-    const feedback = el('p', { className: 'form-text mb-0', attrs: { role: 'status' } });
-    copy.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(created.link);
-        // Trocado uma vez: em uma segunda cópia o primeiro desenho já saiu do botão.
-        copyGlyph.replaceWith(icon(Check));
-        copyLabel.textContent = 'Link copiado';
-        feedback.textContent = 'Link copiado. Cole na mensagem para a pessoa convidada.';
-      } catch {
-        // Aqui não há área de transferência (um navegador antigo, uma permissão recusada): o link é
-        // selecionado, e a pessoa o copia pelo teclado ou pelo menu do aparelho.
-        field.focus();
-        field.select();
-        feedback.textContent =
-          'Não foi possível copiar automaticamente. O link está selecionado: copie com Ctrl+C ou pelo menu do aparelho.';
-      }
+    const link = copyField({
+      id: 'invitation-link',
+      label: 'Link do convite',
+      value: created.link,
+      copyText: 'Copiar link',
+      copiedText: 'Link copiado',
+      copiedMessage: 'Link copiado. Cole na mensagem para a pessoa convidada.',
+      failedMessage:
+        'Não foi possível copiar automaticamente. O link está selecionado: copie com Ctrl+C ou pelo menu do aparelho.',
     });
     const done = el('button', {
       className: 'btn btn-secondary',
@@ -203,7 +175,7 @@ export function createInvitationList({ session, organization, scope, page }) {
     dialog.replace({
       title: 'Convite criado',
       dismissible: false,
-      initialFocus: copy,
+      initialFocus: link.button,
       content: [
         el('div', { className: 'nx-stack' }, [
           el('p', { className: 'mb-0' }, [
@@ -211,15 +183,7 @@ export function createInvitationList({ session, organization, scope, page }) {
             el('strong', { text: created.email }),
             '. Ele aparece somente agora: depois de fechar esta janela, não é possível vê-lo de novo.',
           ]),
-          el('div', {}, [
-            el('label', {
-              className: 'form-label',
-              text: 'Link do convite',
-              attrs: { for: 'invitation-link' },
-            }),
-            el('div', { className: 'nx-copy-field' }, [field, copy]),
-            feedback,
-          ]),
+          link.element,
           el('ul', { className: 'nx-note__list mb-0' }, [
             el('li', { text: 'O Nexus não envia e-mail: a entrega do link é com você.' }),
             el('li', {

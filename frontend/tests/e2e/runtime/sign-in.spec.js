@@ -1,15 +1,16 @@
 /**
- * The built interface served by the real application, with the real identity provider (the Compose
- * environment). Nothing is simulated here: these scenarios prove the delivery that the other
- * projects cannot, namely that the packaged pages load under the content security policy the
- * application sends, and that sign-in, the session and sign-out work end to end in a browser.
+ * A interface construída e servida pela aplicação de verdade, com o provedor de identidade de
+ * verdade (o ambiente do Compose). Nada é simulado aqui: estes cenários provam a entrega que os
+ * outros projetos não podem provar, ou seja, que as páginas empacotadas carregam sob a política de
+ * segurança de conteúdo que a aplicação envia, e que a entrada, a sessão e a saída funcionam de
+ * ponta a ponta em um navegador.
  *
- * Preconditions: the environment is up (`docker compose up --detach --build --wait`) and the
- * password of the synthetic person of the local realm is in NEXUS_SYNTHETIC_USER_PASSWORD (it is
- * in `.env`; see ../support/sign-in.js).
+ * Condições: o ambiente está no ar (`docker compose up --detach --build --wait`) e a senha da
+ * pessoa sintética do realm local está em NEXUS_SYNTHETIC_USER_PASSWORD (ela fica no `.env`; veja
+ * ../support/sign-in.js).
  *
- * The scenarios share one account at the identity provider, so the project runs them one at a time
- * (see playwright.config.js) and each one starts from a browser without cookies.
+ * Os cenários dividem uma conta no provedor de identidade, então o projeto os roda um por vez (veja
+ * playwright.config.js) e cada um começa em um navegador sem cookies.
  */
 import { expect, test } from '@playwright/test';
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
@@ -17,7 +18,7 @@ import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
 import { ANA, arrival, finishSignIn, signIn } from '../support/sign-in.js';
 
-/** The pages behind the sign-in, by the address the application serves each one at. */
+/** As páginas que exigem entrada, pelo endereço em que a aplicação serve cada uma. */
 const INTERNAL_PAGES = [
   '/home',
   '/organizations',
@@ -27,6 +28,7 @@ const INTERNAL_PAGES = [
   '/project?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&project=d1000000-0000-4000-8000-000000000001',
   '/members?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
   '/plan?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
+  '/checkout?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
   '/audit?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
   '/settings?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
 ];
@@ -53,10 +55,10 @@ test.describe('interface served by the application', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Projetos e tarefas da sua empresa em um só lugar',
     );
-    // The image carries the whole landing page, not an older build of the entry page: the five
-    // sections and the closing call, each under its own heading.
+    // A imagem traz a página pública inteira, e não uma versão antiga da entrada: as cinco seções e
+    // a chamada final, cada uma com o próprio título.
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(6);
-    // The typeface is the last file to arrive; once it is in use, every file has been requested.
+    // A fonte é o último arquivo a chegar; com ela em uso, todos os arquivos já foram pedidos.
     await page.evaluate(() => document.fonts.ready);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
@@ -65,7 +67,8 @@ test.describe('interface served by the application', () => {
     }
     expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"'))).toBe(true);
     await expectAccessible(page);
-    // No blocked resource, no policy violation, no failed request and no uncaught error.
+    // Nenhum recurso bloqueado, nenhuma violação da política, nenhuma requisição com falha e nenhum
+    // erro sem tratamento.
     console.expectClean();
   });
 
@@ -75,13 +78,13 @@ test.describe('interface served by the application', () => {
     }) => {
       const answer = await page.goto(path);
 
-      // The page is a static file, delivered to anybody under the policy; what it shows depends
-      // on the session, and the API is what refuses a visitor.
+      // A página é um arquivo estático, entregue a qualquer um sob a política; o que ela mostra
+      // depende da sessão, e quem recusa um visitante é a API.
       expect(answer?.status()).toBe(200);
       expect(answer?.headers()['content-security-policy']).toBe(DOCUMENT_CONTENT_SECURITY_POLICY);
       await expect(page).toHaveURL(/\/$/);
       await expect(page.getByRole('link', { name: 'Entrar' }).first()).toBeVisible();
-      // Not announced as an expired session: this visitor never had one.
+      // Não é anunciada como sessão expirada: este visitante nunca teve uma.
       await expect(page.getByText('Sua sessão terminou')).toHaveCount(0);
     });
   }
@@ -99,6 +102,7 @@ test.describe('interface served by the application', () => {
       '/project.html',
       '/members.html',
       '/plan.html',
+      '/checkout.html',
       '/audit.html',
       '/settings.html',
       '/invitation.html',
@@ -121,14 +125,14 @@ test.describe('pages of a refusal, sent in the place of what was asked for', () 
   }) => {
     const answer = await page.goto('/organizacoes?view=list');
 
-    // The address stays on screen and the status is the one a program receives: 401, because the
-    // application does not tell a visitor which addresses exist.
+    // O endereço continua na tela e a situação é a que um programa recebe: 401, porque a aplicação
+    // não conta a um visitante quais endereços existem.
     await expect(page).toHaveURL(/\/organizacoes\?view=list$/);
     expect(answer?.status()).toBe(401);
     expect(answer?.headers()['content-security-policy']).toBe(DOCUMENT_CONTENT_SECURITY_POLICY);
     expect(answer?.headers()['cache-control']).toContain('no-store');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Página não encontrada');
-    // Its files arrived under that policy: the typeface is the last of them.
+    // Os arquivos dela chegaram sob aquela política: a fonte é o último deles.
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"'))).toBe(true);
     await expectAccessible(page);
@@ -139,8 +143,9 @@ test.describe('pages of a refusal, sent in the place of what was asked for', () 
   });
 
   /**
-   * What a person meets when they return with a sign-in that is no longer pending: the "back" of
-   * the browser after signing in, a form left open for too long, an address kept in the history.
+   * O que uma pessoa encontra ao voltar com uma entrada que não está mais pendente: o "voltar" do
+   * navegador depois de entrar, um formulário aberto por tempo demais, um endereço guardado no
+   * histórico.
    */
   test('a sign-in that cannot be finished is a page from which the person signs in', async ({
     page,
@@ -154,7 +159,7 @@ test.describe('pages of a refusal, sent in the place of what was asked for', () 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Não foi possível concluir a entrada',
     );
-    // The code to give to support is the identifier of this very request.
+    // O código para informar ao suporte é o identificador desta mesma requisição.
     await expect(page.locator('.nx-code')).toHaveText(answer?.headers()['x-correlation-id'] ?? '');
     await expect(page.getByRole('main')).not.toContainText('already-used');
     await expectAccessible(page);
@@ -163,8 +168,8 @@ test.describe('pages of a refusal, sent in the place of what was asked for', () 
     await finishSignIn(page);
     await expect(page.getByRole('button', { name: `Menu da conta de ${ANA.name}` })).toBeVisible();
 
-    // Signed in, an address that does not exist and an old return of the sign-in lead to the start
-    // of whoever has a session: neither refusal ended it.
+    // Com sessão, um endereço que não existe e um retorno antigo da entrada levam ao início de quem
+    // tem sessão: nenhuma das duas recusas a encerrou.
     for (const [address, title] of [
       ['/endereco-antigo', 'Página não encontrada'],
       [
@@ -175,8 +180,8 @@ test.describe('pages of a refusal, sent in the place of what was asked for', () 
       await page.goto(address);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
       await page.getByRole('link', { name: 'Ir para o início' }).click();
-      // Not the account menu alone: the start page already has it, and is still leaving for the
-      // page it chose. The next address would be asked for in the middle of that.
+      // Não só o menu da conta: a página de início já o tem, e ainda está saindo para a página que
+      // escolheu. O endereço seguinte seria pedido no meio disso.
       await arrival(page);
       await expect(
         page.getByRole('button', { name: `Menu da conta de ${ANA.name}` }),
@@ -190,23 +195,23 @@ test.describe('sign-in, session and sign-out with the identity provider', () => 
     page,
     baseURL,
   }) => {
-    // The sign-in ends on the page the start page chose for this person, whichever it is.
+    // A entrada termina na página que o início escolheu para esta pessoa, seja qual for.
     await signIn(page);
 
-    // The list of organizations, loaded under observation: the sign-in itself went through the
-    // provider's pages, whose console is not ours to assert on.
+    // A lista de organizações, carregada sob observação: a própria entrada passou pelas páginas do
+    // provedor, cujo console não é nosso para conferir.
     const console = watchConsole(page);
     const answer = await page.goto('/organizations');
     expect(answer?.headers()['content-security-policy']).toBe(DOCUMENT_CONTENT_SECURITY_POLICY);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Suas organizações');
-    // The name the provider sent, shown by the header: the session contract carries it.
+    // O nome que o provedor enviou, mostrado pelo cabeçalho: o contrato da sessão o traz.
     const accountMenu = page.getByRole('button', { name: `Menu da conta de ${ANA.name}` });
     await expect(accountMenu).toBeVisible();
     await expectAccessible(page);
     console.expectClean();
 
-    // Tokens stay on the server: the page holds nothing in web storage, and the session cookie
-    // cannot be read by script.
+    // Os tokens ficam no servidor: a página não guarda nada no armazenamento do navegador, e o
+    // cookie de sessão não pode ser lido por script.
     const exposure = await page.evaluate(() => ({
       local: window.localStorage.length,
       session: window.sessionStorage.length,
@@ -221,15 +226,15 @@ test.describe('sign-in, session and sign-out with the identity provider', () => 
     expect(sessionCookie?.httpOnly).toBe(true);
     expect(sessionCookie?.sameSite).toBe('Lax');
 
-    // The entry page recognizes the session and offers the way back instead of a second sign-in.
+    // A página de entrada reconhece a sessão e oferece a volta em vez de uma segunda entrada.
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'Ir para o início' }).first()).toHaveAttribute(
       'href',
       '/home',
     );
 
-    // Sign-out: the local session ends through the API, then the browser goes to the provider,
-    // which asks for confirmation because the application sends no token along.
+    // A saída: a sessão local termina pela API, e o navegador vai ao provedor, que pede confirmação
+    // porque a aplicação não envia token nenhum junto.
     await page.goto('/organizations');
     await page.getByRole('button', { name: `Menu da conta de ${ANA.name}` }).click();
     await page.locator('.nx-account-menu').getByRole('button', { name: 'Sair' }).click();
@@ -238,8 +243,8 @@ test.describe('sign-in, session and sign-out with the identity provider', () => 
     await page.waitForURL(`${baseURL}/`);
     await expect(page.getByRole('link', { name: 'Entrar' }).first()).toBeVisible();
 
-    // Both sessions are over: an internal page no longer opens, and the next sign-in asks for
-    // the password again instead of passing straight through the provider.
+    // As duas sessões terminaram: uma página interna não abre mais, e a entrada seguinte pede a
+    // senha outra vez em vez de atravessar o provedor direto.
     await page.goto('/organizations');
     await expect(page).toHaveURL(/\/$/);
     await page.getByRole('link', { name: 'Entrar' }).first().click();

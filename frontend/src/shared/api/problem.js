@@ -41,6 +41,16 @@ export const BODILESS_REFUSAL_CODE = 'client.refusal_without_body';
 export const DEPENDENCY_UNAVAILABLE_CODE = 'platform.dependency_unavailable';
 
 /**
+ * Os códigos com que a aplicação responde `503` e afirma que nada foi alterado. O das compras é
+ * respondido antes de gravar e antes de chamar o provedor (docs/api/ERROR_CATALOG.md): tratá-lo
+ * como dúvida mandaria a pessoa procurar uma cobrança que não pode existir.
+ */
+const NOTHING_CHANGED_CODES = new Set([
+  DEPENDENCY_UNAVAILABLE_CODE,
+  'payment.purchases_unavailable',
+]);
+
+/**
  * Um identificador de correlação como o backend o emite e aceita (docs/api/ERROR_CATALOG.md, seção
  * 6). O valor é mostrado à pessoa como código de suporte, então qualquer outra coisa que um
  * intermediário tenha posto no lugar não é repassada.
@@ -89,7 +99,7 @@ export class ApiError extends Error {
     /**
      * Verdadeiro quando uma requisição que altera algo terminou sem veredito: ela pode ter sido
      * cumprida ou não. Uma recusa (4xx) é um veredito, a requisição não fez nada, e também o é o
-     * `503` da própria aplicação, que o contrato define como "nada foi alterado". Não são: resposta
+     * `503` da própria aplicação que o contrato define como "nada foi alterado". Não são: resposta
      * nenhuma, qualquer outra falha do servidor (um `500`, inclusive o `platform.outcome_unknown`,
      * com que a aplicação diz que ela mesma não sabe, ou um `503` escrito por algo na frente da
      * aplicação) e um sucesso que não pôde ser lido. A alteração pode estar salva. As telas então
@@ -99,7 +109,7 @@ export class ApiError extends Error {
     this.outcomeUnknown =
       write &&
       (status === 0 ||
-        (status >= 500 && !(status === 503 && code === DEPENDENCY_UNAVAILABLE_CODE)) ||
+        (status >= 500 && !(status === 503 && NOTHING_CHANGED_CODES.has(code))) ||
         (status >= 200 && status < 300));
     /**
      * Verdadeiro quando este `401` foi entregue a um ouvinte da página (`onSessionLost` em

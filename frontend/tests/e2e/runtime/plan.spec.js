@@ -1,18 +1,18 @@
 /**
- * The plan of an organization, end to end, on the built interface served by the real application
- * with the real identity provider: the limit and the usage on the page are the ones the
- * application enforces, they follow the projects that are created and archived, and every member
- * reads the same numbers. Nothing is simulated.
+ * O plano de uma organização, de ponta a ponta, na interface construída e servida pela aplicação de
+ * verdade, com o provedor de identidade de verdade: o limite e o consumo da página são os que a
+ * aplicação aplica, eles acompanham os projetos criados e arquivados, e todo membro lê os mesmos
+ * números. Nada é simulado.
  *
- * It is also where the limit of FREE that the interface presents (src/shared/utils/plans.js) is
- * compared with the one the application answers: the API has no route for the offer of the plans,
- * so nothing else would notice that the two had come to differ.
+ * É também onde o limite do FREE que a interface apresenta (src/shared/utils/plans.js) é comparado
+ * com o que a aplicação responde: a API não tem rota para a oferta dos planos, então nada mais
+ * notaria que os dois ficaram diferentes.
  *
- * Only FREE is seen here: the organization of these scenarios never buys. PRO in force, after a
- * confirmed purchase, is seen in ./payments.spec.js, and the other situations of PRO with simulated
- * answers (../pages/plan.spec.js).
+ * Só o FREE é visto aqui: a organização destes cenários nunca contrata. O PRO em vigor, depois de
+ * uma compra confirmada, é visto em ./payments.spec.js, e as outras situações do PRO, com respostas
+ * simuladas (../pages/plan.spec.js).
  *
- * Preconditions and data: the ones of ./overview.spec.js. The scenarios run in order.
+ * Condições e dados: os de ./overview.spec.js. Os cenários rodam em ordem.
  */
 import { expect, test } from '@playwright/test';
 import { PLANS } from '../../../src/shared/utils/plans.js';
@@ -29,15 +29,15 @@ import { BRUNO, CARLA, signIn } from '../support/sign-in.js';
 
 test.describe.configure({ mode: 'serial' });
 
-/** What distinguishes the data of this run from the data of every other. */
+/** O que distingue os dados desta execução dos de todas as outras. */
 const RUN = Date.now().toString(36);
 
 const LIMIT = PLANS.FREE.activeProjectLimit;
 
-/** @type {{ id: string, name: string } | undefined} the organization of these scenarios */
+/** @type {{ id: string, name: string } | undefined} a organização destes cenários */
 let organization;
 
-/** Waits until the page shows these numbers: the limit, what is in use and what is left. */
+/** Espera a página mostrar estes números: o limite, o que está em uso e o que resta. */
 async function expectNumbers(page, { used }) {
   await expect(
     page.getByRole('region', { name: 'Consumo' }).locator('.nx-stats__value'),
@@ -70,10 +70,13 @@ test('the owner reads the limit the application enforces, and usage that follows
   await expectNumbers(page, { used: 2 });
   const comparison = page.getByRole('region', { name: 'FREE e PRO' });
   await expect(comparison.getByRole('columnheader', { name: 'FREE' })).toContainText('Em vigor');
-  await expect(comparison).toContainText('A contratação pelo Nexus ainda não está disponível.');
+  await expect(comparison.getByRole('link', { name: 'Contratar o PRO' })).toHaveAttribute(
+    'href',
+    `/checkout?organization=${organization.id}`,
+  );
   await expectAccessible(page);
 
-  // An archived project gives its slot back.
+  // Um projeto arquivado devolve a vaga.
   await archiveProject(page, organization.id, first.id);
   await page.reload();
   await expectNumbers(page, { used: 1 });
@@ -88,7 +91,7 @@ test('a member who takes part in no project reads the same numbers, and who cont
 
   await page.goto(`/plan?organization=${organization.id}`);
 
-  // Her list of projects is empty; the plan counts the ones of the whole organization.
+  // A lista de projetos dela está vazia; o plano conta os da organização inteira.
   await expectNumbers(page, { used: 1 });
   await expect(page.getByRole('region', { name: 'Consumo' })).toContainText(
     'Na organização inteira',
@@ -97,7 +100,7 @@ test('a member who takes part in no project reads the same numbers, and who cont
   await expect(comparison).toContainText(
     'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização.',
   );
-  await expect(comparison).toContainText('Ainda não disponível');
+  await expect(comparison.getByRole('link')).toHaveCount(0);
 });
 
 test('the laboratory is left without active projects', async ({ page }) => {

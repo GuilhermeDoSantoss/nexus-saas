@@ -28,6 +28,7 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PurchaseTerms;
+import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ProviderCardLibrary;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess;
@@ -56,6 +57,7 @@ import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
@@ -364,6 +366,23 @@ class PaymentProviderSelectionTest {
                 .isInstanceOf(RememberedCardPublicKey.class));
     provider("none", "https://nexus.example.com")
         .run(context -> assertThat(context.getBean(CardPublicKeys.class).current()).isEmpty());
+  }
+
+  /**
+   * WEB-09: a página de contratação só pode carregar a biblioteca do provedor onde há um cartão a
+   * cifrar. O simulado vende por cartão sem pedir nenhum.
+   */
+  @Test
+  void onlyAProviderThatNeedsACardOpensThePageToItsLibrary() {
+    pagBank().run(context -> assertThat(cardLibrary(context).needed()).isTrue());
+    provider("simulated", "http://localhost:8080")
+        .run(context -> assertThat(cardLibrary(context).needed()).isFalse());
+    provider("none", "https://nexus.example.com")
+        .run(context -> assertThat(cardLibrary(context).needed()).isFalse());
+  }
+
+  private static ProviderCardLibrary cardLibrary(ApplicationContext context) {
+    return context.getBean(ProviderCardLibrary.class);
   }
 
   /** O token iria junto com um redirecionamento, e uma conexão que não abre tem fim. */

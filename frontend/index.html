@@ -1,25 +1,24 @@
 <!doctype html>
 <!--
-  Landing page of Nexus (`/`): what the product is, who it is for, how teams work in it, how the
-  data of each company is protected, what the plans are, and the way in.
+  A página pública do Nexus (`/`): o que o produto é, para quem ele existe, como as equipes
+  trabalham nele, como os dados de cada empresa são protegidos, quais são os planos, e a entrada.
 
-  Static on purpose: everything a visitor reads is in this document, so the page is complete
-  before any script runs and for whoever has scripts disabled. The sections are reached by plain
-  anchors and the questions are native <details>, so navigation needs no script either. The
-  script only adapts the calls to action when the visitor already has a session
+  Estática de propósito: tudo o que um visitante lê está neste documento, e a página fica completa
+  antes de qualquer script rodar e para quem os desativa. As seções são alcançadas por âncoras
+  comuns e as perguntas são <details> nativos, então a navegação também não precisa de script. O
+  script só adapta as chamadas para ação quando o visitante já tem uma sessão
   (src/features/entry/entry-page.js).
 
-  Every rule stated here (limits of the plans, roles, invitation rules, audit, separation of
-  organizations) is one the backend already enforces. What is not backend behavior is said on
-  the page itself: buying the paid plan does not exist yet (the notice at the top, the plans and
-  the first question), the pictures are illustrations (the caption of each one), and
-  its price is the value approved for homologation, written here until the plan screens read it
-  from the API. The two product pictures are illustrations built with the components of the
-  design system and example data; no customer, number of users, testimonial or certification
-  appears, because none exists.
+  Toda regra afirmada aqui (limites dos planos, papéis, regras de convite, auditoria, separação
+  entre organizações) já é aplicada pelo backend. O que precisa de ressalva a tem na própria página:
+  o pagamento usa um provedor de testes e não cobra dinheiro real (o aviso do topo, os planos e as
+  perguntas), e as figuras são ilustrações (a legenda de cada uma), feitas com os componentes do
+  design system e dados de exemplo. O preço é o aprovado para a homologação: esta página é pública e
+  a API só responde a quem entrou, por isso ele está escrito aqui. Nenhum cliente, número de
+  usuários, depoimento ou certificação aparece, porque nenhum existe.
 
-  Signing in is a plain link to the backend, which redirects to the identity provider. There is
-  no credential form here: the application never sees a password.
+  Entrar é um link comum para o backend, que encaminha ao provedor de identidade. Não há formulário
+  de credenciais aqui: a aplicação nunca vê uma senha.
 -->
 <html lang="pt-BR">
   <head>
@@ -53,7 +52,7 @@
           />
           <span>Nexus</span>
         </a>
-        <!-- Shown from 992 px up; narrower screens reach the same sections from the footer. -->
+        <!-- Mostrada a partir de 992 px; telas mais estreitas chegam às mesmas seções pelo rodapé. -->
         <nav class="nx-entry__nav" aria-label="Seções da página">
           <ul class="nx-entry__nav-list">
             <li><a class="nx-entry__nav-link" href="#features">Recursos</a></li>
@@ -75,18 +74,15 @@
 
     <main id="main" tabindex="-1">
       <!--
-        What works today, said before anything else: the page describes the product, and one part of
-        what it describes, contracting the PRO, is still being built. Removed when that is
-        delivered.
+        Dito antes de qualquer outra coisa: o que a página descreve funciona, mas o pagamento passa
+        por um provedor de testes. Sai quando houver autorização para cobrar de verdade.
       -->
       <div class="nx-entry__availability">
         <div class="nx-container">
           <p class="nx-entry__availability-text">
-            <strong>Em construção.</strong>
-            Hoje você entra com a sua conta, cria organizações, alterna entre elas, convida pessoas,
-            administra os membros, aceita um convite recebido, conduz projetos com participantes e
-            tarefas, acompanha o plano e o consumo e consulta a auditoria da organização. A
-            contratação do PRO ainda está sendo construída.
+            <strong>Ambiente de demonstração.</strong>
+            Nenhum dinheiro real é cobrado nesta versão: a contratação do PRO usa um provedor de
+            pagamento de testes. Use dados fictícios.
           </p>
         </div>
       </div>
@@ -135,9 +131,9 @@
             </div>
 
             <!--
-              Illustration, not a capture: it follows the theme and the width of the page. It is
-              one image for assistive technology (role="img"), described by its label, so the
-              example rows are not read as if they were content of the page.
+              Ilustração, e não captura: ela acompanha o tema e a largura da página. Para a
+              tecnologia assistiva é uma imagem só (role="img"), descrita pelo rótulo, para as
+              linhas de exemplo não serem lidas como se fossem conteúdo da página.
             -->
             <figure class="nx-illustration">
               <div
@@ -374,9 +370,8 @@
             </ol>
 
             <!--
-              Illustration, not a capture: a drawing follows the theme and the width of the page,
-              which a picture of the screen would not. The screen it illustrates exists (/members),
-              so its caption no longer says otherwise.
+              Ilustração, e não captura: um desenho acompanha o tema e a largura da página, o que
+              uma foto da tela não faria. A tela que ela ilustra existe (/members).
             -->
             <figure class="nx-illustration">
               <div
@@ -684,8 +679,8 @@
             >
               <div class="nx-entry__plan-heading">
                 <h3 class="nx-entry__plan-name" id="plan-pro-title">PRO</h3>
-                <span class="badge nx-badge nx-badge--warning">
-                  Contratação ainda não disponível
+                <span class="badge nx-badge nx-badge--primary">
+                  Contratação em ambiente de testes
                 </span>
               </div>
               <p class="nx-entry__plan-price">
@@ -756,8 +751,8 @@
             prazo e situação, histórico de auditoria e separação de dados por organização.
           </p>
           <p class="nx-entry__plans-note">
-            O valor do PRO é o definido para a homologação do produto. Nenhuma cobrança é feita
-            nesta versão.
+            O valor do PRO é o definido para a homologação do produto. Nenhum dinheiro real é
+            cobrado nesta versão.
           </p>
         </div>
       </section>
@@ -792,9 +787,10 @@
                 administração de membros, a emissão de convites, o aceite de um convite recebido e
                 os projetos: criação, edição, arquivamento, participantes, tarefas em quadro ou em
                 lista. E também a consulta do plano em vigor e do consumo, o histórico de auditoria
-                e a alteração do nome da organização. A contratação do PRO ainda está sendo
-                construída. As regras descritas nesta página (papéis, limites dos planos, convites,
-                auditoria e separação por organização) já são aplicadas pelo servidor.
+                e a alteração do nome da organização. A contratação do PRO e o histórico de
+                pagamentos funcionam com um provedor de testes, sem cobrança real. As regras
+                descritas nesta página (papéis, limites dos planos, convites, auditoria e separação
+                por organização) são aplicadas pelo servidor.
               </p>
             </details>
             <details class="nx-entry__faq-item">
@@ -940,9 +936,10 @@
                 </svg>
               </summary>
               <p class="nx-entry__faq-answer">
-                Ainda não. Nesta versão todas as organizações usam o plano FREE, e a contratação do
-                PRO ainda não está disponível. O valor mostrado é o definido para a homologação do
-                produto: nenhuma cobrança é feita.
+                Sim, em ambiente de testes. Quem é proprietário da organização contrata em Plano e
+                consumo, e o PRO entra em vigor quando o provedor confirma o pagamento. Nenhum
+                dinheiro real é cobrado, e o valor mostrado é o definido para a homologação do
+                produto.
               </p>
             </details>
           </div>
@@ -958,8 +955,8 @@
               </h2>
               <p class="nx-entry__closing-text">
                 A entrada com a sua conta, a criação da organização, os convites, a administração de
-                membros, os projetos, as tarefas e a auditoria já funcionam. A contratação do plano
-                PRO ainda não.
+                membros, os projetos, as tarefas, a auditoria e a contratação do PRO já funcionam,
+                sem cobrança de dinheiro real nesta versão.
               </p>
             </div>
             <a

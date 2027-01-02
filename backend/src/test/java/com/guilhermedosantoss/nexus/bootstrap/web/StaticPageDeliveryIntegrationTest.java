@@ -24,16 +24,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 /**
- * The pages of the interface and the files they load, through real HTTP requests ({@code WEB-01}).
+ * As páginas da interface e os arquivos que elas carregam, por requisições HTTP de verdade ({@code
+ * WEB-01}).
  *
- * <p>This is the only public surface of the application besides the health probes, so the suite
- * proves both sides of it: what a visitor gets (the document, its type, its caching rule, the
- * content security policy of documents) and what stays closed (every address outside the catalog,
- * every method other than {@code GET} and {@code HEAD}, every attempt to leave the assets
- * directory, and any effect on a session).
+ * <p>É a única superfície pública da aplicação além das sondas de saúde, então a suíte prova os
+ * dois lados dela: o que um visitante recebe (o documento, o tipo, a regra de cache, a política de
+ * segurança de conteúdo dos documentos) e o que continua fechado (todo endereço fora do catálogo,
+ * todo método que não seja {@code GET} ou {@code HEAD}, toda tentativa de sair do diretório dos
+ * arquivos, e qualquer efeito sobre uma sessão).
  *
- * <p>The documents come from a fixture ({@code src/test/resources/web-fixture}); what the real
- * pages contain is proved in a browser by the frontend's suites.
+ * <p>Os documentos vêm de uma fixture ({@code src/test/resources/web-fixture}); o que as páginas de
+ * verdade contêm é provado em um navegador pelas suítes do frontend.
  */
 @IntegrationTest
 class StaticPageDeliveryIntegrationTest {
@@ -61,11 +62,11 @@ class StaticPageDeliveryIntegrationTest {
     clock.reset();
   }
 
-  // ------------------------------------------------------------------ what a visitor gets
+  // --------------------------------------------------------------------- o que um visitante recebe
 
   /**
-   * Every page of the catalog is answered to a visitor who has no session, as an HTML document the
-   * browser must revalidate before reuse, and without creating any state on the server.
+   * Toda página do catálogo é respondida a um visitante sem sessão, como um documento HTML que o
+   * navegador precisa revalidar antes de reutilizar, e sem criar estado algum no servidor.
    */
   @ParameterizedTest
   @EnumSource(StaticPage.class)
@@ -81,7 +82,7 @@ class StaticPageDeliveryIntegrationTest {
     assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
   }
 
-  /** The pages are different documents: the address decides which one is answered. */
+  /** As páginas são documentos diferentes: o endereço decide qual é respondido. */
   @Test
   void eachAddressAnswersItsOwnDocument() {
     assertThat(http.get(StaticPage.ENTRY.path()).body()).contains("Entry page fixture");
@@ -98,6 +99,7 @@ class StaticPageDeliveryIntegrationTest {
     assertThat(http.get(StaticPage.ORGANIZATION_MEMBERS.path()).body())
         .contains("Members page fixture");
     assertThat(http.get(StaticPage.ORGANIZATION_PLAN.path()).body()).contains("Plan page fixture");
+    assertThat(http.get(StaticPage.CHECKOUT.path()).body()).contains("Checkout page fixture");
     assertThat(http.get(StaticPage.ORGANIZATION_AUDIT.path()).body())
         .contains("Audit page fixture");
     assertThat(http.get(StaticPage.ORGANIZATION_SETTINGS.path()).body())
@@ -106,10 +108,10 @@ class StaticPageDeliveryIntegrationTest {
   }
 
   /**
-   * The query string selects nothing on the server: a page of an organization is the same document,
-   * with the same entity tag, whatever identifier the address names, including one that is no
-   * identifier at all. Which organization is shown is decided afterwards, by the browser API,
-   * against the membership of the signed-in person; the document carries no data to leak.
+   * A consulta do endereço não seleciona nada no servidor: a página de uma organização é o mesmo
+   * documento, com a mesma etiqueta de entidade, seja qual for o identificador no endereço, até um
+   * que não é identificador. Qual organização é mostrada é decidido depois, pela API do navegador,
+   * contra a membership da pessoa autenticada; o documento não tem dado a vazar.
    */
   @ParameterizedTest
   @ValueSource(
@@ -132,6 +134,9 @@ class StaticPageDeliveryIntegrationTest {
         "/plan?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
         "/plan?organization=..%2F..%2Factuator%2Fenv",
         "/plan?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&plan=PRO",
+        "/checkout?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
+        "/checkout?organization=..%2F..%2Factuator%2Fenv",
+        "/checkout?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d&method=PIX",
         "/audit?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d",
         "/audit?organization=..%2F..%2Factuator%2Fenv",
         "/audit?organization=7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d"
@@ -153,8 +158,10 @@ class StaticPageDeliveryIntegrationTest {
   }
 
   /**
-   * Pages and files carry the content security policy of documents and the other security headers,
-   * on success and on refusal alike: a file that does not exist is answered by the same chain.
+   * Páginas e arquivos levam a política de segurança de conteúdo dos documentos e os outros
+   * cabeçalhos de segurança, no sucesso e na recusa: um arquivo que não existe é respondido pela
+   * mesma cadeia. A página de contratação também: o provedor desta suíte não pede cartão, e por
+   * isso nenhum script de fora é permitido nela.
    */
   @ParameterizedTest
   @ValueSource(
@@ -168,6 +175,7 @@ class StaticPageDeliveryIntegrationTest {
         "/project",
         "/members",
         "/plan",
+        "/checkout",
         "/audit",
         "/settings",
         "/invitation",
@@ -188,7 +196,7 @@ class StaticPageDeliveryIntegrationTest {
     assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
   }
 
-  /** A browser that already has the current page gets an empty 304 instead of the document. */
+  /** Um navegador que já tem a página atual recebe um 304 vazio no lugar do documento. */
   @ParameterizedTest
   @EnumSource(StaticPage.class)
   void aPageIsRevalidatedByItsEntityTag(StaticPage page) {
@@ -220,9 +228,10 @@ class StaticPageDeliveryIntegrationTest {
   }
 
   /**
-   * The files a page loads are served with the type the browser requires under {@code nosniff} (a
-   * script or style sheet with another type is refused by the browser) and may be kept for a year:
-   * the build names each file after its content, so the same name is always the same file.
+   * Os arquivos de uma página são servidos com o tipo que o navegador exige sob {@code nosniff}
+   * (ele recusa um script ou uma folha de estilo com outro tipo) e podem ser guardados por um ano:
+   * o build dá a cada arquivo um nome tirado do conteúdo, então o mesmo nome é sempre o mesmo
+   * arquivo.
    */
   @ParameterizedTest
   @CsvSource({SCRIPT + ",text/javascript", STYLE_SHEET + ",text/css"})
@@ -234,14 +243,14 @@ class StaticPageDeliveryIntegrationTest {
         .hasValueSatisfying(contentType -> assertThat(contentType).startsWith(type));
     assertThat(response.headers().firstValue("Cache-Control"))
         .hasValue("max-age=31536000, public, immutable");
-    // Would only publish when the image was built; nothing revalidates an immutable file.
+    // Só publicaria quando a imagem foi construída; nada revalida um arquivo imutável.
     assertThat(response.headers().firstValue("Last-Modified")).isEmpty();
     assertThat(response.body()).contains("Stands in for a built");
   }
 
   /**
-   * A style sheet or script travels compressed to a browser that accepts it, and as it is to a
-   * client that does not ask. {@code Vary} tells any cache in between that the two differ.
+   * Uma folha de estilo ou um script viaja comprimido para um navegador que aceita, e como é para
+   * um cliente que não pede. {@code Vary} diz a qualquer cache no caminho que os dois diferem.
    */
   @Test
   void textFilesAreCompressedOnlyForClientsThatAcceptIt() {
@@ -260,9 +269,9 @@ class StaticPageDeliveryIntegrationTest {
   }
 
   /**
-   * Compression is a list of the interface's text types and nothing else. No JSON type is on it: an
-   * API answer is never compressed, so the size of a compressed body cannot leak what it carries. A
-   * type added here has to be argued for in review, not slipped in.
+   * A compressão é uma lista dos tipos de texto da interface e nada mais. Nenhum tipo JSON está
+   * nela: uma resposta da API nunca é comprimida, então o tamanho de um corpo comprimido não pode
+   * revelar o que ele traz. Um tipo acrescentado aqui tem de ser defendido em revisão.
    */
   @Test
   void compressionIsLimitedToTheTextFilesOfTheInterface() {
@@ -277,8 +286,8 @@ class StaticPageDeliveryIntegrationTest {
   }
 
   /**
-   * A file that is not in the build is a 404 of the error contract, never stored: after the next
-   * deployment the same name may exist.
+   * Um arquivo que não está no build é um 404 do contrato de erros, nunca guardado: depois da
+   * próxima implantação o mesmo nome pode existir.
    */
   @ParameterizedTest
   @ValueSource(strings = {"/assets/not-in-the-build.js", "/assets/", "/assets"})
@@ -291,13 +300,13 @@ class StaticPageDeliveryIntegrationTest {
         .hasValueSatisfying(cacheControl -> assertThat(cacheControl).contains("no-store"));
   }
 
-  // ------------------------------------------------------------------ what stays closed
+  // ------------------------------------------------------------------------ o que continua fechado
 
   /**
-   * Only the addresses of the catalog are pages. File names of the build, a trailing slash, a
-   * document that is in the build but not in the catalog, the development-only style guide and
-   * anything else are denied by the catch-all chain exactly like any unknown route, so the answer
-   * does not even reveal which files exist.
+   * Só os endereços do catálogo são páginas. Nomes de arquivo do build, uma barra no fim, um
+   * documento que está no build mas não no catálogo, o guia de estilo, que só existe no
+   * desenvolvimento, e todo o resto são negados pela última cadeia exatamente como qualquer rota
+   * desconhecida: a resposta nem revela quais arquivos existem.
    */
   @ParameterizedTest
   @ValueSource(
@@ -326,6 +335,9 @@ class StaticPageDeliveryIntegrationTest {
         "/plan/",
         "/plan/PRO",
         "/plans",
+        "/checkout.html",
+        "/checkout/",
+        "/checkout/5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",
         "/audit.html",
         "/audit/",
         "/audit/5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60",
@@ -356,8 +368,8 @@ class StaticPageDeliveryIntegrationTest {
   }
 
   /**
-   * The public surface is read-only: any other method on a page or on a file never enters the chain
-   * of the pages and is denied by the catch-all chain, without creating a session.
+   * A superfície pública é só de leitura: qualquer outro método em uma página ou em um arquivo
+   * nunca entra na cadeia das páginas e é negado pela última, sem criar sessão.
    */
   @ParameterizedTest
   @CsvSource({
@@ -384,9 +396,9 @@ class StaticPageDeliveryIntegrationTest {
   }
 
   /**
-   * Leaving the assets directory. {@code unlisted.html} sits one level above it in the build and is
-   * not in the catalog; no spelling of "one level up" reaches it. The requests are written to the
-   * socket as they are, because an HTTP client would normalize the path before sending it.
+   * Sair do diretório dos arquivos. {@code unlisted.html} está um nível acima dele no build e não
+   * está no catálogo; nenhuma forma de escrever "um nível acima" chega a ele. As requisições são
+   * escritas no socket como são, porque um cliente HTTP normalizaria o caminho antes de enviá-lo.
    */
   @ParameterizedTest
   @ValueSource(
@@ -407,9 +419,9 @@ class StaticPageDeliveryIntegrationTest {
     assertThat(answer).doesNotContain("Unlisted page fixture").doesNotContain("never served");
   }
 
-  // ------------------------------------------------------------------ pages and sessions
+  // ----------------------------------------------------------------------------- páginas e sessões
 
-  /** A successful sign-in lands on a page of the catalog, which the signed-in browser receives. */
+  /** Um login bem-sucedido chega a uma página do catálogo, que o navegador autenticado recebe. */
   @Test
   void theLandingAfterSignInIsThePageTheApplicationServes() {
     BrowserSession browser = new BrowserSession(port);
@@ -425,10 +437,10 @@ class StaticPageDeliveryIntegrationTest {
   }
 
   /**
-   * The chain of the pages ignores the session cookie a browser sends along: a page request does
-   * not count as activity. Twenty-nine idle minutes, a page view, two more minutes: the session is
-   * over at the thirty-minute limit as if the page had never been requested. Only requests to the
-   * browser API, which go through the session rules, keep a session alive.
+   * A cadeia das páginas ignora o cookie de sessão que o navegador envia junto: pedir uma página
+   * não conta como atividade. Vinte e nove minutos parado, uma página aberta, mais dois minutos: a
+   * sessão acabou no limite de trinta minutos como se a página nunca tivesse sido pedida. Só
+   * requisições à API do navegador, que passam pelas regras de sessão, mantêm uma sessão viva.
    */
   @Test
   void aPageRequestDoesNotRenewASession() {
@@ -448,8 +460,8 @@ class StaticPageDeliveryIntegrationTest {
   }
 
   /**
-   * The page is the same document with or without a session: it carries no data of the signed-in
-   * person, which is what makes serving it publicly safe.
+   * A página é o mesmo documento com ou sem sessão: não traz dado da pessoa autenticada, e é isso
+   * que torna seguro servi-la a qualquer um.
    */
   @Test
   void aPageIsTheSameDocumentForASignedInPersonAndForAVisitor() {

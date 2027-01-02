@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -63,6 +65,9 @@ class ObservedPaymentGatewayTest {
   private static final int SERIES = 15;
 
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+
+  /** O ambiente que o provedor medido diz ser; o teste do ambiente o troca. */
+  private PaymentEnvironment environment = PaymentEnvironment.SANDBOX;
 
   static Stream<Arguments> outcomes() {
     return Stream.of(
@@ -263,6 +268,19 @@ class ObservedPaymentGatewayTest {
     assertThat(observed(null, null).provider()).isEqualTo(PaymentProvider.SIMULATED);
   }
 
+  /**
+   * O ambiente também é o do provedor medido, qualquer que seja: é ele que decide o aviso que a
+   * tela mostra antes de alguém digitar um cartão. Conferir um valor só deixaria passar um valor
+   * fixo.
+   */
+  @ParameterizedTest
+  @EnumSource(PaymentEnvironment.class)
+  void theEnvironmentIsTheOneOfTheProviderBehind(PaymentEnvironment behind) {
+    environment = behind;
+
+    assertThat(observed(null, null).environment()).isEqualTo(behind);
+  }
+
   /** As séries que já contaram alguma coisa. */
   private List<Timer> calls() {
     return meters.get(ObservedPaymentGateway.REQUESTS_METER).timers().stream()
@@ -297,6 +315,11 @@ class ObservedPaymentGatewayTest {
       Supplier<Optional<CardPublicKey>> key) {
     return new ObservedPaymentGateway(
         new PaymentGateway() {
+          @Override
+          public PaymentEnvironment environment() {
+            return environment;
+          }
+
           @Override
           public PaymentProvider provider() {
             return PaymentProvider.SIMULATED;

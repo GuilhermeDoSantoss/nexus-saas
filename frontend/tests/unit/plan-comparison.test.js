@@ -1,11 +1,11 @@
 /**
- * FREE and PRO side by side, and what each role reads about contracting PRO.
+ * FREE e PRO lado a lado, e o que cada papel lê e pode fazer sobre contratar o PRO.
  *
- * Who contracts, and when there is something to contract, are rules of the product (GOV-38). Until
- * the checkout exists, no text of this card may tell anybody that a plan can be contracted now.
+ * Quem contrata, e quando há o que contratar, são regras do produto (GOV-38): o caminho para a
+ * contratação só pode aparecer para quem é Proprietário e sem um período em vigor.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { contractingText, createPlanComparison } from '../../src/features/plan/plan-comparison.js';
+import { contractingOf, createPlanComparison } from '../../src/features/plan/plan-comparison.js';
 import { formatDateTime } from '../../src/shared/utils/dates.js';
 import { ROLE_CODES } from '../../src/shared/utils/roles.js';
 
@@ -15,16 +15,17 @@ const PRO = {
   period: { startsAt: '2027-01-12T14:03:00Z', endsAt: '2027-02-11T14:03:00Z' },
   asOf: '2027-01-20T12:00:00Z',
 };
+const ORGANIZATION_ID = '7d0f2c1e-4b5a-4c3d-8e9f-0a1b2c3d4e5f';
 const OTHER_ROLES = ROLE_CODES.filter((role) => role !== 'OWNER');
 
-/** Creates the card for a role and puts it on the page. */
+/** Cria o cartão para um papel e o põe na página. */
 function card(role = 'OWNER') {
-  const comparison = createPlanComparison({ role });
+  const comparison = createPlanComparison({ organization: { id: ORGANIZATION_ID, role } });
   document.body.append(comparison.element);
   return comparison;
 }
 
-/** The text of every cell, row by row. */
+/** O texto de cada célula, linha por linha. */
 const rows = (element) =>
   [...element.querySelectorAll('tr')].map((row) =>
     [...row.children].map((cell) => cell.textContent.replaceAll('\u00a0', ' ')),
@@ -34,33 +35,41 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('contractingText', () => {
-  it.each(OTHER_ROLES)('tells %s who contracts, and that nobody can yet', (role) => {
+describe('contractingOf', () => {
+  it.each(OTHER_ROLES)('tells %s who contracts, and offers nothing', (role) => {
     for (const subscription of [null, FREE, PRO]) {
-      expect(contractingText(role, subscription)).toBe(
-        'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização. A contratação pelo Nexus ainda não está disponível.',
-      );
+      expect(contractingOf(role, subscription)).toEqual({
+        text: 'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização.',
+        available: false,
+      });
     }
   });
 
-  it('tells a proprietário that contracting is theirs, and that it is not available yet', () => {
-    for (const subscription of [null, FREE]) {
-      expect(contractingText('OWNER', subscription)).toBe(
-        'Só quem tem o papel de Proprietário contrata o PRO, e esse é o seu papel nesta organização. A contratação pelo Nexus ainda não está disponível.',
-      );
-    }
-  });
+  it('offers the contracting to a proprietário without a period in force', () => {
+    const { text, available } = contractingOf('OWNER', FREE);
 
-  it('with PRO in force, tells a proprietário when a new contracting becomes possible', () => {
-    expect(contractingText('OWNER', PRO)).toBe(
-      `O PRO está em vigor até ${formatDateTime(PRO.period.endsAt)}. Uma nova contratação só é possível depois do fim do período.`,
+    expect(text.replaceAll('\u00a0', ' ')).toBe(
+      'Pagamento único de R$ 49,90, sem renovação automática. O período de 30 dias começa quando o pagamento é confirmado.',
     );
+    expect(available).toBe(true);
+  });
+
+  it('does not offer it while the plan in force is not known', () => {
+    expect(contractingOf('OWNER', null).available).toBe(false);
+  });
+
+  it('with PRO in force, says when a new contracting becomes possible, and offers none', () => {
+    expect(contractingOf('OWNER', PRO)).toEqual({
+      text: `O PRO está em vigor até ${formatDateTime(PRO.period.endsAt)}. Uma nova contratação só é possível depois do fim do período.`,
+      available: false,
+    });
   });
 
   it.each([undefined, null, 'owner', 'SOMETHING_NEW'])(
     'treats the role %s, which it does not know, as one that does not contract',
     (role) => {
-      expect(contractingText(role, FREE)).toContain('Quem contrata o PRO');
+      expect(contractingOf(role, FREE).available).toBe(false);
+      expect(contractingOf(role, FREE).text).toContain('Quem contrata o PRO');
     },
   );
 });
@@ -123,32 +132,47 @@ describe('createPlanComparison', () => {
 
     const headings = [...element.querySelectorAll('thead th')].map((cell) => cell.textContent);
     expect(headings).toEqual(['Condição', 'FREEEm vigor', 'PRO']);
-    // The whole column of PRO is unmarked, and not only its heading.
+    // A coluna inteira do PRO fica sem a marca, e não só o título dela.
     for (const row of element.querySelectorAll('tr')) {
       expect(
         [...row.children].map((cell) => cell.classList.contains('nx-plan-table__current')),
       ).toEqual([false, true, false]);
     }
-    expect(element.textContent).toContain('ainda não está disponível');
   });
 
-  it('offers no control: the contracting does not exist yet, and nothing pretends it does', () => {
-    for (const role of ROLE_CODES) {
-      const { element, showCurrent } = card(role);
-      showCurrent(FREE);
+  it('leads a proprietário to the contracting of this organization, once the plan is known', () => {
+    const { element, showCurrent } = card('OWNER');
+    expect(element.querySelector('a, button, input')).toBeNull();
 
-      expect(element.querySelector('a, button, input')).toBeNull();
-      expect(element.textContent).not.toMatch(/contrate|assine|clique|comprar/i);
-      expect(element.textContent).toContain('Nenhuma cobrança é feita nesta versão.');
-    }
+    showCurrent(FREE);
+
+    const controls = [...element.querySelectorAll('a, button, input')];
+    expect(controls.map((control) => control.textContent)).toEqual(['Contratar o PRO']);
+    expect(controls[0].getAttribute('href')).toBe(`/checkout?organization=${ORGANIZATION_ID}`);
   });
 
-  it.each(ROLE_CODES)('tells %s that the contracting is not available yet', (role) => {
-    // Who is told only to ask the proprietário would send them after what does not exist.
+  it('takes the way to the contracting away when a period is in force', () => {
+    const { element, showCurrent } = card('OWNER');
+
+    showCurrent(FREE);
+    showCurrent(PRO);
+
+    expect(element.querySelector('a, button, input')).toBeNull();
+  });
+
+  it.each(OTHER_ROLES)('offers %s no control', (role) => {
     const { element, showCurrent } = card(role);
     for (const subscription of [FREE, PRO]) {
       showCurrent(subscription);
-      expect(element.querySelector('.nx-badge--warning').textContent).toBe('Ainda não disponível');
+      expect(element.querySelector('a, button, input')).toBeNull();
+    }
+  });
+
+  it('says to every role that no real money is charged', () => {
+    for (const role of ROLE_CODES) {
+      expect(card(role).element.textContent).toContain(
+        'Nenhum dinheiro real é cobrado nesta versão.',
+      );
     }
   });
 

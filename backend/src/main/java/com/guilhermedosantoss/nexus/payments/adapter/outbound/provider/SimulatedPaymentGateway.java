@@ -2,6 +2,7 @@ package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedCharge.Ending;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
@@ -51,6 +52,11 @@ public final class SimulatedPaymentGateway implements PaymentGateway {
   @Override
   public Set<PaymentMethod> methods() {
     return EnumSet.allOf(PaymentMethod.class);
+  }
+
+  @Override
+  public PaymentEnvironment environment() {
+    return PaymentEnvironment.SIMULATED;
   }
 
   /**

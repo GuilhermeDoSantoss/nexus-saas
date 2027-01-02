@@ -1,0 +1,72 @@
+<!doctype html>
+<!--
+  A contratação do PRO de uma organização e o acompanhamento da cobrança. Qual organização é dito no
+  endereço (`?organization=<id>`), que o servidor ignora ao entregar este documento: o script o lê e
+  pergunta à API do navegador, que só responde a quem é Proprietário
+  (src/features/checkout/checkout-page.js).
+
+  O documento em si não tem dado nenhum: é o mesmo para todo mundo e é entregue sem sessão. O que a
+  pessoa vê vem da API, que exige o cookie de sessão; sem sessão, o script leva o navegador para a
+  página de entrada. O esqueleto abaixo é o que fica na tela até as respostas chegarem.
+
+  Esta é a única página que pode carregar um script de outra origem: a biblioteca do PagBank que
+  cifra o cartão. Ela não está aqui porque só é pedida quando alguém escolhe pagar com cartão
+  (src/features/checkout/card-library.js).
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="robots" content="noindex" />
+    <title>Contratar o PRO · Nexus</title>
+    <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
+    <link rel="stylesheet" href="/src/shared/styles/main.css" />
+    <script type="module" src="/src/features/checkout/checkout-page.js"></script>
+  </head>
+  <body>
+    <a class="nx-skip-link" href="#main">Ir para o conteúdo</a>
+
+    <header class="nx-app-header" id="app-header">
+      <div class="nx-container nx-app-header__bar">
+        <a class="nx-brand" href="/home" aria-label="Nexus, página inicial">
+          <img
+            class="nx-brand__mark"
+            src="/src/shared/brand/nexus-mark.svg"
+            alt=""
+            width="28"
+            height="28"
+          />
+          <span class="nx-brand__name">Nexus</span>
+        </a>
+      </div>
+    </header>
+
+    <nav class="nx-section-nav" id="section-nav" aria-label="Seções da organização" hidden></nav>
+
+    <main class="nx-main" id="main" tabindex="-1">
+      <div class="nx-container">
+        <div class="nx-stack" id="checkout-content" aria-live="polite" aria-busy="true">
+          <div class="placeholder-glow" role="status">
+            <span class="visually-hidden">Carregando a contratação</span>
+            <span class="placeholder nx-skeleton nx-skeleton--title" aria-hidden="true"></span>
+          </div>
+          <div class="card" aria-hidden="true">
+            <div class="card-body placeholder-glow nx-stack nx-stack--sm">
+              <span class="placeholder nx-skeleton nx-skeleton--short"></span>
+              <span class="placeholder nx-skeleton nx-skeleton--text"></span>
+              <span class="placeholder nx-skeleton nx-skeleton--short"></span>
+            </div>
+          </div>
+        </div>
+        <noscript>
+          <div class="alert alert-warning mt-4" role="alert">
+            O Nexus precisa de JavaScript para mostrar seus dados. Ative-o no navegador e recarregue
+            a página.
+          </div>
+        </noscript>
+      </div>
+    </main>
+  </body>
+</html>
