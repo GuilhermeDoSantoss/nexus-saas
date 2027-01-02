@@ -21,7 +21,7 @@ T-29, a T-42 e a T-43, com as notificações do provedor (`PAY-05`), que acresce
 revista e a T-46 acrescentada, com o Pix pelo PagBank (`PAY-07`); as duas foram revistas de novo no mesmo dia, com o cartão
 de crédito (`PAY-08`), que acrescentou a T-47. Em 2027-01-02 a T-28, a T-29 e a T-47 foram revistas, com a página de
 contratação (`WEB-09`).
-Fora do que está coberto: o 3DS do débito (parte da T-28), a revisão das telas de produto
+Fora do que está coberto: o 3DS do débito na página (parte da T-28), a revisão das telas de produto
 prevista no `WEB-11` (parte da T-09 e da T-35) e P1 (T-24 a T-27).
 
 ## 1. Ativos

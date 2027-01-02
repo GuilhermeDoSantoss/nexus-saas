@@ -76,6 +76,9 @@ record PaymentSettings(
    * @param webhookPublicKeys as chaves que o provedor publica para conferir as notificações
    * @param token o token da conta; um segredo
    * @param baseUrl onde a API responde
+   * @param debitCard se o cartão de débito é oferecido. Desligado até o desafio do 3DS ser provado
+   *     com a política de conteúdo da página ({@code GOV-22})
+   * @param authenticationUrl onde se abre a autenticação de um cartão, que é outro endereço
    * @param notificationUrl o endereço público que vai em cada pedido para o provedor avisar das
    *     mudanças; em branco, ele não avisa, e só a reconciliação pergunta
    * @param connectTimeout quanto esperar para a conexão se abrir
@@ -86,6 +89,8 @@ record PaymentSettings(
       List<String> webhookPublicKeys,
       String token,
       URI baseUrl,
+      boolean debitCard,
+      URI authenticationUrl,
       String notificationUrl,
       Duration connectTimeout,
       Duration responseTimeout) {
@@ -96,6 +101,9 @@ record PaymentSettings(
      * homologação que o provedor exige.
      */
     static final URI SANDBOX = URI.create("https://sandbox.api.pagseguro.com");
+
+    /** O mesmo ambiente de testes, no endereço em que ele autentica cartões. */
+    static final URI AUTHENTICATION_SANDBOX = URI.create("https://sandbox.sdk.pagseguro.com");
 
     /**
      * Quem compra espera por esta chamada, e a reconciliação pergunta por até vinte pagamentos, um
@@ -111,6 +119,7 @@ record PaymentSettings(
       webhookPublicKeys = List.copyOf(webhookPublicKeys);
       Objects.requireNonNull(token, "nexus.payments.pagbank.token");
       Objects.requireNonNull(baseUrl, "nexus.payments.pagbank.base-url");
+      Objects.requireNonNull(authenticationUrl, "nexus.payments.pagbank.authentication-url");
       Objects.requireNonNull(notificationUrl, "nexus.payments.pagbank.notification-url");
       Objects.requireNonNull(connectTimeout, "nexus.payments.pagbank.connect-timeout");
       Objects.requireNonNull(responseTimeout, "nexus.payments.pagbank.response-timeout");
@@ -134,10 +143,19 @@ record PaymentSettings(
         throw new IllegalStateException(
             "nexus.payments.provider=pagbank needs the token of the account");
       }
-      if (!baseUrl.equals(SANDBOX) && !LaboratoryAddress.matches(baseUrl)) {
+      if (!isForTests(baseUrl, SANDBOX) || !isForTests(authenticationUrl, AUTHENTICATION_SANDBOX)) {
         throw new IllegalStateException(
             "PagBank may only be called at its sandbox: no real charge is authorized");
       }
+    }
+
+    private static boolean isForTests(URI address, URI sandbox) {
+      return address.equals(sandbox) || LaboratoryAddress.matches(address);
+    }
+
+    /** Onde se autentica um cartão; vazio onde o débito não é oferecido. */
+    Optional<URI> authentications() {
+      return debitCard ? Optional.of(authenticationUrl) : Optional.empty();
     }
 
     /**
@@ -167,8 +185,9 @@ record PaymentSettings(
     /** Sem o token: a forma padrão de um record o escreveria onde a configuração fosse impressa. */
     @Override
     public String toString() {
-      return "PagBank[notificationProof=%s, webhookPublicKeys=%d, token=***, baseUrl=%s]"
-          .formatted(notificationProof, webhookPublicKeys.size(), baseUrl);
+      return ("PagBank[notificationProof=%s, webhookPublicKeys=%d, token=***, baseUrl=%s,"
+              + " debitCard=%s]")
+          .formatted(notificationProof, webhookPublicKeys.size(), baseUrl, debitCard);
     }
   }
 

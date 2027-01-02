@@ -8,6 +8,7 @@ import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.dto.ActivateSubscriptionCommand;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSubscriptionUseCase;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
@@ -1203,6 +1204,11 @@ class DefaultConfirmPaymentUseCaseTest {
 
     @Override
     public boolean needsCard(PaymentMethod method) {
+      throw new AssertionError("Confirming a payment never charges anybody");
+    }
+
+    @Override
+    public Optional<CardAuthenticationSession> openCardAuthentication() {
       throw new AssertionError("Confirming a payment never charges anybody");
     }
 

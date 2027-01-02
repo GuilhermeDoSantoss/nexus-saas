@@ -4,39 +4,42 @@ import java.util.Objects;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Rate limits of the HTTP surfaces (SEC-02, ADR-019). Values and their justification live in {@code
- * application.yaml}; every limit is mandatory, so a deployment that forgets one fails at startup
- * instead of running unprotected.
+ * Os limites de requisição das superfícies HTTP (SEC-02, ADR-019). Os valores e o motivo de cada um
+ * estão em {@code application.yaml}; todos são obrigatórios, para uma instalação que esqueça um
+ * falhar ao subir em vez de rodar desprotegida.
  *
- * <p>Two stages, because they protect different things:
+ * <p>São dois momentos, porque protegem coisas diferentes:
  *
  * <ul>
- *   <li>{@code clientAddress}, before authentication: bounds what one network address can make the
- *       application spend on authentication itself (token signature checks, session lookups) and is
- *       deliberately generous, since many people may share one address behind a NAT;
- *   <li>after authentication, one limit per kind of caller: {@code anonymous} (by address), {@code
- *       person} (browser session, by issuer and subject) and {@code servicePrincipal} (integration
- *       token, by issuer and subject), plus stricter limits on the sensitive flows: starting a
- *       sign-in (by address, each start creates a server session), creating an organization,
- *       creating an invitation, accepting one and buying a plan (by person).
+ *   <li>{@code clientAddress}, antes da autenticação: limita quanto um endereço de rede faz a
+ *       aplicação gastar com a própria autenticação (conferir assinaturas de token, procurar
+ *       sessões). É generoso de propósito, porque muita gente pode dividir um endereço atrás de um
+ *       NAT;
+ *   <li>depois da autenticação, um limite por tipo de chamador: {@code anonymous} (por endereço),
+ *       {@code person} (sessão do navegador, por emissor e subject) e {@code servicePrincipal}
+ *       (token de integração, por emissor e subject), e limites mais estritos nos fluxos sensíveis:
+ *       iniciar uma entrada (por endereço, porque cada início cria uma sessão no servidor), criar
+ *       uma organização, criar um convite, aceitar um, contratar um plano e autenticar um cartão
+ *       (por pessoa).
  * </ul>
  *
- * <p>Keys are never the organization: a limit per organization taken from the path would let an
- * outsider spend another organization's budget with requests that are refused anyway. A person or a
- * service principal of organization A therefore cannot slow down organization B.
+ * <p>A chave nunca é a organização: um limite por organização, lido do caminho, deixaria alguém de
+ * fora gastar o limite de outra com requisições que seriam recusadas de qualquer jeito. Por isso
+ * uma pessoa ou um service principal da organização A não atrasa a organização B.
  *
- * @param enabled whether any limit applies; {@code false} only for experiments, never in a
- *     deployment
- * @param maxTrackedKeys most callers held in memory per limit (see {@link RateLimiter})
- * @param clientAddress every request, per client address, before authentication
- * @param anonymous requests without an authenticated caller, per client address
- * @param signIn starts of a browser sign-in, per client address
- * @param person requests of a signed-in person, per person
- * @param servicePrincipal requests of an integration client, per service principal
- * @param organizationCreation organizations created, per person
- * @param invitationCreation invitations created, per person
- * @param invitationAcceptance invitation acceptances attempted, per person
- * @param paymentCreation purchases started, per person
+ * @param enabled se algum limite vale; {@code false} só em experimentos, nunca numa instalação
+ * @param maxTrackedKeys quantos chamadores, no máximo, ficam em memória por limite (veja {@link
+ *     RateLimiter})
+ * @param clientAddress toda requisição, por endereço do cliente, antes da autenticação
+ * @param anonymous requisições sem chamador autenticado, por endereço do cliente
+ * @param signIn inícios de entrada pelo navegador, por endereço do cliente
+ * @param person requisições de quem entrou, por pessoa
+ * @param servicePrincipal requisições de um cliente de integração, por service principal
+ * @param organizationCreation organizações criadas, por pessoa
+ * @param invitationCreation convites criados, por pessoa
+ * @param invitationAcceptance tentativas de aceite de convite, por pessoa
+ * @param paymentCreation contratações iniciadas, por pessoa
+ * @param cardAuthentication autenticações de cartão abertas no provedor de pagamento, por pessoa
  */
 @ConfigurationProperties("nexus.rate-limit")
 record RateLimitSettings(
@@ -50,7 +53,8 @@ record RateLimitSettings(
     RateLimit organizationCreation,
     RateLimit invitationCreation,
     RateLimit invitationAcceptance,
-    RateLimit paymentCreation) {
+    RateLimit paymentCreation,
+    RateLimit cardAuthentication) {
 
   RateLimitSettings {
     if (maxTrackedKeys < 1) {
@@ -65,5 +69,6 @@ record RateLimitSettings(
     Objects.requireNonNull(invitationCreation, "invitation-creation");
     Objects.requireNonNull(invitationAcceptance, "invitation-acceptance");
     Objects.requireNonNull(paymentCreation, "payment-creation");
+    Objects.requireNonNull(cardAuthentication, "card-authentication");
   }
 }

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultPermissionGuard;
 import com.guilhermedosantoss.nexus.access.domain.authorization.RolePermissionMatrix;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentOption;
@@ -152,6 +153,11 @@ class DefaultListPaymentOptionsUseCaseTest {
     @Override
     public boolean needsCard(PaymentMethod method) {
       return withCard.contains(method);
+    }
+
+    @Override
+    public Optional<CardAuthenticationSession> openCardAuthentication() {
+      throw new AssertionError("Seeing the options authenticates nobody");
     }
 
     @Override

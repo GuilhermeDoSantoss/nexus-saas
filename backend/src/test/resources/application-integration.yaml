@@ -1,14 +1,14 @@
-# Integration test profile. Lives in the test source set, so it is never packaged with the
-# application. Connection settings are supplied by IntegrationTestEnvironment.
+# Profile dos testes de integração. Fica no código de testes, então nunca é empacotado com a
+# aplicação. Quem informa as conexões é IntegrationTestEnvironment.
 spring:
   datasource:
     hikari:
       maximum-pool-size: 4
 
-# Rate limits stay enabled, so every integration test runs through the filters, but far above what
-# a suite sends: the suites share one application and a handful of identities, which no production
-# caller resembles. The limits themselves are proved with small values in their own contexts
-# (RateLimitHttpIntegrationTest).
+# Os limites continuam ligados, para todo teste de integração passar pelos filtros, mas muito acima
+# do que uma suíte envia: as suítes dividem uma aplicação e poucas identidades, o que nenhum
+# chamador de produção faz. Os limites em si são provados com valores pequenos, em contextos
+# próprios (RateLimitHttpIntegrationTest).
 nexus:
   rate-limit:
     client-address: {burst: 1000000, requests: 1000000, per: 1s}
@@ -20,15 +20,17 @@ nexus:
     invitation-creation: {burst: 1000000, requests: 1000000, per: 1s}
     invitation-acceptance: {burst: 1000000, requests: 1000000, per: 1s}
     payment-creation: {burst: 1000000, requests: 1000000, per: 1s}
-  # Off for the same reason as the reconciliation below: tests leave ended periods unrecorded on
-  # purpose. Its own test turns it on (PlanExpirationJobIntegrationTest).
+    card-authentication: {burst: 1000000, requests: 1000000, per: 1s}
+  # Desligada pelo mesmo motivo da reconciliação, abaixo: há testes que deixam de propósito um
+  # período terminado sem registro. O teste dela a liga (PlanExpirationJobIntegrationTest).
   entitlements:
     expiration:
       enabled: false
   payments:
     provider: simulated
-    # The tests ask when they want to: a routine running by itself would confirm the payments that
-    # they leave open on purpose. Its own test turns it on (PaymentReconciliationJobIntegrationTest).
+    # Os testes perguntam quando querem: uma rotina rodando sozinha confirmaria os pagamentos que
+    # eles deixam abertos de propósito. O teste dela a liga
+    # (PaymentReconciliationJobIntegrationTest).
     reconciliation:
       enabled: false
 
@@ -37,8 +39,8 @@ management:
     health:
       group:
         readiness:
-          # Lets the tests prove WHICH indicators gate readiness. The public aggregate endpoint
-          # keeps the production default (no components, no details).
+          # Deixa os testes provarem QUAIS indicadores decidem a prontidão. O endpoint público
+          # agregado continua com o padrão de produção (sem componentes nem detalhes).
           show-components: always
 
 logging:
@@ -46,16 +48,17 @@ logging:
     format:
       console: ""
 
-# OpenAPI 3.1 contract generator (API-03). springdoc is on the test classpath only: production has
-# no generator and no /v3/api-docs route. OpenApiContractIntegrationTest reads the document from
-# springdoc's bean, never over HTTP; even here the route has no security rule and stays denied.
+# Gerador do contrato OpenAPI 3.1 (API-03). O springdoc só existe no classpath de testes: em
+# produção não há gerador nem rota /v3/api-docs. OpenApiContractIntegrationTest lê o documento
+# direto do bean do springdoc, nunca por HTTP; mesmo aqui a rota não tem regra de segurança e
+# continua negada.
 springdoc:
   api-docs:
     enabled: true
     version: openapi_3_1
-  # Stable output: the drift check compares the generated document with the versioned one byte for
-  # byte, so keys are sorted and the format fixed.
+  # Saída estável: a comparação com a versão do repositório é byte a byte, então as chaves saem
+  # ordenadas e o formato é fixo.
   writer-with-order-by-keys: true
   writer-with-default-pretty-printer: true
-  # The browser API and the integration API (API-07).
+  # A API do navegador e a de integração (API-07).
   paths-to-match: /app/api/**, /api/v1/**

@@ -117,10 +117,11 @@ public final class CreatePaymentRequest {
     if (card == null) {
       return Payer.identifiedBy(document);
     }
-    if (!paymentMethod().usesCard()) {
+    PaymentMethod chosen = paymentMethod();
+    if (!chosen.usesCard()) {
       throw new UnexpectedPaymentFieldException();
     }
-    return new Payer(document, Optional.of(card.card()));
+    return new Payer(document, Optional.of(card.cardFor(chosen)));
   }
 
   /**

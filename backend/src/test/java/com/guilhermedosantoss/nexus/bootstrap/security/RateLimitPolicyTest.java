@@ -25,8 +25,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 /**
- * Which limits a request is charged against, and to which key (SEC-02, ADR-019). The keys decide
- * who shares a budget, so this is where isolation between callers is fixed.
+ * Em quais limites uma requisição é contada, e com qual chave (SEC-02, ADR-019). As chaves decidem
+ * quem divide um limite, então é aqui que o isolamento entre chamadores é fixado.
  */
 class RateLimitPolicyTest {
 
@@ -50,7 +50,10 @@ class RateLimitPolicyTest {
     assertThat(charges.getFirst().key()).isEqualTo("203.0.113.7");
   }
 
-  /** The forwarding header is never trusted: the key is the TCP peer the container reports. */
+  /**
+   * O cabeçalho de encaminhamento nunca é acreditado: a chave é o endereço da conexão TCP que o
+   * container informa.
+   */
   @Test
   void aForwardingHeaderDoesNotChooseTheKey() {
     MockHttpServletRequest request = request("GET", "/app/api/v1/session");
@@ -100,8 +103,8 @@ class RateLimitPolicyTest {
   }
 
   /**
-   * An authentication that is neither a session nor a token (no such caller exists today) gets the
-   * anonymous budget, never an unlimited one.
+   * Uma autenticação que não é sessão nem token (ninguém chama assim hoje) recebe o limite anônimo,
+   * nunca um sem fim.
    */
   @Test
   void anUnknownKindOfAuthenticationIsChargedAsAnonymous() {
@@ -113,7 +116,7 @@ class RateLimitPolicyTest {
         .containsExactly("anonymous");
   }
 
-  /** The sensitive flows are charged first, so a refusal there spends no general budget. */
+  /** Os fluxos sensíveis são contados primeiro, então uma recusa ali não gasta o limite geral. */
   @Test
   void sensitiveFlowsAreChargedBeforeTheGeneralBudget() {
     assertThat(
@@ -135,16 +138,22 @@ class RateLimitPolicyTest {
         .containsExactly("invitation-acceptance", "person");
     String payments = "/app/api/v1/organizations/00000000-0000-0000-0000-000000000001/payments";
     assertThat(names(chargesAfter("POST", payments))).containsExactly("payment-creation", "person");
-    // Reading the same resources is not a sensitive flow. The page of a Pix reads its payment again
-    // and again, so a purchase and its readings must not share the same few tokens.
+    assertThat(
+            names(
+                chargesAfter(
+                    "POST",
+                    "/app/api/v1/organizations/00000000-0000-0000-0000-000000000001/card-authentications")))
+        .containsExactly("card-authentication", "person");
+    // Ler os mesmos recursos não é um fluxo sensível. A página de um Pix lê o pagamento dela várias
+    // vezes, então a compra e as leituras não podem dividir as mesmas poucas vagas.
     assertThat(names(chargesAfter("GET", "/app/api/v1/organizations"))).containsExactly("person");
     assertThat(names(chargesAfter("GET", payments + "/00000000-0000-4000-8000-000000000002")))
         .containsExactly("person");
   }
 
   /**
-   * The sensitive routes are written as patterns in the policy. If a route moved, its limit would
-   * silently stop applying, so each one is checked against the published contract.
+   * As rotas sensíveis são escritas como padrões na política. Se uma mudasse de lugar, o limite
+   * dela deixaria de valer em silêncio, então cada uma é conferida contra o contrato publicado.
    */
   @Test
   void everySensitiveRouteExistsInThePublishedContract() {
@@ -155,11 +164,13 @@ class RateLimitPolicyTest {
         .contains("  /app/api/v1/organizations/{tenantId}/invitations:\n")
         .contains("  /app/api/v1/invitations/accept:\n")
         .contains("  /app/api/v1/organizations/{tenantId}/payments:\n")
+        .contains("  /app/api/v1/organizations/{tenantId}/card-authentications:\n")
         .contains("  /oauth2/authorization/keycloak:\n");
     assertThat(contract).contains("operationId: createOrganization");
     assertThat(contract).contains("operationId: createInvitation");
     assertThat(contract).contains("operationId: acceptInvitation");
     assertThat(contract).contains("operationId: createPayment");
+    assertThat(contract).contains("operationId: openCardAuthentication");
   }
 
   @Test
@@ -172,8 +183,9 @@ class RateLimitPolicyTest {
   }
 
   /**
-   * Each limit's refusal counter exists at zero before any refusal. Without it Prometheus has no
-   * earlier value to compare the first burst with, and the alert on refusals stays silent (OBS-07).
+   * O contador de recusas de cada limite existe em zero antes de qualquer recusa. Sem isso o
+   * Prometheus não tem com o que comparar a primeira rajada, e o alerta de recusas fica calado
+   * (OBS-07).
    */
   @Test
   void everyRefusalCounterExistsAtZeroBeforeTheFirstRefusal() {
@@ -192,7 +204,8 @@ class RateLimitPolicyTest {
             "organization-creation",
             "invitation-creation",
             "invitation-acceptance",
-            "payment-creation");
+            "payment-creation",
+            "card-authentication");
 
     counted.recordRefusal(
         counted.charges(Stage.BEFORE_AUTHENTICATION, request("GET", "/")).getFirst().limiter());
@@ -200,7 +213,7 @@ class RateLimitPolicyTest {
             meters.get("nexus.rate.limit.refused").tag("limit", "client-address").counter().count())
         .as("the refusal increments the registered series, not another one")
         .isEqualTo(1);
-    assertThat(meters.find("nexus.rate.limit.refused").counters()).hasSize(9);
+    assertThat(meters.find("nexus.rate.limit.refused").counters()).hasSize(10);
   }
 
   private List<Charge> chargesAfter(String method, String path) {
@@ -235,7 +248,7 @@ class RateLimitPolicyTest {
 
   private static RateLimitSettings settings(boolean enabled) {
     return new RateLimitSettings(
-        enabled, 100, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT);
+        enabled, 100, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT, LIMIT);
   }
 
   private static Clock fixedClock() {

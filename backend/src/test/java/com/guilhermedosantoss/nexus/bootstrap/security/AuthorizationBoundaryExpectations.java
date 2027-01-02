@@ -90,6 +90,7 @@ final class AuthorizationBoundaryExpectations {
     USAGE_READ("GET …/{tenantId}/usage", false, true),
     SUBSCRIPTION_READ("GET …/{tenantId}/subscription", false, true),
     PAYMENT_OPTIONS("GET …/{tenantId}/payment-options", false, true),
+    CARD_AUTHENTICATION_OPEN("POST …/{tenantId}/card-authentications", true, true),
     PAYMENT_CREATE("POST …/{tenantId}/payments", true, true),
     PAYMENT_LIST("GET …/{tenantId}/payments", false, true),
     PAYMENT_READ("GET …/{tenantId}/payments/{paymentId}", false, true),
@@ -128,7 +129,8 @@ final class AuthorizationBoundaryExpectations {
     PERMISSION_DENIED(403, "authorization.permission_denied", "403 permission_denied"),
     TENANT_SUSPENDED(403, "tenant.suspended", "403 tenant.suspended"),
     TENANT_NOT_FOUND(404, "tenant.not_found", "404 tenant.not_found"),
-    PROJECT_NOT_FOUND(404, "project.not_found", "404 project.not_found");
+    PROJECT_NOT_FOUND(404, "project.not_found", "404 project.not_found"),
+    METHOD_UNAVAILABLE(422, "payment.method_unavailable", "422 payment.method_unavailable");
 
     private final int status;
     private final String code;
@@ -230,6 +232,9 @@ final class AuthorizationBoundaryExpectations {
     // PAY-03, PAY-08, PAY-10, FR-PAY-01, FR-PAY-11: o que a organização paga é só do OWNER,
     // inclusive saber por quais meios se pode pagar, ler o pagamento e o histórico dele.
     roles(rows, Action.PAYMENT_OPTIONS, ok, no, no, no, no);
+    // PAY-09: o provedor deste contexto não pede cartão, e então não há o que autenticar. A
+    // resposta ainda prova o que importa aqui: só o OWNER passa da permissão e chega a essa regra.
+    roles(rows, Action.CARD_AUTHENTICATION_OPEN, Outcome.METHOD_UNAVAILABLE, no, no, no, no);
     roles(rows, Action.PAYMENT_CREATE, created, no, no, no, no);
     roles(rows, Action.PAYMENT_LIST, ok, no, no, no, no);
     roles(rows, Action.PAYMENT_READ, ok, no, no, no, no);

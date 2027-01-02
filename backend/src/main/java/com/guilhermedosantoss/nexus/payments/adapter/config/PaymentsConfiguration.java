@@ -29,12 +29,14 @@ import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultFindDueP
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultGetPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultListPaymentOptionsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultListPaymentsUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultOpenCardAuthenticationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.FindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentOptionsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentsUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.OpenCardAuthenticationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ProviderCardLibrary;
@@ -112,6 +114,7 @@ class PaymentsConfiguration {
             account.baseUrl(),
             account.token().strip(),
             account.responseTimeout(),
+            account.authentications(),
             account.notifications()),
         meters);
   }
@@ -198,6 +201,12 @@ class PaymentsConfiguration {
   ListPaymentOptionsUseCase listPaymentOptionsUseCase(
       PermissionGuard guard, Optional<PaymentGateway> gateway, CardPublicKeys cardPublicKeys) {
     return new DefaultListPaymentOptionsUseCase(guard, gateway, cardPublicKeys);
+  }
+
+  @Bean
+  OpenCardAuthenticationUseCase openCardAuthenticationUseCase(
+      PermissionGuard guard, Optional<PaymentGateway> gateway) {
+    return new DefaultOpenCardAuthenticationUseCase(guard, gateway);
   }
 
   @Bean

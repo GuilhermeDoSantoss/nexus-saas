@@ -115,9 +115,10 @@ notificação de um cartão recusado, e as divergências que já têm registro e
 | PRO em vigor, sem cobrança em aberto | `409 payment.plan_already_in_force`; o provedor não é chamado e nada fica gravado |
 | Ambiente sem provedor | `503 payment.purchases_unavailable`; nada fica gravado |
 | Compra nova por cartão sem o `card`, quando o provedor em uso o exige | `400 payment.card_required`; nada fica gravado. Uma que já está em aberto é respondida sem ele |
+| Compra nova por débito sem a autenticação do portador, ou com um texto que não é o identificador de uma | `400 payment.card_authentication_required`; nada fica gravado, e a resposta não repete o que veio |
 | `card` que não tem a forma de um cartão cifrado, ou nome do portador que não é um nome | `400 payment.invalid_card`; nada fica gravado, e a resposta não repete nada |
 | Documento de quem paga que não é um CPF nem um CNPJ | `400 payment.invalid_payer_document`; nada fica gravado, e a resposta não o repete |
-| Meio que o provedor em uso não cobra, sem cobrança em aberto por ele | `422 payment.method_unavailable`; nada fica gravado nem cobrado. Com o PagBank, por enquanto, o débito |
+| Meio que o provedor em uso não cobra, sem cobrança em aberto por ele | `422 payment.method_unavailable`; nada fica gravado nem cobrado. Com o PagBank, o débito enquanto estiver desligado (seção 2.9) |
 | O provedor respondeu e a resposta não pôde ser gravada | `503 payment.result_not_stored`: a cobrança pode existir, e a resposta diz isso em vez de "nada foi alterado". O pagamento continua `CREATED` e bloqueia outra cobrança |
 | O banco não confirmou se a intenção de compra foi gravada | `500 platform.outcome_unknown`: nenhuma cobrança foi pedida ao provedor, mas o pagamento pode existir. Repetir com a mesma chave é seguro |
 
@@ -215,8 +216,8 @@ aqui, que pode ser depois da devolução no provedor.
 ### 2.7 O Pix pelo PagBank (`PAY-07`)
 
 `PagBankPaymentGateway` implementa a mesma porta, com a API de Pedidos. Só entra em uso com
-`NEXUS_PAYMENTS_PROVIDER=pagbank`. Esta seção trata do Pix e do que vale para todo meio; o cartão de crédito está na 2.8, e
-o débito e o boleto têm entregas próprias. O contrato vem da
+`NEXUS_PAYMENTS_PROVIDER=pagbank`. Esta seção trata do Pix e do que vale para todo meio; o cartão de crédito está na 2.8, o
+de débito na 2.9, e o boleto tem entrega própria. O contrato vem da
 documentação oficial ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)); a conta, o token e os endereços a
 liberar, do [passo a passo do sandbox](../operations/PAGBANK_SANDBOX.md).
 
@@ -299,7 +300,7 @@ cartão de uma empresa com número no nome precisa ser digitado sem ele.
 | Situação | O que a lista mostra |
 |---|---|
 | Provedor simulado | Pix, débito e crédito, sem chave |
-| PagBank | Pix e, com a chave, crédito |
+| PagBank | Pix e, com a chave, crédito; também débito, onde ele foi ligado (seção 2.9) |
 | PagBank sem a chave dos cartões, porque ela nunca foi criada ou ele não respondeu | Só o Pix. Oferecer o cartão faria alguém digitar um que a página não tem como cifrar |
 | Ambiente sem provedor | Lista vazia |
 
@@ -339,6 +340,58 @@ cifrado, faz falta. Seguimos a referência para o nome e os exemplos para a vali
 - **Um pedido nosso com duas cobranças não se resolve sozinho.** Nada indica que o PagBank faça isso; se fizer, um `ERROR`
   chama quem opera, e a compra fica bloqueada até lá.
 - **O prazo que vale é o que o PagBank devolve.** Se ele diferir em mais de um minuto do pedido, um `WARN` registra os dois.
+
+### 2.9 O cartão de débito pelo PagBank (`PAY-09`)
+
+**Vem desligado.** No débito, o banco do cliente autentica quem está com o cartão (3DS), e o desafio abre endereços que o
+PagBank não lista e que a política de conteúdo da página bloqueia. O que fazer com isso é a decisão `GOV-22`, a tomar com o
+que o sandbox mostrar. Até lá, `NEXUS_PAGBANK_DEBIT_CARD=true` só serve para observar o desafio, no sandbox ou num
+laboratório. Desligado, o meio não aparece entre as opções, e comprar por ele ou abrir uma autenticação responde
+`422 payment.method_unavailable` sem chamar o provedor.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Página
+    participant N as Nexus
+    participant B as PagBank e banco do cliente
+    P->>N: POST …/card-authentications
+    N->>B: Abre a sessão, com o token da conta
+    N-->>P: session e expiresAt
+    P->>B: Cartão e dados de quem paga, pela biblioteca oficial
+    B-->>P: Identificador da autenticação
+    P->>N: POST …/payments, com card.authenticationId
+    N->>B: Cria a cobrança com a autenticação
+```
+
+**O Nexus não vê o desafio.** Ele abre a sessão, que o token da conta exige, e recebe de volta só o identificador. Nome,
+e-mail, telefone e endereço, que o banco pede para autenticar, vão da página para a biblioteca e não passam por aqui
+(`GOV-19`): mandá-los na compra responde `400 payment.unexpected_field`.
+
+**Abrir uma autenticação não é comprar.** Nada é gravado, nada é cobrado, e nenhum pagamento fica em aberto: quem desiste no
+meio do desafio não prende a organização. Por isso a rota não pede `Idempotency-Key`, e a sessão que venceu, depois de 30
+minutos, é trocada por outra. Cada sessão é uma chamada ao provedor em nome da conta, então só o Proprietário a abre, dez
+de uma vez e 40 por hora ([limites](../security/RATE_LIMITING.md)).
+
+**A sessão é uma credencial,** e a autenticação também: nenhuma das duas é gravada nem aparece em log, trace, métrica ou
+auditoria, e a resposta proíbe o navegador de guardá-la.
+
+| O que chega na compra por débito | O que acontece |
+|---|---|
+| Nenhum `card` | `400 payment.card_required` |
+| `card` sem `authenticationId`, ou com um texto que não tem a forma de um | `400 payment.card_authentication_required`, antes de existir um pagamento |
+| `authenticationId` acima de 40 caracteres | `400 request.validation_failed`, com o campo e sem o valor |
+| `authenticationId` numa compra por crédito | `400 payment.unexpected_field`: cobrar sem usá-lo faria quem comprou achar que o banco a garantiu |
+
+**Só a forma é conferida aqui.** Se a autenticação foi aprovada, e por quem, só o PagBank sabe, e ele decide ao receber a
+cobrança. Daí em diante o débito segue as regras do crédito (seção 2.8): a aprovação só ativa o PRO depois da consulta, a
+recusa libera a organização na hora, e uma resposta que se perde a mantém bloqueada.
+
+**No pedido,** o débito leva a autenticação e não leva parcelamento nem captura, que a documentação diz não existirem nele.
+
+**O que só o sandbox responde** (`EXT-03`), além do que vale para o crédito: se o cartão cifrado é aceito junto com a
+autenticação do próprio PagBank, que nenhum exemplo mostra; se faz falta o `eci`, obrigatório no esquema e ausente do exemplo; se
+o pedido precisa repetir nome, e-mail ou telefone; e quais endereços o desafio abre.
 
 ## 3. Confirmar e ativar o PRO (`PAY-04`)
 
@@ -936,7 +989,9 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 | Contratar por HTTP: respostas, valor adulterado, cartão recusado e fora do log, só o Proprietário, organizações isoladas, suspensão, sessão e CSRF, trilha geral sem pagamentos, meio trocado depois de o Pix ter sido pago (14) | `PaymentHttpIntegrationTest` |
 | Provedor simulado, medição e recusa de subir em endereço público | `SimulatedPaymentGatewayTest`, `ObservedPaymentGatewayTest`, `PaymentProviderSelectionTest` |
 | PagBank contra um servidor HTTP local, por Pix e por cartão: o pedido enviado, cada resposta documentada, cada falha de rede, lentidão, tamanho, corpo estranho, redirecionamento, a chave dos cartões, e o que nunca vai para o log | `PagBankPaymentGatewayTest` |
-| PagBank de ponta a ponta, com PostgreSQL real e o servidor local: o pagamento ativa o plano, por Pix e por cartão; o cartão aprovado só depois da consulta; a recusa libera a organização; em análise, ela espera; débito, cartão em claro e compra sem cartão recusados sem chamar o provedor | `PagBankPurchaseIntegrationTest` |
+| PagBank de ponta a ponta, com PostgreSQL real e o servidor local: o pagamento ativa o plano, por Pix e por cartão; o cartão aprovado só depois da consulta; a recusa libera a organização; em análise, ela espera; débito desligado, cartão em claro e compra sem cartão recusados sem chamar o provedor | `PagBankPurchaseIntegrationTest` |
+| O débito ligado, do mesmo jeito: a sessão no formato do contrato, a compra autenticada que ativa o PRO só depois da consulta, a recusa, a espera e a retomada, o provedor que não abre a autenticação, e a sessão e a autenticação procuradas em toda resposta, log, trace, métrica e tabela | `PagBankDebitPurchaseIntegrationTest` |
+| Quem abre uma autenticação e quando, a forma do identificador, e a compra por débito recusada antes de ser gravada | `DefaultOpenCardAuthenticationUseCaseTest`, `CardAuthenticationTest`, `CardAuthenticationSessionTest`, `DefaultCreatePaymentUseCaseTest` |
 | A forma do cartão cifrado e do nome do portador, e um cartão em claro que não passa por eles | `EncryptedCardTest`, `CreatePaymentRequestTest` |
 | Os meios disponíveis, a chave dos cartões guardada entre uma tela e outra, por quanto tempo ela serve sem ser confirmada, e quem não espera pela resposta quando já há uma | `DefaultListPaymentOptionsUseCaseTest`, `RememberedCardPublicKeyTest`, `CardPublicKeyTest` |
 | Segunda cobrança na resposta da criação: anotada, perguntada, e nada muda no pagamento | `DefaultCreatePaymentUseCaseTest`, `PaymentCreationIntegrationTest` |
@@ -976,13 +1031,13 @@ PagBank existe e foi testado contra um servidor local que responde como a docume
 | Contrato do provedor (`PAY-00`) | Conferido na documentação oficial | Não se aplica | Não | Não | Provas em sandbox: `EXT-03`, `EXT-04` |
 | Preço e domínio (`PAY-01`) | Implementado | Sim | Não se aplica | Não se aplica | — |
 | Persistência e isolamento (`PAY-02`) | Implementado | Sim, em PostgreSQL real | Não se aplica | Não se aplica | — |
-| Contratação (`PAY-03`) | Implementado | Sim | Adaptador pronto para Pix e crédito | Não | `PAY-09`, `EXT-03` |
-| Confirmação e ativação (`PAY-04`) | Implementado | Sim | Adaptador pronto para Pix e crédito | Não | `EXT-03` |
+| Contratação (`PAY-03`) | Implementado | Sim | Adaptador pronto | Não | `EXT-03`; no débito, também a `GOV-22` |
+| Confirmação e ativação (`PAY-04`) | Implementado | Sim | Adaptador pronto | Não | `EXT-03` |
 | Notificações (`PAY-05`) | Implementado | Sim, com chaves próprias | Não | Não | Nenhuma mensagem verdadeira: `EXT-03`, `EXT-04` |
-| Reconciliação e tratamento por operador (`PAY-06`) | Implementado | Sim | Adaptador pronto para Pix e crédito | Não | `EXT-03` |
+| Reconciliação e tratamento por operador (`PAY-06`) | Implementado | Sim | Adaptador pronto | Não | `EXT-03` |
 | Pix (`PAY-07`) | Implementado, com tela | Sim, com servidor local | Adaptador pronto | Não | Homologação: `EXT-03` |
 | Cartão de crédito (`PAY-08`) | Implementado, com tela | Sim, com servidor local e uma biblioteca substituta que cifra de verdade | Adaptador pronto | Não | Homologação, com a biblioteca oficial: `EXT-03` |
-| Cartão de débito com 3DS (`PAY-09`) | Não iniciado | — | Não | Não | Política de conteúdo do desafio (`GOV-22`), que só o sandbox decide |
+| Cartão de débito com 3DS (`PAY-09`) | Só o backend, desligado por padrão; sem tela | Sim, com servidor local | Adaptador pronto | Não | A parte da página, e a política de conteúdo do desafio (`GOV-22`), que só o sandbox decide |
 | Histórico (`PAY-10`) | Implementado, com tela | Sim | Não se aplica | Não se aplica | — |
 | Homologação (`PAY-11`) | Não iniciado | — | Não | Não | `EXT-03`, `EXT-04` |
 | Boleto (`PAY-12`) | Não iniciado | — | Não | Não | Prazo de vencimento a aprovar (`GOV-44`) |
@@ -990,13 +1045,13 @@ PagBank existe e foi testado contra um servidor local que responde como a docume
 | Resultado desconhecido (`R-19`) | Implementado, somente simulado | Sim | Não | Não | — |
 | Troca de meio (`R-20`) | Implementado, somente simulado | Sim | Não | Não | Boleto, com `PAY-12` |
 | Observabilidade financeira | Implementado: indicadores, painel próprio e sete alertas, com disparo e recuperação medidos | Sim, com o provedor simulado | Não | Não | Entrega do alerta a alguém fora do Prometheus e do Grafana; os limites, com o volume real |
-| Segurança e privacidade financeira | Implementado: isolamento, só o Proprietário, prova de origem, nenhum dado de cartão em claro aceito, dados de quem paga procurados em todos os canais, também com as respostas do PagBank (seção 8.1) | Sim | Adaptador pronto para Pix e crédito | Não | Repetir com as respostas do sandbox (`EXT-03`) |
+| Segurança e privacidade financeira | Implementado: isolamento, só o Proprietário, prova de origem, nenhum dado de cartão em claro aceito, dados de quem paga procurados em todos os canais, também com as respostas do PagBank (seção 8.1) | Sim | Adaptador pronto | Não | Repetir com as respostas do sandbox (`EXT-03`) |
 
 ### 11.2 O que falta no código
 
 | Falta | Entra com |
 |---|---|
-| Cartão de débito no adaptador do PagBank | `PAY-09` |
+| A autenticação 3DS na página de contratação, sem a qual o débito do PagBank não se compra | `PAY-09`, `GOV-22` |
 | Repetir a criação com a mesma chave de idempotência, se o sandbox provar que é seguro | `EXT-03` |
 | Prova, em sandbox, de qual mecanismo de autenticidade acompanha as notificações, e do reenvio delas | `EXT-03`, `EXT-04` |
 

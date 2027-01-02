@@ -11,6 +11,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanI
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
@@ -230,6 +231,39 @@ class DefaultCreatePaymentUseCaseTest {
 
     create.execute(command(KEY, PaymentMethod.PIX));
     assertThat(asked.method()).isEqualTo(PaymentMethod.PIX);
+  }
+
+  /**
+   * PAY-09: o débito também precisa do portador autenticado. Sem isso nada é guardado, e o provedor
+   * nem é chamado: uma compra que ele recusaria deixaria a organização esperando por ela.
+   */
+  @Test
+  void aDebitWithoutTheAuthenticationOfTheHolderIsRefusedBeforeAnythingIsStored() {
+    withCard = EnumSet.of(PaymentMethod.CREDIT_CARD, PaymentMethod.DEBIT_CARD);
+
+    assertThatThrownBy(() -> create.execute(debit(KEY, SyntheticPayer.PAYER)))
+        .isInstanceOf(CardRequiredException.class);
+    assertThatThrownBy(() -> create.execute(debit(KEY, SyntheticPayer.WITH_CARD)))
+        .isInstanceOf(CardAuthenticationRequiredException.class);
+    assertThat(asked).isNull();
+    assertThat(store.payments).isEmpty();
+
+    provider = payment -> new ChargeOutcome.InProgress(REFERENCE);
+    create.execute(debit(KEY, SyntheticPayer.AUTHENTICATED));
+    assertThat(asked.method()).isEqualTo(PaymentMethod.DEBIT_CARD);
+    assertThat(payer).isEqualTo(SyntheticPayer.AUTHENTICATED);
+  }
+
+  /**
+   * O provedor do laboratório cobra no débito sem pedir cartão, e então não há o que autenticar.
+   */
+  @Test
+  void aProviderThatNeedsNoCardNeedsNoAuthentication() {
+    provider = payment -> new ChargeOutcome.InProgress(REFERENCE);
+
+    create.execute(debit(KEY, SyntheticPayer.PAYER));
+
+    assertThat(asked.method()).isEqualTo(PaymentMethod.DEBIT_CARD);
   }
 
   /**
@@ -1095,6 +1129,15 @@ class DefaultCreatePaymentUseCaseTest {
         SyntheticPayer.PAYER);
   }
 
+  private static CreatePaymentCommand debit(String key, Payer payer) {
+    return new CreatePaymentCommand(
+        new TenantAccess(new TenantContext(TENANT, CALLER), TenantRole.OWNER),
+        key,
+        PaidPlan.PRO,
+        PaymentMethod.DEBIT_CARD,
+        payer);
+  }
+
   private static CreatePaymentCommand withCard(Payer payer) {
     return new CreatePaymentCommand(
         new TenantAccess(new TenantContext(TENANT, CALLER), TenantRole.OWNER),
@@ -1213,6 +1256,11 @@ class DefaultCreatePaymentUseCaseTest {
     @Override
     public boolean needsCard(PaymentMethod method) {
       return withCard.contains(method);
+    }
+
+    @Override
+    public Optional<CardAuthenticationSession> openCardAuthentication() {
+      throw new AssertionError("A purchase brings its card already authenticated");
     }
 
     @Override

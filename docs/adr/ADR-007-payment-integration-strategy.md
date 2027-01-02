@@ -331,6 +331,11 @@ cartão no provedor. Criar a chave é uma mudança na conta e não é feito pela
 seguimos a referência da API (`card.holder.name`), a provar no sandbox. O nome que aparece na fatura (`soft_descriptor`)
 não é enviado, porque não foi definido. Desenho em [pagamentos](../architecture/PAYMENTS.md), seção 2.8.
 
+**Como ficou o débito (`PAY-09`, 2027-01-02).** O backend abre a sessão do 3DS e, na compra, recebe o identificador da
+autenticação junto do cartão cifrado. Ele confere a forma, e não o resultado, que só o PagBank conhece. O pedido segue o
+exemplo do 3DS do próprio PagBank: sem `eci`, sem parcelamento e sem captura. O meio vem desligado até a `GOV-22`. Desenho em
+[pagamentos](../architecture/PAYMENTS.md), seção 2.9.
+
 ### 10. Dados do pagador — minimização (decidido em 2026-12-20, `GOV-19`)
 
 O Nexus coleta do pagador **somente** os campos que o contrato oficial do provedor exige para o

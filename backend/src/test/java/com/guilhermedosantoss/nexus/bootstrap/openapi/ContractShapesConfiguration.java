@@ -14,6 +14,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.organization.Organizati
 import com.guilhermedosantoss.nexus.payments.application.dto.DivergentMoney;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.dto.Reversal;
+import com.guilhermedosantoss.nexus.payments.domain.payment.CardAuthentication;
 import com.guilhermedosantoss.nexus.payments.domain.payment.DivergenceReason;
 import com.guilhermedosantoss.nexus.payments.domain.payment.EncryptedCard;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
@@ -249,7 +250,9 @@ class ContractShapesConfiguration {
               Map.of(
                   "encrypted",
                       new int[] {EncryptedCard.SHORTEST_VALUE, EncryptedCard.LONGEST_VALUE},
-                  "holderName", new int[] {1, EncryptedCard.LONGEST_HOLDER})));
+                  "holderName", new int[] {1, EncryptedCard.LONGEST_HOLDER},
+                  "authenticationId",
+                      new int[] {CardAuthentication.LONGEST_ID, CardAuthentication.LONGEST_ID})));
 
   @Bean
   OpenApiCustomizer contractShapes() {

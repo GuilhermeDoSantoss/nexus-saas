@@ -10,9 +10,9 @@
 
 Status: **controles do backend atual implementados e testados** (prova de cada um no modelo de
 ameaças), inclusive a política de conteúdo das páginas (`WEB-01`) e os controles financeiros, estes
-**sem nenhum provedor homologado**: o simulado e o adaptador do PagBank para o Pix e o cartão de crédito, que só
-aceita o sandbox ([pagamentos](../architecture/PAYMENTS.md), seções 2.7 e 2.8). A página de contratação e a política
-dedicada dela existem (`WEB-09`). **Ainda não existe:** o cartão de débito com 3DS.
+**sem nenhum provedor homologado**: o simulado e o adaptador do PagBank, que só aceita o sandbox
+([pagamentos](../architecture/PAYMENTS.md), seções 2.7 a 2.9). A página de contratação e a política dedicada dela existem
+(`WEB-09`). **Ainda não existe:** o desafio 3DS do débito na página; no backend, o débito vem desligado (`PAY-09`).
 Regras operacionais: [`.junie/guidelines_security.md`](../../.junie/guidelines_security.md).
 Modelo de ameaças: [`threat-model/`](threat-model/README.md).
 

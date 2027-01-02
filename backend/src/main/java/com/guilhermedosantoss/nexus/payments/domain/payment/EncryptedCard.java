@@ -20,8 +20,11 @@ import java.util.regex.Pattern;
  *
  * @param value o cartão cifrado, em base64, como o provedor o entregou à página
  * @param holder o nome impresso no cartão, que o provedor pede em claro
+ * @param authentication a autenticação 3DS de quem o porta, nos meios que a exigem ({@link
+ *     PaymentMethod#needsCardAuthentication})
  */
-public record EncryptedCard(String value, String holder) {
+public record EncryptedCard(
+    String value, String holder, Optional<CardAuthentication> authentication) {
 
   /** O maior nome que o provedor aceita para o portador. */
   public static final int LONGEST_HOLDER = 30;
@@ -45,10 +48,21 @@ public record EncryptedCard(String value, String holder) {
   public EncryptedCard {
     Objects.requireNonNull(value, "value");
     Objects.requireNonNull(holder, "holder");
+    Objects.requireNonNull(authentication, "authentication");
     if (!isEncrypted(value) || !isName(holder)) {
       // Nada é repetido: pode ser justamente o cartão que alguém mandou em claro.
       throw new IllegalArgumentException("Not an encrypted card and the name on it");
     }
+  }
+
+  /** Um cartão cujo portador não foi autenticado. */
+  public EncryptedCard(String value, String holder) {
+    this(value, holder, Optional.empty());
+  }
+
+  /** O mesmo cartão, com a autenticação de quem o porta. */
+  public EncryptedCard authenticatedBy(CardAuthentication holderAuthentication) {
+    return new EncryptedCard(value, holder, Optional.of(holderAuthentication));
   }
 
   /**

@@ -198,15 +198,15 @@ groups:
         # Mais da metade das chamadas ao provedor em quinze minutos terminou sem resposta útil: a cobrança
         # não foi criada, ninguém sabe se foi, ou a chamada quebrou. Quem compra agora fica sem PRO ou em
         # dúvida, e o alerta de pagamento sem desfecho só chegaria depois do prazo do Pix. Uma recusa do
-        # cartão é uma resposta, e não conta. A chave que cifra cartões também não, para os dois lados: sem
-        # ela o cartão some da tela e o Pix continua, e as respostas dela não dizem que as cobranças
-        # funcionam. Pelo menos três, porque um pagamento sozinho é consultado quatro vezes nos primeiros
-        # quinze minutos, e uma falha solta não é uma queda; os dois minutos dão tempo de a consulta
-        # seguinte, um minuto depois, desmentir um tropeço da rede.
+        # cartão é uma resposta, e não conta. A chave que cifra cartões e a autenticação do débito também
+        # não, para os dois lados: sem elas um meio para e o Pix continua, e as respostas delas não dizem
+        # que as cobranças funcionam. Pelo menos três, porque um pagamento sozinho é consultado quatro
+        # vezes nos primeiros quinze minutos, e uma falha solta não é uma queda; os dois minutos dão tempo
+        # de a consulta seguinte, um minuto depois, desmentir um tropeço da rede.
         expr: |
-          sum(increase(nexus_payments_provider_requests_seconds_count{operation!="find_card_key",outcome=~"not_created|unknown|failed"}[15m])) > 2.5
-            and sum(increase(nexus_payments_provider_requests_seconds_count{operation!="find_card_key",outcome=~"not_created|unknown|failed"}[15m]))
-              / sum(increase(nexus_payments_provider_requests_seconds_count{operation!="find_card_key"}[15m])) > 0.5
+          sum(increase(nexus_payments_provider_requests_seconds_count{operation!~"find_card_key|open_card_authentication",outcome=~"not_created|unknown|failed"}[15m])) > 2.5
+            and sum(increase(nexus_payments_provider_requests_seconds_count{operation!~"find_card_key|open_card_authentication",outcome=~"not_created|unknown|failed"}[15m]))
+              / sum(increase(nexus_payments_provider_requests_seconds_count{operation!~"find_card_key|open_card_authentication"}[15m])) > 0.5
         for: 2m
         labels:
           severity: critical

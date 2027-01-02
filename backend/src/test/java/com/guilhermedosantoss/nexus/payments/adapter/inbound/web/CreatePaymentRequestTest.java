@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.payments.application.usecase.CardAuthenticationRequiredException;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
@@ -53,6 +54,40 @@ class CreatePaymentRequestTest {
 
     assertThatCode(request::requireOnlyKnownFields).doesNotThrowAnyException();
     assertThat(request.payer()).isEqualTo(SyntheticPayer.WITH_CARD);
+  }
+
+  /** PAY-09: a autenticação vai junto com o cartão a que pertence. */
+  @Test
+  void theAuthenticationOfTheHolderIsReadWithTheCard() {
+    CreatePaymentRequest request = read(SyntheticPayer.purchaseWithAuthenticatedCard("DEBIT_CARD"));
+
+    assertThatCode(request::requireOnlyKnownFields).doesNotThrowAnyException();
+    assertThat(request.payer()).isEqualTo(SyntheticPayer.AUTHENTICATED);
+  }
+
+  /** Cobrar sem usá-la deixaria quem comprou achando que o banco dele a garantiu. */
+  @Test
+  void anAuthenticationInAPurchaseByCreditIsRefused() {
+    CreatePaymentRequest request =
+        read(SyntheticPayer.purchaseWithAuthenticatedCard("CREDIT_CARD"));
+
+    assertThatThrownBy(request::payer).isInstanceOf(UnexpectedPaymentFieldException.class);
+  }
+
+  /** O que não é o identificador de uma é o mesmo que nenhuma, e o que veio não é repetido. */
+  @ParameterizedTest
+  @ValueSource(strings = {"", CARD_NUMBER, "3DS_", "nao-e-uma-autenticacao"})
+  void whatIsNotAnAuthenticationIsRefused(String text) {
+    CreatePaymentRequest request =
+        read(
+            SyntheticPayer.purchaseWithAuthenticatedCard("DEBIT_CARD")
+                .replace(SyntheticPayer.AUTHENTICATION, text));
+
+    assertThatThrownBy(request::payer)
+        .isInstanceOf(CardAuthenticationRequiredException.class)
+        .hasNoCause()
+        .message()
+        .doesNotContain(CARD_NUMBER);
   }
 
   /** Um campo nulo é o mesmo que nenhum: é como muita página escreve o que não preencheu. */

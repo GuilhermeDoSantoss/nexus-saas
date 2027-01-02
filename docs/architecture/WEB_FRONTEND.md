@@ -1789,7 +1789,8 @@ contra o ambiente do Compose que ele acabou de subir (`.github/workflows/ci.yml`
   uma substituta que cifra de verdade com a chave recebida. Que a biblioteca real carregue e funcione sob
   a política da página só o sandbox prova (`EXT-03`): se ela pedir um segundo arquivo, o navegador o
   bloqueia, e a tela diz que o cartão está indisponível.
-- Com o PagBank, o cartão de débito não aparece na contratação: depende da autenticação 3DS (`GOV-22`). O
+- Com o PagBank, o cartão de débito não aparece na contratação: o backend o atende e o mantém desligado
+  (`PAY-09`), porque a página ainda não conduz a autenticação 3DS (`GOV-22`). O
   provedor simulado o oferece, sem autenticação e sem pedir dados de cartão, o que não prova o débito. O
   boleto não aparece em nenhum dos dois: depende da aprovação do prazo de vencimento (`PAY-12`).
 - Quem abriu a contratação antes de uma mudança de preço lê o preço antigo no resumo. O cobrado é sempre o

@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.payments.application.port;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
@@ -47,7 +48,9 @@ public interface PaymentGateway {
 
   /**
    * Se este provedor só cobra por {@code method} com um cartão cifrado pela página ({@code
-   * PAY-08}). Quando sim, uma compra nova sem ele é recusada antes de existir um pagamento.
+   * PAY-08}). Quando sim, uma compra nova sem ele é recusada antes de existir um pagamento, e
+   * também sem a autenticação de quem o porta, nos meios que a exigem ({@link
+   * PaymentMethod#needsCardAuthentication}).
    */
   boolean needsCard(PaymentMethod method);
 
@@ -58,6 +61,15 @@ public interface PaymentGateway {
    * @return vazio quando ele não a informou agora, ou não tem nenhuma
    */
   Optional<CardPublicKey> cardPublicKey();
+
+  /**
+   * Abre no provedor uma sessão para a página autenticar um cartão ({@code PAY-09}). Só é chamada
+   * quando ele cobra com cartão por um meio que exige isso. Não cobra nada, e abrir outra não
+   * encerra a anterior.
+   *
+   * @return vazio quando ele não a abriu
+   */
+  Optional<CardAuthenticationSession> openCardAuthentication();
 
   /**
    * Pede ao provedor a cobrança de um pagamento que já está gravado.

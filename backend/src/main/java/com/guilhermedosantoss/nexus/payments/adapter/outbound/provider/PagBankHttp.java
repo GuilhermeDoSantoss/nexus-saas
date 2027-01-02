@@ -100,6 +100,11 @@ final class PagBankHttp {
             .build());
   }
 
+  /** Um pedido sem corpo e sem chave: repeti-lo só cria outra coisa que também expira. */
+  Answer post(String path) {
+    return call(request(path).header("Content-Type", JSON).POST(BodyPublishers.noBody()).build());
+  }
+
   Answer get(String path) {
     return call(request(path).GET().build());
   }

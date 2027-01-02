@@ -2698,6 +2698,279 @@ paths:
       summary: Trilha de auditoria
       tags:
       - Auditoria
+  /app/api/v1/organizations/{tenantId}/card-authentications:
+    post:
+      description: "Somente OWNER. Primeiro passo de uma compra por débito: o que\
+        \ volta vai para a biblioteca do provedor, que conduz o 3DS com o banco do\
+        \ cliente e devolve o `authenticationId` da compra. Não cobra e não grava\
+        \ nada, e pode ser repetido."
+      operationId: openCardAuthentication
+      parameters:
+      - description: "Organização. Na API do navegador, resolvida contra a membership\
+          \ ativa da pessoa da sessão; na de integração, contra o vínculo ativo do\
+          \ client."
+        in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              example:
+                session: sessao-do-provedor
+                expiresAt: 2027-01-02T15:00:00Z
+              schema:
+                $ref: "#/components/schemas/CardAuthenticationResponse"
+          description: A autenticação está aberta
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                tenant.invalid_identifier:
+                  summary: tenant.invalid_identifier
+                  value:
+                    code: tenant.invalid_identifier
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Requisição inválida. Códigos: `tenant.invalid_identifier`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.invalid_identifier
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                auth.authentication_required:
+                  summary: auth.authentication_required
+                  value:
+                    code: auth.authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+                auth.session_expired:
+                  summary: auth.session_expired
+                  value:
+                    code: auth.session_expired
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 401
+                    title: Authentication required
+                    type: /problems/unauthenticated
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Sem sessão válida. Códigos: `auth.authentication_required`\
+            \ `auth.session_expired`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.authentication_required
+          - auth.session_expired
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                auth.csrf_rejected:
+                  summary: auth.csrf_rejected
+                  value:
+                    code: auth.csrf_rejected
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                authorization.permission_denied:
+                  summary: authorization.permission_denied
+                  value:
+                    code: authorization.permission_denied
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+                tenant.suspended:
+                  summary: tenant.suspended
+                  value:
+                    code: tenant.suspended
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 403
+                    title: Access denied
+                    type: /problems/access-denied
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Recusado. Códigos: `auth.csrf_rejected` `authorization.permission_denied`\
+            \ `tenant.suspended`. Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - auth.csrf_rejected
+          - authorization.permission_denied
+          - tenant.suspended
+        "404":
+          content:
+            application/problem+json:
+              examples:
+                tenant.not_found:
+                  summary: tenant.not_found
+                  value:
+                    code: tenant.not_found
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 404
+                    title: Resource not found
+                    type: /problems/not-found
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Não encontrado. Códigos: `tenant.not_found`. Significado de\
+            \ cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - tenant.not_found
+        "422":
+          content:
+            application/problem+json:
+              examples:
+                payment.method_unavailable:
+                  summary: payment.method_unavailable
+                  value:
+                    code: payment.method_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 422
+                    title: Business rule violation
+                    type: /problems/business-rule-violation
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Regra de negócio violada. Códigos: `payment.method_unavailable`.\
+            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - payment.method_unavailable
+        "429":
+          content:
+            application/problem+json:
+              examples:
+                request.rate_limited:
+                  summary: request.rate_limited
+                  value:
+                    code: request.rate_limited
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 429
+                    title: Too many requests
+                    type: /problems/too-many-requests
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Limite de requisições esgotado; esperar os segundos de Retry-After.\
+            \ Códigos: `request.rate_limited`. Significado de cada código no [catá\
+            logo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          headers:
+            Retry-After:
+              description: "Segundos inteiros a esperar; quem espera esse tempo é\
+                \ admitido (RFC 9110, seção 10.2.3)"
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          x-problem-codes:
+          - request.rate_limited
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                platform.outcome_unknown:
+                  summary: platform.outcome_unknown
+                  value:
+                    code: platform.outcome_unknown
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 500
+                    title: Outcome unknown
+                    type: /problems/outcome-unknown
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Resultado desconhecido; a alteração pode ter sido gravada.\
+            \ Confira antes de repetir. Códigos: `platform.outcome_unknown`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - platform.outcome_unknown
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                payment.card_authentication_unavailable:
+                  summary: payment.card_authentication_unavailable
+                  value:
+                    code: payment.card_authentication_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+                payment.purchases_unavailable:
+                  summary: payment.purchases_unavailable
+                  value:
+                    code: payment.purchases_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+                platform.dependency_unavailable:
+                  summary: platform.dependency_unavailable
+                  value:
+                    code: platform.dependency_unavailable
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/card-authentications
+                    status: 503
+                    title: Service unavailable
+                    type: /problems/service-unavailable
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: "Indisponível; nada foi alterado e o pedido pode ser repetido.\
+            \ Códigos: `payment.card_authentication_unavailable` `payment.purchases_unavailable`\
+            \ `platform.dependency_unavailable`. Significado de cada código no [catá\
+            logo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          x-problem-codes:
+          - payment.card_authentication_unavailable
+          - payment.purchases_unavailable
+          - platform.dependency_unavailable
+      security:
+      - browserSession: []
+        csrfToken: []
+      summary: Abrir a autenticação de um cartão
+      tags:
+      - Pagamentos
   /app/api/v1/organizations/{tenantId}/collaborators:
     get:
       description: "Membros ativos só com identificador e nome de exibição, sem papel;\
@@ -5310,6 +5583,17 @@ paths:
           content:
             application/problem+json:
               examples:
+                payment.card_authentication_required:
+                  summary: payment.card_authentication_required
+                  value:
+                    code: payment.card_authentication_required
+                    correlationId: 5f0c2b7e-9a41-4d3e-8c6b-2e1f0a9d7c35
+                    detail: Frase fixa por código; o significado de cada código está
+                      no catálogo de erros.
+                    instance: /app/api/v1/organizations/7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d/payments
+                    status: 400
+                    title: Bad request
+                    type: /problems/bad-request
                 payment.card_required:
                   summary: payment.card_required
                   value:
@@ -5437,12 +5721,14 @@ paths:
                     type: /problems/bad-request
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: "Requisição inválida. Códigos: `payment.card_required` `payment.invalid_card`\
-            \ `payment.invalid_method` `payment.invalid_payer_document` `payment.invalid_plan`\
-            \ `payment.unexpected_field` `provisioning.invalid_idempotency_key` `request.invalid_parameter`\
-            \ `request.malformed_body` `request.validation_failed` `tenant.invalid_identifier`.\
-            \ Significado de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
+          description: "Requisição inválida. Códigos: `payment.card_authentication_required`\
+            \ `payment.card_required` `payment.invalid_card` `payment.invalid_method`\
+            \ `payment.invalid_payer_document` `payment.invalid_plan` `payment.unexpected_field`\
+            \ `provisioning.invalid_idempotency_key` `request.invalid_parameter` `request.malformed_body`\
+            \ `request.validation_failed` `tenant.invalid_identifier`. Significado\
+            \ de cada código no [catálogo de erros](https://github.com/GuilhermeDoSantoss/nexus-saas/blob/main/docs/api/ERROR_CATALOG.md)."
           x-problem-codes:
+          - payment.card_authentication_required
           - payment.card_required
           - payment.invalid_card
           - payment.invalid_method
@@ -10998,6 +11284,21 @@ components:
       required:
       - items
       - nextCursor
+    CardAuthenticationResponse:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+          description: "Depois disso, abra outra"
+        session:
+          type: string
+          description: "Entregue à biblioteca do provedor (`PagSeguro.setUp`) e a\
+            \ mais ninguém: com ela se autentica um cartão em nome desta instalaçã\
+            o. Não a guarde no navegador"
+      required:
+      - expiresAt
+      - session
     ChangeMemberRoleRequest:
       type: object
       properties:
@@ -11215,6 +11516,12 @@ components:
         \ quando a opção traz a chave. O número, a validade e o código de seguranç\
         a nunca são aceitos em claro. É repassado ao provedor e não é guardado"
       properties:
+        authenticationId:
+          type: string
+          description: "O `id` que a biblioteca do provedor devolve ao fim da autenticaç\
+            ão 3DS. Exigido no débito quando a opção traz a chave, e aceito só nele"
+          maxLength: 40
+          minLength: 40
         encrypted:
           type: string
           description: "O texto que a biblioteca do provedor devolve; vale uma vez,\

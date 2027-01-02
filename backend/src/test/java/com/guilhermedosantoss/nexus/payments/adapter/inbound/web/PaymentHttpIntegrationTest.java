@@ -192,6 +192,7 @@ class PaymentHttpIntegrationTest {
         "payment.invalid_card      | {'encrypted':'4111111111111111','holderName':'Ana Exemplo'}",
         "payment.invalid_card      | {'encrypted':'a','holderName':'4111111111111111'}",
         "request.validation_failed | {'encrypted':'a','holderName':'Ana Exemplo 4111111111111111 12/30'}",
+        "request.validation_failed | {'encrypted':'a','holderName':'Ana','authenticationId':'4111111111111111 4111111111111111 12/30 987'}",
         "request.malformed_body    | '4111111111111111'",
         "request.malformed_body    | 4111111111111111",
         "request.malformed_body    | ['4111111111111111']",

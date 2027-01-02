@@ -2,7 +2,9 @@ package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
@@ -78,6 +80,7 @@ class PagBankPaymentGatewayTest {
   private static final Instant DEADLINE = Instant.parse("2026-12-31T15:00:00Z");
   private static final Payment PIX = payment(PaymentMethod.PIX, 4990);
   private static final Payment CARD = payment(PaymentMethod.CREDIT_CARD, 4990);
+  private static final Payment DEBIT = payment(PaymentMethod.DEBIT_CARD, 4990);
 
   private static final Duration PATIENCE = Duration.ofSeconds(5);
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -242,8 +245,76 @@ class PagBankPaymentGatewayTest {
   }
 
   /**
-   * O débito que chegasse até aqui seria um defeito de quem chama: ele exige que o portador se
-   * autentique antes. O motivo é conferido porque ele também seria recusado mais adiante.
+   * PAY-09: no débito vai a autenticação do portador, e não vão o parcelamento nem a captura, que o
+   * provedor documenta como indisponíveis neste meio.
+   */
+  @Test
+  void anAuthenticatedDebitIsChargedInTheDocumentedForm() {
+    answers(201, orderOf(DEBIT, charge(DEBIT.id(), "PAID", 4990, 4990, 0)));
+
+    ChargeOutcome outcome = charging().requestCharge(DEBIT, SyntheticPayer.AUTHENTICATED);
+
+    assertThat(outcome).as("only the reading activates a plan").isEqualTo(inProgress());
+    assertThat(requests).hasSize(1);
+    Request sent = requests.getFirst();
+    assertThat(sent.path()).isEqualTo("/orders");
+    assertThat(sent.key()).isEqualTo(keyOf(DEBIT));
+    assertThat(JSON.readTree(sent.body()))
+        .isEqualTo(
+            JSON.readTree(
+                """
+                {
+                  "reference_id": "%1$s",
+                  "customer": {"tax_id": "%2$s"},
+                  "charges": [
+                    {
+                      "reference_id": "%1$s",
+                      "description": "Nexus PRO, 30 dias",
+                      "amount": {"value": 4990, "currency": "BRL"},
+                      "payment_method": {
+                        "type": "DEBIT_CARD",
+                        "card": {
+                          "encrypted": "%3$s",
+                          "store": false,
+                          "holder": {"name": "%4$s"}
+                        },
+                        "authentication_method": {"type": "THREEDS", "id": "%5$s"}
+                      }
+                    }
+                  ]
+                }
+                """
+                    .formatted(
+                        DEBIT.id(),
+                        SyntheticPayer.CPF,
+                        SyntheticPayer.ENCRYPTED_CARD,
+                        SyntheticPayer.CARD_HOLDER,
+                        SyntheticPayer.AUTHENTICATION)));
+  }
+
+  /** Saber onde se autentica um cartão é o que põe o débito à venda, e mais nada muda. */
+  @Test
+  void theDebitIsOfferedWhereItsHolderCanBeAuthenticated() {
+    assertThat(withDebit().methods())
+        .containsExactlyInAnyOrder(
+            PaymentMethod.PIX, PaymentMethod.CREDIT_CARD, PaymentMethod.DEBIT_CARD);
+    for (PaymentMethod method : PaymentMethod.values()) {
+      assertThat(withDebit().needsCard(method)).isEqualTo(gateway().needsCard(method));
+    }
+  }
+
+  /** Um débito sem autenticação seria recusado lá; aqui é um defeito de quem chama. */
+  @Test
+  void aDebitWithoutTheAuthenticationIsNotSent() {
+    for (Payer payer : List.of(PAYER, SyntheticPayer.WITH_CARD)) {
+      assertThatIllegalArgumentException().isThrownBy(() -> charging().requestCharge(DEBIT, payer));
+    }
+    assertThat(requests).isEmpty();
+  }
+
+  /**
+   * Onde o débito não é oferecido, ele chegar até aqui seria um defeito de quem chama. O motivo é
+   * conferido porque ele também seria recusado mais adiante.
    */
   @Test
   void aDebitCardIsNotChargedAndNoCardIsChargedWithoutOne() {
@@ -255,9 +326,7 @@ class PagBankPaymentGatewayTest {
     assertThat(gateway.needsCard(PaymentMethod.DEBIT_CARD)).isTrue();
     assertThat(gateway.needsCard(PaymentMethod.PIX)).isFalse();
     assertThatIllegalArgumentException()
-        .isThrownBy(() ->
-            gateway.requestCharge(
-                payment(PaymentMethod.DEBIT_CARD, 4990), SyntheticPayer.WITH_CARD))
+        .isThrownBy(() -> gateway.requestCharge(DEBIT, SyntheticPayer.AUTHENTICATED))
         .withMessageContaining("does not charge by this method");
     assertThatIllegalArgumentException()
         .isThrownBy(() -> gateway.requestCharge(CARD, PAYER))
@@ -460,6 +529,98 @@ class PagBankPaymentGatewayTest {
     assertThat(gateway(address(), Duration.ofMillis(200)).cardPublicKey()).isEmpty();
     assertThat(output)
         .contains("WARN", "The provider did not answer when asked for the key that protects cards");
+  }
+
+  // --------------------------------------------------------------- a autenticação do portador
+
+  /** PAY-09: outro endereço, sem corpo, e um prazo em milissegundos, como só ali. */
+  @Test
+  void theSessionIsOpenedInTheDocumentedForm(CapturedOutput output) {
+    answers(200, session("\"eyJzZXNzYW8=\"", "1798902000123"));
+
+    assertThat(withDebit().openCardAuthentication())
+        .contains(
+            new CardAuthenticationSession(
+                "eyJzZXNzYW8=", Instant.parse("2027-01-02T15:00:00.123Z")));
+    assertThat(requests)
+        .containsExactly(
+            new Request(
+                "POST", "/checkout-sdk/sessions", "Bearer " + TOKEN, null, "application/json", ""));
+    assertThat(output).doesNotContain("WARN").doesNotContain("ERROR");
+  }
+
+  /** Uma sessão que não é uma deixaria a página falhar na frente do cliente, sem explicação. */
+  @Test
+  void whatIsNotASessionIsNotHandedToThePage(CapturedOutput output) {
+    List<String> answers =
+        List.of(
+            "",
+            "{}",
+            "[]",
+            session("null", "1798902000123"),
+            session("\"\"", "1798902000123"),
+            session("\"tem espaco\"", "1798902000123"),
+            session("12345", "1798902000123"),
+            session("\"segredo\"", "null"),
+            session("\"segredo\"", "\"1798902000123\""),
+            session("\"segredo\"", "1798902000.123"),
+            session("\"segredo\"", "99999999999999999999"),
+            "{\"session\": \"segredo\"}",
+            session("\"segredo\"", "1798902000123") + "{}");
+    for (String answer : answers) {
+      answers(200, answer);
+      assertThat(withDebit().openCardAuthentication()).as(answer).isEmpty();
+    }
+    assertThat(
+            output
+                .getOut()
+                .split("The provider answered a session that cannot authenticate a card", -1))
+        .hasSize(answers.size() + 1);
+    assertThat(output).contains("ERROR").doesNotContain("segredo");
+  }
+
+  /** O 400 é a única recusa que ele documenta, e não diz por quê. */
+  @ParameterizedTest
+  @ValueSource(ints = {302, 400, 404, 429, 500, 503})
+  void aRefusedSessionIsNoSession(int status, CapturedOutput output) {
+    answers(status, session("\"segredo\"", "1798902000123"));
+
+    assertThat(withDebit().openCardAuthentication()).isEmpty();
+    assertThat(output)
+        .contains("WARN")
+        .contains("The provider answered HTTP " + status + " when asked to authenticate a card")
+        .doesNotContain("ERROR")
+        .doesNotContain("segredo");
+  }
+
+  @Test
+  void aRefusedCredentialAlsoHidesTheSession(CapturedOutput output) {
+    answers(401, "");
+
+    assertThat(withDebit().openCardAuthentication()).isEmpty();
+    assertThat(output)
+        .contains("ERROR", "The provider refused the credential of this installation: HTTP 401")
+        .doesNotContain("when asked to authenticate");
+  }
+
+  /** O pedido não é repetido: quem decide tentar de novo é quem está comprando. */
+  @Test
+  void aSilentProviderOpensNoSession(CapturedOutput output) {
+    responder = exchange -> pause(Duration.ofSeconds(2));
+
+    assertThat(withDebit(Duration.ofMillis(200)).openCardAuthentication()).isEmpty();
+    assertThat(requests).hasSize(1);
+    assertThat(output)
+        .contains("WARN", "The provider did not answer when asked to authenticate a card");
+  }
+
+  /** O caso de uso pergunta antes se o débito é oferecido; chegar aqui é um defeito. */
+  @Test
+  void whereDebitIsNotOfferedNoSessionIsAskedFor() {
+    assertThatThrownBy(() -> gateway().openCardAuthentication())
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("No card is authenticated where debit is not offered");
+    assertThat(requests).isEmpty();
   }
 
   /** O pedido é nosso, mas não mostra a cobrança, ou mostra mais de uma. */
@@ -1036,8 +1197,9 @@ class PagBankPaymentGatewayTest {
       String token = hidden.isEmpty() ? "" : "segredo" + hidden + "da-conta";
       assertThatIllegalArgumentException()
           .as("U+%04X", hidden.isEmpty() ? 0 : (int) hidden.charAt(0))
-          .isThrownBy(
-              () -> new PagBankPaymentGateway(client, address(), token, PATIENCE, Optional.empty()))
+          .isThrownBy(() ->
+              new PagBankPaymentGateway(
+                  client, address(), token, PATIENCE, Optional.empty(), Optional.empty()))
           .withMessageContaining("character that cannot be sent")
           .satisfies(refused -> assertThat(refused).hasNoCause())
           .withMessageNotContaining("segredo");
@@ -1069,6 +1231,10 @@ class PagBankPaymentGatewayTest {
 
   private static String key(String written) {
     return "{\"public_key\": \"" + written + "\", \"created_at\": 1735646400000}";
+  }
+
+  private static String session(String value, String deadline) {
+    return "{\"session\": " + value + ", \"expires_at\": " + deadline + "}";
   }
 
   private static String orderOf(Payment payment, String charges) {
@@ -1182,11 +1348,39 @@ class PagBankPaymentGatewayTest {
   }
 
   private PagBankPaymentGateway gateway(Optional<URI> notifications) {
-    return new PagBankPaymentGateway(client, address(), TOKEN, PATIENCE, notifications);
+    return new PagBankPaymentGateway(
+        client, address(), TOKEN, PATIENCE, Optional.empty(), notifications);
+  }
+
+  /** O que cobra no débito. A autenticação não responde: a cobrança não pode ser pedida a ela. */
+  private PagBankPaymentGateway charging() {
+    return new PagBankPaymentGateway(
+        client,
+        address(),
+        TOKEN,
+        PATIENCE,
+        Optional.of(URI.create("http://127.0.0.1:1")),
+        Optional.empty());
+  }
+
+  /** O contrário: só o endereço em que se autentica um cartão responde. */
+  private PagBankPaymentGateway withDebit() {
+    return withDebit(PATIENCE);
+  }
+
+  private PagBankPaymentGateway withDebit(Duration patience) {
+    return new PagBankPaymentGateway(
+        client,
+        URI.create("http://127.0.0.1:1"),
+        TOKEN,
+        patience,
+        Optional.of(address()),
+        Optional.empty());
   }
 
   private PagBankPaymentGateway gateway(URI address, Duration patience) {
-    return new PagBankPaymentGateway(client, address, TOKEN, patience, Optional.empty());
+    return new PagBankPaymentGateway(
+        client, address, TOKEN, patience, Optional.empty(), Optional.empty());
   }
 
   private static HttpClient client() {

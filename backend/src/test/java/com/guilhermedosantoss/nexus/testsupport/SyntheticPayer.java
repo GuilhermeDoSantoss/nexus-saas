@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.testsupport;
 
+import com.guilhermedosantoss.nexus.payments.domain.payment.CardAuthentication;
 import com.guilhermedosantoss.nexus.payments.domain.payment.EncryptedCard;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
@@ -33,6 +34,17 @@ public final class SyntheticPayer {
   public static final Payer WITH_CARD =
       new Payer(PAYER.document(), Optional.of(new EncryptedCard(ENCRYPTED_CARD, CARD_HOLDER)));
 
+  /** Como a biblioteca do provedor o devolve à página ao fim do 3DS. */
+  public static final String AUTHENTICATION = "3DS_0000000F-0000-4000-8000-00000000001F";
+
+  /** Com a autenticação do portador, que o débito exige. */
+  public static final Payer AUTHENTICATED =
+      new Payer(
+          PAYER.document(),
+          WITH_CARD
+              .card()
+              .map(card -> card.authenticatedBy(new CardAuthentication(AUTHENTICATION))));
+
   private SyntheticPayer() {}
 
   /** O corpo que inicia a compra do PRO por um meio. */
@@ -47,5 +59,11 @@ public final class SyntheticPayer {
      "card": {"encrypted": "%s", "holderName": "%s"}}
     """
         .formatted(method, CPF, ENCRYPTED_CARD, CARD_HOLDER);
+  }
+
+  /** O mesmo, com a autenticação do portador. */
+  public static String purchaseWithAuthenticatedCard(String method) {
+    return purchaseWithCard(method)
+        .replace("}}", ", \"authenticationId\": \"" + AUTHENTICATION + "\"}}");
   }
 }

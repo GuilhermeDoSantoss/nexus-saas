@@ -26,4 +26,12 @@ public enum PaymentMethod {
   public boolean usesCard() {
     return this == DEBIT_CARD || this == CREDIT_CARD;
   }
+
+  /**
+   * Se o banco precisa autenticar quem porta o cartão antes da cobrança, pelo 3DS ({@code PAY-09}).
+   * No débito é obrigatório. O crédito à vista é cobrado sem ela.
+   */
+  public boolean needsCardAuthentication() {
+    return this == DEBIT_CARD;
+  }
 }

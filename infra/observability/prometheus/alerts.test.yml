@@ -578,11 +578,13 @@ tests:
       - {eval_time: 17m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
 
   # A conta ainda não tem a chave dos cartões, e a tela de contratação pergunta por ela toda vez que
-  # alguém a abre. O Pix é vendido normalmente: não é o provedor que caiu, e ninguém é chamado de
-  # madrugada por isso.
+  # alguém a abre; e o provedor não abre a autenticação de um débito. O Pix é vendido normalmente: não é
+  # o provedor que caiu, e ninguém é chamado de madrugada por isso.
   - interval: 15s
     input_series:
       - series: nexus_payments_provider_requests_seconds_count{operation="find_card_key",outcome="unknown"}
+        values: 0x3 1x3 2x3 3x3 4x3 5x100
+      - series: nexus_payments_provider_requests_seconds_count{operation="open_card_authentication",outcome="unknown"}
         values: 0x3 1x3 2x3 3x3 4x3 5x100
       - series: nexus_payments_provider_requests_seconds_count{operation="request_charge",outcome="awaiting_payer"}
         values: 0x3 1x100
@@ -590,10 +592,38 @@ tests:
       - {eval_time: 5m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
       - {eval_time: 8m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
 
-  # O contrário: a chave responde bem, e as cobranças não. As respostas dela não podem diluir a queda.
+  # As mesmas falhas não completam as três de uma queda quando só uma cobrança falhou, nem fazem de três
+  # consultas sem resposta em oito a maioria.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_provider_requests_seconds_count{operation="find_card_key",outcome="unknown"}
+        values: 0x3 5x100
+      - series: nexus_payments_provider_requests_seconds_count{operation="open_card_authentication",outcome="unknown"}
+        values: 0x3 5x100
+      - series: nexus_payments_provider_requests_seconds_count{operation="request_charge",outcome="not_created"}
+        values: 0x3 1x100
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_provider_requests_seconds_count{operation="find_card_key",outcome="unknown"}
+        values: 0x3 5x100
+      - series: nexus_payments_provider_requests_seconds_count{operation="open_card_authentication",outcome="unknown"}
+        values: 0x3 5x100
+      - series: nexus_payments_provider_requests_seconds_count{operation="find_charge",outcome="unknown"}
+        values: 0x3 3x100
+      - series: nexus_payments_provider_requests_seconds_count{operation="find_charge",outcome="pending"}
+        values: 0x3 5x100
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+
+  # O contrário: a chave e a autenticação respondem bem, e as cobranças não. As respostas delas não podem
+  # diluir a queda.
   - interval: 15s
     input_series:
       - series: nexus_payments_provider_requests_seconds_count{operation="find_card_key",outcome="found"}
+        values: 0x3 9x100
+      - series: nexus_payments_provider_requests_seconds_count{operation="open_card_authentication",outcome="opened"}
         values: 0x3 9x100
       - series: nexus_payments_provider_requests_seconds_count{operation="request_charge",outcome="not_created"}
         values: 0x3 3x100

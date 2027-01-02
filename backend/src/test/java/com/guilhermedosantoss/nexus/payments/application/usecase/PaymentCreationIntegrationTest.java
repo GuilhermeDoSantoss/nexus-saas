@@ -20,6 +20,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdenti
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
@@ -488,6 +489,11 @@ class PaymentCreationIntegrationTest {
     @Override
     public boolean needsCard(PaymentMethod method) {
       return false;
+    }
+
+    @Override
+    public Optional<CardAuthenticationSession> openCardAuthentication() {
+      return Optional.empty();
     }
 
     @Override

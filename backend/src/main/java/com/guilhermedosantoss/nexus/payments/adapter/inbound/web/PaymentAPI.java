@@ -45,8 +45,9 @@ import org.springframework.web.bind.annotation.RequestParam;
  *       inicia outra compra para descobrir</strong>;
  *   <li>{@code 400 provisioning.invalid_idempotency_key}, {@code payment.invalid_plan}, {@code
  *       payment.invalid_method}, {@code payment.invalid_payer_document}, {@code
- *       payment.card_required}, {@code payment.invalid_card}, {@code payment.unexpected_field}
- *       (veja {@link CreatePaymentRequest}) ou {@code request.validation_failed};
+ *       payment.card_required}, {@code payment.card_authentication_required}, {@code
+ *       payment.invalid_card}, {@code payment.unexpected_field} (veja {@link CreatePaymentRequest})
+ *       ou {@code request.validation_failed};
  *   <li>{@code 409 payment.idempotency_key_reused}, {@code payment.in_progress} ou {@code
  *       payment.plan_already_in_force}; nada foi cobrado por esta requisição;
  *   <li>{@code 422 payment.method_unavailable}: o provedor em uso não cobra por esse meio. Nada foi
@@ -59,6 +60,13 @@ import org.springframework.web.bind.annotation.RequestParam;
  *       que já existia e a decisão sobre esta compra não pôde ser tomada. Nada foi cobrado, e o
  *       pagamento anterior pode ter mudado.
  * </ul>
+ *
+ * <p><b>Autenticar o portador de um cartão</b> ({@code PAY-09}): {@code POST
+ * .../card-authentications}, sem corpo, com o token CSRF: {@code 200 {session, expiresAt}}, que a
+ * página usa com a biblioteca do provedor antes de comprar por débito. Nada é cobrado nem gravado,
+ * então não há chave de idempotência: repetir abre outra. {@code 422 payment.method_unavailable}
+ * onde nenhum meio exige isso, {@code 429 request.rate_limited}, {@code 503
+ * payment.purchases_unavailable} ou {@code 503 payment.card_authentication_unavailable}.
  *
  * <p><b>Ler</b>: {@code GET .../payments/{paymentId}}: {@code 200} com o pagamento como está
  * guardado agora, inclusive o código de um Pix sem desfecho. O cliente compara {@code expiresAt}
@@ -82,6 +90,8 @@ public interface PaymentAPI {
   String PAYMENT_PATH = PAYMENTS_PATH + "/{paymentId}";
 
   String PAYMENT_OPTIONS_PATH = "/app/api/v1/organizations/{tenantId}/payment-options";
+
+  String CARD_AUTHENTICATIONS_PATH = "/app/api/v1/organizations/{tenantId}/card-authentications";
 
   String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 
@@ -142,6 +152,7 @@ public interface PaymentAPI {
         "payment.invalid_method",
         "payment.invalid_payer_document",
         "payment.card_required",
+        "payment.card_authentication_required",
         "payment.invalid_card",
         "payment.unexpected_field"
       })
@@ -198,6 +209,34 @@ public interface PaymentAPI {
   @ProblemResponse(status = 403, codes = "authorization.permission_denied")
   @GetMapping(path = PAYMENT_OPTIONS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
   PaymentOptionsResponse options(TenantAccess access);
+
+  @Tag(name = "Pagamentos")
+  @Operation(
+      operationId = "openCardAuthentication",
+      summary = "Abrir a autenticação de um cartão",
+      description =
+          "Somente OWNER. Primeiro passo de uma compra por débito: o que volta vai para a"
+              + " biblioteca do provedor, que conduz o 3DS com o banco do cliente e devolve o"
+              + " `authenticationId` da compra. Não cobra e não grava nada, e pode ser repetido.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "A autenticação está aberta",
+      content =
+          @Content(
+              schema = @Schema(implementation = CardAuthenticationResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"session": "sessao-do-provedor", "expiresAt": "2027-01-02T15:00:00Z"}
+                          """)))
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @ProblemResponse(status = 422, codes = "payment.method_unavailable")
+  @ProblemResponse(
+      status = 503,
+      codes = {"payment.purchases_unavailable", "payment.card_authentication_unavailable"})
+  @PostMapping(path = CARD_AUTHENTICATIONS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+  CardAuthenticationResponse openCardAuthentication(TenantAccess access);
 
   @Tag(name = "Pagamentos")
   @Operation(

@@ -84,7 +84,8 @@ Configurar o token **não liga nada sozinho**: o provedor continua simulado, e a
 | `NEXUS_PAGBANK_TOKEN` | Chamar a API e conferir notificações com `x-authenticity-token` | O token do passo 2 |
 | `NEXUS_PAGBANK_NOTIFICATION_PROOF` | Qual cabeçalho prova que a notificação é do PagBank | `x-authenticity-token`, `x-payload-signature` ou `none` (padrão) |
 | `NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS` | Chaves para `x-payload-signature` | Separadas por vírgula. Precisam ser criadas antes, e a documentação dá dois caminhos para lê-las ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)) |
-| `NEXUS_PAYMENTS_PROVIDER` | Passar a cobrar pelo sandbox do PagBank em vez do provedor simulado | `pagbank`. Cobra por Pix (`PAY-07`) e por cartão de crédito (`PAY-08`): o débito responde `422 payment.method_unavailable` |
+| `NEXUS_PAYMENTS_PROVIDER` | Passar a cobrar pelo sandbox do PagBank em vez do provedor simulado | `pagbank`. Cobra por Pix (`PAY-07`) e por cartão de crédito (`PAY-08`) |
+| `NEXUS_PAGBANK_DEBIT_CARD` | Oferecer também o débito, para observar o desafio do 3DS (`PAY-09`) | `true`. Em branco ou `false` (padrão), o débito não aparece e responde `422 payment.method_unavailable` |
 | `NEXUS_PAGBANK_NOTIFICATION_URL` | Pedir ao PagBank que avise das mudanças | O endereço da seção 5. Em branco (padrão), ele não avisa, e a reconciliação pergunta sozinha |
 
 **A aplicação não sobe** com `NEXUS_PAYMENTS_PROVIDER=pagbank` se faltar o token ou ele tiver um caractere invisível, comum ao

@@ -157,6 +157,9 @@ services:
       NEXUS_PAGBANK_NOTIFICATION_PROOF: ${NEXUS_PAGBANK_NOTIFICATION_PROOF:-none}
       NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS: ${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:-}
       NEXUS_PAGBANK_TOKEN: ${NEXUS_PAGBANK_TOKEN:-}
+      # O cartão de débito, que exige o 3DS (PAY-09): só para observar o desafio num laboratório ou no
+      # sandbox, até a GOV-22 ser decidida.
+      NEXUS_PAGBANK_DEBIT_CARD: ${NEXUS_PAGBANK_DEBIT_CARD:-false}
       # Para onde o sandbox manda as notificações, com NEXUS_PAYMENTS_PROVIDER=pagbank (PAY-07).
       NEXUS_PAGBANK_NOTIFICATION_URL: ${NEXUS_PAGBANK_NOTIFICATION_URL:-}
       # As duas rotinas de fundo (PAY-06): perguntar ao provedor por pagamentos sem desfecho e

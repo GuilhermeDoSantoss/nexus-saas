@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -39,6 +40,12 @@ public final class PagBankLaboratory implements AutoCloseable {
   /** O código documentado de uma recusa do banco. */
   public static final String DECLINED_CODE = "10002";
 
+  /** O que autoriza a página a autenticar um cartão: também não pode ser achado depois. */
+  public static final String SESSION = "sessao-sintetica-do-laboratorio";
+
+  /** O prazo da sessão, na forma em que só ela vem: milissegundos desde 1970. */
+  public static final Instant SESSION_DEADLINE = Instant.parse("2099-01-02T15:00:00Z");
+
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final HttpServer server;
@@ -48,6 +55,8 @@ public final class PagBankLaboratory implements AutoCloseable {
   private final List<String> questions = new CopyOnWriteArrayList<>();
   private volatile String nextCard = "PAID";
   private volatile String key = SyntheticCardKey.KEY.value();
+  private final AtomicLong sessions = new AtomicLong();
+  private volatile boolean authenticates = true;
 
   /** O pedido de um pagamento, com o estado da cobrança dele e o meio como o provedor o devolve. */
   private record Order(String id, String payment, String document, String method, String status) {
@@ -79,6 +88,7 @@ public final class PagBankLaboratory implements AutoCloseable {
         }));
     server.createContext("/orders", this::answer);
     server.createContext("/public-keys/card", this::answerWithTheKey);
+    server.createContext("/checkout-sdk/sessions", this::answerWithASession);
     server.start();
   }
 
@@ -120,6 +130,16 @@ public final class PagBankLaboratory implements AutoCloseable {
   /** Se a conta tem a chave que cifra os cartões: numa conta nova, ninguém a criou ainda. */
   public void hasACardKey(boolean created) {
     key = created ? SyntheticCardKey.KEY.value() : null;
+  }
+
+  /** Se o provedor abre a autenticação de um cartão, ou a recusa como documenta. */
+  public void authenticatesCards(boolean opens) {
+    authenticates = opens;
+  }
+
+  /** Quantas vezes pediram para autenticar um cartão, com a resposta que for. */
+  public long sessions() {
+    return sessions.get();
   }
 
   /** O que o provedor manda para o endereço das notificações: o pedido como está agora. */
@@ -169,6 +189,23 @@ public final class PagBankLaboratory implements AutoCloseable {
     }
   }
 
+  private void answerWithASession(HttpExchange exchange) throws IOException {
+    sessions.incrementAndGet();
+    try (exchange) {
+      if (!("Bearer " + token).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+        respond(exchange, 401, "{}");
+      } else if (!authenticates || !exchange.getRequestMethod().equals("POST")) {
+        respond(exchange, 400, "{}");
+      } else {
+        respond(
+            exchange,
+            200,
+            "{\"session\": \"%s\", \"expires_at\": %d}"
+                .formatted(SESSION, SESSION_DEADLINE.toEpochMilli()));
+      }
+    }
+  }
+
   private Order create(String body) {
     bodies.add(body);
     JsonNode request = JSON.readTree(body);
@@ -202,9 +239,7 @@ public final class PagBankLaboratory implements AutoCloseable {
   private static String card(JsonNode method) {
     return """
     {
-      "type": "CREDIT_CARD",
-      "installments": 1,
-      "capture": true,
+      "type": "%s"%s,
       "card": {
         "brand": "visa",
         "first_digits": "%s",
@@ -216,7 +251,12 @@ public final class PagBankLaboratory implements AutoCloseable {
       }
     }
     """
-        .formatted(CARD_FIRST_DIGITS, CARD_LAST_DIGITS, method.at("/card/holder/name").asString());
+        .formatted(
+            method.get("type").asString(),
+            method.has("installments") ? ", \"installments\": 1, \"capture\": true" : "",
+            CARD_FIRST_DIGITS,
+            CARD_LAST_DIGITS,
+            method.at("/card/holder/name").asString());
   }
 
   private static String text(Order order) {

@@ -69,7 +69,10 @@ import org.springframework.test.context.TestPropertySource;
       "nexus.rate-limit.invitation-acceptance.per=1h",
       "nexus.rate-limit.payment-creation.burst=2",
       "nexus.rate-limit.payment-creation.requests=2",
-      "nexus.rate-limit.payment-creation.per=1h"
+      "nexus.rate-limit.payment-creation.per=1h",
+      "nexus.rate-limit.card-authentication.burst=2",
+      "nexus.rate-limit.card-authentication.requests=2",
+      "nexus.rate-limit.card-authentication.per=1h"
     })
 class RateLimitHttpIntegrationTest {
 
@@ -297,6 +300,26 @@ class RateLimitHttpIntegrationTest {
   }
 
   /**
+   * Abrir autenticações de cartão tem orçamento próprio: a terceira é recusada antes de se
+   * perguntar se o meio é vendido, e a recusa não gasta o das compras nem o geral. Aqui o provedor
+   * não autentica cartões, então as duas primeiras são atendidas com esse motivo.
+   */
+  @Test
+  void cardAuthenticationsHaveTheirOwnStricterBudget() {
+    BrowserSession frank = signedIn("rate-limit-frank-" + UUID.randomUUID());
+    String organization = createOrganization(frank);
+
+    assertThat(authentication(frank, organization).statusCode()).isEqualTo(422);
+    assertThat(authentication(frank, organization).statusCode()).isEqualTo(422);
+    HttpResponse<String> refused = authentication(frank, organization);
+
+    assertThat(refused.statusCode()).isEqualTo(429);
+    assertThat(refused.headers().firstValue("Retry-After")).isPresent();
+    // A chegada, a organização e duas autenticações gastaram quatro das cinco fichas.
+    assertThat(purchase(frank, organization).statusCode()).isEqualTo(201);
+  }
+
+  /**
    * Começar um login é limitado por endereço, e um começo recusado não cria sessão no servidor (o
    * limite é conferido antes de o filtro de login guardar o pedido de autorização).
    */
@@ -370,6 +393,14 @@ class RateLimitHttpIntegrationTest {
             "Idempotency-Key",
             UUID.randomUUID().toString()),
         SyntheticPayer.purchase("PIX"));
+  }
+
+  private static HttpResponse<String> authentication(BrowserSession owner, String organization) {
+    return owner.send(
+        "POST",
+        ORGANIZATIONS + "/" + organization + "/card-authentications",
+        Map.of(BrowserSession.CSRF_HEADER, owner.cookie(BrowserSession.CSRF_COOKIE).orElseThrow()),
+        null);
   }
 
   private static String createOrganization(BrowserSession owner) {
