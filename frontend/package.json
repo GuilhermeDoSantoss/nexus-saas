@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "lint": "npm run lint:js && npm run lint:css && npm run lint:html && npm run format:check",
     "lint:js": "eslint .",
-    "lint:css": "stylelint \"src/**/*.css\"",
+    "lint:css": "stylelint --config stylelint.config.js \"src/**/*.css\" \"../infra/keycloak/themes/**/*.css\"",
     "lint:html": "html-validate \"*.html\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

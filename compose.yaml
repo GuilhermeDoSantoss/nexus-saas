@@ -74,6 +74,8 @@ services:
       NEXUS_SYNTHETIC_USER_PASSWORD: ${NEXUS_SYNTHETIC_USER_PASSWORD:?set NEXUS_SYNTHETIC_USER_PASSWORD in .env}
     volumes:
       - ./infra/keycloak/realm:/opt/keycloak/data/import:ro
+      # A aparência do Nexus nas páginas de entrar e sair; o realm a escolhe em `loginTheme`.
+      - ./infra/keycloak/themes/nexus:/opt/keycloak/themes/nexus:ro
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
     healthcheck:

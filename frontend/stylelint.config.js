@@ -22,4 +22,12 @@ export default {
     // pessoas.
     'no-descending-specificity': null,
   },
+  overrides: [
+    {
+      // O tema das páginas do provedor de identidade ajusta o HTML dele: as variáveis do PatternFly
+      // têm maiúsculas no nome, e dois elementos só são alcançados pelo id.
+      files: ['../infra/keycloak/themes/**/*.css'],
+      rules: { 'custom-property-pattern': null, 'selector-max-id': 1 },
+    },
+  ],
 };

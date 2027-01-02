@@ -1,6 +1,10 @@
 {
   "realm": "nexus",
   "displayName": "Nexus SaaS (local development)",
+  "loginTheme": "nexus",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR"],
+  "defaultLocale": "pt-BR",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,

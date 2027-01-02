@@ -197,6 +197,43 @@ test.describe('pages of a refusal, sent in the place of what was asked for', () 
 });
 
 test.describe('sign-in, session and sign-out with the identity provider', () => {
+  test('the page that asks for the password speaks Portuguese and looks like the product', async ({
+    page,
+  }) => {
+    /** @type {string[]} */
+    const refused = [];
+    page.on('response', (response) => {
+      if (response.status() >= 400) {
+        refused.push(response.url());
+      }
+    });
+
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Entrar' }).first().click();
+    await expect(page).toHaveURL(/\/realms\/nexus\/protocol\/openid-connect\/auth/);
+
+    // O provedor carregou o tema do produto: idioma, textos, folha de estilo e fontes.
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+    await expect(page).toHaveTitle('Entrar no Nexus');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Entrar no Nexus');
+    await expect(page.getByLabel('Nome de usuário ou e-mail')).toBeFocused();
+    await expect(page.getByLabel('Senha', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Entrar' })).toHaveCSS(
+      'background-color',
+      'rgb(31, 75, 240)',
+    );
+    expect(
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        return [...document.fonts]
+          .filter(({ status }) => status === 'loaded')
+          .map(({ family }) => family.replaceAll('"', ''));
+      }),
+    ).toEqual(expect.arrayContaining(['Inter Variable', 'Sora Variable']));
+    expect(refused).toEqual([]);
+    await expectAccessible(page);
+  });
+
   test('a person signs in, is recognized by name, and signing out ends both sessions', async ({
     page,
     baseURL,
