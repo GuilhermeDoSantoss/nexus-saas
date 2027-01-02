@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`bb68b79`, pull requests up to 123 merged) holds the whole backend planned before payments
+> (`60aa365`, pull requests up to 124 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -64,13 +64,15 @@
 > technical comments to Brazilian Portuguese (`GOV-42`). The 128 requirements of the blueprint were
 > checked against the code on the same day ([traceability](BLUEPRINT_TRACEABILITY.md)).
 > The Pix adapter for PagBank (`PAY-07`) was merged in pull request 123 (2027-01-02, pipeline green);
-> its formal acceptance is not recorded. The credit card adapter (`PAY-08`) is delivered for review.
-> Neither has ever called the provider: no sandbox account exists yet. `main` is the default branch
+> its formal acceptance is not recorded. The credit card adapter (`PAY-08`) was merged in pull
+> request 124 (2027-01-02, pipeline green); its formal acceptance is not recorded. Neither has ever
+> called the provider: no sandbox account exists yet. The purchase screen (`WEB-09`) is delivered for
+> review. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `bb68b79` (PRs até o 123
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-123)).
+**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `60aa365` (PRs até o 124
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-124)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -397,7 +399,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-05 | Notificações financeiras | Autenticidade oficial; lookup restrito; consulta autenticada antes de ativar | PAY-04, PAY-00 | `Entregue para revisão` | **Integrado em 2026-12-30** (PR 118, merge `fe5b28b`); aceite formal pendente ([registro](#notificações-do-provedor-de-pagamento-pay-05), [desenho](architecture/PAYMENTS.md), seção 4.8). O endereço só aceita o que traz a prova oficial de origem; a mensagem é um motivo para perguntar, e nunca evidência; a cobrança cuja resposta se perdeu é encontrada por ela. Tabela por cobrança, e não por evento, porque a mensagem oficial não identifica o evento. **Nenhuma notificação verdadeira chegou:** depende da conta e de uma URL pública (`EXT-03`, `EXT-04`) |
 | PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Entregue para revisão` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Tratamento operacional auditado integrado na `main` em 2026-12-30** (UTC) pelo responsável (PR 115, merge `6e93829`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-115); [registro](#tratamento-operacional-dos-pagamentos-pay-06), [runbook](operations/runbooks/payment-treatment.md)): divergência, devolução, chargeback e o cartão cuja resposta se perdeu, registrados por um operador com o próprio login, sem mover dinheiro, com dois alertas novos. **Fim do PRO na auditoria** (decisão D2) integrado na `main` em 2026-12-30 (UTC) pelo responsável (PR 116, merge `fb1aaa1`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-116); [registro](#fim-do-pro-na-auditoria-pay-06-decisão-d2)): não falta mais nada a implementar neste item. O `R-20` não está incluído: foi aprovado depois (`GOV-43`) e tem [registro próprio](#troca-de-meio-de-pagamento-r-20-gov-43). Os indicadores, o alerta do pagamento que o provedor passa a negar e a proteção dos dados de quem paga vieram depois (PR 122, merge `0d9adee`: [registro](#privacidade-e-observabilidade-financeira)) |
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Entregue para revisão` | **Integrado na `main` em 2027-01-02** pelo responsável (PR 123, merge `bb68b79`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-123)); aceite formal pendente. Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#pix-pelo-pagbank-pay-07), [desenho](architecture/PAYMENTS.md), seção 2.7). **Não é homologação:** nenhuma chamada chegou ao PagBank, o que depende do `EXT-03`. A tela que mostra o QR Code veio com o `WEB-09`. Antes de ligar o provedor real num ambiente que usou o simulado, zero pagamentos em aberto do anterior ([pagamentos](architecture/PAYMENTS.md), seção 4.7, traz a consulta): o novo não conhece aquelas cobranças |
-| PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Entregue para revisão` | Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#cartão-de-crédito-pelo-pagbank-pay-08), [desenho](architecture/PAYMENTS.md), seção 2.8). **Não é homologação** (`EXT-03`). A cifragem do cartão na página veio com o `WEB-09` |
+| PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Entregue para revisão` | **Integrado na `main` em 2027-01-02** pelo responsável (PR 124, merge `60aa365`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-124)); aceite formal pendente. Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#cartão-de-crédito-pelo-pagbank-pay-08), [desenho](architecture/PAYMENTS.md), seção 2.8). **Não é homologação** (`EXT-03`). A cifragem do cartão na página veio com o `WEB-09` |
 | PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Pendente` | — |
 | PAY-10 | Histórico de pagamentos | Consulta autorizada ao OWNER | PAY-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-30** pelo responsável (PR 117, merge `b6a46f5`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-117)). [Registro](#histórico-de-pagamentos-pay-10), [desenho](architecture/PAYMENTS.md), seção 2.6. O Proprietário lista tudo o que a organização contratou, em páginas, com situação, meio, valor, datas e o identificador. Cada pagamento traz também o dinheiro que chegou e não comprou nada e o que voltou, porque a situação sozinha engana. Nenhum código que paga, nenhuma referência do provedor e nada de quem tratou. A tela veio com o `WEB-09` |
 | PAY-11 | Homologação em sandbox | Três meios homologados; evidências; limitações reais. Com a `GOV-44`, também o boleto | PAY-09, PAY-12, EXT-03, EXT-04, autorização | `Pendente` | — |
@@ -1404,7 +1406,8 @@ nunca foi exercitada: os testes usam uma substituta que cifra de verdade.
 
 ### Cartão de crédito pelo PagBank (`PAY-08`)
 
-Branch `feat/pagbank-credit-card-checkout`. Seção 11 da autorização de 2026-12-30.
+Branch `feat/pagbank-credit-card-checkout`. Seção 11 da autorização de 2026-12-30. **Integrada em 2027-01-02** pelo
+responsável (PR 124, merge `60aa365`); aceite formal pendente.
 
 **O que muda para quem compra:** nada ainda na tela. A API passa a poder cobrar no crédito, à vista, no ambiente de testes do
 PagBank, e a dizer por quais meios se pode comprar.
@@ -3269,6 +3272,17 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 124
+
+Sobre `60aa365`, merge do cartão de crédito pelo PagBank (`feat/pagbank-credit-card-checkout`, `PAY-08`) feito pelo
+responsável em 2027-01-02, às 10:05 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 5c7f869 60aa365` | Vazio: a `main` é igual ao último commit revisado no PR 124 |
+| Pipeline de `60aa365` | GitHub Actions, check runs do commit | 10 de 10 com sucesso, o último concluído às 10:22 UTC |
+| PRs abertos | `GET /pulls?state=open` | Nenhum às 10:23 UTC |
 
 ### Verificação da `main` depois do PR 123
 
