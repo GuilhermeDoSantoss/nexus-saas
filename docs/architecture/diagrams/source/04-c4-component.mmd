@@ -16,8 +16,8 @@ flowchart TB
     módulos organizations (identidade global, organização, memberships e convites), access
     (login, sessão, tenant resolver e matriz de permissões), projects (projetos, participantes
     e tarefas), entitlements (planos, vigência e quota) e audit (trilha de auditoria) estão
-    implementados. O módulo payments está em construção: cria, confirma, reconcilia e lista
-    cobranças com um provedor simulado, que não move dinheiro, ou por Pix e cartão de crédito
+    implementados. O módulo payments está em validação: cria, confirma, reconcilia e lista
+    cobranças com um provedor simulado, que não move dinheiro, ou por Pix e cartão
     no sandbox do PagBank, ainda não homologado, e recebe as notificações dele. O módulo integrations é uma
     evolução futura de prioridade P1.
   }
@@ -40,7 +40,7 @@ flowchart TB
     access["`**access**<br/>login, sessão, tenant resolver<br/>e matriz de permissões`"]
     projects["`**projects**<br/>projetos, participantes<br/>e tarefas`"]
     entitlements["`**entitlements**<br/>planos, vigência<br/>e quota de projetos`"]
-    payments["`**payments**<br/>cobrança do plano PRO<br/>(simulado, ou Pix e<br/>crédito em sandbox)`"]
+    payments["`**payments**<br/>cobrança do plano PRO<br/>(simulado, ou Pix e<br/>cartão em sandbox)`"]
     audit["`**audit**<br/>trilha de auditoria<br/>por organização`"]
     integrations["`**integrations**`"]
     organizations ~~~ payments
@@ -59,7 +59,7 @@ flowchart TB
 
   subgraph legend["Legenda"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendFuture["Futuro (P1/P2)"]
+    legendImplemented["Implementado"] ~~~ legendValidation["Em validação"] ~~~ legendFuture["Futuro (P1/P2)"]
   end
 
   bootstrap -->|"compõe os módulos"| modules
@@ -69,7 +69,7 @@ flowchart TB
   class main,security,runtime,errors,correlation,telemetry,web,legendImplemented implemented
   class contracts,domainErrors,tenancy,authorization implemented
   class organizations,access,projects,entitlements,audit implemented
-  class payments,legendPlanned planned
+  class payments,legendValidation validation
   class integrations,legendFuture future
   class bootstrap,modules,shared boundary
   class legend legendBox

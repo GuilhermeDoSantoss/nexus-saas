@@ -83,13 +83,12 @@ public final class EncryptedCardRequest {
   /**
    * O cartão de uma compra por este meio. Num que não pede autenticação, uma é recusada: cobrar sem
    * usá-la deixaria quem comprou achando que o banco dele a garantiu.
+   *
+   * <p>A falta dela não é decidida aqui: só o caso de uso sabe se o provedor em uso a exige, e ele
+   * recusa antes de gravar qualquer coisa.
    */
   EncryptedCard cardFor(PaymentMethod method) {
-    if (encrypted == null || holderName == null) {
-      throw new InvalidCardException();
-    }
-    EncryptedCard card =
-        EncryptedCard.parse(encrypted, holderName).orElseThrow(InvalidCardException::new);
+    EncryptedCard card = card();
     if (authenticationId == null) {
       return card;
     }
@@ -99,5 +98,12 @@ public final class EncryptedCardRequest {
     return card.authenticatedBy(
         CardAuthentication.parse(authenticationId)
             .orElseThrow(CardAuthenticationRequiredException::new));
+  }
+
+  private EncryptedCard card() {
+    if (encrypted == null || holderName == null) {
+      throw new InvalidCardException();
+    }
+    return EncryptedCard.parse(encrypted, holderName).orElseThrow(InvalidCardException::new);
   }
 }
