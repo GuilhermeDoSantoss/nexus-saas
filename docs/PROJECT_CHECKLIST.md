@@ -217,7 +217,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | GOV-39 | Divergências financeiras no P0. **Pagamento tardio:** registrar a confirmação e a divergência sem perder histórico; não ativar automaticamente um período incompatível; alertar e encaminhar para tratamento operacional. **Pagamento duplicado:** nenhum segundo período; registrar a divergência; encaminhar para o procedimento de estorno. **Organização suspensa:** confirmar o pagamento válido e ativar o período contratado, preservando o bloqueio da organização. **Estorno e chargeback:** procedimento operacional auditado, sem movimentar dinheiro real. **Retenção:** nenhum registro financeiro é apagado durante a homologação | 2026-12-27 | `PAY-01`, `PAY-04` a `PAY-06`, `PAY-10`; fecha as pendências deixadas pelo `GOV-14` | A política definitiva de retenção continua aberta e precisa ser decidida antes de qualquer produção. "Tratamento operacional" no P0 é um runbook com registro auditável, não uma tela |
 | GOV-40 | Processamento assíncrono e cache. Agendador de reconciliação financeira **no P0**, mínimo, protegido contra execução concorrente e processamento duplicado, sem RabbitMQ. ADR-008 (Outbox e RabbitMQ) aceito como direção, com implementação só depois de o P0 ser validado e aceito. ADR-009 (Redis) só com necessidade demonstrada por medição, e nunca como autoridade de autorização, quota ou confirmação financeira | 2026-12-27 | `PAY-06`; [ADR-008](adr/ADR-008-transactional-outbox-and-rabbitmq.md), [ADR-009](adr/ADR-009-tenant-scoped-redis-cache.md); `MSG`, `WHK`, `IMP`, `FLG` | O agendador do P0 roda dentro da aplicação, em uma instância. A proteção contra concorrência precisa valer no banco, e não em memória, para continuar correta com uma segunda instância (mesma ressalva do ADR-019) |
 | GOV-41 | Endpoint agregado de resumo para o dashboard, com atualização do contrato OpenAPI: respeita tenant e permissões, sem N+1, sem carregar páginas inteiras para obter totais e sem revelar projeto que o chamador não pode ver | 2026-12-27 | `WEB-05`; `openapi/nexus-api.yaml` | Os totais de MEMBER e VIEWER dependem dos projetos de que participam: a consulta agregada precisa aplicar o mesmo recorte de visibilidade das listagens, e o custo disso seria medido com `EXPLAIN` antes de aceitar a entrega. **Atendido em 2026-12-28 (em revisão):** o recorte é o mesmo predicado SQL da lista de projetos, e a medição, com 1.053.500 tarefas, deu até 17,6 ms no maior caso ([resumo da organização](architecture/ORGANIZATION_SUMMARY.md), seção 6) |
-| GOV-42 | Comentários técnicos de autoria do projeto em **português brasileiro**, no lugar do inglês: Java, JavaScript, CSS, HTML, SQL, YAML, Dockerfile, Compose, shell, workflows, testes, configuração e fontes de diagrama. Identificadores, contratos, códigos de erro, diretivas, licenças e commits continuam como são. Changeset já aplicado não muda para traduzir comentário | 2026-12-30 | [`CLAUDE.md`](../CLAUDE.md) seção 4.1; [`guidelines_java.md`](../.junie/guidelines_java.md) seção 8 | Arquivo tocado por uma correção sai traduzido; o restante vai em lotes sem mudança de comportamento. Medido em 2026-12-30: cerca de 34,7 mil linhas de comentário, quase todas ainda em inglês |
+| GOV-42 | Comentários técnicos de autoria do projeto em **português brasileiro**, no lugar do inglês: Java, JavaScript, CSS, HTML, SQL, YAML, Dockerfile, Compose, shell, workflows, testes, configuração e fontes de diagrama. Identificadores, contratos, códigos de erro, diretivas, licenças e commits continuam como são. Changeset já aplicado não muda para traduzir comentário | 2026-12-30 | [`CLAUDE.md`](../CLAUDE.md) seção 4.1; [`guidelines_java.md`](../.junie/guidelines_java.md) seção 8 | **Concluída em 2027-01-02** ([registro](#comentários-em-português-gov-42)). Ficam em inglês as migrations aplicadas e o que não é do projeto |
 | GOV-43 | `R-20` aprovado com garantias. Antes de trocar o meio de um pagamento pendente (Pix ou boleto): consultar o provedor, conferir o estado real, preservar o identificador original e verificar se já há confirmação. Pagamento confirmado conclui a ativação. Resultado desconhecido bloqueia nova cobrança e vai para a reconciliação. Pendente: usar o cancelamento oficial, se existir; se não, só liberar com condição segura. **"Pendente" não garante que a cobrança nunca será paga** | 2026-12-30 | **Implementada**, integrada no PR 119 (merge `6ad266b`) ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)); [ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 5 | A documentação do PagBank não descreve o cancelamento de um Pix não pago, então vale a alternativa autorizada: esperar o vencimento confirmado. No boleto essa espera seria de dias: a política é decisão comercial a tomar antes do `PAY-12` |
 | GOV-44 | **Boleto acrescentado ao escopo**, como quarto meio de pagamento: linha digitável, vencimento, visualização protegida, consulta, confirmação, reconciliação, retomada, vencido, pago com atraso e histórico. Sem juros, multa ou desconto inventados; só o Proprietário; ver ou baixar o boleto nunca conta como pagamento | 2026-12-30 | `PAY-12`; completa a `GOV-38` | **Amplia o escopo original do blueprint, que prevê três meios.** Antes do código: conferir na documentação oficial a identificação do pagador, o endereço, o vencimento e o sandbox. O impacto no percentual é apresentado à parte |
 | GOV-45 | A API de integração (M2M) continua **só de leitura** para projetos e tarefas durante o P0. Nenhuma criação, alteração ou exclusão por ela | 2026-12-30 | Confirma a `GOV-34`. A criação esperada no discovery simulado (`VERT-FR-07`) segue marcada como não atendida em [`docs/fde/`](fde/REQUIREMENTS_TRACEABILITY.md) | Nenhum scope de escrita existe. Se um dia for aprovada, exige scopes novos, `Idempotency-Key` na criação, `If-Match` na alteração e a integração como autora na trilha de auditoria |
@@ -1350,6 +1350,46 @@ Keycloak, sem a identidade visual; tema escuro não existe; a direção das depe
 histórico tem teste de módulo, mas não foi observada em navegador (no Chromium dos testes a página
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
+
+### Comentários em português (`GOV-42`)
+
+Branch `docs/technical-comments-in-portuguese`. Seção 15 da autorização de 2026-12-30.
+
+**O que muda:** quem abre o código no GitHub lê todos os comentários em português. Nada muda no comportamento.
+
+| Área | Arquivos | O que entrou |
+|---|---|---|
+| Backend | 861 | Javadoc e comentários de bloco e de linha, no código e nos testes |
+| Interface | 189 | JavaScript, CSS, HTML, o símbolo em SVG, testes e configuração |
+| Infraestrutura, scripts e pipeline | 46 | Shell, YAML, SQL de apoio, Dockerfile, análise do CodeQL e configuração do build |
+| Diagramas, marca e evidências | 57 | Cabeçalho de 25 fontes, os dois banners em SVG e os experimentos do [ADR-013](adr/ADR-013-lookup-function-ownership.md) |
+
+Ficam em inglês as migrations já aplicadas, porque o comentário entra no checksum, e o `gradlew`, que é do Gradle.
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Só comentário mudou | Cada arquivo comparado com a versão anterior depois de retirar os comentários dos dois lados | 1.153 arquivos comparados. Fora dos comentários, só as cinco correções listadas abaixo |
+| Referências do Javadoc | Compilação com o verificador do JDK (`-Xdoclint:reference,syntax,html`), antes e depois | Nenhuma referência quebrada. Ficam 13 `@throws` escritos em interface, forma que já existia e que o JDK não reconhece |
+| Nenhum comentário em inglês | Busca por palavras do inglês em todos os comentários do repositório, com leitura dos avisos | Nenhum, fora das exceções acima |
+| Gate completo do backend | `./gradlew clean check --no-build-cache` | 4.881 testes (2.718 de unidade e 2.163 de integração), nenhuma falha e nenhum pulado |
+| Módulos da interface | `npm run lint` e `npm test` | Lint sem avisos; 2.321 testes aprovados em 88 arquivos |
+| Navegador sobre o build, computador e celular | `npm run e2e` | 1.679 aprovados e nenhuma falha; 313 pulados em um dos dois projetos, de propósito |
+| Imagem em volume vazio, com o Keycloak real | Smoke e `npm run e2e:runtime` | Smoke 67 de 67 com o provedor simulado e 67 de 67 com o PagBank apontado para um servidor local; 56 testes de navegador aprovados |
+| Scripts | `bash -n` e ShellCheck em todos os alterados | Nenhum erro |
+| Diagramas | `scripts/render-diagrams.sh --check` | Completos e em dia |
+| Experimentos do ADR-013 | `run-all.sh`, em um PostgreSQL novo | 65 verificações de valor e 70 de código de erro, todas como esperado |
+
+**Correções que vieram junto:**
+
+| Severidade | Defeito | Correção |
+|---|---|---|
+| Média | O roteiro que repete os experimentos do ADR-013 já reprovava na `main`: exigia que a role de migrations só pudesse assumir uma role, e o projeto criou outras três depois | A afirmação passou a olhar só a role do experimento. As conclusões do ADR são as mesmas |
+| Baixa | Comentários descreviam um estado que já passou, como "a suspensão ainda não existe" e "nenhum endpoint valida entrada" | Reescritos conforme o código atual. A lista está na descrição do pull request |
+| Baixa | Um teste da entrega de arquivos procurava o texto de um comentário | Procura o fim de cada arquivo, o que também prova que o corpo chegou inteiro |
+| Baixa | Três Javadocs tinham marcação inválida ou parâmetro com o nome errado | Corrigidos |
+| Baixa | Duas demonstrações imprimiam que os convites ainda chegariam | O texto diz que eles têm um laboratório próprio |
+| Baixa | O documento das cadeias HTTP citava métodos pelo número da linha, já errado | Cita o nome do método |
+| Baixa | O README da investigação dizia que o schema do produto ainda não existe | Diz que não existia na data da investigação |
 
 ### Cartão de débito pelo PagBank (`PAY-09`)
 

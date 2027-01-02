@@ -3,7 +3,7 @@
 > **Summary (EN):** Requirement-by-requirement traceability between the Nexus SaaS Blueprint v3.1
 > (normative reference), the documents, the code and the tests of this repository. Every one of the
 > 128 requirements was checked again against the source tree on 2026-12-30, and the ones about
-> contracting PRO again on 2027-01-02: 90 conform, 23 are partially implemented, 3 are implemented
+> contracting PRO again on 2027-01-02: 91 conform, 23 are partially implemented, 2 are implemented
 > with a divergence, 3 are blocked by the payment provider sandbox, 1 is not implemented and 8 belong
 > to later releases. Nothing about the real payment
 > provider has been proven yet. Commands and results are recorded per microtask in the project
@@ -58,14 +58,14 @@ da matriz está no histórico do Git.
 
 ## 2. Matriz de rastreabilidade
 
-**Resultado em 2027-01-02** (em 2026-12-30 eram 88 conformes, 24 parciais e 2 não implementados; a diferença é a tela de
-contratação, `WEB-09`)**:**
+**Resultado em 2027-01-02** (em 2026-12-30 eram 88 conformes, 24 parciais, 3 com divergência e 2 não implementados; a diferença é
+a tela de contratação, `WEB-09`, e a tradução dos comentários, `GOV-42`)**:**
 
 | Classe | Requisitos |
 |---|---|
-| Conforme | 90 |
+| Conforme | 91 |
 | Parcialmente implementado | 23 |
-| Implementado com divergência | 3 |
+| Implementado com divergência | 2 |
 | Não implementado | 1 |
 | Bloqueado | 3 |
 | Evolução posterior | 8 |
@@ -81,10 +81,10 @@ contratação, `WEB-09`)**:**
 | Portfólio e release | `BP-QLT-04`, `BP-DOD-02`, `BP-PLN-02` | `REL-01` a `REL-05` |
 | Checks que não bloqueiam o merge | `BP-QLT-03` | Configuração do responsável no GitHub (`EXT-08`) |
 | Medição no notebook de 4 GB e fontes oficiais fora do alcance da rede | `BP-QLT-06`, `BP-PLN-04` | `FND-10`, `EXT-05` |
-| Escolhas diferentes do blueprint, registradas | `BP-STK-04` (Mockito sem uso), `BP-DLV-12` (comentários em português) | A segunda é decisão do responsável. A primeira aguarda a dele: `GOV-46` |
+| Escolha diferente do blueprint, registrada | `BP-STK-04` (Mockito sem uso) | Aguarda a decisão do responsável: `GOV-46` |
 
 **Requisito a requisito:** o que falta, por quê, de que depende, os testes necessários e a condição de encerramento de cada um
-dos 30 estão em [requisitos em aberto](BLUEPRINT_OPEN_REQUIREMENTS.md).
+dos 29 estão em [requisitos em aberto](BLUEPRINT_OPEN_REQUIREMENTS.md).
 
 ### 2.1 Missão, ordem de execução e autoridade
 
@@ -225,7 +225,7 @@ dos 30 estão em [requisitos em aberto](BLUEPRINT_OPEN_REQUIREMENTS.md).
 | BP-DLV-09 | `docs/PROJECT_CHECKLIST.md` | [checklist](PROJECT_CHECKLIST.md) | Conforme | [Checklist](PROJECT_CHECKLIST.md) | — | — |
 | BP-DLV-10 | `SECURITY.md` | [`SECURITY.md`](../SECURITY.md) | Conforme | [`SECURITY.md`](../SECURITY.md) | — | O canal privado de relato depende de uma opção do repositório, do responsável |
 | BP-DLV-11 | `compose.yaml`, `.github/workflows`, `scripts` e `openapi/` | [ADR-011](adr/ADR-011-deployment-and-observability.md), [CI/CD](operations/CI_CD_STRATEGY.md) | Conforme | `compose.yaml`, `.github/workflows/`, `scripts/`, `openapi/` | `OpenApiContractIntegrationTest` | — |
-| BP-DLV-12 | Código e nomes em inglês; documentação pública em PT-BR | [`CLAUDE.md`](../CLAUDE.md) seção 4, [Git](../.junie/guidelines_git.md) | Implementado com divergência | Nomes, contratos e commits em inglês; documentação em português | — | **Os comentários passaram a ser em português brasileiro** por decisão do responsável em 2026-12-30. O restante é traduzido em lotes; migrations já aplicadas ficam como estão, porque o comentário muda o checksum |
+| BP-DLV-12 | Código e nomes em inglês; documentação pública em PT-BR | [`CLAUDE.md`](../CLAUDE.md) seção 4, [Git](../.junie/guidelines_git.md) | Conforme | Nomes, contratos e commits em inglês; documentação e comentários em português | Varredura de 2027-01-02 ([checklist](PROJECT_CHECKLIST.md#comentários-em-português-gov-42)) | O blueprint não fala dos comentários: o português é decisão do responsável (`GOV-42`). Migrations já aplicadas ficam como estão, porque o comentário muda o checksum |
 | BP-DLV-13 | Não publicar rótulos de fases internas | [`CLAUDE.md`](../CLAUDE.md) seção 4, [Git](../.junie/guidelines_git.md) | Conforme | `scripts/check-naming.sh` | Check obrigatório do CI | — |
 
 ### 2.10 Operação

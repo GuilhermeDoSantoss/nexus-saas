@@ -70,7 +70,7 @@ aplicada, inclusive "nenhum achado" quando for o caso.
 | Exceções | Exceção engolida, `catch` genérico, erro interno exposto ao cliente |
 | Testes | Teste vazio, assertion irrelevante, mock escondendo o problema real, teste que não falharia se o código estivesse errado, inconsistência entre implementação e teste |
 | Documentação | README, ADR, OpenAPI, checklist ou guideline divergentes do código |
-| Comentários e Javadoc | Contrato público ou componente crítico sem Javadoc; comentário incorreto, desatualizado ou que contradiz o código; comentário em inglês em arquivo tocado pela entrega; diário de desenvolvimento; comentário redundante (`guidelines_java.md`, seção 8) |
+| Comentários e Javadoc | Contrato público ou componente crítico sem Javadoc; comentário incorreto, desatualizado ou que contradiz o código; comentário em inglês, fora das exceções de `guidelines_java.md`, seção 8; diário de desenvolvimento; comentário redundante (`guidelines_java.md`, seção 8) |
 | Diagramas | Diagrama divergente do código, ou capacidade planejada apresentada como implementada |
 | Chamadas externas | Suíte normal atingindo provedor; ausência de timeout |
 | Nomenclatura | Rótulo cronológico proibido (ver `guidelines_git.md`) |

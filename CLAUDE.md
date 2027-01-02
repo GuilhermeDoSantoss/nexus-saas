@@ -120,8 +120,8 @@ por área nas guidelines de backend, banco, frontend, testes e Code Review.
 - Continuam como são: nomes de classes, métodos, variáveis e pacotes, palavras reservadas, contratos,
   termos técnicos oficiais, diretivas de ferramenta, licenças, código de terceiros e arquivos
   gerados. **Changeset já aplicado não é alterado para traduzir comentário**: mudaria o checksum.
-- Arquivo tocado por uma correção sai com todos os seus comentários traduzidos e relidos. O restante
-  é traduzido em lotes próprios, sem mudança de comportamento no mesmo commit.
+- O repositório inteiro foi traduzido em 2027-01-02. Comentário novo em inglês é defeito de revisão, e
+  tradução nunca vai no mesmo commit que mudança de comportamento.
 - Explicam o que o componente faz, por que existe, quais invariantes protege, por que aquela
   estratégia foi escolhida, a ordem de execução obrigatória, o risco de modificá-lo, o
   comportamento em erro e os limites de segurança.
