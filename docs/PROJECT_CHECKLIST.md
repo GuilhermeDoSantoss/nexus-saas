@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`ca45aeb`, pull requests up to 127 merged) holds the whole backend planned before payments
+> (`5169268`, pull requests up to 128 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -70,12 +70,13 @@
 > request 125 (2027-01-02, pipeline green after one rerun); its formal acceptance is not recorded. The debit card
 > authenticated by the bank (`PAY-09`), switched off by default, was merged in pull request 126
 > (2027-01-02, pipeline green); its formal acceptance is not recorded. The translation of the technical
-> comments (`GOV-42`) was merged in pull request 127, on the same day (pipeline green). `main` is the default branch
+> comments (`GOV-42`) was merged in pull request 127, and the visual identity of the interface (`GOV-47`) in pull
+> request 128, both on the same day (pipeline green). `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `ca45aeb` (PRs até o 127
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-127)).
+**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `5169268` (PRs até o 128
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-128)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -152,8 +153,8 @@ O histórico do projeto (`PRJ-06`), lacuna do P0 achada na auditoria, foi integr
 formal não foi registrado. A privacidade e a observabilidade financeira, autorizadas na mesma mensagem, foram integradas
 no PR 122, em 2026-12-31 UTC ([registro](#privacidade-e-observabilidade-financeira)). Em 2027-01-02 entraram o Pix (`PAY-07`, PR 123),
 o cartão de crédito (`PAY-08`, PR 124), a tela de contratação (`WEB-09`, PR 125) e o cartão de débito, desligado por padrão
-(`PAY-09`, PR 126), e os comentários técnicos ficaram todos em português (`GOV-42`, PR 127). O aceite formal dessas entregas
-não foi registrado.
+(`PAY-09`, PR 126). No mesmo dia, os comentários técnicos ficaram todos em português (`GOV-42`, PR 127) e a interface ganhou
+identidade visual própria (`GOV-47`, PR 128). O aceite formal dessas entregas não foi registrado.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -229,7 +230,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | GOV-43 | `R-20` aprovado com garantias. Antes de trocar o meio de um pagamento pendente (Pix ou boleto): consultar o provedor, conferir o estado real, preservar o identificador original e verificar se já há confirmação. Pagamento confirmado conclui a ativação. Resultado desconhecido bloqueia nova cobrança e vai para a reconciliação. Pendente: usar o cancelamento oficial, se existir; se não, só liberar com condição segura. **"Pendente" não garante que a cobrança nunca será paga** | 2026-12-30 | **Implementada**, integrada no PR 119 (merge `6ad266b`) ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)); [ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 5 | A documentação do PagBank não descreve o cancelamento de um Pix não pago, então vale a alternativa autorizada: esperar o vencimento confirmado. No boleto essa espera seria de dias: a política é decisão comercial a tomar antes do `PAY-12` |
 | GOV-44 | **Boleto acrescentado ao escopo**, como quarto meio de pagamento: linha digitável, vencimento, visualização protegida, consulta, confirmação, reconciliação, retomada, vencido, pago com atraso e histórico. Sem juros, multa ou desconto inventados; só o Proprietário; ver ou baixar o boleto nunca conta como pagamento | 2026-12-30 | `PAY-12`; completa a `GOV-38` | **Amplia o escopo original do blueprint, que prevê três meios.** Antes do código: conferir na documentação oficial a identificação do pagador, o endereço, o vencimento e o sandbox. O impacto no percentual é apresentado à parte |
 | GOV-45 | A API de integração (M2M) continua **só de leitura** para projetos e tarefas durante o P0. Nenhuma criação, alteração ou exclusão por ela | 2026-12-30 | Confirma a `GOV-34`. A criação esperada no discovery simulado (`VERT-FR-07`) segue marcada como não atendida em [`docs/fde/`](fde/REQUIREMENTS_TRACEABILITY.md) | Nenhum scope de escrita existe. Se um dia for aprovada, exige scopes novos, `Idempotency-Key` na criação, `If-Match` na alteração e a integração como autora na trilha de auditoria |
-| GOV-47 | Refinamento visual completo da interface: identidade, marca, favicon, tipografia, paleta, gradientes controlados, componentes, ícones, animações úteis e responsividade, com inspeção visual de todas as telas. Preserva o Bootstrap personalizado e a arquitetura do ADR-010, respeita `prefers-reduced-motion` e não usa números, clientes ou depoimentos inventados | 2026-12-30 | Entregue para revisão ([registro](#refinamento-visual-da-interface-gov-47)); refina a identidade da `GOV-37` | A paleta passou de índigo para azul elétrico sobre azul profundo, com o violeta só no PRO. Entra uma segunda fonte, servida pela aplicação, e um tema para a tela de login do Keycloak |
+| GOV-47 | Refinamento visual completo da interface: identidade, marca, favicon, tipografia, paleta, gradientes controlados, componentes, ícones, animações úteis e responsividade, com inspeção visual de todas as telas. Preserva o Bootstrap personalizado e a arquitetura do ADR-010, respeita `prefers-reduced-motion` e não usa números, clientes ou depoimentos inventados | 2026-12-30 | Integrado na `main` em 2027-01-02, aceite formal não registrado ([registro](#refinamento-visual-da-interface-gov-47)); refina a identidade da `GOV-37` | A paleta passou de índigo para azul elétrico sobre azul profundo, com o violeta só no PRO. Entra uma segunda fonte, servida pela aplicação, e um tema para a tela de login do Keycloak |
 | GOV-48 | Demonstração visual do produto: README refeito como apresentação, massa de dados sintéticos criada pela própria API, capturas e animação da aplicação em execução, galeria por jornada. Linguagem no presente, sem números, clientes ou funcionalidades inventados; pagamento simulado nunca é apresentado como homologado | 2026-12-30 | Entregue para revisão ([registro](#readme-e-demonstração-gov-48)) | O estado de cada capacidade sai do README e vai para [capacidades e situação](product/CAPABILITIES.md). Nenhum diagrama ou registro de auditoria foi removido |
 
 ## Pendências e bloqueios externos
@@ -1400,7 +1401,8 @@ script foi executado só no Linux. As capturas não se refazem sozinhas: mudar u
 
 ### Refinamento visual da interface (`GOV-47`)
 
-Branch `feat/visual-identity-refinement`. Seção 13 da autorização de 2026-12-30.
+Branch `feat/visual-identity-refinement`. Seção 13 da autorização de 2026-12-30. **Integrada em 2027-01-02** pelo responsável
+(PR 128, merge `5169268`).
 
 **O que muda para quem usa:** o produto tem cara própria, da entrada à contratação. Nenhuma regra, rota ou texto de negócio muda; o
 backend não foi tocado.
@@ -3467,6 +3469,17 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 128
+
+Sobre `5169268`, merge do refinamento visual (`feat/visual-identity-refinement`, `GOV-47`) feito pelo responsável em 2027-01-02, às
+17:22 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 8afd0a2 5169268` | Vazio: a `main` é igual ao último commit revisado no PR 128 |
+| Pipeline de `5169268` | GitHub Actions, check runs do commit | 10 de 10 com sucesso na primeira execução, o último concluído às 17:43 UTC |
+| PRs abertos | `GET /pulls?state=open` | Nenhum às 17:43 UTC |
 
 ### Verificação da `main` depois do PR 127
 
