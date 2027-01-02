@@ -68,7 +68,7 @@ Resultado em [`RUN-SUMMARY.txt`](RUN-SUMMARY.txt): PostgreSQL 17.12, 65 verifica
 ## Limites
 
 - O modelo (`tenants`, `identities`, `memberships`) é um substituto mínimo do schema do produto,
-  que ainda não existe.
+  que ainda não existia quando a investigação foi feita.
 - Os comandos rodam com `psql`, não pelo Liquibase.
 - Só a função de memberships foi exercitada; convite e cobrança seguem o mesmo modelo por analogia.
 - Nenhuma medição de desempenho.

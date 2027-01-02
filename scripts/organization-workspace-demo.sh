@@ -107,7 +107,7 @@ alpha=$(create_organization ana "Alpha Demo")
 beta=$(create_organization ana "Beta Demo")
 check "HTTP  two organizations created" 2 "$(printf '%s\n%s\n' "$alpha" "$beta" | grep -c .)"
 
-echo "== SETUP Bruno joins Alpha as MEMBER (invitations arrive with ACC-03)"
+echo "== SETUP Bruno joins Alpha as MEMBER (invitations have a laboratory of their own)"
 admin "insert into memberships (tenant_id, identity_id, role) values ('$alpha', '$bruno', 'MEMBER')" >/dev/null
 
 echo "== HTTP  each person lists only their own organizations"

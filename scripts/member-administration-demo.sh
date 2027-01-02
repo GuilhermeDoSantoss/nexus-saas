@@ -95,7 +95,7 @@ members="/app/api/v1/organizations/$org/members"
 collaborators="/app/api/v1/organizations/$org/collaborators"
 audit="/app/api/v1/organizations/$org/audit"
 
-echo "== SETUP Bruno joins as MEMBER (invitations arrive with ACC-03)"
+echo "== SETUP Bruno joins as MEMBER (invitations have a laboratory of their own)"
 admin "insert into memberships (tenant_id, identity_id, role) values ('$org', '$bruno', 'MEMBER')" >/dev/null
 
 echo "== HTTP  each role sees its own view"

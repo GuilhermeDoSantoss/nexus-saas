@@ -270,8 +270,8 @@ O que foi conferido no código e por teste:
 uma notificação. O efeito é uma consulta a mais ao provedor, porque a mensagem nunca confirma um pagamento. Se um dia a
 cadeia passar a ler cookie ou outra credencial do navegador, a dispensa deixa de se justificar.
 
-As chamadas que desligam a proteção voltaram a ser três, nas linhas 176 (`managementSecurityFilterChain`), 234
-(`integrationApiSecurityFilterChain`) e 479 (`defaultSecurityFilterChain`) de `HttpSecurityConfiguration.java`. A conclusão
+As chamadas que desligam a proteção voltaram a ser três, nos métodos `managementSecurityFilterChain`,
+`integrationApiSecurityFilterChain` e `defaultSecurityFilterChain` de `HttpSecurityConfiguration.java`. A conclusão
 sobre elas não muda. Nelas a mesma redução não cabe: nenhuma operação de alteração existe para continuar protegida, e o
 filtro ligado criaria uma sessão a cada `POST` anônimo recusado.
 
