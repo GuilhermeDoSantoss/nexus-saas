@@ -137,13 +137,18 @@ jobs:
       # --user: os arquivos criados no diretório montado pertencem ao usuário do runner, então os
       # passos seguintes conseguem lê-los e publicá-los.
       #
-      # O openapi/ é montado só para leitura ao lado do frontend/, como no repositório: um teste de
-      # módulo compara as ações que a interface sabe descrever com as que o contrato da API lista.
-      # Sem a montagem, esse teste não lê o contrato e falha.
+      # O que os testes de módulos comparam com a interface é montado só para leitura ao lado do
+      # frontend/, como no repositório: o contrato da API (openapi/), para as ações que a interface
+      # sabe descrever, e o tema do provedor de identidade com a configuração que o ativa
+      # (infra/keycloak/ e compose.yaml), para as cores, as fontes e o símbolo. Um teste de módulo
+      # que passe a ler outro caminho precisa da montagem dele aqui: sem ela, passa em um clone e
+      # falha neste job.
       - name: Install, lint, unit tests, build and dependency audit
         run: |
           docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --env CI=true \
             --volume "$PWD/frontend:/frontend" --volume "$PWD/openapi:/openapi:ro" \
+            --volume "$PWD/infra/keycloak:/infra/keycloak:ro" \
+            --volume "$PWD/compose.yaml:/compose.yaml:ro" \
             --workdir /frontend "$NODE_IMAGE" \
             sh -euc 'npm ci && npm run lint && npm test && npm run build && npm audit --audit-level=high'
       # Todas as páginas em um navegador de verdade, em tamanho de computador e de celular, sob a
