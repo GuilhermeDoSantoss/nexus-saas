@@ -1,22 +1,22 @@
 /**
- * The numbers of the organization: the projects, the tasks and the people, and how far the work
- * of the active projects has gone.
+ * Os números da organização: os projetos, as tarefas e as pessoas, e quanto do trabalho dos
+ * projetos ativos já andou.
  *
- * What it must get right:
+ * O que precisa estar certo:
  *
- * - Every number is one the backend counted, in one answer. The only sums made here are of
- *   numbers of that same answer (the open tasks are the three open states together).
- * - It says what the numbers cover. A proprietário or an administrador reads the whole
- *   organization; the others, the projects they participate in, and "2 projetos ativos" must not
- *   be read as the size of the organization. The title of the card says it too, for whoever walks
- *   the page by its headings or regions.
- * - Late tasks are part of the pending ones, not an addition to them, and the text says so.
- * - What the person's role may not know is left out. The number of members of a leitor is not
- *   zero: it is not there.
- * - The proportion of each state is drawn (share-bar.js), because "how far are we" is a question
- *   about a part of a whole. Everything else is a number, and stays a number.
- * - Before the first work, zeros say nothing: the card gives its place to what to do first
- *   (first-steps.js) or to who to ask.
+ * - Todo número foi contado pelo backend, em uma resposta só. As únicas somas feitas aqui são de
+ *   números dessa mesma resposta (as tarefas em aberto são as três situações abertas juntas).
+ * - Ela diz o que os números cobrem. Um proprietário ou um administrador lê a organização inteira;
+ *   os outros, os projetos de que participam, e "2 projetos ativos" não pode ser lido como o
+ *   tamanho da organização. O título do cartão também diz isso, para quem percorre a página pelos
+ *   títulos ou pelas regiões.
+ * - As tarefas atrasadas fazem parte das pendentes, não se somam a elas, e o texto diz isso.
+ * - O que o papel da pessoa não pode saber fica de fora. O número de membros, para um leitor, não é
+ *   zero: não aparece.
+ * - A proporção de cada situação é desenhada (share-bar.js), porque "quanto falta" é uma pergunta
+ *   sobre a parte de um todo. O resto é número, e continua número.
+ * - Antes do primeiro trabalho, zeros não dizem nada: o cartão dá lugar ao que fazer primeiro
+ *   (first-steps.js) ou a quem pedir.
  */
 import { FolderKanban } from 'lucide';
 import { emptyState } from '../../shared/components/empty-state.js';
@@ -35,16 +35,16 @@ import { firstSteps, firstStepsCard } from './first-steps.js';
 /** @typedef {import('../../shared/api/organizations-api.js').MyOrganization} MyOrganization */
 /** @typedef {import('../../shared/components/stat-tiles.js').Tile} Tile */
 
-/** Whether a value is a count: a whole number, zero included. */
+/** Diz se um valor é uma contagem: um número inteiro, zero inclusive. */
 const isCount = (value) => Number.isInteger(value) && /** @type {number} */ (value) >= 0;
 
 /**
- * Whether an answer has every number the page writes. An answer without one of them is shown as a
- * failure to read, never as a tile with "undefined" in it.
+ * Diz se uma resposta tem todos os números que a página escreve. Uma a que falte algum é mostrada
+ * como falha de leitura, nunca como um bloco com "undefined" dentro.
  *
- * Exported for its tests.
+ * Exportada para os testes.
  *
- * @param {unknown} answer what the API answered
+ * @param {unknown} answer o que a API respondeu
  * @returns {answer is Summary}
  */
 export function isSummary(answer) {
@@ -67,13 +67,13 @@ export function isSummary(answer) {
 }
 
 /**
- * The numbers shown first, for what the person may read.
+ * Os números mostrados primeiro, conforme o que a pessoa pode ler.
  *
- * Exported for its tests: which numbers a role sees and what each one says it covers is the
- * business rule of this card.
+ * Exportada para os testes: que números cada papel vê, e o que cada um diz cobrir, é a regra de
+ * negócio deste cartão.
  *
  * @param {Summary} summary
- * @param {MyOrganization} organization the organization on screen, with the person's role in it
+ * @param {MyOrganization} organization a organização na tela, com o papel da pessoa nela
  * @returns {Tile[]}
  */
 export function summaryTiles({ scope, projects, tasks, activeMembers }, organization) {
@@ -122,10 +122,10 @@ export function summaryTiles({ scope, projects, tasks, activeMembers }, organiza
 }
 
 /**
- * The title of the numbers, which names their card.
+ * O título dos números, que dá nome ao cartão.
  *
- * @param {boolean} coversAll whether they are of the whole organization, and not only of the
- *   projects the person participates in
+ * @param {boolean} coversAll se são da organização inteira, e não só dos projetos de que a pessoa
+ *   participa
  * @param {string} className
  */
 const numbersTitle = (coversAll, className) =>
@@ -135,7 +135,7 @@ const numbersTitle = (coversAll, className) =>
     attrs: { id: 'numbers-title' },
   });
 
-/** The card of the numbers, the same region while they load, when they are read and when not. */
+/** O cartão dos números, a mesma região enquanto carregam, quando foram lidos e quando não. */
 const numbersCard = (children) =>
   el(
     'section',
@@ -144,10 +144,10 @@ const numbersCard = (children) =>
   );
 
 /**
- * How far the work of the active projects has gone.
+ * Quanto do trabalho dos projetos ativos já andou.
  *
- * Cancelled tasks are outside the whole: they are neither done nor to be done, and counting them
- * would make a finished project look unfinished. The card says how many were left out.
+ * As tarefas canceladas ficam fora do todo: não estão feitas nem por fazer, e contá-las faria um
+ * projeto concluído parecer inacabado. O cartão diz quantas ficaram de fora.
  *
  * @param {Summary} summary
  * @param {MyOrganization} organization
@@ -187,8 +187,8 @@ function progressCard({ scope, tasks }, organization) {
               el('strong', { className: 'nx-progress__count', text: formatCount(tasks.done) }),
               ` de ${formatCount(total)} ${total === 1 ? 'tarefa concluída' : 'tarefas concluídas'}`,
             ]),
-            // What is done fills the bar from the left. The other states follow in the order in
-            // which no two neighbours are colors a person with color blindness confuses.
+            // O que está feito preenche a barra a partir da esquerda. As outras situações seguem na
+            // ordem em que duas vizinhas nunca têm cores que uma pessoa daltônica confunde.
             ...shareBar([
               { label: TASK_STATUS_NAMES.DONE.plural, value: tasks.done, tone: 'done' },
               { label: TASK_STATUS_NAMES.BLOCKED.plural, value: tasks.blocked, tone: 'blocked' },
@@ -205,7 +205,7 @@ function progressCard({ scope, tasks }, organization) {
   ]);
 }
 
-/** What somebody without any project, and who cannot create one, is told. */
+/** O que se diz a quem não tem nenhum projeto e não pode criar um. */
 function noProjectCard() {
   return el('div', { className: 'card' }, [
     el('div', { className: 'card-body' }, [
@@ -221,14 +221,14 @@ function noProjectCard() {
 }
 
 /**
- * Creates the region with the numbers of the organization.
+ * Cria a região com os números da organização.
  *
  * @param {object} context
- * @param {MyOrganization} context.organization the organization on screen
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
- * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost} context.page
- *   what the region asks of the page
+ * @param {MyOrganization} context.organization a organização na tela
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por onde passa toda requisição da página
+ * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost}
+ *   context.page o que a região pede à página
  * @returns {import('../../shared/components/loaded-region.js').LoadedRegion}
  */
 export function createWorkSummary({ organization, scope, page }) {
@@ -236,8 +236,8 @@ export function createWorkSummary({ organization, scope, page }) {
     className: 'nx-stack',
     loadingLabel: 'Carregando os números',
     unavailableText: 'Os números não puderam ser lidos agora.',
-    // The day is taken when the numbers are asked for, so a new attempt made after midnight asks
-    // about the new day. The page does not read again by itself.
+    // O dia é tomado quando os números são pedidos, então uma nova tentativa feita depois da
+    // meia-noite pergunta pelo novo dia. A página não lê de novo sozinha.
     read: (signal) => readSummary(scope, { today: today(), signal }),
     accepts: isSummary,
     draw(/** @type {Summary} */ summary) {
@@ -250,15 +250,15 @@ export function createWorkSummary({ organization, scope, page }) {
       }
       return [
         numbersCard([
-          // Each number says what it is: the title is for whoever walks the page by its headings.
+          // Cada número diz o que é: o título é para quem percorre a página pelos títulos.
           numbersTitle(summary.scope === 'ORGANIZATION', 'visually-hidden'),
           statTiles(summaryTiles(summary, organization)),
         ]),
         progressCard(summary, organization),
       ];
     },
-    // Without its numbers the card has to say what is being read, or what could not be. With no
-    // answer yet, the role tells what it will cover: the backend decides the scope by it.
+    // Sem os números, o cartão precisa dizer o que está sendo lido, ou o que não pôde ser. Sem
+    // resposta ainda, é o papel que diz o que ele vai cobrir: o backend decide o alcance por ele.
     frame: (state) => [
       numbersCard([
         el('div', { className: 'card-body nx-stack nx-stack--sm' }, [

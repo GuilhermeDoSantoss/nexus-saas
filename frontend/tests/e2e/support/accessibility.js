@@ -1,38 +1,38 @@
 /**
- * Automated accessibility check (axe) against WCAG 2.1 A and AA.
+ * Verificação automática de acessibilidade (axe) contra o WCAG 2.1 A e AA.
  *
- * Automated rules find a share of the problems (contrast, names, roles, structure); keyboard
- * operation and focus order are tested explicitly in the specs, and reading order and wording
- * still need a person.
+ * Regras automáticas encontram uma parte dos problemas (contraste, nomes, papéis, estrutura); a
+ * operação por teclado e a ordem do foco são testadas explicitamente nos specs, e a ordem de
+ * leitura e os textos ainda precisam de uma pessoa.
  *
- * The page is analyzed at rest, never in the middle of a change of state (see `stillMoving`): a
- * notice that is fading in is fainter than its colors say, and a reading taken at that moment
- * reports a contrast the person never has to read.
+ * A página é analisada em repouso, nunca no meio de uma mudança de estado (veja `stillMoving`): um
+ * aviso que está aparecendo é mais fraco do que as cores dele dizem, e uma leitura feita nesse
+ * momento aponta um contraste que a pessoa nunca precisa ler.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 
 /**
- * Longest wait for the page to come to rest. The slowest transition of the interface lasts about
- * a third of a second (a panel sliding in); a page still moving after this long is stuck, and
- * that is reported instead of analyzed.
+ * A espera mais longa para a página chegar ao repouso. A transição mais lenta da interface dura
+ * cerca de um terço de segundo (um painel que desliza); uma página que ainda se move depois disso
+ * está presa, e isso é apontado em vez de analisado.
  */
 const REST_TIMEOUT_MILLISECONDS = 5_000;
 
 /**
- * Fails on every violation axe reports and on every text whose contrast axe left undecided and
- * that turns out to be too low, or impossible to measure, when measured (see `measureContrast`).
+ * Falha em toda violação que o axe aponta e em todo texto cujo contraste o axe deixou sem decisão e
+ * que, medido, se mostra baixo demais ou impossível de medir (veja `measureContrast`).
  *
- * Waits first for what is on the page to finish appearing or disappearing, and fails, naming what
- * is still moving, when that does not happen. The caller still has to wait for what it expects to
- * be on the page: the check cannot know that a notice is about to be created.
+ * Espera primeiro o que está na página terminar de aparecer ou de sumir, e falha, nomeando o que
+ * ainda se move, quando isso não acontece. Quem chama ainda precisa esperar o que espera encontrar
+ * na página: a verificação não tem como saber que um aviso está prestes a ser criado.
  *
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<void>}
  */
 export async function expectAccessible(page) {
-  // Short first intervals: a transition of the interface ends within a few hundred milliseconds,
-  // and the analysis should start as soon as it does.
+  // Primeiros intervalos curtos: uma transição da interface termina em algumas centenas de
+  // milissegundos, e a análise deve começar assim que isso acontece.
   await expect
     .poll(() => page.evaluate(stillMoving), {
       message: 'the page did not come to rest before the accessibility analysis',
@@ -54,9 +54,9 @@ export async function expectAccessible(page) {
     .filter((rule) => rule.id === 'color-contrast')
     .flatMap((rule) => rule.nodes)
     .map((node) => ({
-      // One plain selector addresses a node of this document. A longer target crosses a frame and
-      // a nested one enters a shadow tree: joining the parts would select nothing, or another
-      // element, so such a node is reported as not measurable instead.
+      // Um seletor simples só nomeia um nó deste documento. Um alvo mais longo atravessa um frame,
+      // e um aninhado entra em uma shadow tree: juntar as partes não selecionaria nada, ou
+      // selecionaria outro elemento, e por isso um nó assim é apontado como não mensurável.
       selector:
         node.target.length === 1 && typeof node.target[0] === 'string' ? node.target[0] : null,
       name: node.target.flat().join(' '),
@@ -78,29 +78,30 @@ export async function expectAccessible(page) {
 }
 
 /**
- * What is still changing state on the page, one line per element; empty when the page is at rest.
+ * O que ainda muda de estado na página, uma linha por elemento; vazio quando a página está em
+ * repouso.
  *
- * A component that appears or disappears is, for a moment, neither hidden nor shown: Bootstrap
- * draws a notice with no opacity, waits the length of a transition and only then fades it in.
- * Playwright already calls the notice visible at the first of those moments (an element without
- * opacity has a box), so a check that follows `toBeVisible` may read any of them. Measured on the
- * notice of this interface: about 150 ms without opacity and 150 ms of fade.
+ * Um componente que aparece ou some fica, por um momento, nem escondido nem mostrado: o Bootstrap
+ * desenha um aviso sem opacidade, espera o tempo de uma transição e só então o faz aparecer. O
+ * Playwright já chama o aviso de visível no primeiro desses momentos (um elemento sem opacidade tem
+ * uma caixa), então uma verificação que vem depois de `toBeVisible` pode ler qualquer um deles.
+ * Medido no aviso desta interface: cerca de 150 ms sem opacidade e 150 ms de transição.
  *
- * Two signals are needed, because neither covers both stages:
+ * São necessários dois sinais, porque nenhum cobre as duas etapas:
  *
- * - the classes Bootstrap keeps on a component between its two states (`showing`, `hiding`,
- *   `collapsing`). During the wait that precedes the fade no transition is running, so the class
- *   is the only sign that the notice is not yet as it will be read;
- * - a transition or an animation that is running and has an end. One that repeats forever (a
- *   spinner, a loading skeleton) is how that element rests, and is not waited for.
+ * - as classes que o Bootstrap mantém em um componente entre os dois estados dele (`showing`,
+ *   `hiding`, `collapsing`). Durante a espera que antecede a transição nenhuma está rodando, e a
+ *   classe é o único sinal de que o aviso ainda não está como será lido;
+ * - uma transição ou uma animação que está rodando e tem fim. Uma que se repete para sempre (um
+ *   indicador de carregamento, um esqueleto) é como aquele elemento repousa, e não é esperada.
  *
- * Runs in the browser, so it cannot use anything from this module.
+ * Roda no navegador, e por isso não pode usar nada deste módulo.
  *
- * @returns {string[]} what is moving and why, for the message of a page that never rests
+ * @returns {string[]} o que se move e por quê, para a mensagem de uma página que nunca repousa
  */
 function stillMoving() {
   const nameOf = (element) => {
-    // `className` of an SVG element is not a string; the attribute always is.
+    // O `className` de um elemento SVG não é um texto; o atributo sempre é.
     const classes = (element.getAttribute('class') ?? '').trim().split(/\s+/).filter(Boolean);
     return [element.localName, ...classes].join('.');
   };
@@ -111,7 +112,7 @@ function stillMoving() {
   for (const animation of document.getAnimations()) {
     const ends = Number.isFinite(animation.effect?.getComputedTiming().endTime);
     if (animation.playState === 'running' && ends) {
-      // The target of an effect on `::after` is the element; the pseudo-element is named apart.
+      // O alvo de um efeito em `::after` é o elemento; o pseudoelemento é nomeado à parte.
       const { target, pseudoElement } = animation.effect;
       const where = target ? `${nameOf(target)}${pseudoElement ?? ''}` : 'no element';
       const what = animation.transitionProperty ?? animation.animationName ?? 'animation';
@@ -122,8 +123,9 @@ function stillMoving() {
 }
 
 /**
- * The ratio axe expects for a node: 3:1 for large text, 4.5:1 otherwise. axe states it in the data
- * of the check it could not finish; the stricter value is assumed when it does not.
+ * A razão que o axe espera de um nó: 3:1 para texto grande, 4,5:1 nos demais. O axe a informa nos
+ * dados da verificação que não conseguiu terminar; quando não informa, presume-se o valor mais
+ * rigoroso.
  *
  * @param {import('axe-core').NodeResult} node
  * @returns {number}
@@ -134,36 +136,39 @@ function requiredRatio(node) {
 }
 
 /**
- * Measures, inside the page, the texts whose contrast axe left undecided.
+ * Mede, dentro da página, os textos cujo contraste o axe deixou sem decisão.
  *
- * axe decides nothing when something it cannot analyze may sit behind a text (a gradient, a
- * background image, a pseudo element, an overlapping element), and it also declines to call a
- * text that has the very color of its background a violation. A check that reads only
- * `violations` lets all of that through, a heading in the color of its own band included.
+ * O axe não decide nada quando algo que ele não consegue analisar pode estar atrás de um texto (um
+ * gradiente, uma imagem de fundo, um pseudoelemento, um elemento sobreposto), e também não chama de
+ * violação um texto que tem exatamente a cor do próprio fundo. Uma verificação que lê só
+ * `violations` deixa tudo isso passar, inclusive um título na cor da própria faixa.
  *
- * Each such text is measured against the colors known to be behind it: the nearest opaque
- * background color, or the colors of the nearest gradient. A gradient is walked from stop to stop
- * in small steps, because its darkest point may lie between two stops: the channels change
- * linearly and luminance does not, so black text over a red-to-green gradient passes at both ends
- * and fails in the middle. The lowest ratio found is the one reported.
+ * Cada texto desses é medido contra as cores que se sabe estarem atrás dele: a cor de fundo opaca
+ * mais próxima, ou as cores do gradiente mais próximo. Um gradiente é percorrido de parada em
+ * parada em passos pequenos, porque o ponto mais escuro dele pode estar entre duas: os canais mudam
+ * de forma linear e a luminância não, e assim um texto preto sobre um gradiente do vermelho ao
+ * verde passa nas duas pontas e reprova no meio. A menor razão encontrada é a apontada.
  *
- * What cannot be measured is reported as a failure (`ratio: null`), never assumed to be fine: a
- * translucent color or layer, reduced opacity on the element or on an ancestor, a background
- * picture that may sit behind the text, a gradient outside sRGB or with a stop that cannot be
- * read, and a node inside a frame or a shadow tree. Two things are not looked for at all and stay
- * with the manual review: an element drawn between a text and its background, and the small mark
- * of a control (see `onlySmallMarks`).
+ * O que não pode ser medido é apontado como falha (`ratio: null`), e nunca se presume que esteja
+ * certo: uma cor ou camada translúcida, opacidade reduzida no elemento ou em um ancestral, uma
+ * imagem de fundo que pode estar atrás do texto, um gradiente fora do sRGB ou com uma parada que
+ * não pode ser lida, e um nó dentro de um frame ou de uma shadow tree. Duas coisas não são
+ * procuradas e ficam com a revisão manual: um elemento desenhado entre um texto e o fundo dele, e a
+ * marca pequena de um controle (veja `onlySmallMarks`).
  *
- * Runs in the browser, so it cannot use anything from this module.
+ * Roda no navegador, e por isso não pode usar nada deste módulo.
  *
  * @param {{selector: string | null, name: string, required: number}[]} nodes
  * @returns {{name: string, required: number, ratio: number | null, against: string}[]}
  */
 function measureContrast(nodes) {
-  /** Steps between two color stops. Luminance is convex along a segment, so a few are enough. */
+  /**
+   * Passos entre duas paradas de cor. A luminância é convexa ao longo de um segmento, e por isso
+   * poucos bastam.
+   */
   const STEPS = 32;
 
-  /** `rgb(r, g, b)` or `rgba(r, g, b, a)`, as the browser serializes a computed sRGB color. */
+  /** `rgb(r, g, b)` ou `rgba(r, g, b, a)`, como o navegador escreve uma cor sRGB calculada. */
   const parse = (color) => {
     const parts = color.match(/[\d.]+/g)?.map(Number);
     return parts && parts.length >= 3 && /^rgba?\(/.test(color)
@@ -183,13 +188,14 @@ function measureContrast(nodes) {
   };
 
   /**
-   * Every color a gradient shows, or `null` when that cannot be known from its computed value: a
-   * picture among the layers, a stop that is not an opaque sRGB color, or another color space.
+   * Toda cor que um gradiente mostra, ou `null` quando isso não pode ser sabido pelo valor
+   * calculado dele: uma imagem entre as camadas, uma parada que não é uma cor sRGB opaca, ou outro
+   * espaço de cor.
    */
   const colorsOfGradient = (image) => {
     const stops = (image.match(/rgba?\([^)]+\)/g) ?? []).map(parse);
-    // What is left once the readable stops are taken out must be only the gradients themselves
-    // and their lengths: any other function is a color in another notation or a picture.
+    // O que sobra depois de retiradas as paradas legíveis tem de ser só os próprios gradientes e os
+    // comprimentos deles: qualquer outra função é uma cor em outra notação ou uma imagem.
     const others = image.replace(/rgba?\([^)]+\)/g, '').match(/[a-z-]+\(/g) ?? [];
     const readable = others.every((name) =>
       /^(?:(?:repeating-)?(?:linear|radial|conic)-gradient|calc)\($/.test(name),
@@ -213,10 +219,10 @@ function measureContrast(nodes) {
   };
 
   /**
-   * Whether every picture of a background is a small mark in a corner (the arrow of a select, a
-   * validation icon): not repeated and covering less than a quarter of the element. A control
-   * lays its text out beside such a mark, so the color underneath is what the text is read
-   * against. A larger or repeated picture may sit behind the text and cannot be measured.
+   * Se toda imagem de um fundo é uma marca pequena em um canto (a seta de um select, um ícone de
+   * validação): não repetida e cobrindo menos de um quarto do elemento. Um controle dispõe o texto
+   * ao lado de uma marca assim, então é contra a cor de baixo que o texto é lido. Uma imagem maior
+   * ou repetida pode estar atrás do texto e não pode ser medida.
    */
   const onlySmallMarks = (node, style) => {
     const box = node.getBoundingClientRect();
@@ -233,13 +239,13 @@ function measureContrast(nodes) {
     );
   };
 
-  /** The colors behind an element, or `null` when a layer hides the answer. */
+  /** As cores atrás de um elemento, ou `null` quando uma camada esconde a resposta. */
   const backgroundsOf = (element) => {
     for (let node = element; node; node = node.parentElement) {
       const style = getComputedStyle(node);
       const image = style.backgroundImage;
-      // A gradient paints over the background color of its element, so it is the answer or there
-      // is none: falling through to the color underneath would measure a surface it covers.
+      // Um gradiente é pintado sobre a cor de fundo do elemento dele, então ou ele é a resposta ou
+      // não há nenhuma: seguir para a cor de baixo mediria uma superfície que ele cobre.
       if (image.includes('gradient(')) {
         return colorsOfGradient(image);
       }
@@ -254,11 +260,13 @@ function measureContrast(nodes) {
         return null;
       }
     }
-    // Nothing painted up to the root: the canvas, white in the light scheme the pages use.
+    // Nada pintado até a raiz: a tela do navegador, branca no esquema claro que as páginas usam.
     return [[255, 255, 255]];
   };
 
-  /** The computed color of a text is opaque even when `opacity` makes the text itself fainter. */
+  /**
+   * A cor calculada de um texto é opaca mesmo quando `opacity` deixa o próprio texto mais fraco.
+   */
   const isFaded = (element) => {
     for (let node = element; node; node = node.parentElement) {
       if (Number(getComputedStyle(node).opacity) < 1) {

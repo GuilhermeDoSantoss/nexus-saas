@@ -1,22 +1,25 @@
 /**
- * Stylelint rules of the interface: the standard set, plus the rules of the project
- * (.junie/guidelines_frontend.md, section 7).
+ * Regras de Stylelint da interface: o conjunto padrão, mais as regras do projeto
+ * (.junie/guidelines_frontend.md, seção 7).
  */
 export default {
   extends: ['stylelint-config-standard'],
   rules: {
-    // Overriding by force hides a cascade problem; the layers in main.css make it unnecessary.
+    // Sobrepor à força esconde um problema de cascata; as camadas em main.css tornam isso
+    // desnecessário.
     'declaration-no-important': true,
-    // Styling by id ties a rule to one element and outweighs every class.
+    // Estilo por id prende uma regra a um elemento e pesa mais do que qualquer classe.
     'selector-max-id': 0,
-    // Own classes are `nx-` BEM (`nx-card__title--muted`); Bootstrap classes are plain kebab-case.
+    // As classes próprias são BEM com `nx-` (`nx-card__title--muted`); as do Bootstrap são
+    // kebab-case simples.
     'selector-class-pattern': [
       '^[a-z][a-z0-9]*(-[a-z0-9]+)*(__[a-z0-9]+(-[a-z0-9]+)*)?(--[a-z0-9]+(-[a-z0-9]+)*)?$',
       { message: 'Use kebab-case, or BEM with the nx- prefix (block__element--modifier)' },
     ],
-    // `url()` around @import keeps the layer() syntax of main.css explicit.
+    // O `url()` em volta do @import mantém explícita a sintaxe layer() de main.css.
     'import-notation': 'url',
-    // Properties in one predictable order would need a plugin; grouping is reviewed by people.
+    // Uma ordem previsível das propriedades precisaria de um plugin; o agrupamento é revisto por
+    // pessoas.
     'no-descending-specificity': null,
   },
 };

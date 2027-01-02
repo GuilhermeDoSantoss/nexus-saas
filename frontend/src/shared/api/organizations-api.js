@@ -1,20 +1,19 @@
 /**
- * The organizations of the signed-in person: which ones they belong to, and creating one.
+ * As organizações da pessoa conectada: a quais ela pertence, e a criação de uma.
  *
- * Backend contract (openapi/nexus-api.yaml):
+ * Contrato do backend (openapi/nexus-api.yaml):
  *
- *   GET  /app/api/v1/organizations  the organizations in which the person has an active
- *                                   membership, each with their role and its status. A suspended
- *                                   organization is listed, with `SUSPENDED`; one whose membership
- *                                   was revoked is not. Belonging to none is an empty list, not an
- *                                   error.
- *   POST /app/api/v1/organizations  creates an organization and makes the person its owner, in one
- *                                   transaction. Requires `Idempotency-Key`.
+ *   GET  /app/api/v1/organizations  as organizações em que a pessoa tem uma membership ativa, cada
+ *                                   uma com o papel dela e a situação. Uma organização suspensa é
+ *                                   listada, com `SUSPENDED`; uma cuja membership foi revogada,
+ *                                   não. Não pertencer a nenhuma é uma lista vazia, e não um erro.
+ *   POST /app/api/v1/organizations  cria uma organização e faz da pessoa a proprietária dela, em
+ *                                   uma transação. Exige `Idempotency-Key`.
  *
- * This list is where every organization identifier the interface uses comes from. The backend
- * resolves the organization of each request against the membership again, so a list that went
- * stale, or an identifier typed into the address, changes which request is refused and nothing
- * else.
+ * É desta lista que vem todo identificador de organização que a interface usa. O backend resolve de
+ * novo a organização de cada requisição contra a membership, então uma lista que ficou
+ * desatualizada, ou um identificador digitado no endereço, muda qual requisição é recusada e nada
+ * mais.
  */
 import { isOrganizationId } from '../utils/identifiers.js';
 import { request } from './http-client.js';
@@ -22,26 +21,26 @@ import { ApiError, UNEXPECTED_RESPONSE_CODE } from './problem.js';
 
 /**
  * @typedef {object} MyOrganization
- * @property {string} id identifier of the organization (the tenant of its routes)
- * @property {string} name name given by whoever created it; data, always written as text
- * @property {string} slug short name, unique in the platform
- * @property {'ACTIVE' | 'SUSPENDED'} status whether it accepts operations
- * @property {import('../utils/roles.js').RoleCode} role the person's role in it
+ * @property {string} id o identificador da organização (o tenant das rotas dela)
+ * @property {string} name o nome dado por quem a criou; um dado, sempre escrito como texto
+ * @property {string} slug o nome curto, único na plataforma
+ * @property {'ACTIVE' | 'SUSPENDED'} status se ela aceita operações
+ * @property {import('../utils/roles.js').RoleCode} role o papel da pessoa nela
  */
 
 /**
  * @typedef {object} CreatedOrganization
- * @property {string} id identifier of the new organization
- * @property {string} name its name, as stored
- * @property {string} slug its short name, as stored
+ * @property {string} id o identificador da nova organização
+ * @property {string} name o nome dela, como foi guardado
+ * @property {string} slug o nome curto dela, como foi guardado
  */
 
 /**
- * Whether an entry of the list has what every screen relies on: an identifier that can become an
- * address and a request path, and the two texts that are shown.
+ * Diz se um item da lista tem aquilo de que toda tela depende: um identificador que possa virar um
+ * endereço e o caminho de uma requisição, e os dois textos que são mostrados.
  *
- * @param {unknown} item an entry of `items`, as received
- * @returns {boolean} true when the entry can be shown and addressed
+ * @param {unknown} item um item de `items`, como foi recebido
+ * @returns {boolean} true quando o item pode ser mostrado e endereçado
  */
 function isListedOrganization(item) {
   const { id, name, slug } = /** @type {Record<string, unknown>} */ (item ?? {});
@@ -49,16 +48,16 @@ function isListedOrganization(item) {
 }
 
 /**
- * Lists the organizations of the signed-in person.
+ * Lista as organizações da pessoa conectada.
  *
- * An answer that is not the contract's is treated as a failure, never as "no organization" and
- * never as a shorter list: the difference decides whether a person is sent to create one, and a
- * defect in between must not look like a first access or silently hide where they work.
+ * Uma resposta que não é a do contrato é tratada como falha, nunca como "nenhuma organização" e
+ * nunca como uma lista menor: a diferença decide se a pessoa é enviada a criar uma, e um defeito no
+ * caminho não pode parecer um primeiro acesso nem esconder em silêncio onde ela trabalha.
  *
  * @param {object} [options]
- * @param {AbortSignal} [options.signal] cancels the request when aborted
- * @returns {Promise<MyOrganization[]>} the organizations, in the order the backend lists them
- * @throws {ApiError} when the request fails or the answer is not the contract's
+ * @param {AbortSignal} [options.signal] cancela a requisição quando abortado
+ * @returns {Promise<MyOrganization[]>} as organizações, na ordem em que o backend as lista
+ * @throws {ApiError} quando a requisição falha ou a resposta não é a do contrato
  */
 export async function listMyOrganizations({ signal } = {}) {
   const page = /** @type {{ items?: unknown } | null} */ (
@@ -71,20 +70,20 @@ export async function listMyOrganizations({ signal } = {}) {
 }
 
 /**
- * Creates an organization owned by the signed-in person.
+ * Cria uma organização cuja proprietária é a pessoa conectada.
  *
- * The key is the person's intent (idempotency.js): the same key sent again with the same content
- * is answered with the organization already created, so repeating after a lost answer cannot
- * create two. The caller keeps the key for as long as the content is the same.
+ * A chave é a intenção da pessoa (idempotency.js): a mesma chave enviada de novo com o mesmo
+ * conteúdo recebe a organização já criada, e por isso repetir depois de uma resposta perdida não
+ * cria duas. Quem chama mantém a chave enquanto o conteúdo for o mesmo.
  *
  * @param {object} organization
- * @param {string} organization.name name of the organization, 1 to 150 characters
- * @param {string} organization.slug short name, 3 to 63 lower-case letters, digits and hyphens
+ * @param {string} organization.name o nome da organização, de 1 a 150 caracteres
+ * @param {string} organization.slug o nome curto, de 3 a 63 letras minúsculas, dígitos e hifens
  * @param {object} options
- * @param {string} options.idempotencyKey key of this intent, from `createIdempotentIntent`
- * @returns {Promise<CreatedOrganization>} the organization as created
- * @throws {ApiError} `400` for a refused name or slug, `409 organization.slug_unavailable` for a
- *   slug in use, `429` when the person created too many in a short time
+ * @param {string} options.idempotencyKey a chave desta intenção, de `createIdempotentIntent`
+ * @returns {Promise<CreatedOrganization>} a organização como foi criada
+ * @throws {ApiError} `400` para um nome ou nome curto recusado, `409 organization.slug_unavailable`
+ *   para um nome curto em uso, `429` quando a pessoa criou demais em pouco tempo
  */
 export function createOrganization({ name, slug }, { idempotencyKey }) {
   return /** @type {Promise<CreatedOrganization>} */ (

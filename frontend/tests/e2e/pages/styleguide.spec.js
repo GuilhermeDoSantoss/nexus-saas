@@ -1,10 +1,10 @@
 /**
- * Design system reference: the interactive components, tested once here so every screen that uses
- * them inherits the behavior. Focus management and keyboard operation are what automated
- * accessibility rules cannot see, so they are asserted explicitly.
+ * A referência do design system: os componentes interativos, testados uma vez aqui para toda tela
+ * que os usa herdar o comportamento. A gestão do foco e a operação por teclado são o que as regras
+ * automáticas de acessibilidade não conseguem ver, e por isso são conferidas explicitamente.
  *
- * The reference is a development tool and is not in the build, so these tests open it on the
- * development server instead of the built pages the other specs use.
+ * A referência é uma ferramenta de desenvolvimento e não está no build, então estes testes a abrem
+ * no servidor de desenvolvimento em vez das páginas construídas que os outros specs usam.
  */
 import { expectAccessible } from '../support/accessibility.js';
 import { watchConsole } from '../support/console.js';
@@ -73,9 +73,9 @@ test.describe('design system', () => {
     const dialog = page.getByRole('dialog', { name: 'Novo projeto' });
     await expect(dialog).toBeVisible();
     await expectAccessible(page);
-    // Almost two rounds of Tab: focus may pass through the browser's own controls (`body` here),
-    // returns to the first control of the dialog, and never lands on the page behind it. Nine
-    // presses end on a control of the dialog, where Escape is handled.
+    // Quase duas voltas de Tab: o foco pode passar pelos controles do próprio navegador (`body`
+    // aqui), volta ao primeiro controle do diálogo, e nunca cai na página atrás dele. Nove apertos
+    // terminam em um controle do diálogo, onde o Escape é tratado.
     const stops = [];
     for (let press = 0; press < 9; press += 1) {
       await page.keyboard.press('Tab');
@@ -174,7 +174,7 @@ test.describe('design system', () => {
     const opener = page.getByRole('button', { name: 'Confirmar exclusão' });
 
     await opener.click();
-    // Focus arrives when the dialog has finished opening; a person presses Escape after that.
+    // O foco chega quando o diálogo terminou de abrir; uma pessoa aperta o Escape depois disso.
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancelar' })).toBeFocused();
     await page.keyboard.press('Escape');
 
@@ -214,13 +214,13 @@ test.describe('design system', () => {
 
     await page.keyboard.press('Enter');
     await expect(button).toBeDisabled();
-    // A browser takes the focus away from a control that becomes disabled.
+    // Um navegador tira o foco de um controle que fica desabilitado.
     await expect
       .poll(() => page.evaluate(() => document.activeElement === document.body))
       .toBe(true);
 
     await expect(button).toBeEnabled({ timeout: 5000 });
-    // Back where the person was: the next Tab does not start from the top of the page.
+    // De volta aonde a pessoa estava: o próximo Tab não começa do topo da página.
     await expect(button).toBeFocused();
   });
 
@@ -242,7 +242,8 @@ test.describe('design system', () => {
     }
 
     expect(withoutIndicator).toEqual([]);
-    // The loop really walked the page: an empty list from a loop that focused nothing proves nothing.
+    // O laço percorreu mesmo a página: uma lista vazia de um laço que não pôs o foco em nada não
+    // prova nada.
     expect(stops).toBeGreaterThan(30);
   });
 });

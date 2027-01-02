@@ -1,20 +1,20 @@
 /**
- * Toasts: short feedback about an action the person just took ("Convite revogado").
+ * Avisos: um retorno curto sobre uma ação que a pessoa acabou de fazer ("Convite revogado").
  *
- * - A success or information toast closes by itself; an error stays until dismissed, because a
- *   message that vanishes before it is read is the same as no message.
- * - Announced to screen readers: errors interrupt (`role="alert"`), the rest waits for a pause
- *   (`role="status"`).
- * - Title and message are inserted as text, so they may quote data returned by the API.
- * - A toast never carries the only copy of something the person must keep (an invitation link,
- *   for instance): those stay on the page.
+ * - Um aviso de sucesso ou de informação fecha sozinho; um de erro fica até ser dispensado, porque
+ *   uma mensagem que some antes de ser lida é o mesmo que nenhuma.
+ * - Anunciados a leitores de tela: os erros interrompem (`role="alert"`), os demais esperam uma
+ *   pausa (`role="status"`).
+ * - O título e a mensagem são inseridos como texto, e assim podem citar dados devolvidos pela API.
+ * - Um aviso nunca traz a única cópia de algo que a pessoa precisa guardar (o link de um convite,
+ *   por exemplo): isso fica na página.
  */
 import Toast from 'bootstrap/js/src/toast.js';
 import { CircleAlert, CircleCheck, Info } from 'lucide';
 import { el } from '../utils/dom.js';
 import { icon } from './icon.js';
 
-/** How long a self-closing toast stays: enough to read two short lines. */
+/** Quanto tempo fica um aviso que fecha sozinho: o suficiente para ler duas linhas curtas. */
 const AUTO_HIDE_MILLISECONDS = 6000;
 
 const VARIANTS = {
@@ -24,9 +24,10 @@ const VARIANTS = {
 };
 
 /**
- * The fixed corner where toasts stack, created on first use so pages need no markup for it.
+ * O canto fixo em que os avisos se empilham, criado no primeiro uso para as páginas não precisarem
+ * de marcação para ele.
  *
- * @returns {HTMLElement} the region, attached to the document body
+ * @returns {HTMLElement} a região, anexada ao corpo do documento
  */
 function region() {
   const existing = document.querySelector('.nx-toast-region');
@@ -39,13 +40,13 @@ function region() {
 }
 
 /**
- * Shows a toast.
+ * Mostra um aviso.
  *
  * @param {object} options
- * @param {'success' | 'info' | 'danger'} [options.variant] kind of feedback; defaults to `info`
- * @param {string} options.title one short line saying what happened
- * @param {string} [options.message] complement, for instance what to do next
- * @returns {HTMLElement} the toast element; it removes itself from the page once hidden
+ * @param {'success' | 'info' | 'danger'} [options.variant] o tipo de retorno; por padrão, `info`
+ * @param {string} options.title uma linha curta que diz o que aconteceu
+ * @param {string} [options.message] um complemento, por exemplo o que fazer em seguida
+ * @returns {HTMLElement} o elemento do aviso; ele se remove da página depois de escondido
  */
 export function showToast({ variant = 'info', title, message }) {
   const settings = VARIANTS[variant] ?? VARIANTS.info;

@@ -1,33 +1,33 @@
 /**
- * Keeps the keyboard out of the page behind a modal while the modal is still opening.
+ * Mantém o teclado fora da página que está atrás de um modal enquanto ele ainda abre.
  *
- * Bootstrap traps the focus inside a modal only when its opening transition has ended (about
- * 450 ms: the backdrop, then the dialog). Until then the backdrop already keeps the mouse away
- * from the page, and nothing does the same for the keyboard: Tab walks the controls behind the
- * dialog, and Enter on one of them opens a second dialog over the first. Measured in Chromium on
- * the page of a project: Enter on "Adicionar participantes", Tab, Enter, and the question
- * "Sair do projeto?" was on screen over the first dialog. Two dialogs at once break the focus
- * trap of both, and the second one may be a destructive question nobody meant to ask.
+ * O Bootstrap só retém o foco dentro de um modal quando a transição de abertura termina (cerca de
+ * 450 ms: o fundo, depois o diálogo). Até lá o fundo já mantém o mouse longe da página, e nada faz
+ * o mesmo pelo teclado: o Tab percorre os controles atrás do diálogo, e um Enter em um deles abre
+ * um segundo diálogo por cima do primeiro. Medido no Chromium, na página de um projeto: Enter em
+ * "Adicionar participantes", Tab, Enter, e a pergunta "Sair do projeto?" estava na tela por cima do
+ * primeiro diálogo. Dois diálogos ao mesmo tempo quebram a retenção de foco dos dois, e o segundo
+ * pode ser uma pergunta destrutiva que ninguém quis fazer.
  *
- * Holding Tab is enough, and nothing else is held. The dialogs a person opens (dialog.js,
- * confirm-dialog.js) take the focus away from the control that opened them, so during the opening
- * no control of the page has the focus, and Tab is the only key that can give it to one. The
- * notice of a session that ended (session-recovery.js) leaves the focus where it was, because it
- * returns there; a key on that control can only send a request that finds no session, and that
- * announces nothing new. Shortcuts of the browser and of assistive technology are left alone on
- * purpose.
+ * Reter o Tab basta, e nada mais é retido. Os diálogos que uma pessoa abre (dialog.js,
+ * confirm-dialog.js) tiram o foco do controle que os abriu, então durante a abertura nenhum
+ * controle da página tem o foco, e o Tab é a única tecla que pode dá-lo a um. O aviso de uma sessão
+ * que terminou (session-recovery.js) deixa o foco onde estava, porque volta para lá; uma tecla
+ * naquele controle só pode enviar uma requisição que não encontra sessão, e isso não anuncia nada
+ * novo. Os atalhos do navegador e da tecnologia assistiva ficam de fora de propósito.
  *
- * The hold ends when the modal is shown, which is when Bootstrap's own trap starts, and also when
- * the modal is gone, so a modal closed before it finished opening leaves no listener behind.
+ * A retenção termina quando o modal é mostrado, que é quando começa a do próprio Bootstrap, e
+ * também quando o modal some, e assim um modal fechado antes de terminar de abrir não deixa nenhum
+ * ouvinte para trás.
  */
 
 /**
- * Holds Tab from now until the modal is on screen or gone.
+ * Retém o Tab de agora até o modal estar na tela ou ter sumido.
  *
- * Must be called before `show()` of the modal, in the same task: a key pressed between the two
- * would otherwise go through.
+ * Precisa ser chamada antes do `show()` do modal, na mesma tarefa: uma tecla apertada entre os dois
+ * passaria.
  *
- * @param {HTMLElement} modal the element of a Bootstrap modal that is about to be shown
+ * @param {HTMLElement} modal o elemento de um modal do Bootstrap que está prestes a ser mostrado
  * @returns {void}
  */
 export function holdTabWhileOpening(modal) {
@@ -39,8 +39,8 @@ export function holdTabWhileOpening(modal) {
   };
   const release = () => document.removeEventListener('keydown', hold, true);
 
-  // Capture phase on the document: the hold cannot be undone by a handler of the page, and it
-  // sees the key wherever the focus happens to be.
+  // Fase de captura no documento: a retenção não pode ser desfeita por um tratador da página, e vê
+  // a tecla onde quer que o foco esteja.
   document.addEventListener('keydown', hold, true);
   modal.addEventListener('shown.bs.modal', release, { once: true });
   modal.addEventListener('hidden.bs.modal', release, { once: true });

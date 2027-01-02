@@ -1,15 +1,17 @@
 /**
- * The line of details under the name of an entry of a list: when somebody joined, when a project
- * was created, who issued an invitation.
+ * A linha de detalhes abaixo do nome de um item de uma lista: quando alguém entrou, quando um
+ * projeto foi criado, quem emitiu um convite.
  *
- * Every list writes that line the same way: short parts separated by a middle dot that a screen
- * reader does not read, and every date written for a person and kept for a machine (dates.js).
+ * Toda lista escreve essa linha do mesmo jeito: partes curtas separadas por um ponto médio que o
+ * leitor de tela não lê, e toda data escrita para uma pessoa e guardada para uma máquina
+ * (dates.js).
  */
 import { dateElement } from '../utils/dates.js';
 import { el } from '../utils/dom.js';
 
 /**
- * A line of secondary text made of parts separated by a middle dot; absent parts are left out.
+ * Uma linha de texto secundário feita de partes separadas por um ponto médio; as ausentes ficam de
+ * fora.
  *
  * @param {Array<Node | string | null | false>} parts
  * @returns {HTMLElement}
@@ -23,11 +25,11 @@ export function metaLine(parts) {
 }
 
 /**
- * A date with the words that say what it is ("Entrou em 12 de jan. de 2027"), or null.
+ * Uma data com as palavras que dizem o que ela é ("Entrou em 12 de jan. de 2027"), ou null.
  *
- * @param {string} prefix the words before the date
- * @param {unknown} instant an ISO 8601 instant, as the API sends it
- * @param {{ withTime?: boolean }} [options] `withTime` writes the hour too (dates.js)
+ * @param {string} prefix as palavras antes da data
+ * @param {unknown} instant um instante ISO 8601, como a API o envia
+ * @param {{ withTime?: boolean }} [options] `withTime` escreve também a hora (dates.js)
  * @returns {HTMLElement | null}
  */
 export function dated(prefix, instant, options) {

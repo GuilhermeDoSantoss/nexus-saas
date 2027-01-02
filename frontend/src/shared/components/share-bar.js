@@ -1,35 +1,35 @@
 /**
- * How a whole is split into parts: one thin bar, and under it the list that names each part and
- * says its number.
+ * Como um todo se divide em partes: uma barra fina e, abaixo dela, a lista que nomeia cada parte e
+ * diz o número dela.
  *
- * The list is the information; the bar only makes the proportion visible at a glance. That is why
- * the bar is hidden from assistive technology, no number is written on it and the color of a part
- * is never the only thing that tells it: the mark next to each name repeats the color.
+ * A informação é a lista; a barra só torna a proporção visível de relance. Por isso a barra é
+ * escondida da tecnologia assistiva, nenhum número é escrito nela, e a cor de uma parte nunca é a
+ * única coisa que a identifica: a marca ao lado de cada nome repete a cor.
  *
- * The bar is SVG because the width of a part comes from data. The content security policy blocks
- * the `style` attribute, and `x` and `width` are attributes of the drawing, not style.
+ * A barra é SVG porque a largura de uma parte vem de dados. A política de segurança de conteúdo
+ * bloqueia o atributo `style`, e `x` e `width` são atributos do desenho, e não estilo.
  */
 import { el } from '../utils/dom.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
 /**
- * The narrowest a part is drawn, in percent of the bar. A single task among a thousand would be
- * thinner than the line that separates two parts, and would look like none at all.
+ * A menor largura com que uma parte é desenhada, em porcentagem da barra. Uma tarefa entre mil
+ * seria mais fina do que a linha que separa duas partes, e pareceria nenhuma.
  */
 const NARROWEST = 1.5;
 
 /**
  * @typedef {object} SharePart
- * @property {string} label name of the part
- * @property {number} value how much of the whole it is; zero draws nothing on the bar
- * @property {string} tone which color stands for it: the suffix of an `nx-share--…` class
+ * @property {string} label o nome da parte
+ * @property {number} value quanto do todo ela é; zero não desenha nada na barra
+ * @property {string} tone que cor a representa: o sufixo de uma classe `nx-share--…`
  */
 
-/** The number of a part as the person writes it: "1.250". */
+/** O número de uma parte como a pessoa o escreve: "1.250". */
 const formatted = (value) => value.toLocaleString('pt-BR');
 
-/** An element of the drawing. */
+/** Um elemento do desenho. */
 function svgElement(name, attributes, children = []) {
   const node = document.createElementNS(SVG, name);
   for (const [attribute, value] of Object.entries(attributes)) {
@@ -40,16 +40,17 @@ function svgElement(name, attributes, children = []) {
 }
 
 /**
- * The width of each part, in percent, adding up to 100.
+ * A largura de cada parte, em porcentagem, somando 100.
  *
- * Proportional to the values, except that a part thinner than {@link NARROWEST} is widened to it.
- * The other parts give up what the thin ones take, each in proportion to its width, so one that
- * was barely above that width may end a hair below it: still visible, which is what matters.
+ * Proporcional aos valores, com a exceção de que uma parte mais fina do que {@link NARROWEST} é
+ * alargada até ela. As outras cedem o que as finas tomam, cada uma na proporção da própria largura.
+ * Por isso uma que estava pouco acima do mínimo pode terminar um fio abaixo dele: ainda visível,
+ * que é o que importa.
  *
- * Exported for its tests.
+ * Exportada para os testes.
  *
- * @param {number[]} values the parts, none of them negative
- * @returns {number[]} one width per value; all zero when there is nothing to split
+ * @param {number[]} values as partes, nenhuma delas negativa
+ * @returns {number[]} uma largura por valor; todas zero quando não há o que dividir
  */
 export function shareWidths(values) {
   const total = values.reduce((sum, value) => sum + value, 0);
@@ -64,10 +65,10 @@ export function shareWidths(values) {
 }
 
 /**
- * Creates the bar and its list.
+ * Cria a barra e a lista dela.
  *
- * @param {SharePart[]} parts in the order they are drawn, from the start of the line
- * @returns {HTMLElement[]} the bar and the list, to be placed one after the other
+ * @param {SharePart[]} parts na ordem em que são desenhadas, a partir do começo da linha
+ * @returns {HTMLElement[]} a barra e a lista, para ficarem uma depois da outra
  */
 export function shareBar(parts) {
   const widths = shareWidths(parts.map((part) => part.value));
@@ -87,7 +88,7 @@ export function shareBar(parts) {
           width: `${widths[index]}%`,
           height: '100%',
         },
-        // What a mouse resting on the part shows. The list under the bar says the same.
+        // O que o ponteiro parado sobre a parte mostra. A lista abaixo da barra diz o mesmo.
         [svgTitle(`${part.label}: ${formatted(part.value)}`)],
       ),
     );
@@ -132,7 +133,7 @@ export function shareBar(parts) {
   return [bar, list];
 }
 
-/** The text of a part of the drawing, written as text. */
+/** O texto de uma parte do desenho, escrito como texto. */
 function svgTitle(text) {
   const title = document.createElementNS(SVG, 'title');
   title.textContent = text;

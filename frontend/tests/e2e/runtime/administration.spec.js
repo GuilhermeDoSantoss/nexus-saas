@@ -1,17 +1,17 @@
 /**
- * The settings and the audit trail of an organization, end to end, on the built interface served
- * by the real application with the real identity provider: an owner changes the name, a second tab
- * on the older version is told instead of overwriting it, both changes are in the trail without
- * the names in them, the filters and the pages of the trail are the ones the application answers,
- * and who reads what follows the role. Nothing is simulated.
+ * As configurações e a trilha de auditoria de uma organização, de ponta a ponta, na interface
+ * construída e servida pela aplicação real com o provedor de identidade real: um proprietário muda
+ * o nome, uma segunda aba na versão antiga é avisada em vez de sobrescrevê-lo, as duas mudanças
+ * estão na trilha sem os nomes nelas, os filtros e as páginas da trilha são os que a aplicação
+ * responde, e quem lê o quê segue o papel. Nada é simulado.
  *
- * The other projects prove what the pages do with each answer; these scenarios prove that the
- * pages and the application agree: the version of an organization, the instants a day of the
- * person becomes, the filters, the cursor bound to them, and the identifiers the pages take from
- * an event to ask for the history of its item.
+ * Os outros projetos provam o que as páginas fazem com cada resposta; estes cenários provam que as
+ * páginas e a aplicação concordam: a versão de uma organização, os instantes em que um dia da
+ * pessoa se transforma, os filtros, o cursor preso a eles, e os identificadores que as páginas
+ * tiram de um evento para pedir o histórico do item dele.
  *
- * Preconditions and data: the ones of ./overview.spec.js. The organization gets its name back at
- * the end. The scenarios run in order and share what the first ones produce.
+ * Pré-condições e dados: os de ./overview.spec.js. A organização recebe o nome de volta no fim. Os
+ * cenários rodam em ordem e compartilham o que os primeiros produzem.
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -33,22 +33,25 @@ import { BRUNO, CARLA, signIn } from '../support/sign-in.js';
 
 test.describe.configure({ mode: 'serial' });
 
-/** What distinguishes the data of this run from the data of every other. */
+/** O que distingue os dados desta execução dos dados de todas as outras. */
 const RUN = Date.now().toString(36);
 
-/** The name the organization has between runs (../support/runtime-laboratory.js). */
+/** O nome que a organização tem entre as execuções (../support/runtime-laboratory.js). */
 const LABORATORY_NAME = 'Laboratório de Projetos';
 
-/** One more task than a page of the trail holds, so its history has a second page. */
+/**
+ * Uma tarefa a mais do que cabe em uma página da trilha, para o histórico dela ter uma segunda
+ * página.
+ */
 const TASKS = 26;
 
-/** @type {{ id: string, name: string } | undefined} the organization of these scenarios */
+/** @type {{ id: string, name: string } | undefined} a organização destes cenários */
 let organization;
 
-/** @type {string | undefined} Carla in the application */
+/** @type {string | undefined} a Carla na aplicação */
 let carlaId;
 
-/** @type {{ id: string, name: string } | undefined} the project whose history is read */
+/** @type {{ id: string, name: string } | undefined} o projeto cujo histórico é lido */
 let project;
 
 const NEEDS_ORGANIZATION = 'Needs the organization set up by the first scenario of this run.';
@@ -66,13 +69,13 @@ const events = (page) =>
 const sentences = (page) => page.locator('.nx-activity__text');
 const filters = (page) => page.getByRole('form', { name: 'Filtros do histórico' });
 
-/** Types a name in the open dialog and saves it. */
+/** Digita um nome no diálogo aberto e o salva. */
 async function save(page, name) {
   await dialog(page).getByLabel('Nome', { exact: true }).fill(name);
   await dialog(page).getByRole('button', { name: 'Salvar alterações' }).click();
 }
 
-/** The name the application has for the organization now. */
+/** O nome que a aplicação tem agora para a organização. */
 const storedName = async (page) =>
   (await listOrganizations(page)).find(({ id }) => id === organization.id).name;
 
@@ -87,7 +90,7 @@ test('an owner changes the name; a tab on the older version overwrites nothing u
   carlaId = await withCarlaAsMember(page, browser, organization.id);
   const console = watchConsole(page);
   const other = await context.newPage();
-  /** @type {number[]} the status of every answer to a change the second tab sent */
+  /** @type {number[]} a situação de toda resposta a uma mudança que a segunda aba enviou */
   const answers = [];
   other.on('response', (response) => {
     if (response.request().method() === 'PATCH') {
@@ -103,7 +106,7 @@ test('an owner changes the name; a tab on the older version overwrites nothing u
   await page.getByRole('button', { name: 'Alterar nome' }).click();
   await other.getByRole('button', { name: 'Alterar nome' }).click();
 
-  // The first tab saves, and everything on it that names the organization follows.
+  // A primeira aba salva, e tudo nela que nomeia a organização acompanha.
   const first = `Laboratório revisado ${RUN}`;
   const second = `Laboratório renomeado ${RUN}`;
   await save(page, first);
@@ -112,14 +115,14 @@ test('an owner changes the name; a tab on the older version overwrites nothing u
   await expect(page.getByRole('banner')).toContainText(first);
   await expectAccessible(page);
 
-  // The second one saves on the version it opened: refused, and it shows the name in force.
+  // A segunda salva sobre a versão que abriu: é recusada, e mostra o nome em vigor.
   await save(other, second);
   await expect(dialog(other)).toContainText('Nome atual');
   await expect(dialog(other)).toContainText(first);
   await expect(dialog(other).getByLabel('Nome', { exact: true })).toHaveValue(second);
   expect(await storedName(other)).toBe(first);
 
-  // Only the second save, made after seeing the other name, replaces it.
+  // Só o segundo salvamento, feito depois de ver o outro nome, o substitui.
   await dialog(other).getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(dialog(other)).toHaveCount(0);
   await expect(eyebrow(other)).toHaveText(second);
@@ -162,7 +165,7 @@ test('the filters, the days and the pages are the ones the application answers',
   const console = watchConsole(page);
   await page.goto(auditOf(organization.id));
 
-  // By type: only tasks, page by page, with the cursor of the application.
+  // Por tipo: só tarefas, página a página, com o cursor da aplicação.
   await filters(page).getByLabel('Recurso').selectOption({ label: 'Tarefas' });
   await filters(page).getByLabel('Ação').selectOption({ label: 'Tarefa criada' });
   await filters(page).getByRole('button', { name: 'Filtrar' }).click();
@@ -173,7 +176,7 @@ test('the filters, the days and the pages are the ones the application answers',
   await expect(sentences(page).first()).toHaveText('Você criou uma tarefa');
   expect(await events(page).first().getByRole('link').getAttribute('href')).not.toBe(newest);
 
-  // By day, as the person counts days: today has them, tomorrow has none.
+  // Por dia, como a pessoa conta os dias: hoje os tem, amanhã não tem nenhum.
   const day = (offset) =>
     page.evaluate((days) => {
       const date = new Date();
@@ -189,7 +192,8 @@ test('the filters, the days and the pages are the ones the application answers',
   await filters(page).getByRole('button', { name: 'Filtrar' }).click();
   await expect(page.getByRole('main')).toContainText('Página 1');
   await expect(events(page)).toHaveCount(25);
-  // A period that ended yesterday has none of what this run created, whatever else it finds.
+  // Um período que terminou ontem não tem nada do que esta execução criou, seja lá o que mais ele
+  // traga.
   await filters(page)
     .getByLabel('Até')
     .fill(await day(-1));
@@ -206,7 +210,7 @@ test('the filters, the days and the pages are the ones the application answers',
   await page.getByRole('button', { name: 'Ver todos os eventos' }).click();
   await expect(events(page)).toHaveCount(25);
 
-  // The history of one item, by the identifier the event carries.
+  // O histórico de um item, pelo identificador que o evento leva.
   await filters(page).getByLabel('Recurso').selectOption({ label: 'Projetos' });
   await filters(page).getByRole('button', { name: 'Filtrar' }).click();
   await expect(sentences(page).first()).toHaveText('Você criou um projeto');
@@ -229,7 +233,9 @@ test('an administrador reads both pages and changes no name; a membro reads neit
   try {
     const carla = await carlas.newPage();
     await signIn(carla, CARLA);
-    /** What the application answers to a change of name that Carla sends, page or no page. */
+    /**
+     * O que a aplicação responde a uma mudança de nome que a Carla envia, com página ou sem ela.
+     */
     const attempt = async () => {
       const { etag } = (await carla.request.get(apiOf(organization.id))).headers();
       const answer = await carla.request.patch(apiOf(organization.id), {
@@ -244,7 +250,7 @@ test('an administrador reads both pages and changes no name; a membro reads neit
     await expect(carla.getByRole('button', { name: 'Alterar nome' })).toBeHidden();
     expect(await attempt()).toEqual([403, 'authorization.permission_denied']);
     await section(carla, 'Auditoria').click();
-    // The promotion itself is there, made by somebody else, on her.
+    // A própria promoção está lá, feita por outra pessoa, sobre ela.
     await expect(sentences(carla).first()).toHaveText(
       `${BRUNO.name} alterou o papel de uma pessoa, de Membro para Administrador`,
     );

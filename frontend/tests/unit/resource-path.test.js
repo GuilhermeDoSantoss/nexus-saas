@@ -1,4 +1,4 @@
-/** An identifier that is no identifier never becomes a segment of a path. */
+/** Um identificador que não é um nunca vira um segmento de um caminho. */
 import { describe, expect, it } from 'vitest';
 import { resourcePath } from '../../src/shared/api/resource-path.js';
 

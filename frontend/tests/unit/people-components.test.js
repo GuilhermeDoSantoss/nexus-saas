@@ -1,7 +1,7 @@
 /**
- * The shared pieces the members screen is built from: a dialog with content of the screen, form
- * fields, a list read one page at a time, the navigation between the pages of an organization
- * and the states of an organization that cannot be shown.
+ * As peças compartilhadas de que a tela de membros é feita: um diálogo com conteúdo da tela, campos
+ * de formulário, uma lista lida uma página por vez, a navegação entre as páginas de uma organização
+ * e os estados de uma que não pode ser mostrada.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/api/problem.js';
@@ -41,7 +41,7 @@ describe('openDialog', () => {
   const escape = () =>
     modal().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
-  /** A page with a control that opens the dialog, focused as a click would leave it. */
+  /** Uma página com um controle que abre o diálogo, em foco como um clique o deixaria. */
   function opener() {
     const button = el('button', { text: 'Abrir', attrs: { type: 'button' } });
     document.body.append(el('main', { attrs: { tabindex: '-1' } }, [button]));
@@ -131,7 +131,7 @@ describe('openDialog', () => {
 
     dismiss();
     if (document.querySelector('.modal')) {
-      // A click outside is a press and a release on the backdrop area of the modal.
+      // Um clique fora é um aperto e uma soltura na área de fundo do modal.
       modal().dispatchEvent(new MouseEvent('click', { bubbles: true }));
     }
     vi.runAllTimers();
@@ -195,7 +195,7 @@ describe('openDialog', () => {
     vi.runAllTimers();
     expect(document.querySelector('.modal')).not.toBeNull();
 
-    // And back: a later view is dismissible again unless it says otherwise.
+    // E de volta: uma visão posterior pode ser dispensada de novo, a menos que diga o contrário.
     dialog.replace({ title: 'Outra', content: [el('input')] });
     expect(closeButton().hidden).toBe(false);
     escape();
@@ -204,8 +204,8 @@ describe('openDialog', () => {
   });
 
   /**
-   * The dialog only takes the focus once it is on screen. Until then a key pressed again would
-   * activate again whatever still had it: the control that opened the dialog.
+   * O diálogo só toma o foco quando está na tela. Até lá, uma tecla apertada de novo ativaria outra
+   * vez o que ainda o tivesse: o controle que abriu o diálogo.
    */
   it('takes the focus away from the control that opened it before it is even on screen', () => {
     const button = opener();
@@ -213,7 +213,7 @@ describe('openDialog', () => {
     openDialog({ title: 'Convidar pessoa', content: [el('input')] });
 
     expect(document.activeElement).not.toBe(button);
-    // And gives it back once closed (asserted with every way of closing, above).
+    // E o devolve depois de fechado (conferido com todas as formas de fechar, acima).
   });
 
   it('can be held for a while and released, without changing what it shows', () => {
@@ -281,7 +281,7 @@ describe('openDialog', () => {
     const dialog = openDialog({ title: 'Alterar papel', content: [el('input')] });
     vi.runAllTimers();
 
-    // The list behind the dialog was redrawn and the button no longer exists.
+    // A lista atrás do diálogo foi redesenhada e o botão não existe mais.
     button.remove();
     dialog.close();
     vi.runAllTimers();
@@ -295,8 +295,8 @@ describe('openDialog', () => {
     const dialog = openDialog({ title: 'Editar projeto', content: [el('input')] });
     vi.runAllTimers();
 
-    // What the button offered ended while the dialog was open: it is still in the page, and a
-    // control that is disabled (or hidden) accepts no focus.
+    // O que o botão oferecia acabou enquanto o diálogo estava aberto: ele ainda está na página, e
+    // um controle desabilitado (ou escondido) não aceita o foco.
     button.disabled = true;
     dialog.close();
     vi.runAllTimers();
@@ -455,7 +455,7 @@ describe('choiceField', () => {
     expect(group.querySelector(`#${inputs[0].getAttribute('aria-describedby')}`).textContent).toBe(
       'Cuida de convites.',
     );
-    // A choice without explanation points at none.
+    // Uma escolha sem explicação não aponta nenhuma.
     expect(inputs[2].hasAttribute('aria-describedby')).toBe(false);
     expect(new Set(inputs.map((input) => input.id)).size).toBe(3);
   });
@@ -582,7 +582,7 @@ describe('organization states', () => {
       new ApiError({ status: 404, code: 'tenant.not_found' }),
       true,
     ],
-    // A missing entry under the organization is not a missing organization.
+    // Um item que falta dentro da organização não é uma organização que falta.
     [
       'a member that is gone',
       new ApiError({ status: 404, code: 'organization.member_not_found' }),
@@ -642,11 +642,11 @@ describe('organization states', () => {
 });
 
 describe('pagedList', () => {
-  /** A refusal of the service as the HTTP layer reports it. */
+  /** Uma recusa do serviço como a camada HTTP a informa. */
   const unavailable = () =>
     new ApiError({ status: 503, code: 'platform.dependency_unavailable', write: false });
 
-  /** A list of names, three per page, over a source the test controls. */
+  /** Uma lista de nomes, três por página, sobre uma fonte que o teste controla. */
   function namesList(loadPage, options = {}) {
     const list = pagedList({
       ...options,
@@ -665,7 +665,7 @@ describe('pagedList', () => {
     return list;
   }
 
-  /** A source with pages by cursor, as the API answers them. */
+  /** Uma fonte com páginas por cursor, como a API as responde. */
   const pages =
     (all) =>
     ({ cursor, limit }) => {
@@ -708,7 +708,7 @@ describe('pagedList', () => {
     expect(document.querySelector('ul').getAttribute('aria-label')).toBe('Membros ativos');
     expect(items()).toEqual(['Ana', 'Bruno']);
     expect(document.querySelector('[role="status"].placeholder-glow')).toBeNull();
-    // One page only: no pagination to operate.
+    // Uma página só: nenhuma paginação a operar.
     expect(pagination().hidden).toBe(true);
   });
 
@@ -762,7 +762,7 @@ describe('pagedList', () => {
 
     expect(items()).toEqual(['Ana', 'Bruno', 'Carla']);
     expect(region().hasAttribute('aria-busy')).toBe(false);
-    // The move can be asked again.
+    // O movimento pode ser pedido de novo.
     expect(button('Próxima').disabled).toBe(false);
   });
 
@@ -843,7 +843,7 @@ describe('pagedList', () => {
     await list.refresh();
     expect(document.activeElement).toBe(region());
 
-    // Trying again replaces the button that was pressed by the skeleton: the focus stays here.
+    // Tentar de novo troca o botão apertado pelo esqueleto: o foco fica aqui.
     button('Tentar novamente').focus();
     button('Tentar novamente').click();
     expect(document.activeElement).toBe(region());
@@ -883,9 +883,9 @@ describe('pagedList', () => {
   });
 
   /**
-   * Pages draw inside a region that announces what arrives in it. A list redrawn after every
-   * change, filter and page move would be read aloud whole each time: it opts out, and what
-   * matters is announced by the pieces inside it.
+   * As páginas desenham dentro de uma região que anuncia o que chega nela. Uma lista redesenhada
+   * depois de toda mudança, filtro e troca de página seria lida em voz alta inteira a cada vez: ela
+   * fica de fora, e o que importa é anunciado pelas peças dentro dela.
    */
   it('keeps its redraws out of the live region it is drawn in', async () => {
     const live = el('div', { attrs: { 'aria-live': 'polite' } });
@@ -900,7 +900,7 @@ describe('pagedList', () => {
   });
 
   describe('a failure the screen takes over', () => {
-    /** The organization the list reads from accepts no operation anymore. */
+    /** A organização de que a lista lê não aceita mais nenhuma operação. */
     const suspended = () => new ApiError({ status: 403, code: SUSPENDED_CODE, write: false });
 
     it('draws nothing when the first page fails', async () => {
@@ -988,8 +988,9 @@ describe('pagedList', () => {
   });
 
   /**
-   * A first page or a refresh that finds the session gone still draws the error state: its retry
-   * is how the person goes on after signing in again. It does not announce itself a second time.
+   * Uma primeira página ou uma atualização que não encontra a sessão ainda desenha o estado de
+   * erro: é tentando de novo que a pessoa segue depois de entrar outra vez. Ele não se anuncia uma
+   * segunda vez.
    */
   it('draws the error state, silently, when a refresh finds the session gone', async () => {
     const lost = new ApiError({ status: 401, code: 'auth.session_expired', write: false });

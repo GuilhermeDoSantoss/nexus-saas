@@ -1,7 +1,7 @@
 /*
- * Layout of the design system reference page. Swatches take their color from a class per token:
- * the content security policy forbids inline styles, also on this development page, so the page
- * exercises the same constraints as the product.
+ * Layout da página de referência do design system. As amostras recebem a cor de uma classe por
+ * token: a política de conteúdo proíbe estilos inline, também nesta página de desenvolvimento, e
+ * assim ela exercita as mesmas restrições do produto.
  */
 .nx-sg-section {
   padding: var(--nx-space-6);

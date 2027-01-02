@@ -1,5 +1,5 @@
 /**
- * Contract of the usage of the plan: one read, through the scope of the organization.
+ * O contrato do consumo do plano: uma leitura, pelo escopo da organização.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';

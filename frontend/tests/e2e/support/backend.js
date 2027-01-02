@@ -1,9 +1,10 @@
 /**
- * Simulated backend answers for the page tests.
+ * Respostas simuladas do backend para os testes de página.
  *
- * The answers are fulfilled inside the browser, so no request leaves it and the tests need no
- * infrastructure. Every answer has the shape the real contract defines (openapi/nexus-api.yaml):
- * a test that passes against a shape the backend never sends proves nothing.
+ * As respostas são dadas dentro do navegador, então nenhuma requisição sai dele e os testes não
+ * precisam de infraestrutura. Toda resposta tem a forma que o contrato real define
+ * (openapi/nexus-api.yaml): um teste que passa contra uma forma que o backend nunca envia não prova
+ * nada.
  */
 import { BUILT_PAGES_URL } from './servers.js';
 
@@ -11,13 +12,13 @@ export const SESSION = {
   identityId: '2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a',
   displayName: 'Bruno Lima',
   firstAccess: false,
-  // Same origin as the pages under test, so the navigation after sign-out can be observed.
+  // A mesma origem das páginas em teste, para a navegação depois do logout poder ser observada.
   identityProviderLogoutUrl: `${BUILT_PAGES_URL}/?left=provider`,
 };
 
 export const CSRF_TOKEN = 'e2e-csrf-token';
 
-/** A Problem Details answer as the backend writes it. */
+/** Uma resposta Problem Details como o backend a escreve. */
 export function problem(status, code, correlationId = '0f8fad5b-d9cb-469f-a165-70867728950e') {
   return {
     status,
@@ -34,7 +35,7 @@ export function problem(status, code, correlationId = '0f8fad5b-d9cb-469f-a165-7
 }
 
 /**
- * Gives the browser the CSRF cookie the backend issues on the first answer of the browser API.
+ * Dá ao navegador o cookie de CSRF que o backend emite na primeira resposta da API do navegador.
  *
  * @param {import('@playwright/test').BrowserContext} context
  * @param {string} baseURL
@@ -44,11 +45,11 @@ export async function withCsrfCookie(context, baseURL) {
 }
 
 /**
- * Answers the session request.
+ * Responde a requisição da sessão.
  *
  * @param {import('@playwright/test').Page} page
- * @param {object} answer what `route.fulfill` receives
- * @returns {Promise<{ count: () => number }>} how many times the session was asked for
+ * @param {object} answer o que `route.fulfill` recebe
+ * @returns {Promise<{ count: () => number }>} quantas vezes a sessão foi perguntada
  */
 export async function answerSession(page, answer) {
   let requests = 0;
@@ -60,8 +61,8 @@ export async function answerSession(page, answer) {
 }
 
 /**
- * A token of the form an invitation link carries (43 URL-safe characters), built so that no
- * literal in the tests looks like a secret to a scanner. It names no invitation anywhere.
+ * Um token com a forma que um link de convite leva (43 caracteres seguros em URL), montado para que
+ * nenhum literal dos testes pareça um segredo a um scanner. Ele não nomeia convite em lugar nenhum.
  */
 export const INVITATION_TOKEN = 'Ab-_'.repeat(11).slice(0, 43);
 
@@ -70,8 +71,8 @@ export const signedOut = () => problem(401, 'auth.authentication_required');
 export const sessionExpired = () => problem(401, 'auth.session_expired');
 
 /**
- * Organizations of the signed-in person, as `GET /app/api/v1/organizations` lists them: one the
- * person owns, one where the person manages projects, and one that is suspended.
+ * As organizações da pessoa conectada, como `GET /app/api/v1/organizations` as lista: uma de que a
+ * pessoa é dona, uma em que gerencia projetos, e uma suspensa.
  */
 export const AURORA = {
   id: '7d3c1a52-6f0e-4b8a-9c21-3e5f4a6b7c8d',
@@ -96,16 +97,16 @@ export const VERTICE = {
 };
 
 /**
- * Answers the list of the person's organizations.
+ * Responde a lista das organizações da pessoa.
  *
- * Only the read is answered: a `POST` to the same path is the creation of an organization, which
- * each test answers for itself, and one that reaches this handler fails the test loudly instead of
- * being answered with a list.
+ * Só a leitura é respondida: um `POST` no mesmo caminho é a criação de uma organização, que cada
+ * teste responde por conta própria, e um que chega a este tratador reprova o teste em voz alta, em
+ * vez de receber uma lista.
  *
  * @param {import('@playwright/test').Page} page
- * @param {object[] | object} answer the organizations to list, or what `route.fulfill` receives
- *   for a refusal
- * @returns {Promise<{ count: () => number }>} how many times the list was asked for
+ * @param {object[] | object} answer as organizações a listar, ou o que `route.fulfill` recebe para
+ *   uma recusa
+ * @returns {Promise<{ count: () => number }>} quantas vezes a lista foi pedida
  */
 export async function answerOrganizations(page, answer) {
   let requests = 0;
@@ -120,13 +121,13 @@ export async function answerOrganizations(page, answer) {
 }
 
 /**
- * A signed-in person with the given organizations: the two answers every internal page starts
- * from.
+ * Uma pessoa conectada com as organizações dadas: as duas respostas de que parte toda página
+ * interna.
  *
  * @param {import('@playwright/test').Page} page
  * @param {object} [options]
- * @param {object} [options.session] the session answer; defaults to {@link SESSION}
- * @param {object[]} [options.organizations] the organizations listed; defaults to the three above
+ * @param {object} [options.session] a resposta da sessão; por padrão, {@link SESSION}
+ * @param {object[]} [options.organizations] as organizações listadas; por padrão, as três acima
  * @returns {Promise<void>}
  */
 export async function signedInWith(
@@ -138,11 +139,11 @@ export async function signedInWith(
 }
 
 /**
- * Answers the sign-out and records each request that reached it.
+ * Responde o logout e registra cada requisição que chegou a ele.
  *
  * @param {import('@playwright/test').Page} page
- * @param {object} answer what `route.fulfill` receives
- * @returns {Promise<import('@playwright/test').Request[]>} the requests, as they arrive
+ * @param {object} answer o que `route.fulfill` recebe
+ * @returns {Promise<import('@playwright/test').Request[]>} as requisições, na ordem em que chegam
  */
 export async function answerSignOut(page, answer) {
   const requests = [];

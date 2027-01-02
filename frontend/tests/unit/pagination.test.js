@@ -1,4 +1,4 @@
-/** The previous and next control of a list paginated by cursor. */
+/** O controle de anterior e próxima de uma lista paginada por cursor. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { paginationControl } from '../../src/shared/components/pagination.js';
 
@@ -8,7 +8,7 @@ afterEach(() => {
 
 /**
  * @param {object} [options]
- * @param {HTMLElement} [options.list] the list the control pages through
+ * @param {HTMLElement} [options.list] a lista que o controle pagina
  */
 function control({ list } = {}) {
   const onPrevious = vi.fn();
@@ -35,7 +35,7 @@ describe('paginationControl', () => {
     expect(next.textContent).toBe('Próxima');
     expect(previous.getAttribute('type')).toBe('button');
     expect(next.getAttribute('type')).toBe('button');
-    // The arrows only decorate the labels.
+    // As setas só decoram os rótulos.
     for (const svg of pagination.element.querySelectorAll('svg')) {
       expect(svg.getAttribute('aria-hidden')).toBe('true');
     }
@@ -132,8 +132,8 @@ describe('paginationControl', () => {
   });
 
   it('moves the focus to the list when the control disappears while holding it', () => {
-    // Somebody archived projects meanwhile: the page before is now the only one, the control
-    // goes away, and the focus would be dropped to the top of the document.
+    // Alguém arquivou projetos nesse meio-tempo: a página anterior agora é a única, o controle
+    // some, e o foco cairia no topo do documento.
     const list = document.createElement('ul');
     list.tabIndex = -1;
     document.body.append(list);
@@ -184,7 +184,7 @@ describe('paginationControl', () => {
     document.body.append(search);
     search.focus();
 
-    // A new search loaded the first page: nobody pressed a button of the control.
+    // Uma busca nova carregou a primeira página: ninguém apertou um botão do controle.
     pagination.update({ pageNumber: 1, hasPrevious: false, hasNext: true });
 
     expect(document.activeElement).toBe(search);

@@ -1,4 +1,4 @@
-/** Where a signed-in person starts, decided from the organizations the backend listed. */
+/** Por onde uma pessoa conectada começa, decidido pelas organizações que o backend listou. */
 import { describe, expect, it } from 'vitest';
 import { startDestination } from '../../src/features/home/start-destination.js';
 

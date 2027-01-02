@@ -1,4 +1,4 @@
-/** Cancellation helpers: an answer nobody is waiting for anymore is never delivered. */
+/** Auxiliares de cancelamento: uma resposta que ninguém mais espera nunca é entregue. */
 import { describe, expect, it, vi } from 'vitest';
 import {
   anySignal,
@@ -8,7 +8,7 @@ import {
   unlessAborted,
 } from '../../src/shared/utils/cancellation.js';
 
-/** A promise settled from outside, standing in for a request in flight. */
+/** Uma promise resolvida de fora, que faz as vezes de uma requisição em andamento. */
 function deferred() {
   let resolve;
   let reject;
@@ -76,8 +76,8 @@ describe('anySignal', () => {
   });
 
   it('stops following the other sources as soon as one aborts', () => {
-    // The scope of an organization outlives its requests: a request that timed out must not
-    // leave a listener behind on it.
+    // O escopo de uma organização vive mais do que as requisições dele: uma que esgotou o tempo não
+    // pode deixar um ouvinte nele.
     const scope = new AbortController();
     const timeout = new AbortController();
     const listening = vi.spyOn(scope.signal, 'addEventListener');
@@ -87,7 +87,7 @@ describe('anySignal', () => {
 
     timeout.abort();
 
-    // The listener was registered to live until this signal aborts.
+    // O ouvinte foi registrado para viver até este sinal abortar.
     expect(options.signal.aborted).toBe(true);
   });
 
@@ -118,7 +118,7 @@ describe('createLatestOnly', () => {
       return older.promise;
     });
     const second = latest.run(async () => 'newer');
-    // The older answer arrives after it was replaced, as a slow response would.
+    // A resposta mais antiga chega depois de ter sido substituída, como faria uma lenta.
     older.resolve('older');
 
     await expect(second).resolves.toBe('newer');

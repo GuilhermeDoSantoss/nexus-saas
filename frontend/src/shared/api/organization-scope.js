@@ -1,36 +1,38 @@
 /**
- * Requests of one organization, and only of that organization.
+ * Requisições de uma organização, e só dessa organização.
  *
- * Every business resource lives under `/organizations/{tenantId}`. A screen never writes that
- * prefix itself: it receives a scope, created from an identifier the backend listed for the
- * signed-in person, and asks the scope for `/projects`, `/members` and so on. Two things follow.
+ * Todo recurso de negócio fica sob `/organizations/{tenantId}`. Uma tela nunca escreve esse
+ * prefixo: ela recebe um escopo, criado a partir de um identificador que o backend listou para a
+ * pessoa conectada, e pede ao escopo `/projects`, `/members` e assim por diante. Duas coisas
+ * decorrem disso.
  *
- * - The organization of a request is fixed when the scope is created. Nothing a screen does later
- *   (a selector that changed, a value typed in a form) can point an existing scope elsewhere.
- * - Leaving an organization closes its scope: every request still in flight is cancelled and no
- *   answer is delivered afterwards, not even one that had already arrived. The data of the
- *   organization the person left can therefore never be drawn into the one they are now looking at.
+ * - A organização de uma requisição fica fixada quando o escopo é criado. Nada que uma tela faça
+ *   depois (um seletor que mudou, um valor digitado em um formulário) pode apontar um escopo
+ *   existente para outro lugar.
+ * - Sair de uma organização fecha o escopo dela: toda requisição ainda em andamento é cancelada e
+ *   nenhuma resposta é entregue depois, nem mesmo uma que já tinha chegado. Por isso os dados da
+ *   organização de que a pessoa saiu nunca são desenhados na que ela está vendo agora.
  *
- * None of this is access control. The backend resolves the organization of the route against the
- * person's active membership on every request (docs/architecture/TENANT_ACCESS_RESOLUTION.md);
- * the scope only keeps the interface from mixing what it was correctly given.
+ * Nada disso é controle de acesso. O backend resolve a organização da rota contra a membership
+ * ativa da pessoa a cada requisição (docs/architecture/TENANT_ACCESS_RESOLUTION.md); o escopo só
+ * impede a interface de misturar o que recebeu corretamente.
  */
 import { API_BASE_PATH, request, requestVersioned } from './http-client.js';
 import { anySignal, cancellation } from '../utils/cancellation.js';
 import { isOrganizationId } from '../utils/identifiers.js';
 
 /**
- * Whether a resource, once the browser resolved it, is still a path of the organization.
+ * Diz se um recurso, depois de resolvido pelo navegador, ainda é um caminho da organização.
  *
- * Judged on the resolved address and not on the spelling, as the HTTP client does for the origin:
- * `/../<another organization>/projects` starts with a slash and would be sent to the other
- * organization's path, and so would its percent-encoded and backslash variants. An identifier of
- * the API can never contain such a segment; refusing them keeps a defect elsewhere from turning
- * into a request to the wrong organization.
+ * Julgado pelo endereço resolvido, e não pela escrita, como o cliente HTTP faz com a origem:
+ * `/../<outra organização>/projects` começa com uma barra e seria enviado ao caminho da outra
+ * organização, e o mesmo vale para as variantes com codificação percentual e com barra invertida.
+ * Um identificador da API nunca contém um segmento assim; recusá-los impede que um defeito em outro
+ * lugar vire uma requisição à organização errada.
  *
- * @param {string} base path of the organization under the API base
- * @param {unknown} resource what the screen asked for
- * @returns {boolean} true for the organization itself (empty) or a path under it
+ * @param {string} base o caminho da organização sob a base da API
+ * @param {unknown} resource o que a tela pediu
+ * @returns {boolean} true para a própria organização (vazio) ou um caminho sob ela
  */
 function staysInside(base, resource) {
   if (typeof resource !== 'string' || !(resource === '' || resource.startsWith('/'))) {
@@ -47,26 +49,28 @@ function staysInside(base, resource) {
 
 /**
  * @typedef {object} OrganizationScope
- * @property {string} tenantId the organization every request of this scope addresses
- * @property {AbortSignal} signal aborted when the scope is closed; for work other than requests
- *   that must stop with it
- * @property {(resource: string, options?: import('./http-client.js').RequestOptions) => Promise<unknown>} request
- *   like `request` of the HTTP client, under the organization's path; `resource` is empty for
- *   the organization itself, or a path starting with `/` for what belongs to it
- * @property {(resource: string, options?: import('./http-client.js').RequestOptions) => Promise<{ value: unknown, etag: string }>} requestVersioned
- *   like `requestVersioned` of the HTTP client, under the organization's path
- * @property {() => void} close cancels what is in flight and refuses everything afterwards
+ * @property {string} tenantId a organização a que toda requisição deste escopo se dirige
+ * @property {AbortSignal} signal abortado quando o escopo é fechado; para trabalhos que não são
+ *   requisições e precisam parar com ele
+ * @property {(resource: string, options?: import('./http-client.js').RequestOptions) =>
+ *   Promise<unknown>} request como o `request` do cliente HTTP, sob o caminho da organização;
+ *   `resource` é vazio para a própria organização, ou um caminho que começa com `/` para o que
+ *   pertence a ela
+ * @property {(resource: string, options?: import('./http-client.js').RequestOptions) => Promise<{
+ *   value: unknown, etag: string }>} requestVersioned como o `requestVersioned` do cliente HTTP,
+ *   sob o caminho da organização
+ * @property {() => void} close cancela o que está em andamento e recusa tudo depois disso
  */
 
 /**
- * Opens the scope of an organization.
+ * Abre o escopo de uma organização.
  *
- * @param {string} tenantId identifier of the organization, as the backend listed it
+ * @param {string} tenantId o identificador da organização, como o backend o listou
  * @returns {OrganizationScope}
- * @throws {TypeError} when `tenantId` is not a canonical version 4 UUID
+ * @throws {TypeError} quando `tenantId` não é um UUID versão 4 canônico
  */
 export function createOrganizationScope(tenantId) {
-  // Anything that is not an identifier is refused here, before it becomes part of a path.
+  // O que não for um identificador é recusado aqui, antes de virar parte de um caminho.
   if (!isOrganizationId(tenantId)) {
     throw new TypeError('An organization scope needs the identifier the backend listed');
   }
@@ -74,10 +78,10 @@ export function createOrganizationScope(tenantId) {
   const base = `/organizations/${tenantId}`;
 
   /**
-   * Runs one call of the HTTP client inside the scope.
+   * Roda uma chamada do cliente HTTP dentro do escopo.
    *
-   * The check after the answer is what makes the guarantee hold for an answer that arrived just
-   * before the scope was closed: cancelling the request cannot take back a body already read.
+   * A conferência depois da resposta é o que faz a garantia valer para uma que chegou logo antes de
+   * o escopo ser fechado: cancelar a requisição não pode devolver um corpo já lido.
    */
   async function within(call, resource, options = {}) {
     closing.signal.throwIfAborted();

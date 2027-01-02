@@ -1,10 +1,11 @@
 /**
- * The plan in force and its usage: what the page reads, which answers it draws, and what the
- * numbers say in each situation of the plan.
+ * O plano em vigor e o consumo dele: o que a página lê, que respostas ela desenha, e o que os
+ * números dizem em cada situação do plano.
  *
- * The rule that is easy to lose here is about two answers. The plan and its usage are read by two
- * requests, and a PRO period may end between them: a page that drew both would show "PRO" next to
- * the limit of FREE. Such a pair is a reading that failed, which reading again solves.
+ * A regra fácil de perder aqui é sobre duas respostas. O plano e o consumo são lidos por duas
+ * requisições, e um período PRO pode terminar entre elas: uma página que desenhasse as duas
+ * mostraria "PRO" ao lado do limite do FREE. Um par assim é uma leitura que falhou, e ler de novo a
+ * resolve.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCurrentPlan, usageTiles } from '../../src/features/plan/current-plan.js';
@@ -51,7 +52,7 @@ const json = (body, init = {}) =>
 const problem = (status, code) =>
   json({ status, code }, { status, headers: { 'Content-Type': 'application/problem+json' } });
 
-/** Answers the two readings by their address, whatever the order they arrive in. */
+/** Responde as duas leituras pelo endereço delas, seja qual for a ordem em que chegam. */
 function answer({ subscription, usage: consumption }) {
   fetch.mockImplementation(async (url) => {
     const body = String(url).endsWith('/subscription') ? subscription : consumption;
@@ -193,11 +194,11 @@ describe('createCurrentPlan', () => {
     region.open();
   }
 
-  /** Lets the readings in flight settle: the region reads without anybody awaiting it. */
+  /** Deixa as leituras em andamento terminarem: a região lê sem ninguém esperar por ela. */
   const settled = () =>
     vi.waitFor(() => expect(region.element.querySelector('[role="status"]')).toBeNull());
 
-  /** The label and value pairs of the period. */
+  /** Os pares de rótulo e valor do período. */
   const period = () =>
     [...region.element.querySelectorAll('.nx-detail-list > div')].map((pair) =>
       [...pair.children].map((child) => child.textContent),

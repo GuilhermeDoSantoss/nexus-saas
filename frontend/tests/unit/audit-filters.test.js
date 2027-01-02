@@ -1,6 +1,6 @@
 /**
- * What of the audit trail is asked for: what an address is allowed to choose, what a choice
- * writes in it, the period in instants, and the form that applies all of it at once.
+ * O que da trilha de auditoria é pedido: o que um endereço pode escolher, o que uma escolha escreve
+ * nele, o período em instantes, e o formulário que aplica tudo de uma vez.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -56,14 +56,15 @@ describe('auditSelectionInAddress', () => {
     'type=&action=&item=&from=&to=',
     'type=PROJECT&action=project.ARCHIVED',
     'type=constructor&action=toString',
-    // An item of no type, and days that do not exist, are not written as days, or are out of range.
+    // Um item sem tipo, e dias que não existem, não estão escritos como dias ou estão fora da
+    // faixa.
     `item=${PORTAL}`,
     'from=2027-02-30&to=2027-13-01',
     'from=01/01/2027&to=hoje',
     'from=1999-12-31&to=2100-01-01',
     'from=2027-01-01T00:00:00Z',
     'from=12027-01-01',
-    // A period that ends before it starts.
+    // Um período que termina antes de começar.
     'from=2027-01-31&to=2027-01-01',
   ])('takes "%s" for no choice at all', (search) => {
     expect(auditSelectionInAddress(`?${search}`)).toEqual(NOTHING_SELECTED);
@@ -76,7 +77,7 @@ describe('auditSelectionInAddress', () => {
     });
     expect(auditSelectionInAddress(`?type=project_member&item=${PORTAL}`).item).toBeNull();
     expect(auditSelectionInAddress(`?type=project&item=${PORTAL}:${ANA}`).item).toBeNull();
-    // An organization has only itself: its history is the one of the type.
+    // Uma organização só tem a si mesma: o histórico dela é o do tipo.
     expect(auditSelectionInAddress(`?type=organization&item=${PORTAL}`)).toEqual({
       ...NOTHING_SELECTED,
       type: 'organization',

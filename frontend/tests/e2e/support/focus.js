@@ -1,30 +1,30 @@
 /**
- * Keyboard focus indicator, checked the way a person sees it: the focused control has to look
- * different from the same control at rest.
+ * O indicador de foco do teclado, conferido como uma pessoa o vê: o controle em foco precisa
+ * parecer diferente do mesmo controle em repouso.
  *
- * Reading the focused style alone proves nothing. A button with a resting shadow has a
- * `box-shadow` at every moment, so "the focused button has a shadow" was true while the primary
- * and secondary buttons showed no ring at all. The resting look of every control is therefore
- * recorded before the first Tab and compared at each stop.
+ * Ler só o estilo em foco não prova nada. Um botão com sombra em repouso tem um `box-shadow` o
+ * tempo todo, então "o botão em foco tem uma sombra" era verdade enquanto os botões primário e
+ * secundário não mostravam anel nenhum. Por isso a aparência em repouso de todo controle é
+ * registrada antes do primeiro Tab e comparada a cada parada.
  *
- * A control may draw its indicator on its own `::after` instead of on itself: a link stretched
- * over a whole entry of a list rings the entry, which is the target, and not the few words of the
- * link. That outline is recorded and compared in the same way.
+ * Um controle pode desenhar o indicador no próprio `::after` em vez de em si mesmo: um link
+ * esticado sobre um item inteiro de uma lista contorna o item, que é o alvo, e não as poucas
+ * palavras do link. Esse contorno é registrado e comparado do mesmo jeito.
  *
- * A control may also draw it on its label: a radio button hidden from sight (the options of a
- * segmented control) is seen only as its label, and that is where its ring appears. The label is
- * recorded and compared like the control itself, so a label that never changes proves nothing.
- * For such a control the label is the only place that counts: the outline the browser draws on
- * the control itself is clipped away with it, and nobody sees it.
+ * Um controle também pode desenhá-lo no rótulo: um botão de opção escondido da vista (as opções de
+ * um controle segmentado) só é visto como o rótulo dele, e é ali que o anel aparece. O rótulo é
+ * registrado e comparado como o próprio controle, e assim um rótulo que nunca muda não prova nada.
+ * Para um controle assim o rótulo é o único lugar que conta: o contorno que o navegador desenha no
+ * próprio controle é recortado junto com ele, e ninguém o vê.
  */
 
-/** Everything the keyboard can stop at in these pages. */
+/** Tudo em que o teclado pode parar nestas páginas. */
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]';
 
 /**
- * Records how every focusable element looks before anything is focused. Call it once the page is
- * ready and before the first Tab; a control created later has no record and is reported by
- * `focusIndicator` as having no indicator, so it cannot slip through unchecked.
+ * Registra a aparência de todo elemento focável antes de qualquer um receber o foco. Chame uma vez,
+ * com a página pronta e antes do primeiro Tab; um controle criado depois não tem registro e é
+ * apontado por `focusIndicator` como sem indicador, e assim não passa sem ser conferido.
  *
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<void>}
@@ -51,21 +51,23 @@ export async function rememberRestingStyles(page) {
 }
 
 /**
- * The element that has the keyboard focus and whether it shows an indicator: an outline or a
- * ring (`box-shadow`) that it does not have at rest. `null` when the focus is on no element of
- * the page (the browser's own controls, between the last stop and the first).
+ * O elemento que tem o foco do teclado e se ele mostra um indicador: um contorno ou um anel
+ * (`box-shadow`) que ele não tem em repouso. `null` quando o foco não está em nenhum elemento da
+ * página (os controles do próprio navegador, entre a última parada e a primeira).
  *
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<{name: string, visible: boolean} | null>}
  */
 export async function focusIndicator(page) {
   return page.evaluate(async () => {
-    // The ring fades in; read the style once the transition has finished, not its first frame.
-    // Transitions only: a spinner or a skeleton animates forever.
+    // O anel aparece aos poucos; leia o estilo depois que a transição terminou, e não no primeiro
+    // quadro dela. Só transições: um indicador de carregamento ou um esqueleto se anima para
+    // sempre.
     const transitions = document
       .getAnimations()
       .filter((animation) => animation instanceof CSSTransition);
-    // `allSettled`: a transition replaced by a newer one rejects, and that is not a failure.
+    // `allSettled`: uma transição substituída por outra mais nova é rejeitada, e isso não é uma
+    // falha.
     await Promise.allSettled(transitions.map((transition) => transition.finished));
     const element = document.activeElement;
     if (!element || element === document.body) {
@@ -86,8 +88,8 @@ export async function focusIndicator(page) {
       Number.parseFloat(style.outlineWidth) > 0 &&
       outline !== resting.outline;
     const ringed = style.boxShadow !== 'none' && style.boxShadow !== resting.boxShadow;
-    // The indicator of a stretched link: an outline on the pseudo-element that covers its entry.
-    // It counts only when that pseudo-element is drawn (it has content) and has a size.
+    // O indicador de um link esticado: um contorno no pseudoelemento que cobre o item dele. Ele só
+    // conta quando o pseudoelemento é desenhado (tem conteúdo) e tem tamanho.
     const after = getComputedStyle(element, '::after');
     const afterOutline = `${after.outlineStyle} ${after.outlineWidth} ${after.outlineColor}`;
     const outlinedAround =
@@ -96,12 +98,12 @@ export async function focusIndicator(page) {
       Number.parseFloat(after.outlineWidth) > 0 &&
       Number.parseFloat(after.width) > 0 &&
       afterOutline !== resting.afterOutline;
-    // The indicator of a control seen only as its label: a ring the label does not have at rest.
+    // O indicador de um controle visto só como o rótulo: um anel que o rótulo não tem em repouso.
     const label = element.labels?.[0];
     const labelShadow = label ? getComputedStyle(label).boxShadow : 'none';
     const ringedOnLabel =
       label !== undefined && labelShadow !== 'none' && labelShadow !== resting.labelBoxShadow;
-    // Clipped to a point: whatever is drawn on the control itself is not seen.
+    // Recortado a um ponto: o que for desenhado no próprio controle não é visto.
     const box = element.getBoundingClientRect();
     if (box.width <= 1 && box.height <= 1) {
       return { name: label?.textContent.trim() || name, visible: ringedOnLabel };
@@ -111,15 +113,15 @@ export async function focusIndicator(page) {
 }
 
 /**
- * The keyboard stops recorded by `rememberRestingStyles` that `focusIndicator` never saw focused.
- * An empty list is what lets a walk say "every stop": a loop that pressed Tab too few times, or a
- * control the Tab order skips, would otherwise pass unnoticed.
+ * As paradas do teclado registradas por `rememberRestingStyles` que `focusIndicator` nunca viu em
+ * foco. Uma lista vazia é o que permite a um percurso dizer "toda parada": um laço que apertou o
+ * Tab menos vezes do que devia, ou um controle que a ordem do Tab pula, passaria despercebido.
  *
- * A stop is an element the Tab key reaches: in the sequential order (`tabIndex` of zero or more),
- * enabled, and rendered with its ancestors visible. A closed `details` hides its answer and keeps
- * its `summary`, so the questions of a page count and their collapsed content does not. A group
- * of radio buttons is one stop, on the option that is chosen: the others are reached with the
- * arrow keys, not with Tab, and are left out.
+ * Uma parada é um elemento que a tecla Tab alcança: na ordem sequencial (`tabIndex` zero ou maior),
+ * habilitado, e desenhado com os ancestrais visíveis. Um `details` fechado esconde a resposta e
+ * mantém o `summary`, então as perguntas de uma página contam e o conteúdo recolhido delas não. Um
+ * grupo de botões de opção é uma parada só, na opção escolhida: às outras se chega com as setas,
+ * não com o Tab, e elas ficam de fora.
  *
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<string[]>}

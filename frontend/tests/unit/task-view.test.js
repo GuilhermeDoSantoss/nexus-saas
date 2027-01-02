@@ -1,10 +1,11 @@
 /**
- * The rules of the tasks screen that need no page: which changes of state are offered from each
- * state, what counts as late, and which refusals mean that the task moved first.
+ * As regras da tela de tarefas que não precisam de página: que mudanças de situação são oferecidas
+ * a partir de cada uma, o que conta como atrasado, e que recusas querem dizer que a tarefa mudou
+ * antes.
  *
- * The life cycle is a copy, for the screen, of the one the backend applies
- * (docs/architecture/TASKS.md, section 2). The table below is that life cycle written out in
- * full: a change to one step of task-view.js fails here by name.
+ * O ciclo de vida é uma cópia, para a tela, do que o backend aplica (docs/architecture/TASKS.md,
+ * seção 2). A tabela abaixo é esse ciclo escrito por inteiro: uma mudança em um passo de
+ * task-view.js reprova aqui pelo nome.
  */
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../src/shared/api/problem.js';
@@ -23,7 +24,7 @@ import {
   titleProblem,
 } from '../../src/features/projects/task-view.js';
 
-/** Every pair of states the backend accepts, and no other. */
+/** Todo par de situações que o backend aceita, e nenhum outro. */
 const TRANSITIONS = {
   TODO: ['IN_PROGRESS', 'CANCELED'],
   IN_PROGRESS: ['TODO', 'BLOCKED', 'DONE', 'CANCELED'],
@@ -137,7 +138,7 @@ describe('isSuperseded', () => {
 
   it.each([
     [412, 'task.version_mismatch'],
-    // Judged before the version, against the state the task has now.
+    // Julgado antes da versão, contra a situação que a tarefa tem agora.
     [409, 'task.invalid_transition'],
   ])('is said of %i %s', (status, code) => {
     expect(isSuperseded(refusal(status, code))).toBe(true);

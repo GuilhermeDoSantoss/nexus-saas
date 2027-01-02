@@ -1,5 +1,5 @@
 /**
- * One entry of a detail list: a term with its own value, and the value written as text.
+ * Um item de uma lista de detalhes: um termo com o próprio valor, e o valor escrito como texto.
  */
 import { describe, expect, it } from 'vitest';
 import { detailItem } from '../../src/shared/components/detail-list.js';

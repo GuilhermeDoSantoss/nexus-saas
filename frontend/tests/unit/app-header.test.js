@@ -1,6 +1,6 @@
 /**
- * The application header: the organization on screen is always named, another one is a plain link
- * away, and what came from the API (names, identifiers) is written as text.
+ * O cabeçalho da aplicação: a organização na tela é sempre nomeada, outra fica a um link simples de
+ * distância, e o que veio da API (nomes, identificadores) é escrito como texto.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderAppHeader } from '../../src/shared/components/app-header.js';
@@ -37,7 +37,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** The entries of the switcher that lead to an organization. */
+/** Os itens do seletor que levam a uma organização. */
 const entries = () => [...header.querySelectorAll('.nx-org-switcher__item')];
 
 describe('renderAppHeader', () => {
@@ -84,7 +84,7 @@ describe('renderAppHeader', () => {
     expect(boreal.getAttribute('href')).toBe(`/overview?organization=${BOREAL.id}`);
     expect(boreal.hasAttribute('aria-current')).toBe(false);
     expect(boreal.querySelector('.nx-org-switcher__item-check')).toBeNull();
-    // Suspended is a word next to the role, never a color alone.
+    // Suspensa é uma palavra ao lado do papel, nunca só uma cor.
     expect(boreal.querySelector('.nx-org-switcher__item-meta').textContent).toBe(
       'Leitor · Suspensa',
     );

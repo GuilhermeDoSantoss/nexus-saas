@@ -1,13 +1,15 @@
 /*
- * Inter (variable, SIL Open Font License 1.1), served by the application itself: no request ever
- * leaves for a font host, which is what lets the content security policy stay at `font-src 'self'`.
+ * Inter (variável, SIL Open Font License 1.1), servida pela própria aplicação: nenhuma requisição
+ * sai para um servidor de fontes, e é isso que permite à política de conteúdo ficar em `font-src
+ * 'self'`.
  *
- * Only the two Latin subsets of the package are declared, with the package's own unicode ranges.
- * Portuguese needs the first; the second covers names written in other Latin alphabets, and the
- * browser downloads it only when a page actually shows one of those characters. Text outside both
- * ranges falls back to the system font of the token `--nx-font-sans`.
+ * Só os dois subconjuntos latinos do pacote são declarados, com as faixas de caracteres do próprio
+ * pacote. O português precisa do primeiro; o segundo cobre nomes escritos em outros alfabetos
+ * latinos, e o navegador só o baixa quando uma página mostra de fato um desses caracteres. Um texto
+ * fora das duas faixas usa a fonte do sistema do token `--nx-font-sans`.
  *
- * `font-display: swap` shows text at once in the fallback font; a slow font never hides content.
+ * `font-display: swap` mostra o texto na hora, na fonte de reserva; uma fonte lenta nunca esconde
+ * conteúdo.
  */
 @font-face {
   font-family: 'Inter Variable';

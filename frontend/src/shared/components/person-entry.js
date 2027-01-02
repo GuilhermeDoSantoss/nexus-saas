@@ -1,27 +1,27 @@
 /**
- * One person in a list of people: the members of an organization, the participants of a project,
- * the people who can be added to one.
+ * Uma pessoa em uma lista de pessoas: os membros de uma organização, os participantes de um
+ * projeto, quem pode ser adicionado a um.
  *
- * Every list writes a person the same way: the avatar, the name, a mark on the entry of whoever
- * is looking, a line of details when there is one, and at the end what the list says about the
- * person or offers to do.
+ * Toda lista escreve uma pessoa do mesmo jeito: o avatar, o nome, uma marca no item de quem está
+ * olhando, uma linha de detalhes quando há uma e, no fim, o que a lista diz da pessoa ou se oferece
+ * para fazer.
  */
 import { el } from '../utils/dom.js';
 import { avatar } from './avatar.js';
 
 /**
- * Creates the entry of a person.
+ * Cria o item de uma pessoa.
  *
  * @param {object} options
- * @param {string} options.name what the person is shown by; may come from the API and is
- *   inserted as text
- * @param {string | null | undefined} options.knownName the display name of the person when there
- *   is one, for the initials of the avatar: a stand-in such as "Pessoa (final 1a2b)" has none
- * @param {boolean} options.self whether the entry is of the signed-in person
- * @param {Node | null} [options.details] the line under the name
- * @param {Array<Node | null | undefined | false>} [options.aside] what comes at the end of the
- *   entry; the place is left out when nothing is given
- * @returns {HTMLElement} the `<li>` of the entry
+ * @param {string} options.name o nome por que a pessoa é mostrada; pode vir da API e é inserido
+ *   como texto
+ * @param {string | null | undefined} options.knownName o nome de exibição da pessoa quando há um,
+ *   para as iniciais do avatar: um substituto como "Pessoa (final 1a2b)" não tem nenhuma
+ * @param {boolean} options.self se o item é o da pessoa conectada
+ * @param {Node | null} [options.details] a linha abaixo do nome
+ * @param {Array<Node | null | undefined | false>} [options.aside] o que vem no fim do item; o lugar
+ *   fica de fora quando nada é dado
+ * @returns {HTMLElement} o `<li>` do item
  */
 export function personEntry({ name, knownName, self, details = null, aside = [] }) {
   const present = aside.filter(Boolean);

@@ -1,6 +1,6 @@
 /**
- * Contract of the numbers of the overview: the address they are asked for with, and that the day of
- * the person travels with the question about late tasks.
+ * O contrato dos números da visão geral: o endereço com que são pedidos, e que o dia da pessoa
+ * viaja com a pergunta sobre tarefas atrasadas.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';

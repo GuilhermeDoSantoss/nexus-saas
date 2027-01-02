@@ -1,9 +1,9 @@
 /**
- * The lint rules that guard the security decisions of ADR-010 must themselves be proven: a rule
- * that silently stopped matching would let the violation through with a green pipeline. Each case
- * lints a snippet as if it were a file of the project and expects the rule to report it.
+ * As regras de lint que guardam as decisões de segurança do ADR-010 também precisam ser provadas:
+ * uma regra que deixasse de casar em silêncio deixaria a violação passar com o pipeline verde. Cada
+ * caso passa pelo lint um trecho como se fosse um arquivo do projeto e espera que a regra o aponte.
  *
- * Runs in the Node environment: it reads files of the project and needs no DOM.
+ * Roda no ambiente Node: lê arquivos do projeto e não precisa de DOM.
  *
  * @vitest-environment node
  */
@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const eslint = new ESLint({ cwd: root });
 
-/** Rule ids reported for `code` when it is linted as the file `filePath`. */
+/** Os ids das regras apontadas para `code` quando ele passa pelo lint como o arquivo `filePath`. */
 async function violations(code, filePath) {
   const [result] = await eslint.lintText(code, { filePath: `${root}${filePath}` });
   return result.messages.map((message) => message.ruleId);

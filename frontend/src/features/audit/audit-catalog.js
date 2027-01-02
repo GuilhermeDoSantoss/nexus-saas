@@ -1,14 +1,14 @@
 /**
- * What the audit trail can be asked for, in the person's language: the types of item and, for
- * each, the actions that are recorded on it.
+ * O que se pode pedir à trilha de auditoria, na língua da pessoa: os tipos de item e, para cada um,
+ * as ações registradas sobre ele.
  *
- * The backend keeps both as a closed vocabulary (docs/architecture/AUDIT.md, section 6): an action
- * belongs to exactly one type. The filters are built from this table, so a screen never offers a
- * pair that can only find nothing ("Convite" with "Projeto criado"). A test compares it with the
- * contract, action by action.
+ * O backend mantém os dois como um vocabulário fechado (docs/architecture/AUDIT.md, seção 6): uma
+ * ação pertence a exatamente um tipo. Os filtros são montados a partir desta tabela, e assim uma
+ * tela nunca oferece um par que só pode não encontrar nada ("Convite" com "Projeto criado"). Um
+ * teste a compara com o contrato, ação por ação.
  *
- * These are the names of the filters. What happened, said of whoever did it ("arquivou um
- * projeto"), is in audit-events.js.
+ * Estes são os nomes dos filtros. O que aconteceu, dito de quem o fez ("arquivou um projeto"), fica
+ * em audit-events.js.
  */
 import {
   BadgeCheck,
@@ -24,16 +24,16 @@ import { isResourceId } from '../../shared/utils/identifiers.js';
 
 /**
  * @typedef {object} ResourceType
- * @property {string} code the type as the backend names it
- * @property {string} filter how the filter names it, in the plural when there are many of them
- * @property {string} label one of them, for the entry of an event
- * @property {string | null} history the words of the link to every event of one of them; null when
- *   it would show nothing new: the organization is only one, and the few events of its plan are
- *   all under the filter of the type
- * @property {string} historyScope what those events cover, said above them: an item of one type
- *   may have related events under another
+ * @property {string} code o tipo como o backend o nomeia
+ * @property {string} filter como o filtro o nomeia, no plural quando há vários deles
+ * @property {string} label um deles, para o item de um evento
+ * @property {string | null} history as palavras do link para todos os eventos de um deles; null
+ *   quando ele não mostraria nada novo: a organização é uma só, e os poucos eventos do plano dela
+ *   estão todos sob o filtro do tipo
+ * @property {string} historyScope o que esses eventos cobrem, dito acima deles: um item de um tipo
+ *   pode ter eventos relacionados sob outro
  * @property {import('lucide').IconNode} iconNode
- * @property {Record<string, string>} actions the name of each action, by its code
+ * @property {Record<string, string>} actions o nome de cada ação, pelo código
  */
 
 /** @type {ResourceType[]} */
@@ -138,24 +138,24 @@ export const RESOURCE_TYPES = [
   },
 ];
 
-/** The icon of an event whose type the interface has no name for yet. */
+/** O ícone de um evento cujo tipo a interface ainda não sabe nomear. */
 export const UNKNOWN_RESOURCE_ICON = CircleHelp;
 
 /**
- * A type by its code.
+ * Um tipo, pelo código.
  *
- * @param {unknown} code the type as the backend names it
- * @returns {ResourceType | null} null for a type this table does not have
+ * @param {unknown} code o tipo como o backend o nomeia
+ * @returns {ResourceType | null} null para um tipo que esta tabela não tem
  */
 export function resourceTypeOf(code) {
   return RESOURCE_TYPES.find((type) => type.code === code) ?? null;
 }
 
 /**
- * The type an action belongs to.
+ * O tipo a que uma ação pertence.
  *
- * @param {unknown} action the action as the backend names it
- * @returns {ResourceType | null} null for an action this table does not have
+ * @param {unknown} action a ação como o backend a nomeia
+ * @returns {ResourceType | null} null para uma ação que esta tabela não tem
  */
 export function resourceTypeOfAction(action) {
   return (
@@ -166,11 +166,11 @@ export function resourceTypeOfAction(action) {
 }
 
 /**
- * Whether a value has the form of the identifier of an item of a type: `<project>:<person>` for a
- * participant, one identifier for everything else.
+ * Diz se um valor tem a forma do identificador de um item de um tipo: `<projeto>:<pessoa>` para um
+ * participante, um identificador só para todo o resto.
  *
  * @param {ResourceType} type
- * @param {unknown} value what an address or an event supplied
+ * @param {unknown} value o que um endereço ou um evento forneceu
  * @returns {value is string}
  */
 export function isItemOf(type, value) {

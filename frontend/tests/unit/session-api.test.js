@@ -1,4 +1,4 @@
-/** Session contract of the interface: read, sign out and the provider sign-out target. */
+/** O contrato da sessão na interface: ler, sair e o endereço de logout do provedor. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { onSessionLost } from '../../src/shared/api/http-client.js';
 import {
@@ -78,7 +78,7 @@ describe('signOut', () => {
   });
 
   it('reports a refusal, because the person is still signed in', async () => {
-    // A new answer per request: the client repeats once after this refusal.
+    // Uma resposta nova por requisição: o cliente repete uma vez depois desta recusa.
     fetch.mockImplementation(async () => problem(403, 'auth.csrf_rejected'));
 
     await expect(signOut()).rejects.toMatchObject({ status: 403, code: 'auth.csrf_rejected' });

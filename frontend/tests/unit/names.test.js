@@ -1,6 +1,6 @@
 /**
- * Names typed by people, as the API stores and counts them: a name that only differs by how it was
- * typed is one name, so it is neither sent as a change nor refused for its length.
+ * Nomes digitados por pessoas, como a API os guarda e conta: um nome que só difere pelo jeito como
+ * foi digitado é um nome só, e por isso não é enviado como mudança nem recusado pelo comprimento.
  */
 import { describe, expect, it } from 'vitest';
 import { nameLength, normalizeName } from '../../src/shared/utils/names.js';

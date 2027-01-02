@@ -1,55 +1,55 @@
 /**
- * Moving a card of the board by dragging it to another column.
+ * Mover um cartão do quadro arrastando-o para outra coluna.
  *
- * An extra for whoever uses a mouse, never the only way: the same changes are buttons on the card
- * and in the dialog of the task, which is how they are made with a keyboard, with a screen reader
- * and, since browsers differ in whether a touch starts their drag and drop, with a finger.
+ * Um extra para quem usa mouse, nunca o único caminho: as mesmas mudanças são botões no cartão e no
+ * diálogo da tarefa. É assim que se fazem pelo teclado, com um leitor de tela e, como os
+ * navegadores divergem sobre se um toque inicia o arrastar e soltar, com o dedo.
  *
- * - Only the columns the life cycle allows accept the card (task-view.js). They are marked while
- *   it is in the air, and the others do not take it: a drop that could only be refused is not
- *   offered.
- * - A drop asks for the same change of state the button asks for, through the same function, with
- *   the same confirmation before a cancellation.
- * - Dropping anywhere else changes nothing.
- * - A card that is redrawn while it is in the air is no longer being dragged (`settle`): it left
- *   the page, so the browser may never say that the drag ended, and the columns would stay marked.
+ * - Só as colunas que o ciclo de vida permite aceitam o cartão (task-view.js). Elas são marcadas
+ *   enquanto ele está no ar, e as outras não o recebem: soltar onde só poderia haver recusa não é
+ *   oferecido.
+ * - Soltar pede a mesma mudança de situação que o botão pede, pela mesma função, com a mesma
+ *   confirmação antes de um cancelamento.
+ * - Soltar em qualquer outro lugar não muda nada.
+ * - Um cartão redesenhado enquanto está no ar não está mais sendo arrastado (`settle`): ele saiu da
+ *   página, o navegador pode nunca avisar que o arraste terminou, e as colunas ficariam marcadas.
  */
 import { movesFrom } from './task-view.js';
 
 /** @typedef {import('./tasks-api.js').Task} Task */
 /** @typedef {import('./tasks-api.js').TaskStatus} TaskStatus */
 
-/** Classes of the columns while a card is in the air (components.css). */
+/** As classes das colunas enquanto um cartão está no ar (components.css). */
 const ACCEPTS = 'nx-board__column--accepts';
 const OVER = 'nx-board__column--over';
-/** Class of the card in the air. */
+/** A classe do cartão que está no ar. */
 const DRAGGED = 'nx-task--dragged';
 
 /**
- * Creates the drag and drop of one board.
+ * Cria o arrastar e soltar de um quadro.
  *
  * @param {object} options
- * @param {(task: Task, to: TaskStatus, button: HTMLButtonElement) => void} options.onDrop asks
- *   for the change of state; `button` is the one of the card, which shows it is working
+ * @param {(task: Task, to: TaskStatus, button: HTMLButtonElement) => void} options.onDrop pede a
+ *   mudança de situação; `button` é o do cartão, que mostra que está trabalhando
  * @returns {{
  *   column: (element: HTMLElement, status: TaskStatus) => void,
  *   card: (element: HTMLElement, task: Task, button: HTMLButtonElement) => void,
  *   settle: () => void,
- * }} `column` makes a column able to take cards; `card` makes a card able to be dragged; `settle`
- *   ends the drag of a card that a redraw took away
+ * }} `column` torna uma coluna capaz de receber cartões; `card` torna um cartão arrastável;
+ *   `settle` encerra o arraste de um cartão que um redesenho levou embora
  */
 export function createTaskDrag({ onDrop }) {
-  /** The columns of the board, by the state each holds. */
+  /** As colunas do quadro, pela situação que cada uma guarda. */
   const columns = /** @type {Map<TaskStatus, HTMLElement>} */ (new Map());
-  /** The card in the air; null when none is. */
+  /** O cartão no ar; null quando não há nenhum. */
   let dragged =
     /** @type {{ task: Task, element: HTMLElement, button: HTMLButtonElement } | null} */ (null);
 
-  /** Whether the card in the air may go to a column. */
+  /** Diz se o cartão no ar pode ir para uma coluna. */
   const accepts = (status) =>
     dragged !== null && movesFrom(dragged.task.status).some(({ to }) => to === status);
 
-  /** Ends a drag, wherever it ended. */
+  /** Encerra um arraste, onde quer que ele tenha terminado. */
   function finish() {
     dragged?.element.classList.remove(DRAGGED);
     dragged = null;
@@ -65,7 +65,7 @@ export function createTaskDrag({ onDrop }) {
         if (!accepts(status)) {
           return;
         }
-        // Cancelling the event is how a place says that it takes what is over it.
+        // Cancelar o evento é como um lugar diz que recebe o que está sobre ele.
         event.preventDefault();
         if (event.dataTransfer) {
           event.dataTransfer.dropEffect = 'move';
@@ -73,7 +73,7 @@ export function createTaskDrag({ onDrop }) {
         element.classList.add(OVER);
       });
       element.addEventListener('dragleave', (event) => {
-        // Also fired when the pointer goes from the column to something inside it.
+        // Também é disparado quando o ponteiro passa da coluna para algo dentro dela.
         if (!element.contains(/** @type {Node | null} */ (event.relatedTarget))) {
           element.classList.remove(OVER);
         }
@@ -92,7 +92,8 @@ export function createTaskDrag({ onDrop }) {
       element.draggable = true;
       element.addEventListener('dragstart', (event) => {
         dragged = { task, element, button };
-        // Some browsers start no drag without data. The title is what the person sees moving.
+        // Alguns navegadores não iniciam um arraste sem dados. O título é o que a pessoa vê se
+        // mover.
         event.dataTransfer?.setData('text/plain', task.title);
         if (event.dataTransfer) {
           event.dataTransfer.effectAllowed = 'move';

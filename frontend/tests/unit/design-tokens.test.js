@@ -1,13 +1,13 @@
 /**
- * Contrast contract of the design tokens (WCAG 2.1 AA).
+ * O contrato de contraste dos tokens de design (WCAG 2.1 AA).
  *
- * The palette is read from tokens.css itself, so the numbers checked here are the ones the product
- * ships: 4.5:1 for text against its surface (success criterion 1.4.3) and 3:1 for the boundary of
- * a control, for the focus indicator, for an icon and for a part of a drawing (1.4.11). A color
- * changed in tokens.css either still passes or fails this test with the pair and the ratio it
- * reached.
+ * A paleta é lida do próprio tokens.css, então os números conferidos aqui são os que o produto
+ * entrega: 4,5:1 para um texto contra a superfície dele (critério de sucesso 1.4.3) e 3:1 para o
+ * limite de um controle, para o indicador de foco, para um ícone e para uma parte de um desenho
+ * (1.4.11). Uma cor mudada em tokens.css ou continua passando ou reprova este teste com o par e a
+ * razão que alcançou.
  *
- * Runs in the Node environment: it reads files of the project and needs no DOM.
+ * Roda no ambiente Node: lê arquivos do projeto e não precisa de DOM.
  *
  * @vitest-environment node
  */
@@ -20,7 +20,7 @@ const css = readFileSync(
   'utf8',
 );
 
-/** Every custom property of the file, by name. */
+/** Toda propriedade customizada do arquivo, por nome. */
 const tokens = Object.fromEntries(
   [...css.matchAll(/(--nx-[a-z0-9-]+):\s*([^;]+);/g)].map(([, name, value]) => [
     name,
@@ -28,7 +28,7 @@ const tokens = Object.fromEntries(
   ]),
 );
 
-/** Follows `var()` references down to the hex value of a color token. */
+/** Segue as referências `var()` até o valor hexadecimal de um token de cor. */
 function hex(name) {
   let value = tokens[name];
   while (value?.startsWith('var(')) {
@@ -43,13 +43,13 @@ function hex(name) {
 
 const channels = (name) => [0, 2, 4].map((at) => parseInt(hex(name).slice(at, at + 2), 16));
 
-/** The three channels as light intensities, from 0 to 1. */
+/** Os três canais como intensidades de luz, de 0 a 1. */
 const linear = (name) =>
   channels(name)
     .map((channel) => channel / 255)
     .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
 
-/** Relative luminance as defined by WCAG 2.1. */
+/** A luminância relativa como o WCAG 2.1 a define. */
 function luminance(name) {
   const [red, green, blue] = linear(name);
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
@@ -64,8 +64,8 @@ const times = (matrix, vector) =>
   matrix.map((row) => row.reduce((sum, factor, index) => sum + factor * vector[index], 0));
 
 /**
- * How each form of color blindness, complete, sees a color: the matrices of Machado, Oliveira and
- * Fernandes (2009), over light intensities. The first one is the vision of most people.
+ * Como cada forma de daltonismo, completa, vê uma cor: as matrizes de Machado, Oliveira e Fernandes
+ * (2009), sobre intensidades de luz. A primeira é a visão da maioria das pessoas.
  */
 const VISIONS = {
   'full color vision': [
@@ -90,7 +90,10 @@ const VISIONS = {
   ],
 };
 
-/** A color, as light intensities, in OKLab: a space in which distance follows what is perceived. */
+/**
+ * Uma cor, como intensidades de luz, em OKLab: um espaço em que a distância acompanha o que se
+ * percebe.
+ */
 function oklab(intensities) {
   const cones = times(
     [
@@ -110,7 +113,9 @@ function oklab(intensities) {
   );
 }
 
-/** How far apart two colors are for one kind of vision, in hundredths of the OKLab scale. */
+/**
+ * Quão longe duas cores estão uma da outra para um tipo de visão, em centésimos da escala OKLab.
+ */
 function separation(one, other, vision) {
   const seen = (name) =>
     oklab(times(VISIONS[vision], linear(name)).map((value) => Math.min(1, Math.max(0, value))));
@@ -177,9 +182,9 @@ describe('design tokens', () => {
     },
   );
 
-  // The parts of the proportion bar touch each other, and a part without tasks is not drawn: any
-  // two may be neighbours. 8 is the distance from which two filled shapes are told apart at a
-  // glance; the names and the numbers under the bar do not depend on it.
+  // As partes da barra de proporção encostam umas nas outras, e uma parte sem tarefas não é
+  // desenhada: quaisquer duas podem ser vizinhas. 8 é a distância a partir da qual duas formas
+  // preenchidas se distinguem de relance; os nomes e os números sob a barra não dependem dela.
   it.each(Object.keys(VISIONS))('tells every two parts of a proportion apart in %s', (vision) => {
     const parts = Object.keys(tokens).filter((name) => name.startsWith('--nx-color-share-'));
 

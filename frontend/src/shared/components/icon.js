@@ -1,33 +1,34 @@
 /**
- * Icons of the interface.
+ * Os ícones da interface.
  *
- * One family only (Lucide, ISC license), drawn as inline SVG that inherits the text color, so an
- * icon always matches the label next to it. Emoji are never used as interface icons: they render
- * differently on each system and cannot follow the palette.
+ * Uma família só (Lucide, licença ISC), desenhada como SVG inline que herda a cor do texto, e assim
+ * um ícone sempre combina com o rótulo ao lado. Emojis nunca são usados como ícones da interface:
+ * eles aparecem diferentes em cada sistema e não seguem a paleta.
  *
- * Each caller imports the icons it uses by name (`import { LogOut } from 'lucide'`), so a page
- * ships only those drawings. The SVG is built node by node; no markup string is parsed.
+ * Quem usa importa os ícones pelo nome (`import { LogOut } from 'lucide'`), e por isso uma página
+ * leva só aqueles desenhos. O SVG é montado nó a nó; nenhum texto de marcação é interpretado.
  */
 import { createElement } from 'lucide';
 
 /**
- * Creates the SVG element of an icon.
+ * Cria o elemento SVG de um ícone.
  *
- * An icon next to a visible label is decoration and is hidden from assistive technology. An icon
- * that stands alone (an icon-only button names itself with `aria-label` on the button instead) or
- * carries meaning by itself must receive `label`.
+ * Um ícone ao lado de um rótulo visível é decoração e fica escondido da tecnologia assistiva. Um
+ * ícone que aparece sozinho (um botão só com ícone se nomeia com `aria-label` no botão) ou que tem
+ * significado próprio precisa receber `label`.
  *
- * @param {import('lucide').IconNode} iconNode an icon exported by `lucide`
+ * @param {import('lucide').IconNode} iconNode um ícone exportado por `lucide`
  * @param {object} [options]
- * @param {string} [options.label] accessible name; when absent the icon is decorative
- * @param {string} [options.className] additional classes, for instance `nx-icon--lg`
- * @returns {SVGElement} the icon, sized by the `nx-icon` class
+ * @param {string} [options.label] o nome acessível; sem ele, o ícone é decorativo
+ * @param {string} [options.className] outras classes, por exemplo `nx-icon--lg`
+ * @returns {SVGElement} o ícone, com o tamanho da classe `nx-icon`
  */
 export function icon(iconNode, { label, className } = {}) {
   const svg = createElement(iconNode);
   svg.setAttribute('class', ['nx-icon', className].filter(Boolean).join(' '));
   svg.setAttribute('focusable', 'false');
-  // Size comes from the stylesheet; the library's fixed 24 px would override the `em` sizing.
+  // O tamanho vem da folha de estilo; os 24 px fixos da biblioteca se sobreporiam ao tamanho em
+  // `em`.
   svg.removeAttribute('width');
   svg.removeAttribute('height');
   if (label) {

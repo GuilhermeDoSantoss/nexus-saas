@@ -1,11 +1,11 @@
 /**
- * What the members list and the invitations list share: how a person is named, how a role is
- * written, and what each list is created with.
+ * O que a lista de membros e a de convites têm em comum: como uma pessoa é nomeada, como um papel é
+ * escrito, e com o que cada lista é criada.
  *
- * Both lists are parts of one page (members-page.js) and change each other: removing or demoting
- * a member revokes invitations. A list therefore never refreshes itself alone and never decides
- * what a failure means for the page; it tells the page, through the host every page of an
- * organization has (organization-page-host.js).
+ * As duas são partes de uma página (members-page.js) e mudam uma à outra: remover ou rebaixar um
+ * membro revoga convites. Por isso uma lista nunca se atualiza sozinha e nunca decide o que uma
+ * falha significa para a página; ela avisa a página, pelo anfitrião que toda página de uma
+ * organização tem (organization-page-host.js).
  */
 import { el } from '../../shared/utils/dom.js';
 import { describeRole } from '../../shared/utils/roles.js';
@@ -13,25 +13,25 @@ import { describeRole } from '../../shared/utils/roles.js';
 /** @typedef {import('../../shared/api/organization-members.js').Member} Member */
 
 /**
- * What every list of the page is created with.
+ * Com o que toda lista da página é criada.
  *
  * @typedef {object} PeopleContext
- * @property {import('../../shared/api/session-api.js').Session} session the signed-in session
- * @property {import('../../shared/api/organizations-api.js').MyOrganization} organization the
- *   organization on screen, as the backend listed it for this person
- * @property {import('../../shared/api/organization-scope.js').OrganizationScope} scope the scope
- *   every request of the page goes through
+ * @property {import('../../shared/api/session-api.js').Session} session a sessão em uso
+ * @property {import('../../shared/api/organizations-api.js').MyOrganization} organization a
+ *   organização na tela, como o backend a listou para esta pessoa
+ * @property {import('../../shared/api/organization-scope.js').OrganizationScope} scope o escopo por
+ *   que passa toda requisição da página
  * @property {import('../../shared/components/organization-page-host.js').OrganizationPageHost} page
- *   what the list asks of the page
+ *   o que a lista pede à página
  */
 
 /**
- * The name a member is shown by.
+ * O nome por que um membro é mostrado.
  *
- * The name comes from the person's last sign-in and may be absent; the end of the identifier then
- * tells two unnamed people apart. It is always absent for a member that was removed: the
- * application answers names only for whoever participates in the organization at that moment, so
- * the label says "removed" and does not suggest a person who never had a name.
+ * O nome vem do último acesso da pessoa e pode estar ausente; o fim do identificador, nesse caso,
+ * distingue duas pessoas sem nome. Ele está sempre ausente em um membro que foi removido: a
+ * aplicação só responde o nome de quem participa da organização naquele momento, e por isso o texto
+ * diz "removido" e não sugere alguém que nunca teve nome.
  *
  * @param {Member} member
  * @returns {string}
@@ -46,7 +46,7 @@ export function nameOf(member) {
   return id ? `${label} (final ${id.slice(-4)})` : label;
 }
 
-/** A neutral badge with the label of a role. */
+/** Um selo neutro com o nome de um papel. */
 export function roleBadge(role) {
   return el('span', { className: 'badge nx-badge', text: describeRole(role).label });
 }

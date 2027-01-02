@@ -1,6 +1,6 @@
 /**
- * The form of an identifier, checked before it reaches an address or a request: the organization
- * of a page, and the member or the invitation a request names.
+ * A forma de um identificador, conferida antes de ele chegar a um endereço ou a uma requisição: a
+ * organização de uma página, e o membro ou o convite que uma requisição nomeia.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -49,7 +49,7 @@ describe('isResourceId', () => {
   it.each([
     '5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60',
     '5A1F0C2E-7B3D-4C8A-9E6F-1D2C3B4A5F60',
-    // Not only the random version: an identifier is whatever version the backend generated.
+    // Não só a versão aleatória: um identificador é da versão que o backend tiver gerado.
     '019412f4-3b7a-7c1e-8f52-6a9d0e1b2c3d',
   ])('accepts the canonical form %s', (value) => {
     expect(isResourceId(value)).toBe(true);

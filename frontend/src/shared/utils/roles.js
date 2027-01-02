@@ -1,15 +1,15 @@
 /**
- * The five roles of an organization, in the person's language.
+ * Os cinco papéis de uma organização, na língua da pessoa.
  *
- * The API names a role by its code (`OWNER`). A screen never shows the code: it shows the name the
- * product uses for it and, where the person needs to know what they can do, a sentence that says
- * it. Both are written here, once, so the organization list, the page of an organization and the
- * acceptance of an invitation cannot describe the same role in three ways.
+ * A API nomeia um papel pelo código (`OWNER`). Uma tela nunca mostra o código: mostra o nome que o
+ * produto usa e, onde a pessoa precisa saber o que pode fazer, uma frase que o diz. Os dois estão
+ * escritos aqui, uma vez, para que a lista de organizações, a página de uma organização e o aceite
+ * de um convite não descrevam o mesmo papel de três jeitos.
  *
- * The descriptions are the ones the public page gives (index.html, "O que cada papel pode fazer"),
- * word for word; a test compares the two. They describe the permission matrix the backend enforces
- * (docs/product/ACCESS_CONTROL_MATRIX.md). Nothing here grants or hides anything: a role shown on
- * screen is information, and every action is decided by the backend when it is attempted.
+ * As descrições são as que a página pública dá (index.html, "O que cada papel pode fazer"), palavra
+ * por palavra; um teste compara as duas. Elas descrevem a matriz de permissões que o backend impõe
+ * (docs/product/ACCESS_CONTROL_MATRIX.md). Nada aqui concede ou esconde coisa alguma: um papel
+ * mostrado na tela é informação, e toda ação é decidida pelo backend quando é tentada.
  */
 
 /**
@@ -18,8 +18,8 @@
 
 /**
  * @typedef {object} RoleText
- * @property {string} label name of the role, as the product writes it
- * @property {string} description what the role allows, in one sentence
+ * @property {string} label o nome do papel, como o produto o escreve
+ * @property {string} description o que o papel permite, em uma frase
  */
 
 /** @type {Record<RoleCode, RoleText>} */
@@ -50,26 +50,26 @@ const ROLES = {
   },
 };
 
-/** The codes of the roles, from the widest authority to the narrowest. */
+/** Os códigos dos papéis, da autoridade mais ampla para a mais restrita. */
 export const ROLE_CODES = /** @type {RoleCode[]} */ (Object.keys(ROLES));
 
 /**
- * What to show for a code the interface does not know. A role added to the backend before the
- * interface learned its name is shown as a participation without a named role, never as the raw
- * code and never as one of the known roles.
+ * O que mostrar para um código que a interface não conhece. Um papel acrescentado ao backend antes
+ * de a interface aprender o nome dele é mostrado como uma participação sem papel nomeado, nunca
+ * como o código cru e nunca como um dos papéis conhecidos.
  *
  * @type {RoleText}
  */
 const UNKNOWN_ROLE = { label: 'Participante', description: '' };
 
 /**
- * The texts of a role.
+ * Os textos de um papel.
  *
- * Only the table's own entries count: the code comes from a response, and a plain property read
- * would also answer for the names every object inherits (`constructor`).
+ * Só contam os itens da própria tabela: o código vem de uma resposta, e uma leitura simples de
+ * propriedade também responderia pelos nomes que todo objeto herda (`constructor`).
  *
- * @param {unknown} code the role as the API names it
- * @returns {RoleText} the name and the description; a neutral name for an unknown code
+ * @param {unknown} code o papel como a API o nomeia
+ * @returns {RoleText} o nome e a descrição; um nome neutro para um código desconhecido
  */
 export function describeRole(code) {
   return typeof code === 'string' && Object.hasOwn(ROLES, code)

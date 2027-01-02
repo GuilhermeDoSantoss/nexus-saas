@@ -1,37 +1,37 @@
 /**
- * Busy state of a button whose action is a request in flight.
+ * O estado de ocupado de um botão cuja ação é uma requisição em andamento.
  *
- * Prevents the double submission: while busy the button is disabled, so a second click or a second
- * Enter cannot send the same change twice. Callers set it before the request and clear it when
- * the request settles, so a failed request never leaves the button locked. A caller that leaves
- * the page on success (the sign-out) clears it only on failure: the button stays busy until the
- * browser is gone.
+ * Impede o envio em dobro: enquanto está ocupado, o botão fica desabilitado, e um segundo clique ou
+ * um segundo Enter não pode enviar a mesma mudança duas vezes. Quem chama o liga antes da
+ * requisição e o desliga quando ela termina, e por isso uma requisição que falha nunca deixa o
+ * botão travado. Quem sai da página quando dá certo (o encerramento da sessão) só o desliga na
+ * falha: o botão fica ocupado até o navegador ir embora.
  */
 
 /**
- * Buttons that had the focus when they became busy.
+ * Botões que tinham o foco quando ficaram ocupados.
  *
- * A browser takes the focus away from a control that becomes disabled and leaves it on the
- * document, without an event (measured in Chromium). For somebody using the keyboard that is
- * losing their place: the next Tab starts at the top of the page.
+ * Um navegador tira o foco de um controle que é desabilitado e o deixa no documento, sem um evento
+ * (medido no Chromium). Para quem usa o teclado, isso é perder o lugar: o próximo Tab começa no
+ * topo da página.
  *
  * @type {WeakSet<HTMLButtonElement>}
  */
 const focusedWhenBusy = new WeakSet();
 
 /**
- * Marks a button as busy or idle.
+ * Marca um botão como ocupado ou livre.
  *
- * `aria-busy` tells assistive technology that the control is working; `disabled` is what actually
- * blocks the second activation; the class draws the spinner over the label, which keeps its place
- * so the button does not change width.
+ * `aria-busy` diz à tecnologia assistiva que o controle está trabalhando; `disabled` é o que de
+ * fato bloqueia o segundo acionamento; a classe desenha o indicador de progresso sobre o texto, que
+ * mantém o lugar para o botão não mudar de largura.
  *
- * A button that had the focus gets it back when it is released, unless the focus went somewhere
- * else meanwhile: a person who moved on, or a component that took it on purpose (the first field
- * with an error, a dialog), keeps it there.
+ * Um botão que tinha o foco o recebe de volta quando é liberado, a menos que o foco tenha ido para
+ * outro lugar nesse meio-tempo: uma pessoa que seguiu adiante, ou um componente que o tomou de
+ * propósito (o primeiro campo com erro, um diálogo), fica com ele.
  *
- * @param {HTMLButtonElement} button the button that started the action
- * @param {boolean} busy true while the request is in flight
+ * @param {HTMLButtonElement} button o botão que iniciou a ação
+ * @param {boolean} busy true enquanto a requisição está em andamento
  * @returns {void}
  */
 export function setButtonBusy(button, busy) {
@@ -52,18 +52,20 @@ export function setButtonBusy(button, busy) {
 }
 
 /**
- * Keeps a button whose action is done from being used again until what it belongs to is redrawn.
+ * Impede que um botão cuja ação terminou seja usado de novo até aquilo a que ele pertence ser
+ * redesenhado.
  *
- * A button of an entry of a list outlives its action: the entry stays on screen, as it was, until
- * the list is read again. Used once more in that moment, it would ask for what was just done.
+ * O botão de um item de uma lista sobrevive à própria ação: o item continua na tela, como estava,
+ * até a lista ser lida de novo. Usado mais uma vez nesse momento, ele pediria o que acabou de ser
+ * feito.
  *
- * It looks busy and is not disabled, on purpose. The person keeps the focus on it, so the list
- * that redraws it finds the focus inside and keeps it there (paged-list.js); a disabled button
- * would have lost it. The activation is ignored by whoever checks `aria-busy`, as runWhileBusy
- * does.
+ * Ele parece ocupado e não fica desabilitado, de propósito. A pessoa mantém o foco nele, e assim a
+ * lista que o redesenha encontra o foco dentro dela e o mantém ali (paged-list.js); um botão
+ * desabilitado o teria perdido. O acionamento é ignorado por quem confere `aria-busy`, como faz o
+ * runWhileBusy.
  *
- * @param {HTMLButtonElement} button the button whose action succeeded
- * @param {Promise<unknown>} redrawn settles when the entry was drawn again, or could not be
+ * @param {HTMLButtonElement} button o botão cuja ação deu certo
+ * @param {Promise<unknown>} redrawn termina quando o item foi desenhado de novo, ou não pôde ser
  * @returns {Promise<void>}
  */
 export async function holdUntilRedrawn(button, redrawn) {
@@ -78,18 +80,19 @@ export async function holdUntilRedrawn(button, redrawn) {
 }
 
 /**
- * Runs the action of a button once, however many times the button is activated meanwhile.
+ * Roda a ação de um botão uma vez, não importa quantas vezes ele seja acionado nesse meio-tempo.
  *
- * The button is busy from the activation until the action settles and is released in every
- * outcome. An activation that arrives while the action runs does nothing: the check is on the
- * button's own state, so it also holds for a second event dispatched before the browser painted
- * the disabled state. For a form, use bindForm (form.js), which applies the same rule to Enter.
+ * O botão fica ocupado do acionamento até a ação terminar e é liberado em todo desfecho. Um
+ * acionamento que chega enquanto a ação roda não faz nada: a conferência é no estado do próprio
+ * botão, e por isso também vale para um segundo evento disparado antes de o navegador pintar o
+ * estado desabilitado. Para um formulário, use bindForm (form.js), que aplica a mesma regra ao
+ * Enter.
  *
  * @template T
- * @param {HTMLButtonElement} button the button that was activated
- * @param {() => Promise<T>} action the request, or whatever the button starts
- * @returns {Promise<T | undefined>} what the action resolved, or undefined for an activation that
- *   was ignored because the action was already running
+ * @param {HTMLButtonElement} button o botão acionado
+ * @param {() => Promise<T>} action a requisição, ou o que quer que o botão inicie
+ * @returns {Promise<T | undefined>} o que a ação devolveu, ou undefined para um acionamento
+ *   ignorado porque a ação já estava rodando
  */
 export async function runWhileBusy(button, action) {
   if (button.getAttribute('aria-busy') === 'true') {

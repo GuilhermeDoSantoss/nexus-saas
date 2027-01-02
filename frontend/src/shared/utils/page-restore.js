@@ -1,24 +1,26 @@
 /**
- * Pages that show data of a session must not come back from the browser's history as they were.
+ * Páginas que mostram dados de uma sessão não podem voltar do histórico do navegador como estavam.
  *
- * Going back or forward, a browser may restore a page from its back/forward cache: the document
- * reappears exactly as it was left, scripts frozen in place, and no request is made. For a page
- * behind the session that means showing the data of a session that may have ended since (the
- * person signed out and pressed Back), with controls still in the state they had when the page was
- * left. The page cannot find out by itself, because nothing runs again and nothing is fetched.
+ * Ao voltar ou avançar, um navegador pode restaurar uma página do cache dele de histórico: o
+ * documento reaparece exatamente como foi deixado, com os scripts congelados, e nenhuma requisição
+ * é feita. Para uma página que exige sessão, isso significa mostrar os dados de uma sessão que pode
+ * ter terminado desde então (a pessoa saiu e apertou Voltar), com os controles ainda no estado que
+ * tinham quando a página foi deixada. A página não consegue descobrir sozinha, porque nada roda de
+ * novo e nada é buscado.
  *
- * The `pageshow` event is what does run, with `persisted` true for a restored page. The page is
- * then loaded again, so it asks the backend for the session like any first visit, and is hidden
- * meanwhile so the stale content is not even flashed.
+ * O evento `pageshow` é o que roda, com `persisted` verdadeiro em uma página restaurada. A página
+ * então é carregada de novo, e pergunta a sessão ao backend como em qualquer primeira visita, e
+ * fica escondida nesse meio-tempo para o conteúdo velho nem chegar a piscar na tela.
  */
 
 /**
- * Reloads the page whenever the browser restores it from the back/forward cache.
+ * Recarrega a página sempre que o navegador a restaura do cache de histórico.
  *
- * Call once, from the script of every page that renders session data.
+ * Chame uma vez, a partir do script de toda página que desenha dados da sessão.
  *
  * @param {object} [options]
- * @param {() => void} [options.reload] loads the page again; replaceable so the rule can be tested
+ * @param {() => void} [options.reload] carrega a página de novo; substituível para a regra poder
+ *   ser testada
  * @returns {void}
  */
 export function reloadWhenRestoredFromHistory({ reload = () => window.location.reload() } = {}) {

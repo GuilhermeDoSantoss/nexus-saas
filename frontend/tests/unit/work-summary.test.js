@@ -1,6 +1,6 @@
 /**
- * The numbers of the overview: which ones each role is shown, what each says it covers, and that
- * an incomplete answer never becomes a number on screen.
+ * Os números da visão geral: quais cada papel vê, o que cada um diz que cobre, e que uma resposta
+ * incompleta nunca vira um número na tela.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
@@ -236,7 +236,7 @@ describe('createWorkSummary', () => {
 
     const card = region.element.querySelector('[aria-labelledby="numbers-title"]');
     expect(card.querySelector('.nx-error-state')).not.toBeNull();
-    // The failure says what could not be read, in the region the numbers would be in.
+    // A falha diz o que não pôde ser lido, na região em que os números estariam.
     expect(card.querySelector('h2').textContent).toBe('Números da organização');
     expect(region.element.textContent).not.toMatch(/undefined|NaN|null/);
   });
@@ -251,7 +251,7 @@ describe('createWorkSummary', () => {
     expect(region.element.querySelector('.nx-stats')).not.toBeNull();
     expect(titleShown()).toBe(title);
 
-    // The same name while there is no answer to tell what is covered.
+    // O mesmo nome enquanto não há resposta que diga o que é coberto.
     region.element.remove();
     await open({}, role);
     expect(region.element.querySelector('.nx-stats')).toBeNull();

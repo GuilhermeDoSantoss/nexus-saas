@@ -1,9 +1,9 @@
 <!doctype html>
 <!--
-  Design system reference: every token and component of the interface in one page, each in its
-  states. It is a working tool, used to review a visual change in all components at once and at
-  every screen width. Served by the development server only; the production build does not
-  include it (vite.config.js), and the application has no route for it.
+  Referência do design system: todo token e componente da interface em uma página, cada um nos
+  estados dele. É uma ferramenta de trabalho, usada para rever uma mudança visual em todos os
+  componentes de uma vez e em toda largura de tela. Servida só pelo servidor de desenvolvimento; o
+  build de produção não a inclui (vite.config.js), e a aplicação não tem rota para ela.
 -->
 <html lang="pt-BR">
   <head>
@@ -242,8 +242,8 @@
             erro no campo, erro do formulário e resultado desconhecido.
           </p>
           <!--
-            `novalidate`: the messages are the interface's own, shown next to the field by
-            form.js, instead of the browser's validation bubbles.
+            `novalidate`: as mensagens são da própria interface, mostradas ao lado do campo por
+            form.js, em vez dos balões de validação do navegador.
           -->
           <form id="sg-form" novalidate>
             <div class="row g-4">
@@ -324,8 +324,8 @@
           </nav>
           <div class="card mt-3">
             <!--
-              A table wider than the screen scrolls inside this wrapper. The wrapper is a named,
-              focusable region so that a keyboard user can scroll it with the arrow keys.
+              Uma tabela mais larga do que a tela rola dentro deste envoltório. Ele é uma região
+              nomeada e focável para que quem usa teclado possa rolá-la com as setas.
             -->
             <section class="table-responsive" aria-label="Tarefas do exemplo" tabindex="0">
               <table class="table table-hover">
@@ -362,8 +362,8 @@
             </section>
           </div>
           <!--
-            A list paginated by cursor, over data kept in memory: there is a next page or there
-            is not, and no total, exactly as the API answers (data-demos.js).
+            Uma lista paginada por cursor, sobre dados mantidos em memória: ou há uma próxima página
+            ou não há, e nenhum total, exatamente como a API responde (data-demos.js).
           -->
           <div class="card mt-4">
             <ul
@@ -379,7 +379,7 @@
 
         <section class="nx-sg-section" aria-labelledby="sg-numbers">
           <h2 class="nx-sg-section__title" id="sg-numbers">Números e proporção</h2>
-          <!-- A number, what it counts and what it covers; one that asks for action has a sign. -->
+          <!-- Um número, o que ele conta e o que ele cobre; um que pede ação tem um sinal. -->
           <div class="card nx-stats-card">
             <dl class="nx-stats">
               <div class="nx-stats__item">
@@ -399,7 +399,7 @@
               </div>
             </dl>
           </div>
-          <!-- The bar shows the proportion; the list is the information (share-bar.js). -->
+          <!-- A barra mostra a proporção; a informação é a lista (share-bar.js). -->
           <div class="card mt-4">
             <div class="card-body nx-stack nx-stack--sm" id="sg-share"></div>
           </div>
@@ -498,9 +498,9 @@
               Simular sessão encerrada
             </button>
             <!--
-              The common case of a drawer: it loads its content when it opens, and the session is
-              found ended while the drawer is still sliding in. The notice is drawn inside it all
-              the same (session-recovery.js).
+              O caso comum de uma gaveta: ela carrega o conteúdo quando abre, e a sessão se mostra
+              encerrada enquanto ela ainda desliza. O aviso é desenhado dentro dela do mesmo jeito
+              (session-recovery.js).
             -->
             <button
               class="btn btn-secondary"
@@ -532,8 +532,8 @@
             <label class="form-label" for="sg-modal-name">Nome do projeto</label>
             <input class="form-control" id="sg-modal-name" type="text" />
             <!--
-              With a dialog open, the notice of an ended session is drawn inside it, and not as a
-              second dialog over it (session-recovery.js).
+              Com um diálogo aberto, o aviso de uma sessão encerrada é desenhado dentro dele, e não
+              como um segundo diálogo por cima (session-recovery.js).
             -->
             <button class="btn btn-link px-0 mt-3" type="button" data-sg-session-ended>
               Simular sessão encerrada

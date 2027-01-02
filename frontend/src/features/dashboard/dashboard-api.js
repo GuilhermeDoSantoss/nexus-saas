@@ -1,18 +1,18 @@
 /**
- * The numbers of an organization, for its overview. Its latest events are read from the audit
- * trail (audit-trail.js).
+ * Os números de uma organização, para a visão geral dela. Os eventos mais recentes são lidos da
+ * trilha de auditoria (audit-trail.js).
  *
- * Backend contract (openapi/nexus-api.yaml), under `/app/api/v1/organizations/{tenantId}`:
+ * Contrato do backend (openapi/nexus-api.yaml), sob `/app/api/v1/organizations/{tenantId}`:
  *
- *   GET /summary?today=AAAA-MM-DD   projects by status, the tasks of the active ones by status,
- *                                   how many open tasks are late, and the active members. Every
- *                                   role reads it, over what it may read: `scope` says whether the
- *                                   numbers are of the whole organization or only of the projects
- *                                   the person participates in. `activeMembers` is null for a role
- *                                   that may not see the people.
+ *   GET /summary?today=AAAA-MM-DD   os projetos por situação, as tarefas dos ativos por situação,
+ *                                   quantas tarefas em aberto estão atrasadas, e os membros ativos.
+ *                                   Todo papel o lê, sobre o que pode ler: `scope` diz se os
+ *                                   números são da organização inteira ou só dos projetos de que a
+ *                                   pessoa participa. `activeMembers` é null para um papel que não
+ *                                   pode ver as pessoas.
  *
- * The totals are counted by the backend. Nothing here walks the pages of a list to add them up:
- * the numbers would be of different instants, and it would cost one request per page per project.
+ * Os totais são contados pelo backend. Nada aqui percorre as páginas de uma lista para somá-los: os
+ * números seriam de instantes diferentes, e isso custaria uma requisição por página por projeto.
  */
 import { withQuery } from '../../shared/api/http-client.js';
 
@@ -20,26 +20,27 @@ import { withQuery } from '../../shared/api/http-client.js';
 
 /**
  * @typedef {object} Summary
- * @property {'ORGANIZATION' | 'ASSIGNED'} scope what the projects and tasks cover: all of the
- *   organization's, or the projects the person participates in
- * @property {{ active: number, archived: number }} projects the projects, by status
- * @property {{ todo: number, inProgress: number, blocked: number, done: number, canceled: number, overdue: number }} tasks
- *   the tasks of the active projects, by status; `overdue` is part of the open ones
- * @property {number | null} activeMembers how many people participate in the organization; null
- *   for a role that may not see them, which is not zero
+ * @property {'ORGANIZATION' | 'ASSIGNED'} scope o que os projetos e as tarefas cobrem: todos os da
+ *   organização, ou os projetos de que a pessoa participa
+ * @property {{ active: number, archived: number }} projects os projetos, por situação
+ * @property {{ todo: number, inProgress: number, blocked: number, done: number, canceled: number,
+ *   overdue: number }} tasks as tarefas dos projetos ativos, por situação; `overdue` faz parte das
+ *   que estão em aberto
+ * @property {number | null} activeMembers quantas pessoas participam da organização; null para um
+ *   papel que não pode vê-las, o que não é zero
  */
 
 /**
- * Reads the numbers of the organization.
+ * Lê os números da organização.
  *
- * @param {OrganizationScope} scope the organization on screen
+ * @param {OrganizationScope} scope a organização na tela
  * @param {object} options
- * @param {string} options.today the day where the person is, `AAAA-MM-DD` (dates.js): a due date
- *   has no time zone, so only the browser knows whether it has passed
- * @param {AbortSignal} [options.signal] cancels the request when aborted
+ * @param {string} options.today o dia onde a pessoa está, `AAAA-MM-DD` (dates.js): um prazo não tem
+ *   fuso horário, então só o navegador sabe se ele passou
+ * @param {AbortSignal} [options.signal] cancela a requisição quando abortado
  * @returns {Promise<Summary>}
- * @throws {import('../../shared/api/problem.js').ApiError} a refusal of the organization or a
- *   failure of the service
+ * @throws {import('../../shared/api/problem.js').ApiError} uma recusa da organização ou uma falha
+ *   do serviço
  */
 export async function readSummary(scope, { today, signal }) {
   return /** @type {Summary} */ (await scope.request(withQuery('/summary', { today }), { signal }));

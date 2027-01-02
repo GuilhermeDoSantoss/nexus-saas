@@ -1,10 +1,10 @@
 /**
- * Instants of the API written for a person: the day, in the language of the product, with the
- * instant itself kept next to it for a machine, and the hour too where the instant is a limit.
+ * Instantes da API escritos para uma pessoa: o dia, na língua do produto, com o próprio instante
+ * guardado ao lado para uma máquina, e também a hora onde o instante é um limite.
  *
- * And days of the calendar, which are the same day for everybody. Reading one as an instant goes
- * unnoticed where the clock of the machine is UTC, which is where the pipeline runs: those rules
- * are tested in time zones on both sides of it.
+ * E dias do calendário, que são o mesmo dia para todos. Ler um como instante passa despercebido
+ * onde o relógio da máquina é UTC, que é onde o pipeline roda: essas regras são testadas em fusos
+ * dos dois lados dele.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -16,7 +16,7 @@ import {
   formatDateTime,
 } from '../../src/shared/utils/dates.js';
 
-/** The hour of an instant on the clock of the machine running the test: "09:03". */
+/** A hora de um instante no relógio da máquina que roda o teste: "09:03". */
 function localHour(instant) {
   const date = new Date(instant);
   const two = (value) => String(value).padStart(2, '0');
@@ -25,7 +25,7 @@ function localHour(instant) {
 
 describe('formatDate', () => {
   it('writes the day in the language of the product', () => {
-    // Noon in UTC is the same day in every time zone a test machine may be in.
+    // O meio-dia em UTC é o mesmo dia em todo fuso em que uma máquina de teste possa estar.
     expect(formatDate('2027-01-12T12:00:00Z')).toBe('12 de jan. de 2027');
   });
 
@@ -38,7 +38,7 @@ describe('formatDate', () => {
     ['undefined', undefined],
     ['an empty text', ''],
     ['a text that is no instant', 'amanhã'],
-    // A number would be read as milliseconds since 1970: never what the API meant.
+    // Um número seria lido como milissegundos desde 1970: nunca é o que a API quis dizer.
     ['a number', 1800000000000],
     ['an object', {}],
   ])('answers null for %s instead of an invalid date', (_, value) => {
@@ -48,9 +48,9 @@ describe('formatDate', () => {
 
 describe('formatDateTime', () => {
   /**
-   * The expected hour is computed on the clock of this machine, by another route than the
-   * formatter under test: the assertion holds in every time zone and still fails if the hour is
-   * left out, shifted or written in another shape.
+   * A hora esperada é calculada no relógio desta máquina, por outro caminho que não o do formatador
+   * em teste: a asserção vale em todo fuso e ainda reprova se a hora for omitida, deslocada ou
+   * escrita em outra forma.
    */
   it('writes the hour after the day, on the clock of the person', () => {
     const instant = '2027-01-12T14:03:00Z';
@@ -95,7 +95,7 @@ describe('dateElement', () => {
 });
 
 describe.each([
-  // Minutes to add to the clock of the place, in January, to have the one of UTC.
+  // Os minutos a somar ao relógio do lugar, em janeiro, para ter o de UTC.
   ['America/Sao_Paulo', 180],
   ['UTC', 0],
   ['Pacific/Auckland', -780],
@@ -104,10 +104,10 @@ describe.each([
 
   beforeEach(async () => {
     vi.stubEnv('TZ', zone);
-    // The formatters are built, with the time zone of the moment, when the module is loaded.
+    // Os formatadores são criados, com o fuso do momento, quando o módulo é carregado.
     vi.resetModules();
     dates = await import('../../src/shared/utils/dates.js');
-    // Without this, a run whose clock did not follow would prove nothing and still pass.
+    // Sem isto, uma execução cujo relógio não acompanhasse não provaria nada e ainda passaria.
     expect(new Date(2027, 0, 12).getTimezoneOffset()).toBe(minutesToUtc);
   });
 
@@ -115,13 +115,13 @@ describe.each([
 
   it('is written as the day it was given', () => {
     expect(dates.formatCalendarDay('2027-01-12')).toBe('12 de jan. de 2027');
-    // Read as an instant, the first day of a year is still the year before west of Greenwich.
+    // Lido como instante, o primeiro dia de um ano ainda é o ano anterior a oeste de Greenwich.
     expect(dates.formatCalendarDay('2027-01-01')).toBe('1 de jan. de 2027');
     expect(dates.formatCalendarDay('2028-02-29')).toBe('29 de fev. de 2028');
   });
 
   it('is today by the clock of the person, in the form the API writes a day', () => {
-    // Built from local parts: the last minute of a day and the first of the next one.
+    // Montado com partes locais: o último minuto de um dia e o primeiro do seguinte.
     expect(dates.today(new Date(2027, 0, 9, 23, 59))).toBe('2027-01-09');
     expect(dates.today(new Date(2027, 0, 10, 0, 0))).toBe('2027-01-10');
     expect(dates.today(new Date(2027, 11, 31, 23, 59))).toBe('2027-12-31');
@@ -183,7 +183,7 @@ describe('calendarDayBounds', () => {
     expect(hours(calendarDayBounds('2027-03-14'))).toBe(23);
     expect(hours(calendarDayBounds('2027-11-07'))).toBe(25);
 
-    // In São Paulo the clocks went forward at midnight: the day started at one in the morning.
+    // Em São Paulo os relógios adiantavam à meia-noite: o dia começava à uma da manhã.
     vi.stubEnv('TZ', 'America/Sao_Paulo');
     expect(calendarDayBounds('2018-11-04')).toEqual({
       start: '2018-11-04T03:00:00.000Z',

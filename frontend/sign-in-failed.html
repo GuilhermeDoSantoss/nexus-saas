@@ -1,19 +1,18 @@
 <!doctype html>
 <!--
-  What a person receives when the return from the sign-in service cannot be accepted, or when the
-  session had already ended as they asked to sign in. The backend sends it in the place of the
-  answer, with the status of the refusal (ProblemRepresentation, in the backend).
+  O que uma pessoa recebe quando a volta do serviço de login não pode ser aceita, ou quando a sessão
+  já tinha terminado quando ela pediu para entrar. O backend a envia no lugar da resposta, com a
+  situação da recusa (ProblemRepresentation, no backend).
 
-  The causes named here are the ordinary ones, offered together: the backend does not publish which
-  check failed, because that would tell an attacker what to change. Starting again is the way out of
-  all of them, since a sign-in cannot be resumed; with the sign-in service down it works once the
-  service is back.
+  As causas nomeadas aqui são as comuns, oferecidas juntas: o backend não publica que verificação
+  falhou, porque isso diria a um atacante o que mudar. Começar de novo é a saída de todas elas, já
+  que um login não pode ser retomado; com o serviço de login fora do ar, funciona quando ele voltar.
 
-  The other way out is /home, right with or without a session: whoever is signed in and came back to
-  an old address of the sign-in is still signed in, and lands on their organizations.
+  A outra saída é /home, certa com ou sem sessão: quem está conectado e voltou a um endereço antigo
+  do login continua conectado, e chega às próprias organizações.
 
-  No script. The mark in double braces is filled in by the backend with the identifier of the
-  request (ErrorPages); it is the only thing that changes from one answer to the next.
+  Sem script. A marca entre chaves duplas é preenchida pelo backend com o identificador da
+  requisição (ErrorPages); é a única coisa que muda de uma resposta para outra.
 -->
 <html lang="pt-BR">
   <head>

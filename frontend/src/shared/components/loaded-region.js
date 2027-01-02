@@ -1,28 +1,29 @@
 /**
- * A region of a page that reads its own data: the usage of the plan, the indicators of an
- * organization, its recent activity.
+ * Uma região de uma página que lê os próprios dados: o uso do plano, os indicadores de uma
+ * organização, as atividades recentes.
  *
- * A page made of independent reads must not wait for the slowest one, nor lose everything when
- * one of them fails. Each region therefore has its own life, the same for all of them:
+ * Uma página feita de leituras independentes não pode esperar pela mais lenta, nem perder tudo
+ * quando uma delas falha. Por isso cada região tem vida própria, a mesma para todas:
  *
- *   loading   a skeleton and a sentence for a screen reader;
- *   content   what the caller draws from the answer;
- *   error     the shared error state, with a way to try again that reads only this region.
+ *   carregando  um esqueleto e uma frase para o leitor de tela;
+ *   conteúdo    o que quem chama desenha a partir da resposta;
+ *   erro        o estado de erro compartilhado, com um jeito de tentar de novo que lê só esta
+ *               região.
  *
- * What every region must get right, and is written only here:
+ * O que toda região precisa acertar, e está escrito só aqui:
  *
- * - A newer read replaces one that is on its way, so an old answer is never drawn over a new one.
- * - A failure that is news about the whole page (the organization was suspended, or is no longer
- *   the person's) is handed to the page, which replaces all of its regions at once
- *   (organization-page-host.js). A session that ended is announced by the page as a whole: the
- *   region only says that it could not be read, and keeps the way to read it again, because the
- *   person signs in in another tab and comes back to this one.
- * - An answer without what the region needs is a failure, never a region with "undefined" in it:
- *   the caller's `accepts` decides.
- * - A redraw keeps the keyboard focus in the region when it was there: the control that held it
- *   ("Tentar novamente") leaves with what is replaced, and the focus would fall to the document.
- * - It is out of the region of the page that announces its content (`aria-live`), because it is
- *   drawn again after every change and a screen reader would read all of it each time.
+ * - Uma leitura mais nova substitui a que está a caminho, e uma resposta antiga nunca é desenhada
+ *   sobre uma nova.
+ * - Uma falha que é novidade sobre a página inteira (a organização foi suspensa, ou não é mais da
+ *   pessoa) é entregue à página, que troca todas as regiões de uma vez (organization-page-host.js).
+ *   Uma sessão que terminou é anunciada pela página como um todo: a região só diz que não pôde ser
+ *   lida, e mantém o jeito de lê-la de novo, porque a pessoa entra em outra aba e volta a esta.
+ * - Uma resposta sem o que a região precisa é uma falha, nunca uma região com "undefined" dentro:
+ *   quem decide é o `accepts` de quem chama.
+ * - Um redesenho mantém o foco do teclado na região quando ele estava lá: o controle que o tinha
+ *   ("Tentar novamente") sai com o que é trocado, e o foco cairia no documento.
+ * - Ela fica fora da região da página que anuncia o próprio conteúdo (`aria-live`), porque é
+ *   desenhada de novo depois de cada mudança, e um leitor de tela leria tudo a cada vez.
  */
 import { isAnnouncedSessionLoss } from '../api/problem.js';
 import { createLatestOnly, isCancellation } from '../utils/cancellation.js';
@@ -32,32 +33,31 @@ import { errorState, retryButton } from './error-state.js';
 /**
  * @template [T=unknown]
  * @typedef {object} LoadedRegion
- * @property {HTMLElement} element the region, to be placed in the page
- * @property {() => void} open shows the skeleton and reads for the first time
- * @property {() => void} refresh reads again, keeping what is on screen until the answer arrives
- * @property {(data: T) => void} show draws data that a change of this page brought, without
- *   asking for them; a read on its way is dropped, because it may bring something older
- * @property {() => void} cancel drops what is in flight
+ * @property {HTMLElement} element a região, para ser posta na página
+ * @property {() => void} open mostra o esqueleto e lê pela primeira vez
+ * @property {() => void} refresh lê de novo, mantendo o que está na tela até a resposta chegar
+ * @property {(data: T) => void} show desenha dados que uma mudança desta página trouxe, sem
+ *   pedi-los; uma leitura a caminho é abandonada, porque pode trazer algo mais antigo
+ * @property {() => void} cancel abandona o que está em andamento
  */
 
 /**
- * Creates a region.
+ * Cria uma região.
  *
  * @template T
  * @param {object} options
- * @param {string} [options.className] classes of the region
- * @param {string} options.loadingLabel what a screen reader is told while the region loads
- * @param {string} options.unavailableText what the region says when the session ended before it
- *   could be read, next to the button that reads it again
- * @param {(signal: AbortSignal) => Promise<unknown>} options.read asks for the data
- * @param {(answer: unknown) => boolean} options.accepts whether the answer has everything
- *   `draw` writes
- * @param {(data: T) => Array<Node | null | false>} options.draw the content, from an accepted
- *   answer
- * @param {(state: Node) => Node[]} [options.frame] what surrounds the skeleton and the failure,
- *   for a region whose heading or card is part of what `draw` returns; by default nothing does
- * @param {import('./organization-page-host.js').OrganizationPageHost} options.page the page the
- *   region belongs to
+ * @param {string} [options.className] as classes da região
+ * @param {string} options.loadingLabel o que o leitor de tela ouve enquanto a região carrega
+ * @param {string} options.unavailableText o que a região diz quando a sessão terminou antes de ela
+ *   poder ser lida, ao lado do botão que a lê de novo
+ * @param {(signal: AbortSignal) => Promise<unknown>} options.read pede os dados
+ * @param {(answer: unknown) => boolean} options.accepts se a resposta tem tudo o que `draw` escreve
+ * @param {(data: T) => Array<Node | null | false>} options.draw o conteúdo, a partir de uma
+ *   resposta aceita
+ * @param {(state: Node) => Node[]} [options.frame] o que envolve o esqueleto e a falha, para uma
+ *   região cujo título ou cartão faz parte do que `draw` devolve; por padrão, nada
+ * @param {import('./organization-page-host.js').OrganizationPageHost} options.page a página a que a
+ *   região pertence
  * @returns {LoadedRegion<T>}
  */
 export function createLoadedRegion({
@@ -70,8 +70,8 @@ export function createLoadedRegion({
   frame = (state) => [state],
   page,
 }) {
-  // Able to receive focus by script only: where the focus rests when a redraw removes the
-  // control that held it.
+  // Capaz de receber o foco só por script: é onde ele descansa quando um redesenho remove o
+  // controle que o tinha.
   const element = el('div', {
     className: ['nx-loaded-region', className].filter(Boolean).join(' '),
     attrs: { tabindex: '-1', 'aria-live': 'off' },
@@ -79,9 +79,9 @@ export function createLoadedRegion({
   const latest = createLatestOnly();
 
   /**
-   * Replaces the content of the region and keeps the focus in it when it was there.
+   * Troca o conteúdo da região e mantém o foco nela quando ele estava lá.
    *
-   * @param {Array<Node | null | false>} nodes the new content
+   * @param {Array<Node | null | false>} nodes o novo conteúdo
    */
   function replace(nodes) {
     const heldFocus = element.contains(document.activeElement);
@@ -113,13 +113,15 @@ export function createLoadedRegion({
     );
   }
 
-  /** Reads again after a failure, from the skeleton: what failed left nothing to keep. */
+  /**
+   * Lê de novo depois de uma falha, a partir do esqueleto: o que falhou não deixou nada a manter.
+   */
   function retry() {
     showLoading();
     void load();
   }
 
-  /** Reads and draws; a newer read replaces one that is on its way. */
+  /** Lê e desenha; uma leitura mais nova substitui a que está a caminho. */
   async function load() {
     try {
       const answer = await latest.run(read);

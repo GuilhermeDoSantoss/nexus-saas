@@ -1,7 +1,7 @@
 /**
- * The settings of one organization (`/settings?organization=<id>`): the data that identify it,
- * who changes its name, and what happens when the name or the role changed meanwhile. The backend
- * answers are simulated, with the versions and the refusals of the contract
+ * As configurações de uma organização (`/settings?organization=<id>`): os dados que a identificam,
+ * quem muda o nome dela, e o que acontece quando o nome ou o papel mudou nesse meio-tempo. As
+ * respostas do backend são simuladas, com as versões e as recusas do contrato
  * (tests/e2e/support/settings.js).
  */
 import { expectAccessible } from '../support/accessibility.js';
@@ -22,7 +22,7 @@ import { waitUntilOpen } from '../support/dialogs.js';
 import { simulateSettings } from '../support/settings.js';
 import { expect, test } from '../support/test.js';
 
-/** The address of the settings of an organization. */
+/** O endereço das configurações de uma organização. */
 const settingsOf = ({ id }) => `/settings?organization=${id}`;
 
 const heading = (page) => page.getByRole('heading', { level: 1 });
@@ -34,7 +34,7 @@ const nameField = (page) => dialog(page).getByLabel('Nome', { exact: true });
 const save = (page) => dialog(page).getByRole('button', { name: 'Salvar alterações' });
 const toast = (page, title) => page.locator('.toast').filter({ hasText: title });
 
-/** The pairs on screen, as the reader sees them. */
+/** Os pares na tela, como quem lê os vê. */
 const details = (page) =>
   data(page)
     .locator('.nx-detail-list')
@@ -48,13 +48,13 @@ const details = (page) =>
     );
 
 /**
- * Opens the page with the simulated backend and waits for the data.
+ * Abre a página com o backend simulado e espera os dados.
  *
  * @param {import('@playwright/test').Page} page
  * @param {object} [options]
- * @param {string} [options.role] the role of the person in the organization
- * @param {'load' | 'domcontentloaded'} [options.waitUntil] what the visit waits for before the
- *   data; `load` includes the typeface
+ * @param {string} [options.role] o papel da pessoa na organização
+ * @param {'load' | 'domcontentloaded'} [options.waitUntil] o que a visita espera antes dos dados;
+ *   `load` inclui a fonte
  */
 async function openSettings(page, { role = 'OWNER', waitUntil = 'load' } = {}) {
   const organization = { ...AURORA, role };
@@ -110,9 +110,9 @@ test.describe('settings of an organization', () => {
   });
 
   /*
-   * The row is placed before the typeface arrives, with the letters of the fallback. Here the
-   * fallback is a narrow one and the typeface is held back, so the names always grow afterwards:
-   * left to chance, this only showed on a slow machine.
+   * A linha é posicionada antes de a fonte chegar, com as letras da reserva. Aqui a reserva é
+   * estreita e a fonte é retida, e assim os nomes sempre crescem depois: deixado ao acaso, isto só
+   * aparecia em uma máquina lenta.
    */
   test('stays in sight on a phone when the typeface arrives after the page', async ({
     page,
@@ -138,7 +138,7 @@ test.describe('settings of an organization', () => {
     const before = await rowWidth();
     deliver();
 
-    // Without this the test would prove nothing where the fallback is as wide as the typeface.
+    // Sem isto o teste não provaria nada onde a reserva é tão larga quanto a fonte.
     await expect.poll(rowWidth).toBeGreaterThan(before);
     await expect(nav(page).getByRole('link', { name: 'Configurações' })).toBeInViewport({
       ratio: 1,
@@ -181,7 +181,7 @@ test.describe('settings of an organization', () => {
     });
   }
 
-  // ----------------------------------------------------------------------- the change of name
+  // ----------------------------------------------------------------------------- a mudança do nome
 
   test('changes the name on the version on screen, everywhere the page has it', async ({
     page,
@@ -206,7 +206,7 @@ test.describe('settings of an organization', () => {
     await expect(page.getByRole('banner')).toContainText('Aurora Digital');
     await expect(page.getByRole('banner')).not.toContainText(AURORA.name);
     await expect(rename(page)).toBeFocused();
-    // Only the name travels, as it is going to be stored, on the version the person saw.
+    // Só o nome viaja, como vai ser guardado, sobre a versão que a pessoa viu.
     expect(settings.changes()).toEqual([
       {
         method: 'PATCH',
@@ -255,21 +255,21 @@ test.describe('settings of an organization', () => {
     const settings = await openSettings(page);
     await rename(page).click();
 
-    // One too many is said, and nothing of it is cut in silence.
+    // Um a mais é dito, e nada dele é cortado em silêncio.
     await nameField(page).fill('a'.repeat(151));
     await save(page).click();
     await expect(nameField(page)).toHaveAccessibleDescription(/Use até 150 caracteres no nome\./);
     await expect(nameField(page)).toHaveValue('a'.repeat(151));
     expect(settings.changes()).toEqual([]);
 
-    // The spaces around a pasted name do not count, and a symbol counts as one.
+    // Os espaços em volta de um nome colado não contam, e um símbolo conta como um.
     const longest = `${'a'.repeat(149)}😀`;
     await nameField(page).fill(`  ${longest}  `);
     await save(page).click();
 
     await expect(dialog(page)).toHaveCount(0);
     expect(settings.changes().map(({ body }) => body)).toEqual([{ name: longest }]);
-    // The longest name there is does not push the page sideways.
+    // O nome mais longo que existe não empurra a página para o lado.
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
@@ -323,7 +323,7 @@ test.describe('settings of an organization', () => {
     expect(settings.changes()).toEqual([]);
   });
 
-  // --------------------------------------------------------- what somebody else did meanwhile
+  // ------------------------------------------------------- o que outra pessoa fez nesse meio-tempo
 
   test('overwrites nothing when somebody changed the name meanwhile, and asks the person', async ({
     page,
@@ -335,7 +335,7 @@ test.describe('settings of an organization', () => {
 
     await save(page).click();
 
-    // Both names are on screen: the one in force and the one the person wrote.
+    // Os dois nomes estão na tela: o que está em vigor e o que a pessoa escreveu.
     await expect(dialog(page).getByRole('alert')).toContainText(
       'O nome mudou enquanto você editava',
     );
@@ -344,12 +344,12 @@ test.describe('settings of an organization', () => {
     await expect(nameField(page)).toHaveValue('Aurora Digital');
     expect(settings.organization.name).toBe('Aurora Criativa');
     expect(settings.changes()).toHaveLength(1);
-    // The page behind already shows the name in force.
+    // A página atrás já mostra o nome em vigor.
     await expect(page.locator('.nx-page-header__eyebrow')).toHaveText('Aurora Criativa');
     await expect(page).toHaveTitle('Configurações · Aurora Criativa · Nexus');
     await expectAccessible(page);
 
-    // Saving again is the decision of the person, on the version they have just seen.
+    // Salvar de novo é decisão da pessoa, sobre a versão que ela acabou de ver.
     await save(page).click();
 
     await expect(dialog(page)).toHaveCount(0);
@@ -372,7 +372,7 @@ test.describe('settings of an organization', () => {
     );
     await expect(nameField(page)).toHaveValue('Aurora Digital');
     expect(settings.changes()).toHaveLength(1);
-    // Closing reads the organization again: the button leaves with the role that offered it.
+    // Fechar lê a organização de novo: o botão sai junto com o papel que o oferecia.
     await waitUntilOpen(dialog(page));
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toHaveCount(0);
@@ -422,12 +422,12 @@ test.describe('settings of an organization', () => {
 
       await expect(dialog(page).getByRole('alert')).toContainText(title);
       await expect(nameField(page)).toHaveValue('Aurora Digital');
-      // Nothing is sent again by the page.
+      // Nada é enviado de novo pela página.
       expect(settings.changes()).toHaveLength(1);
     });
   }
 
-  // ------------------------------------------------------------------------ what the page reads
+  // ----------------------------------------------------------------------------- o que a página lê
 
   test('writes the name as text, wherever it is', async ({ page }) => {
     const name = '<img src=x onerror=document.title="x">';
@@ -470,7 +470,7 @@ test.describe('settings of an organization', () => {
     const alert = data(page).getByRole('alert');
     await expect(alert).toContainText('Serviço temporariamente indisponível');
     await expect(alert).toContainText(reference);
-    // There is no version to change yet.
+    // Ainda não há versão a mudar.
     await expect(rename(page)).toBeHidden();
 
     await data(page).getByRole('button', { name: 'Tentar novamente' }).click();

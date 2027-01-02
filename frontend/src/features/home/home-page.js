@@ -1,23 +1,23 @@
 /**
- * Start of a signed-in person (`/home`): the page a sign-in lands on, and where the brand link of
- * every internal page leads.
+ * O início de uma pessoa conectada (`/home`): a página em que um login chega, e para onde leva o
+ * link da marca em toda página interna.
  *
- * The backend always sends a successful sign-in to this one fixed address: it follows no
- * destination a request could supply, so a sign-in can never be turned into a redirect to
- * somewhere else. This page then puts the person where their work is (start-destination.js): the
- * creation form for somebody with no organization, the organization of somebody with exactly one,
- * the list otherwise.
+ * O backend sempre manda um login bem-sucedido para este endereço fixo: ele não segue nenhum
+ * destino que uma requisição possa fornecer, e assim um login nunca vira um redirecionamento para
+ * outro lugar. Esta página então põe a pessoa onde está o trabalho dela (start-destination.js): o
+ * formulário de criação para quem não tem organização, a organização de quem tem exatamente uma, a
+ * lista nos demais casos.
  *
- * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations`, through the shared
- * start of the internal pages (app-page.js). States:
+ * Depende de `GET /app/api/v1/session` e `GET /app/api/v1/organizations`, pelo início comum das
+ * páginas internas (app-page.js). Estados:
  *
- *   loading     the skeleton already in the document, until both answers arrive;
- *   signed out  the browser goes to the entry page, which says so when the session expired;
- *   signed in   the browser goes on to the first page, replacing this one in the history so the
- *               back button does not land on a page that immediately leaves again;
- *   error       the shared error state, with the account menu still available.
+ *   carregando  o esqueleto que já está no documento, até as duas respostas chegarem;
+ *   sem sessão  o navegador vai para a página de entrada, que diz isso quando a sessão terminou;
+ *   com sessão  o navegador segue para a primeira página, que toma o lugar desta no histórico para
+ *               o botão de voltar não cair em uma página que logo sai de novo;
+ *   erro        o estado de erro compartilhado, com o menu da conta ainda disponível.
  *
- * It shows no data of its own and decides nothing about access.
+ * Ela não mostra dados próprios e não decide nada sobre acesso.
  */
 import { openAppPage } from '../../shared/components/app-page.js';
 import { startDestination } from './start-destination.js';

@@ -1,6 +1,6 @@
 /**
- * Start of a signed-in person (`/home`): the page shows nothing of its own and sends the browser
- * to the page that fits the organizations the person has. The backend answers are simulated
+ * O início de uma pessoa conectada (`/home`): a página não mostra nada próprio e manda o navegador
+ * para a que combina com as organizações que a pessoa tem. As respostas do backend são simuladas
  * (tests/e2e/support/backend.js).
  */
 import { expect, test } from '@playwright/test';
@@ -70,12 +70,12 @@ test.describe('start page', () => {
   test('leaves no entry in the history: "back" does not return to the start page', async ({
     page,
   }) => {
-    // A navigation that a script starts before the document finished loading replaces the entry
-    // of the history whatever call starts it (HTML, "Location-object navigate"), so answers that
-    // arrive early would hide a page that left with `location.assign`. The organizations are
-    // answered only after the load event, which is when `page.goto` returns: from then on only
-    // `location.replace` keeps the start page out of the history. That is the case of a person
-    // on a slow connection, and the one this test is about.
+    // Uma navegação que um script inicia antes de o documento terminar de carregar substitui a
+    // entrada do histórico, seja qual for a chamada que a inicia (HTML, "Location-object
+    // navigate"), e por isso respostas que chegam cedo esconderiam uma página que saiu com
+    // `location.assign`. As organizações só são respondidas depois do evento de carga, que é quando
+    // `page.goto` retorna: daí em diante só `location.replace` mantém a página de início fora do
+    // histórico. É o caso de uma pessoa em uma conexão lenta, e é dele que este teste trata.
     let release;
     const loaded = new Promise((resolve) => {
       release = resolve;
@@ -123,7 +123,7 @@ test.describe('start page', () => {
 
     await expect(page).toHaveURL('/');
     await expect(page.getByRole('status')).toHaveCount(0);
-    // Nothing of an organization is asked for on behalf of a visitor.
+    // Nada de uma organização é pedido em nome de um visitante.
     expect(organizations.count()).toBe(0);
   });
 
@@ -177,7 +177,7 @@ test.describe('start page', () => {
     await expect(page.getByRole('alert')).toContainText('Serviço temporariamente indisponível');
     await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
     await expect(page).toHaveURL('/home');
-    // Without the list, the switcher is a link to the page that lists them.
+    // Sem a lista, o seletor é um link para a página que as lista.
     await expect(
       page.getByRole('banner').getByRole('link', { name: 'Organizações' }),
     ).toHaveAttribute('href', '/organizations');

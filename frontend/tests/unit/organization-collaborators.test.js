@@ -1,6 +1,6 @@
 /**
- * The list of the people of an organization by name: the address it is asked for with, and the
- * refusal of the one role that is not answered it.
+ * A lista das pessoas de uma organização pelo nome: o endereço com que é pedida, e a recusa do
+ * único papel que não a recebe.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LARGEST_PAGE } from '../../src/shared/api/cursor-pager.js';

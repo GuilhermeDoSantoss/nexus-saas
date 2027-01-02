@@ -1,27 +1,27 @@
 /**
- * What the screens of projects share: how the status of a project is written, how a name and a
- * description are read from a form, and the texts of the refusals of a change to a project.
+ * O que as telas de projetos compartilham: como a situação de um projeto é escrita, como um nome e
+ * uma descrição são lidos de um formulário, e os textos das recusas de uma mudança em um projeto.
  */
 import { el } from '../../shared/utils/dom.js';
 import { nameLength } from '../../shared/utils/names.js';
 
 /** @typedef {import('./projects-api.js').Project} Project */
 
-/** The longest name the API accepts (openapi/nexus-api.yaml). */
+/** O nome mais longo que a API aceita (openapi/nexus-api.yaml). */
 export const NAME_MAX_LENGTH = 150;
 
-/** The longest description the API accepts (openapi/nexus-api.yaml). */
+/** A descrição mais longa que a API aceita (openapi/nexus-api.yaml). */
 export const DESCRIPTION_MAX_LENGTH = 2000;
 
-/** Refusal of a project that does not exist for whoever asks (docs/api/ERROR_CATALOG.md). */
+/** A recusa de um projeto que não existe para quem pergunta (docs/api/ERROR_CATALOG.md). */
 export const PROJECT_NOT_FOUND_CODE = 'project.not_found';
 
 /**
- * A badge with the status of a project.
+ * Um selo com a situação de um projeto.
  *
- * The status is written in words and never by colour alone: "Ativo" and "Arquivado".
+ * A situação é escrita em palavras, e nunca só pela cor: "Ativo" e "Arquivado".
  *
- * @param {unknown} status the status as the API names it
+ * @param {unknown} status a situação, com o nome da API
  * @returns {HTMLElement}
  */
 export function statusBadge(status) {
@@ -31,10 +31,10 @@ export function statusBadge(status) {
 }
 
 /**
- * The description of a project as the API stores it: composed characters, line breaks kept, no
- * blank around, and `null` for one that is empty, which is how the API names "no description".
+ * A descrição de um projeto como a API a guarda: caracteres compostos, quebras de linha mantidas,
+ * nenhum espaço em volta, e `null` para uma vazia, que é como a API diz "sem descrição".
  *
- * @param {unknown} value what the field holds
+ * @param {unknown} value o que o campo contém
  * @returns {string | null}
  */
 export function normalizeDescription(value) {
@@ -46,10 +46,10 @@ export function normalizeDescription(value) {
 }
 
 /**
- * Checks a name before it is sent, for an immediate answer.
+ * Confere um nome antes de ele ser enviado, para responder na hora.
  *
- * @param {string} name the name, already normalized
- * @returns {string | null} what to tell the person, or null when the name can be sent
+ * @param {string} name o nome, já normalizado
+ * @returns {string | null} o que dizer à pessoa, ou null quando o nome pode ser enviado
  */
 export function nameProblem(name) {
   if (name === '') {
@@ -62,10 +62,10 @@ export function nameProblem(name) {
 }
 
 /**
- * Checks a description before it is sent, for an immediate answer.
+ * Confere uma descrição antes de ela ser enviada, para responder na hora.
  *
- * @param {string | null} description the description, already normalized
- * @returns {string | null} what to tell the person, or null when it can be sent
+ * @param {string | null} description a descrição, já normalizada
+ * @returns {string | null} o que dizer à pessoa, ou null quando ela pode ser enviada
  */
 export function descriptionProblem(description) {
   if (description !== null && Array.from(description).length > DESCRIPTION_MAX_LENGTH) {
@@ -75,11 +75,11 @@ export function descriptionProblem(description) {
 }
 
 /**
- * The fields the API may refuse by code, and what to tell the person about each.
+ * Os campos que a API pode recusar por código, e o que dizer à pessoa sobre cada um.
  *
- * The lengths were already checked before sending, so what is usually left to refuse is a
- * character the API does not take (BoundedText in the backend): a tab pasted from a spreadsheet
- * is the common one. The texts name it, or the person would be told only of a length they kept.
+ * Os tamanhos já foram conferidos antes do envio. O que costuma sobrar para recusar é um caractere
+ * que a API não aceita (BoundedText no backend): uma tabulação colada de uma planilha é o caso
+ * comum. Os textos o nomeiam, ou a pessoa só ouviria falar de um tamanho que respeitou.
  */
 export const PROJECT_FIELDS_BY_CODE = {
   'project.invalid_name': {
@@ -93,8 +93,9 @@ export const PROJECT_FIELDS_BY_CODE = {
 };
 
 /**
- * Texts for the refusals of a change to a project or to its participants, by error code. Each is
- * shown in a notice over the page or above the fields of a dialog and has to be true in both.
+ * Textos das recusas de uma mudança em um projeto ou nos participantes dele, por código de erro.
+ * Cada um aparece em um aviso sobre a página ou acima dos campos de um diálogo, e tem de ser
+ * verdadeiro nos dois.
  */
 export const PROJECT_MESSAGES = {
   'project.archived': {

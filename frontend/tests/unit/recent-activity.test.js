@@ -1,5 +1,5 @@
 /**
- * The latest events on the overview: who, what, when, and the way to the project.
+ * Os eventos mais recentes na visão geral: quem, o quê, quando, e o caminho até o projeto.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';

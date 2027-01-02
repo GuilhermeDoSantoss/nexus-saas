@@ -1,10 +1,10 @@
 /**
- * What happened lately in the organization, for a proprietário or an administrador.
+ * O que aconteceu há pouco na organização, para um proprietário ou um administrador.
  *
- * The latest events of the audit trail, and the way to the whole of it (the audit page). Nobody
- * else is answered the trail, so the page does not even create this card for another role. The
- * trail keeps no name of a project, of a task or of an invited person: an event says what was done
- * and by whom, and leads to the project when it names one.
+ * Os eventos mais recentes da trilha de auditoria, e o caminho até ela inteira (a página de
+ * auditoria). Mais ninguém recebe a trilha, e por isso a página nem cria este cartão para outro
+ * papel. A trilha não guarda o nome de um projeto, de uma tarefa ou de uma pessoa convidada: um
+ * evento diz o que foi feito e por quem, e leva ao projeto quando nomeia um.
  */
 import { listAuditEvents } from '../../shared/api/audit-trail.js';
 import { createLoadedRegion } from '../../shared/components/loaded-region.js';
@@ -16,31 +16,31 @@ import { el } from '../../shared/utils/dom.js';
 /** @typedef {import('../../shared/utils/audit-events.js').AuditEvent} AuditEvent */
 
 /**
- * How many events the card shows: what fits next to the rest of the page without scrolling it.
+ * Quantos eventos o cartão mostra: o que cabe ao lado do resto da página sem rolá-la.
  *
- * One act may write several events: removing somebody also records each task left without
- * assignee, each project and each invitation. They are shown one by one, as the trail has them,
- * and may take the whole card.
+ * Um ato pode escrever vários eventos: remover alguém também registra cada tarefa que ficou sem
+ * responsável, cada projeto e cada convite. Eles são mostrados um a um, como a trilha os tem, e
+ * podem ocupar o cartão inteiro.
  */
 const EVENTS_SHOWN = 8;
 
 /**
- * Creates the card with the latest events.
+ * Cria o cartão com os eventos mais recentes.
  *
  * @param {object} context
- * @param {import('../../shared/api/session-api.js').Session} context.session the signed-in
- *   session: the person's own acts are said to be theirs
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization the
- *   organization on screen
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
- * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost} context.page
- *   what the card asks of the page
- * @returns {import('../../shared/components/loaded-region.js').LoadedRegion} `element` is the card
+ * @param {import('../../shared/api/session-api.js').Session} context.session a sessão em uso: dos
+ *   atos da própria pessoa, diz-se que são dela
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization a
+ *   organização na tela
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por que passa toda requisição da página
+ * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost}
+ *   context.page o que o cartão pede à página
+ * @returns {import('../../shared/components/loaded-region.js').LoadedRegion} `element` é o cartão
  */
 export function createRecentActivity({ session, organization, scope, page }) {
   /**
-   * Draws one event. Names are data typed by people, written as text.
+   * Desenha um evento. Nomes são dados digitados por pessoas, escritos como texto.
    *
    * @param {AuditEvent} event
    * @returns {HTMLElement}

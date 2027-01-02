@@ -1,53 +1,53 @@
 /**
- * Members and invitations of one organization (`/members?organization=<id>`).
+ * Membros e convites de uma organização (`/members?organization=<id>`).
  *
- * Two lists and the changes each one accepts:
+ * Duas listas e as mudanças que cada uma aceita:
  *
- *   members      who participates and with which role, in force or removed. A proprietário or an
- *                administrador changes a role or removes somebody; a gestor only reads.
- *   invitations  who was invited, with the status in force. A proprietário or an administrador
- *                creates one, receives its link once, and revokes a pending one. A gestor does not
- *                see this list at all.
+ *   membros   quem participa e com que papel, em vigor ou removido. Um proprietário ou um
+ *             administrador muda um papel ou remove alguém; um gestor só lê.
+ *   convites  quem foi convidado, com a situação em vigor. Um proprietário ou um administrador cria
+ *             um, recebe o link dele uma vez, e revoga um pendente. Um gestor nem vê esta lista.
  *
- * This module is the page: which state it starts in, its layout, and what the two lists ask of
- * it. Each list is its own module (member-list.js, invitation-list.js).
+ * Este módulo é a página: em que estado ela começa, o layout, e o que as duas listas pedem a ela.
+ * Cada lista é um módulo próprio (member-list.js, invitation-list.js).
  *
- * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations` (app-page.js) and on
- * the members and invitations routes of the organization (members-api.js). States of the page:
+ * Depende de `GET /app/api/v1/session` e de `GET /app/api/v1/organizations` (app-page.js) e das
+ * rotas de membros e convites da organização (members-api.js). Estados da página:
  *
- *   loading        the skeleton already in the document;
- *   content        the lists, each with its own loading, empty and error states (paged-list.js);
- *   no permission  the person's role does not read members: said plainly, with the way back;
- *   suspended      the organization is suspended: named, explained, nothing else shown;
- *   not found      the address names no organization of this person.
+ *   carregando      o esqueleto que já está no documento;
+ *   conteúdo        as listas, cada uma com os próprios estados de carregando, vazia e erro
+ *                   (paged-list.js);
+ *   sem permissão   o papel da pessoa não lê os membros: dito com clareza, com o caminho de volta;
+ *   suspensa        a organização está suspensa: nomeada, explicada, e nada mais é mostrado;
+ *   não encontrada  o endereço não nomeia uma organização desta pessoa.
  *
- * Rules that matter when changing this:
+ * Regras que importam ao mudar isto:
  *
- * - What is offered follows the person's role (permissions.js), read from the list of their
- *   organizations when the page opened. That is a courtesy and never a control: the backend
- *   judges each request with the role in force at that moment, and every refusal is handled here.
- * - The organization comes from the address, is bound to an organization scope, and every
- *   request goes through that scope.
- * - No change is ever repeated by the page. None of these routes takes an idempotency key, so a
- *   change that ended without an answer is reported as unknown and the lists are read again,
- *   which is how the person finds out what happened before deciding to repeat.
- * - A change is confirmed first when it cannot simply be undone, and the confirmation says what
- *   else changes with it: removing somebody takes them out of the projects, leaves every task of
- *   theirs without an assignee and revokes the invitations they issued; a role below
- *   administrador revokes them too; the role of leitor unassigns the open tasks of active
- *   projects.
- * - The organization may stop being shown while the page is open: it was suspended, or the
- *   person was removed from it. Whatever finds that out, a change or a read of either list, the
- *   page replaces both lists with that state, offers no section of the organization and asks it
- *   for nothing more (organization-page-host.js).
- * - A session that ended changed nothing and nothing can be read without one: the page says it
- *   (session-recovery.js) and the lists stay as they were, for the person to go on from after
- *   signing in again.
- * - The link of an invitation carries its token and exists only in the answer to the creation.
- *   It is shown once, in a dialog that cannot be closed by accident, and is kept nowhere: not in
- *   a variable that outlives the dialog, not in storage, not in a toast, not in a log.
- * - After a change both lists are read again: removing or demoting somebody revokes invitations.
- * - Names and e-mail addresses are data typed by people, written as text everywhere.
+ * - O que é oferecido segue o papel da pessoa (permissions.js), lido da lista das organizações dela
+ *   quando a página abriu. Isso é uma cortesia, e nunca um controle: o backend julga cada
+ *   requisição com o papel em vigor naquele momento, e toda recusa é tratada aqui.
+ * - A organização vem do endereço, fica presa a um escopo de organização, e toda requisição passa
+ *   por esse escopo.
+ * - A página nunca repete uma mudança. Nenhuma destas rotas recebe uma chave de idempotência. Por
+ *   isso uma mudança que terminou sem resposta é informada como desconhecida e as listas são lidas
+ *   de novo, que é como a pessoa descobre o que aconteceu antes de decidir repetir.
+ * - Uma mudança é confirmada antes quando não pode ser simplesmente desfeita, e a confirmação diz o
+ *   que mais muda com ela: remover alguém o tira dos projetos, deixa sem responsável todas as
+ *   tarefas dele e revoga os convites que ele emitiu; um papel abaixo de administrador também os
+ *   revoga; o papel de leitor tira o responsável das tarefas em aberto dos projetos ativos.
+ * - A organização pode deixar de ser mostrada com a página aberta: foi suspensa, ou a pessoa foi
+ *   removida dela. Quem quer que descubra isso, uma mudança ou uma leitura de qualquer das listas,
+ *   a página troca as duas por esse estado, não oferece nenhuma seção da organização e não pergunta
+ *   mais nada a ela (organization-page-host.js).
+ * - Uma sessão que terminou não mudou nada, e nada pode ser lido sem uma: a página diz isso
+ *   (session-recovery.js) e as listas ficam como estavam, para a pessoa continuar dali depois de
+ *   entrar de novo.
+ * - O link de um convite leva o token dele e só existe na resposta da criação. É mostrado uma vez,
+ *   em um diálogo que não pode ser fechado sem querer, e não é guardado em lugar nenhum: nem em uma
+ *   variável que sobreviva ao diálogo, nem em armazenamento, nem em um aviso, nem em um log.
+ * - Depois de uma mudança, as duas listas são lidas de novo: remover ou rebaixar alguém revoga
+ *   convites.
+ * - Nomes e e-mails são dados digitados por pessoas, escritos como texto em todo lugar.
  */
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
@@ -67,23 +67,26 @@ const content = /** @type {HTMLElement} */ (document.getElementById('members-con
 const header = /** @type {HTMLElement} */ (document.getElementById('app-header'));
 const navigation = /** @type {HTMLElement} */ (document.getElementById('section-nav'));
 
-/** The title the document has while it names no organization, as members.html declares it. */
+/**
+ * O título que o documento tem enquanto não nomeia uma organização, como members.html o declara.
+ */
 const PAGE_TITLE = document.title;
 
 /**
- * Draws the page for a person whose role reads members.
+ * Desenha a página para uma pessoa cujo papel lê os membros.
  *
  * @param {object} context
- * @param {import('../../shared/api/session-api.js').Session} context.session the signed-in session
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization the
- *   organization on screen, as the backend listed it for this person
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
+ * @param {import('../../shared/api/session-api.js').Session} context.session a sessão da pessoa
+ *   conectada
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization a
+ *   organização na tela, como o backend a listou para esta pessoa
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por onde passa toda requisição da página
  * @returns {void}
  */
 function showPeople({ session, organization, scope }) {
-  // What the lists ask of the page. Declared before them and using them: the functions only run
-  // after both exist.
+  // O que as listas pedem à página. Declarado antes delas, embora as use: as funções só rodam
+  // depois que as duas existem.
   const page = createOrganizationPageHost({
     content,
     navigation,
@@ -101,13 +104,13 @@ function showPeople({ session, organization, scope }) {
   });
   const context = { session, organization, scope, page };
   const members = createMemberList(context);
-  // A role that may not read invitations does not ask for them: the list is not even created.
+  // Um papel que não pode ler os convites não os pede: a lista nem é criada.
   const invitations = canManageInvitations(organization.role)
     ? createInvitationList(context)
     : null;
   const invite = invitations?.inviteButton('btn btn-primary');
 
-  // The name was typed by whoever created the organization: written as text everywhere.
+  // O nome foi digitado por quem criou a organização: é escrito como texto em todo lugar.
   document.title = `Membros · ${organization.name} · Nexus`;
   showContent(
     content,
@@ -168,9 +171,9 @@ function showPeople({ session, organization, scope }) {
   );
   members.open();
   invitations?.open();
-  // A shortcut of another page asked for an invitation. The mark is taken from the address before
-  // asking whether this role invites, so it does not stay there for a gestor, whose page has no
-  // such button. The button takes the focus first: the dialog gives it back there.
+  // Um atalho de outra página pediu um convite. A marca é tirada do endereço antes de se perguntar
+  // se este papel convida, para não ficar ali para um gestor, cuja página não tem esse botão. O
+  // botão recebe o foco primeiro: é ali que o diálogo o devolve.
   if (takeAddressMark(NEW_MARK) && invite) {
     invite.focus();
     invite.click();
@@ -178,7 +181,7 @@ function showPeople({ session, organization, scope }) {
 }
 
 /**
- * Draws the state of a person whose role does not read members.
+ * Desenha o estado de uma pessoa cujo papel não lê os membros.
  *
  * @param {import('../../shared/api/organizations-api.js').MyOrganization} organization
  * @returns {void}
@@ -196,15 +199,15 @@ function showNoPermission(organization) {
 }
 
 /**
- * Decides which state the page starts in and draws it.
+ * Decide em que estado a página começa e o desenha.
  *
- * The organization and the person's role in it come from the list read when the page opened, so
- * nothing is requested for an address that names no organization of this person, for a suspended
- * one, or for a role that could only be refused.
+ * A organização e o papel da pessoa nela vêm da lista lida quando a página abriu. Por isso nada é
+ * pedido para um endereço que não nomeia uma organização desta pessoa, para uma suspensa, nem para
+ * um papel que só poderia ser recusado.
  *
- * @param {import('../../shared/components/app-page.js').AppPage} page the session and the person's
- *   organizations
- * @param {string | null} organizationId the identifier in the address, already checked for form
+ * @param {import('../../shared/components/app-page.js').AppPage} page a sessão e as organizações da
+ *   pessoa
+ * @param {string | null} organizationId o identificador do endereço, com a forma já conferida
  * @returns {void}
  */
 function start(page, organizationId) {
@@ -222,7 +225,7 @@ function start(page, organizationId) {
     return;
   }
   const scope = createOrganizationScope(organization.id);
-  // Leaving the page closes the scope: nothing in flight is delivered to a page on its way out.
+  // Sair da página fecha o escopo: nada em andamento é entregue a uma página que está indo embora.
   window.addEventListener('pagehide', () => scope.close(), { once: true });
   showPeople({ session: page.session, organization, scope });
 }

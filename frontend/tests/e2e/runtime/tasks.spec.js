@@ -1,22 +1,23 @@
 /**
- * The tasks of a project, end to end, on the built interface served by the real application with
- * the real identity provider: an owner creates a task for a member, the member starts and
- * finishes it, two tabs edit the same task and the second one is told, a member who becomes
- * Leitor loses the open tasks and receives no other, a card is dragged to the next column, and
- * the tasks of an archived project are only read. Nothing is simulated.
+ * As tarefas de um projeto, de ponta a ponta, na interface construída e servida pela aplicação real
+ * com o provedor de identidade real: um proprietário cria uma tarefa para uma pessoa da equipe, ela
+ * a começa e a termina, duas abas editam a mesma tarefa e a segunda é avisada, quem vira Leitor
+ * perde as tarefas em aberto e não recebe nenhuma outra, um cartão é arrastado para a coluna
+ * seguinte, e as tarefas de um projeto arquivado só são lidas. Nada é simulado.
  *
- * The other projects prove what the page does with each answer; these scenarios prove that the
- * page and the application agree: on the life cycle, on who may do what, on the version a change
- * is judged by and on the calendar day a task is due.
+ * Os outros projetos provam o que a página faz com cada resposta; estes cenários provam que a
+ * página e a aplicação concordam: sobre o ciclo de vida, sobre quem pode fazer o quê, sobre a
+ * versão por que uma mudança é julgada e sobre o dia do calendário em que uma tarefa vence.
  *
- * Preconditions: the environment is up and NEXUS_SYNTHETIC_USER_PASSWORD is set (../support/
- * sign-in.js).
+ * Pré-condições: o ambiente está no ar e NEXUS_SYNTHETIC_USER_PASSWORD está definida
+ * (../support/sign-in.js).
  *
- * Data: one project per run in the organization of ../support/runtime-laboratory.js, archived by
- * the last scenario or, after an interruption, by the next run. The page of the project and its
- * participants belong to ./projects.spec.js, so here they are set up through the contract.
+ * Dados: um projeto por execução na organização de ../support/runtime-laboratory.js, arquivado pelo
+ * último cenário ou, depois de uma interrupção, pela execução seguinte. A página do projeto e os
+ * participantes dele são assunto de ./projects.spec.js, e por isso aqui são preparados pelo
+ * contrato.
  *
- * The scenarios run in order and share what the first ones produce, as the story does.
+ * Os cenários rodam em ordem e compartilham o que os primeiros produzem, como faz a história.
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -40,19 +41,19 @@ import { BRUNO, CARLA, signIn } from '../support/sign-in.js';
 
 test.describe.configure({ mode: 'serial' });
 
-/** What distinguishes the data of this run from the data of every other. */
+/** O que distingue os dados desta execução dos dados de todas as outras. */
 const RUN = Date.now().toString(36);
 
-/** The task the first scenario creates on the page and the others follow. */
+/** A tarefa que o primeiro cenário cria na página e os outros acompanham. */
 const TITLE = `Montar o relatório ${RUN}`;
 
-/** @type {{ id: string, name: string } | undefined} the organization of these scenarios */
+/** @type {{ id: string, name: string } | undefined} a organização destes cenários */
 let organization;
 
-/** @type {{ id: string, name: string } | undefined} the project of this run */
+/** @type {{ id: string, name: string } | undefined} o projeto desta execução */
 let project;
 
-/** Identifier of Carla in the application. */
+/** O identificador da Carla na aplicação. */
 let carlaId = '';
 
 const NEEDS_PROJECT = 'Needs the project prepared by the first scenario of this run.';
@@ -60,7 +61,7 @@ const NEEDS_PROJECT = 'Needs the project prepared by the first scenario of this 
 const addressOf = (view) =>
   `/project?organization=${organization.id}&project=${project.id}&view=${view}`;
 const column = (page, name) => page.getByRole('list', { name: `Tarefas: ${name}` });
-/** A column as a whole, which is what takes a card: an empty one has no list inside. */
+/** Uma coluna inteira, que é o que recebe um cartão: uma vazia não tem lista dentro. */
 const columnBox = (page, name) =>
   page
     .getByRole('region', { name: 'Quadro de tarefas' })
@@ -70,7 +71,9 @@ const taskList = (page) => page.getByRole('list', { name: 'Tarefas do projeto' }
 const dialog = (page) => page.getByRole('dialog');
 const toast = (page, title) => page.locator('.toast').filter({ hasText: title });
 
-/** The calendar day `days` after today where the browser is, as the contract writes it. */
+/**
+ * O dia do calendário `days` dias depois de hoje onde o navegador está, como o contrato o escreve.
+ */
 const dayFromNow = (page, days) =>
   page.evaluate((offset) => {
     const date = new Date();
@@ -79,18 +82,18 @@ const dayFromNow = (page, days) =>
     return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
   }, days);
 
-/** The task with a title, as the application has it. */
+/** A tarefa com um título, como a aplicação a tem. */
 const stored = async (page, title) =>
   (await listTasks(page, organization.id, project.id)).find((task) => task.title === title);
 
-/** Opens a task from its title and waits until the dialog can be operated. */
+/** Abre uma tarefa pelo título dela e espera até o diálogo poder ser operado. */
 async function openTask(page, title) {
   await page.getByRole('button', { name: title, exact: true }).click();
   await expect(dialog(page).getByRole('heading', { name: 'Descrição' })).toBeVisible();
   await expect(dialog(page)).toBeFocused();
 }
 
-/** Opens the edition of a task and waits until its fields are there. */
+/** Abre a edição de uma tarefa e espera até os campos dela estarem lá. */
 async function openEdition(page, title) {
   await openTask(page, title);
   await dialog(page).getByRole('button', { name: 'Editar tarefa' }).click();
@@ -129,13 +132,13 @@ test('an owner creates a task for a member, and the application stores what was 
   await dialog(page).getByLabel('Prazo (opcional)').fill(yesterday);
   await dialog(page).getByRole('button', { name: 'Criar tarefa' }).click();
 
-  // The card is where a new task is born, with its person and the due date already passed.
+  // O cartão está onde nasce uma tarefa nova, com a pessoa dela e o prazo já vencido.
   await expect(toast(page, 'Tarefa criada')).toBeVisible();
   const created = card(column(page, 'A fazer'), TITLE);
   await expect(created).toContainText(CARLA.name);
   await expect(created).toContainText('Atrasada');
 
-  // It was sent once, as typed, without the spaces around the title.
+  // Foi enviada uma vez, como digitada, sem os espaços em volta do título.
   expect(creations).toHaveLength(1);
   const task = await stored(page, TITLE);
   expect(task).toMatchObject({
@@ -165,11 +168,12 @@ test('the member who does the task starts and finishes it, and changes nothing e
     const console = watchConsole(carla);
     await carla.goto(`${addressOf('list')}&assignee=me`);
 
-    // Her own tasks, by an address she can keep: the task of nobody is not among them.
+    // As tarefas dela, por um endereço que ela pode guardar: a tarefa de ninguém não está entre
+    // elas.
     await expect(taskList(carla).getByRole('listitem')).toHaveCount(1);
     await expect(card(taskList(carla), TITLE)).toContainText(`${CARLA.name} (você)`);
 
-    // One press for each step of the usual path.
+    // Um aperto para cada passo do caminho habitual.
     await carla.getByRole('button', { name: `Iniciar ${TITLE}` }).click();
     await expect(toast(carla, 'Tarefa iniciada')).toBeVisible();
     await expect(card(taskList(carla), TITLE)).toContainText('Em andamento');
@@ -177,11 +181,11 @@ test('the member who does the task starts and finishes it, and changes nothing e
     await carla.getByRole('button', { name: `Concluir ${TITLE}` }).click();
     await expect(toast(carla, 'Tarefa concluída')).toBeVisible();
     await expect(card(taskList(carla), TITLE)).toContainText('Concluída');
-    // The day has passed, but a finished task is not late.
+    // O dia passou, mas uma tarefa terminada não está atrasada.
     await expect(card(taskList(carla), TITLE)).not.toContainText('Atrasada');
     expect((await stored(carla, TITLE)).status).toBe('DONE');
 
-    // Neither creation nor edition is offered, nor any step of a task that is not hers.
+    // Não se oferece criação nem edição, nem passo nenhum de uma tarefa que não é dela.
     await carla.goto(addressOf('list'));
     await expect(card(taskList(carla), others)).toBeVisible();
     await expect(carla.getByRole('button', { name: 'Nova tarefa' })).toHaveCount(0);
@@ -191,7 +195,7 @@ test('the member who does the task starts and finishes it, and changes nothing e
     console.expectClean();
     await expectAccessible(carla);
 
-    // What the page does not offer, the application refuses: the rule is not in the interface.
+    // O que a página não oferece, a aplicação recusa: a regra não está na interface.
     const refusals = [
       await changeTask(carla, organization.id, project.id, ownId, { title: 'Outro título' }),
       await changeTask(carla, organization.id, project.id, othersId, { status: 'IN_PROGRESS' }),
@@ -216,7 +220,7 @@ test('two tabs edit the same task: the second is told, keeps its text and decide
   const other = await context.newPage();
   await page.goto(addressOf('board'));
   await other.goto(addressOf('board'));
-  /** @type {number[]} the status of every answer to a change this tab sent */
+  /** @type {number[]} a situação de toda resposta a uma mudança que esta aba enviou */
   const answers = [];
   other.on('response', (response) => {
     if (response.request().method() === 'PATCH') {
@@ -224,7 +228,7 @@ test('two tabs edit the same task: the second is told, keeps its text and decide
     }
   });
 
-  // Both open the form on the same version, and each changes the title.
+  // As duas abrem o formulário na mesma versão, e cada uma muda o título.
   await openEdition(page, title);
   await openEdition(other, title);
   const first = `Publicar a pauta revisada ${RUN}`;
@@ -235,8 +239,8 @@ test('two tabs edit the same task: the second is told, keeps its text and decide
   await dialog(page).getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(toast(page, 'Tarefa atualizada')).toBeVisible();
 
-  // The application refuses the second save; the page keeps what was typed and shows what the
-  // task is now. Nothing was overwritten.
+  // A aplicação recusa o segundo salvamento; a página mantém o que foi digitado e mostra o que a
+  // tarefa é agora. Nada foi sobrescrito.
   await dialog(other).getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(dialog(other).getByRole('alert')).toContainText(
     'A tarefa mudou enquanto você editava',
@@ -247,16 +251,17 @@ test('two tabs edit the same task: the second is told, keeps its text and decide
   expect(await stored(other, first)).toBeDefined();
   await expectAccessible(other);
 
-  // Only the second save, made after seeing the other title, replaces it.
+  // Só o segundo salvamento, feito depois de ver o outro título, o substitui.
   await dialog(other).getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(toast(other, 'Tarefa atualizada')).toBeVisible();
   expect(answers).toEqual([412, 200]);
   expect(await stored(other, second)).toBeDefined();
   expect(await stored(other, first)).toBeUndefined();
 
-  // The second tab takes the task to the end while the first still shows it in "A fazer". Asked
-  // there to start it, the application would accept: from a finished task that is a reopening.
-  // The page finds out that the card is behind, changes nothing and shows the task as it is.
+  // A segunda aba leva a tarefa até o fim enquanto a primeira ainda a mostra em "A fazer". Se ali
+  // fosse pedido o começo dela, a aplicação aceitaria: a partir de uma tarefa terminada, isso é uma
+  // reabertura. A página descobre que o cartão está atrasado, não muda nada e mostra a tarefa como
+  // ela está.
   await other.getByRole('button', { name: `Iniciar ${second}` }).click();
   await other.getByRole('button', { name: `Concluir ${second}` }).click();
   await expect(card(column(other, 'Concluídas'), second)).toBeVisible();
@@ -280,7 +285,7 @@ test('a card dragged to the next column changes the task, and a column out of re
   const todo = card(column(page, 'A fazer'), title);
   await expect(todo).toBeVisible();
 
-  // A task that was not started cannot be finished: the drop asks nothing of the application.
+  // Uma tarefa que não foi começada não pode ser terminada: soltá-la não pede nada à aplicação.
   await todo.dragTo(columnBox(page, 'Concluídas'));
   await expect(todo).toBeVisible();
   expect((await stored(page, title)).status).toBe('TODO');
@@ -306,10 +311,10 @@ test('a member who becomes Leitor loses the open tasks and is not offered anothe
   try {
     await page.goto(addressOf('list'));
     await expect(card(taskList(page), title)).toContainText('Sem responsável');
-    // The finished one keeps who did it.
+    // A terminada mantém quem a fez.
     await expect(card(taskList(page), TITLE)).toContainText(CARLA.name);
 
-    // She still participates in the project, and the form does not offer her.
+    // Ela ainda participa do projeto, e o formulário não a oferece.
     await openEdition(page, title);
     await expect(dialog(page)).toContainText('O papel de leitor não recebe.');
     const offered = await dialog(page)
@@ -320,14 +325,14 @@ test('a member who becomes Leitor loses the open tasks and is not offered anothe
     await dialog(page).getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.locator('.modal')).toHaveCount(0);
 
-    // Nor does the application accept it from anybody who asks without the form.
+    // Nem a aplicação aceita isso de quem pede sem o formulário.
     const refused = await changeTask(page, organization.id, project.id, id, {
       assigneeId: carlaId,
     });
     expect(refused.status).toBe(422);
     expect(refused.body.code).toBe('task.assignee_not_eligible');
 
-    // Reopening gives work back to who did it: refused while she is a Leitor, and explained.
+    // Reabrir devolve o trabalho a quem o fez: recusado enquanto ela é Leitora, e explicado.
     await page.getByRole('button', { name: `Reabrir ${TITLE}` }).click();
     await expect(toast(page, 'O responsável não pode receber esta tarefa de volta')).toBeVisible();
     expect((await stored(page, TITLE)).status).toBe('DONE');
@@ -354,7 +359,7 @@ test('the tasks of an archived project are read, and nothing changes them', asyn
   console.expectClean();
   await expectAccessible(page);
 
-  // The application refuses both a new task and a change of an existing one.
+  // A aplicação recusa tanto uma tarefa nova quanto uma mudança de uma existente.
   const created = await page.request.post(
     `/app/api/v1/organizations/${organization.id}/projects/${project.id}/tasks`,
     { headers: await csrfHeader(page), data: { title: 'Depois do arquivamento' } },

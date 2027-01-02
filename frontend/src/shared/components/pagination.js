@@ -1,24 +1,24 @@
 /**
- * Previous and next of a paginated list.
+ * O anterior e o próximo de uma lista paginada.
  *
- * The lists of the API are paginated by cursor (docs/api/PAGINATION.md): there is a next page or
- * there is not, and no total. The control therefore offers two moves and says which page is on
- * screen; it never shows page numbers to jump to, which the API could not serve.
+ * As listas da API são paginadas por cursor (docs/api/PAGINATION.md): há uma próxima página ou não
+ * há, e não existe total. Por isso o controle oferece dois movimentos e diz que página está na
+ * tela; ele nunca mostra números de página para onde saltar, porque a API não poderia atendê-los.
  *
- * - Two real buttons inside a labelled `nav`: they act on the page, they do not navigate.
- * - A move that does not exist is a disabled button, not a hidden one, so the control keeps its
- *   shape while the person pages through.
- * - While a page loads both buttons are disabled and the one that was pressed shows it is
- *   working: a second click cannot ask for the page after the one still loading.
- * - The page on screen is announced when it changes (`role="status"`), which is how a screen
- *   reader user learns that the list below was replaced.
- * - Focus is kept: when the pressed button becomes disabled (the last page was reached), focus
- *   goes to the other button instead of being dropped to the top of the document.
- * - A list that fits in one page shows no control at all. When the control disappears while it
- *   holds the focus (the list shrank to one page), focus goes to the list it was paging.
+ * - Dois botões de verdade dentro de um `nav` com nome: eles agem sobre a página, e não navegam.
+ * - Um movimento que não existe é um botão desabilitado, e não escondido, para o controle manter a
+ *   forma enquanto a pessoa passa as páginas.
+ * - Enquanto uma página carrega, os dois botões ficam desabilitados e o que foi apertado mostra que
+ *   está trabalhando: um segundo clique não pode pedir a página depois da que ainda carrega.
+ * - A página na tela é anunciada quando muda (`role="status"`), que é como quem usa leitor de tela
+ *   descobre que a lista abaixo foi trocada.
+ * - O foco é mantido: quando o botão apertado fica desabilitado (chegou-se à última página), o foco
+ *   vai para o outro botão, em vez de cair no topo do documento.
+ * - Uma lista que cabe em uma página não mostra controle nenhum. Quando o controle some enquanto
+ *   tem o foco (a lista encolheu para uma página), o foco vai para a lista que ele paginava.
  *
- * The control holds no data and decides nothing: the pager (cursor-pager.js) knows the position,
- * and the screen draws the items.
+ * O controle não guarda dados e não decide nada: o paginador (cursor-pager.js) sabe a posição, e a
+ * tela desenha os itens.
  */
 import { ChevronLeft, ChevronRight } from 'lucide';
 import { el } from '../utils/dom.js';
@@ -26,21 +26,21 @@ import { setButtonBusy } from './busy-button.js';
 import { icon } from './icon.js';
 
 /**
- * Creates the control of one list.
+ * Cria o controle de uma lista.
  *
  * @param {object} options
- * @param {string} options.label accessible name of the navigation, naming the list
- *   ("Páginas da lista de projetos")
- * @param {() => void} options.onPrevious asked when the person wants the page before
- * @param {() => void} options.onNext asked when the person wants the page after
- * @param {HTMLElement} [options.list] the list this control pages through, able to receive focus
- *   (`tabindex="-1"`): where focus goes when the control disappears while holding it
+ * @param {string} options.label o nome acessível da navegação, que nomeia a lista ("Páginas da
+ *   lista de projetos")
+ * @param {() => void} options.onPrevious chamada quando a pessoa quer a página anterior
+ * @param {() => void} options.onNext chamada quando a pessoa quer a página seguinte
+ * @param {HTMLElement} [options.list] a lista que este controle pagina, capaz de receber o foco
+ *   (`tabindex="-1"`): para onde o foco vai quando o controle some enquanto o tem
  * @returns {{
  *   element: HTMLElement,
  *   update: (page: { pageNumber: number, hasPrevious: boolean, hasNext: boolean }) => void,
  *   setBusy: (busy: boolean) => void,
- * }} `update` shows the position of a page that arrived and ends the busy state; `setBusy(false)`
- *   ends it after a move that failed, leaving the position as it was
+ * }} `update` mostra a posição de uma página que chegou e encerra o estado de ocupado;
+ *   `setBusy(false)` o encerra depois de um movimento que falhou, deixando a posição como estava
  */
 export function paginationControl({ label, onPrevious, onNext, list }) {
   const previous = /** @type {HTMLButtonElement} */ (
@@ -62,12 +62,15 @@ export function paginationControl({ label, onPrevious, onNext, list }) {
   ]);
   element.hidden = true;
 
-  /** What the last page that arrived allows; restored when a move fails. */
+  /** O que a última página que chegou permite; restaurado quando um movimento falha. */
   let available = { hasPrevious: false, hasNext: false };
-  /** The button whose move is in flight, so focus can be kept where the person was. */
+  /** O botão cujo movimento está em andamento, para o foco poder ficar onde a pessoa estava. */
   let pressed = /** @type {HTMLButtonElement | null} */ (null);
 
-  /** Starts a move: both directions are blocked until the page arrives or the move fails. */
+  /**
+   * Inicia um movimento: as duas direções ficam bloqueadas até a página chegar ou o movimento
+   * falhar.
+   */
   function start(button, move) {
     pressed = button;
     setButtonBusy(button, true);
@@ -77,11 +80,11 @@ export function paginationControl({ label, onPrevious, onNext, list }) {
   }
 
   /**
-   * Ends the busy state and gives focus back to a button that can receive it.
+   * Encerra o estado de ocupado e devolve o foco a um botão que possa recebê-lo.
    *
-   * Focus is only restored when it is still where the move left it: on the pressed button, or
-   * nowhere, which is where some browsers put it when the focused button is disabled. A person
-   * who went on to another control while the page loaded keeps the focus there.
+   * O foco só é restaurado quando ainda está onde o movimento o deixou: no botão apertado, ou em
+   * lugar nenhum, que é onde alguns navegadores o põem quando o botão focado é desabilitado. Uma
+   * pessoa que foi para outro controle enquanto a página carregava mantém o foco lá.
    */
   function settle() {
     setButtonBusy(previous, false);
@@ -108,8 +111,8 @@ export function paginationControl({ label, onPrevious, onNext, list }) {
     update({ pageNumber, hasPrevious, hasNext }) {
       available = { hasPrevious, hasNext };
       const gone = !hasPrevious && !hasNext;
-      // Asked before the control is hidden: a hidden element cannot hold the focus, and a browser
-      // may already have dropped it when the pressed button was disabled.
+      // Perguntado antes de o controle ser escondido: um elemento escondido não pode ter o foco, e
+      // um navegador pode já tê-lo soltado quando o botão apertado foi desabilitado.
       const focused = document.activeElement;
       const heldFocus =
         element.contains(focused) ||

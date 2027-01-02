@@ -1,49 +1,49 @@
 /**
- * The short name of an organization: the form the API accepts, and a suggestion made from the
- * name.
+ * O nome curto de uma organização: a forma que a API aceita, e uma sugestão feita a partir do nome.
  *
- * The short name (the API calls it `slug`) is 3 to 63 characters, lower-case letters and digits in
- * groups separated by single hyphens, and unique in the platform. The form suggests one from the
- * name so that most people never have to think about the rule; the person can always type another.
+ * O nome curto (a API o chama de `slug`) tem de 3 a 63 caracteres, letras minúsculas e dígitos em
+ * grupos separados por um hífen, e é único na plataforma. O formulário sugere um a partir do nome
+ * para que a maioria das pessoas nunca precise pensar na regra; sempre se pode digitar outro.
  *
- * The checks here are a courtesy that answers before a request is made. The backend validates
- * again, is the only authority on the form, and is the only one that knows whether a short name is
- * taken.
+ * As conferências daqui são uma cortesia, que responde antes de uma requisição ser feita. O backend
+ * valida de novo, é a única autoridade sobre a forma, e é o único que sabe se um nome curto já está
+ * em uso.
  */
 
-/** Shortest and longest short name the API accepts. */
+/** O nome curto mais curto e o mais longo que a API aceita. */
 export const SLUG_MIN_LENGTH = 3;
 export const SLUG_MAX_LENGTH = 63;
 
-/** The form the API accepts: groups of lower-case letters and digits, joined by single hyphens. */
+/** A forma que a API aceita: grupos de letras minúsculas e dígitos, unidos por um hífen. */
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /**
- * Whether a short name has the form the API accepts.
+ * Diz se um nome curto tem a forma que a API aceita.
  *
- * @param {string} slug what the person typed, already trimmed
- * @returns {boolean} true when the form and the length are acceptable
+ * @param {string} slug o que a pessoa digitou, já sem espaços em volta
+ * @returns {boolean} true quando a forma e o comprimento são aceitáveis
  */
 export function isValidSlug(slug) {
   return slug.length >= SLUG_MIN_LENGTH && slug.length <= SLUG_MAX_LENGTH && SLUG.test(slug);
 }
 
 /**
- * Suggests a short name for a name.
+ * Sugere um nome curto para um nome.
  *
- * Accents are removed rather than dropped with their letter ("Estúdio Ação" becomes
- * `estudio-acao`), every run of anything else becomes one hyphen, and the result is cut to the
- * longest accepted length without ending in a hyphen. A name with too little to work with (one
- * letter, or only symbols) yields a suggestion shorter than the minimum, or none: the form then
- * shows what the person must complete, instead of inventing characters.
+ * Os acentos são retirados, e não descartados junto com a letra ("Estúdio Ação" vira
+ * `estudio-acao`), toda sequência de qualquer outra coisa vira um hífen, e o resultado é cortado no
+ * maior comprimento aceito sem terminar em hífen. Um nome com pouco material (uma letra, ou só
+ * símbolos) dá uma sugestão menor que o mínimo, ou nenhuma: o formulário então mostra o que a
+ * pessoa precisa completar, em vez de inventar caracteres.
  *
- * @param {string} name the name of the organization, as typed
- * @returns {string} a suggestion; possibly empty or too short, never otherwise malformed
+ * @param {string} name o nome da organização, como foi digitado
+ * @returns {string} uma sugestão; talvez vazia ou curta demais, nunca malformada de outro jeito
  */
 export function suggestSlug(name) {
   return (
     name
-      // Decomposed, so a letter and its accent are separate characters and the accent can go.
+      // Decomposto, para que uma letra e o acento dela sejam caracteres separados e o acento possa
+      // sair.
       .normalize('NFD')
       .replace(/\p{Diacritic}/gu, '')
       .toLowerCase()

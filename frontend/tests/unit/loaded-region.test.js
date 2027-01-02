@@ -1,8 +1,8 @@
 /**
- * The region that reads its own data: what every one of them gets right, whatever it draws.
+ * A região que lê os próprios dados: o que todas elas acertam, seja o que for que desenhem.
  *
- * The cards that use it (plan-usage.test.js, work-summary.test.js, recent-activity.test.js) test
- * what they write; the life of the region is tested once, here.
+ * Os cartões que a usam (plan-usage.test.js, work-summary.test.js, recent-activity.test.js) testam
+ * o que escrevem; a vida da região é testada uma vez, aqui.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/api/problem.js';
@@ -13,7 +13,7 @@ let page;
 let read;
 let region;
 
-/** Opens a region that writes `value` in a button, so there is something to focus. */
+/** Abre uma região que escreve `value` em um botão, para haver algo em que pôr o foco. */
 function open(options = {}) {
   region = createLoadedRegion({
     className: 'nx-example',
@@ -127,7 +127,7 @@ describe('createLoadedRegion', () => {
 
     region.show({ value: 'alterado' });
     answerOld({ value: 'antigo' });
-    // A whole task, so that whatever would be drawn of the old answer had the time to be.
+    // Uma tarefa inteira, para o que fosse desenhado da resposta antiga ter tido tempo de ser.
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(region.element.textContent).toBe('alterado');
@@ -146,7 +146,7 @@ describe('createLoadedRegion', () => {
     const loading = region.element.innerHTML;
 
     region.cancel();
-    // A whole task, so that whatever would be drawn of the refusal had the time to be.
+    // Uma tarefa inteira, para o que fosse desenhado da recusa ter tido tempo de ser.
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(signal.aborted).toBe(true);
@@ -175,7 +175,7 @@ describe('createLoadedRegion', () => {
     expect(region.element.textContent).toBe('O exemplo não pôde ser lido agora.Tentar novamente');
     expect(region.element.querySelector('[role="alert"]')).toBeNull();
 
-    // The person signed in in another tab and came back to this one.
+    // A pessoa entrou em outra aba e voltou a esta.
     retry().click();
 
     await drawn('primeiro');

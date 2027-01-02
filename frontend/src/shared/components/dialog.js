@@ -1,44 +1,44 @@
 /**
- * A dialog with content of the screen: a form, or a result the person has to act on before going
- * back to the page (the link of an invitation, shown once).
+ * Um diálogo com conteúdo da tela: um formulário, ou um resultado sobre o qual a pessoa precisa
+ * agir antes de voltar à página (o link de um convite, exibido uma vez).
  *
- * `confirmAction` (confirm-dialog.js) asks a yes-or-no question and is the right tool for that.
- * This one is for everything else a screen puts in front of the page, and it keeps the rules a
- * dialog must follow in one place:
+ * `confirmAction` (confirm-dialog.js) faz uma pergunta de sim ou não e é a ferramenta certa para
+ * isso. Este é para todo o resto que uma tela põe na frente da página, e reúne em um lugar as
+ * regras que um diálogo precisa seguir:
  *
- * - Modal: focus moves into the dialog, stays inside it while it is open (Bootstrap's focus trap)
- *   and returns to the control that opened it when it closes. When that control can no longer
- *   take it (the list it belonged to was redrawn meanwhile, or what it offered ended while the
- *   dialog was open and it is hidden or disabled), focus goes to the main content, so a keyboard
- *   user is never sent back to the top of the document.
- * - Named by its title (`aria-labelledby`). The role and `aria-modal` are written by Bootstrap on
- *   every modal it shows.
- * - Focus starts where the caller says, by default on the first field or button of the content;
- *   a dialog whose first control is destructive should name another one.
- * - The control that opened it loses the focus at once, before the dialog is even on screen. The
- *   backdrop keeps a second click away from the page, and nothing does the same for the keyboard:
- *   a second Enter on a button that still had the focus would open a second dialog over the
- *   first, and two dialogs at once break the focus trap of both (measured in Chromium: three key
- *   presses, three dialogs). For the same reason Tab is held until the dialog is on screen
- *   (modal-opening.js): it would give the focus to another control of the page behind.
- * - While it is dismissible, Escape, the close button and a click outside all close it. A dialog
- *   showing something the person would lose by closing it by accident is not dismissible: it has
- *   no close button, ignores Escape and the click outside, and is closed only by a control of
- *   its own content that calls `close()`. The same can be decided for a while (`setDismissible`):
- *   a form whose request is in flight holds its dialog until the answer, because the answer is
- *   shown in the dialog and the change cannot be called back.
- * - What it shows can be replaced while it is open (`replace`), so one flow stays in one dialog: a
- *   form and then its result, without a second dialog opening over the page. Whether it is
- *   dismissible is decided again on each replacement.
- * - A dialog that is closing takes no more input. It stays on screen for the moment its exit
- *   lasts, with its controls as they were: without this, a second click on the button that has
- *   just created something would create it again, and the creation of a task or of a project has
- *   no key that would tell the API it is the same one.
- * - The dialog removes itself from the document once closed, so nothing it showed (a form with an
- *   e-mail, a link with a token) stays in the page.
+ * - Modal: o foco entra no diálogo, fica dentro dele enquanto está aberto (o controle de foco do
+ *   Bootstrap) e volta ao controle que o abriu quando ele fecha. Quando esse controle não pode mais
+ *   recebê-lo (a lista a que pertencia foi redesenhada, ou o que ele oferecia acabou enquanto o
+ *   diálogo estava aberto e ele está escondido ou desabilitado), o foco vai para o conteúdo
+ *   principal: quem usa o teclado nunca é mandado de volta ao topo do documento.
+ * - Nomeado pelo próprio título (`aria-labelledby`). O papel e o `aria-modal` são escritos pelo
+ *   Bootstrap em todo modal que ele mostra.
+ * - O foco começa onde quem chama disser; por padrão, no primeiro campo ou botão do conteúdo. Um
+ *   diálogo cujo primeiro controle é destrutivo deve indicar outro.
+ * - O controle que o abriu perde o foco na hora, antes mesmo de o diálogo estar na tela. O fundo
+ *   escurecido mantém um segundo clique longe da página, e nada faz o mesmo pelo teclado: um
+ *   segundo Enter em um botão que ainda tivesse o foco abriria um segundo diálogo sobre o primeiro,
+ *   e dois ao mesmo tempo quebram o controle de foco dos dois (medido no Chromium: três toques,
+ *   três diálogos). Pelo mesmo motivo, a tecla Tab fica retida até o diálogo estar na tela
+ *   (modal-opening.js): ela daria o foco a outro controle da página atrás.
+ * - Enquanto pode ser dispensado, Escape, o botão de fechar e um clique fora o fecham. Um diálogo
+ *   que mostra algo que a pessoa perderia ao fechá-lo sem querer não pode: ele não tem botão de
+ *   fechar, ignora o Escape e o clique fora, e só é fechado por um controle do próprio conteúdo que
+ *   chame `close()`. O mesmo pode ser decidido por um tempo (`setDismissible`): um formulário com a
+ *   requisição em andamento segura o diálogo até a resposta, porque ela é mostrada nele e a mudança
+ *   não pode ser chamada de volta.
+ * - O que ele mostra pode ser trocado enquanto está aberto (`replace`), e assim um fluxo fica em um
+ *   diálogo só: um formulário e depois o resultado, sem um segundo diálogo abrindo sobre a página.
+ *   Se ele pode ser dispensado é decidido de novo a cada troca.
+ * - Um diálogo que está fechando não aceita mais nada. Ele continua na tela pelo instante que a
+ *   saída dura, com os controles como estavam: sem isso, um segundo clique no botão que acabou de
+ *   criar algo o criaria de novo, e a criação de uma tarefa ou de um projeto não tem chave que diga
+ *   à API que é a mesma.
+ * - O diálogo se retira do documento depois de fechado, e nada do que mostrou (um formulário com um
+ *   e-mail, um link com um token) fica na página.
  *
- * The dialog holds no logic of the screen: the caller builds the content, wires its controls and
- * decides when to close.
+ * O diálogo não guarda nenhuma lógica da tela: quem chama monta o conteúdo, liga os controles e
+ * decide quando fechar.
  */
 import Modal from 'bootstrap/js/src/modal.js';
 import { el, render } from '../utils/dom.js';
@@ -47,45 +47,45 @@ import { holdTabWhileOpening } from './modal-opening.js';
 
 let sequence = 0;
 
-/** What may receive the initial focus when the caller names nothing. */
+/** O que pode receber o foco inicial quando quem chama não indica nada. */
 const FIRST_CONTROL =
   'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])';
 
 /**
  * @typedef {object} DialogView
- * @property {string} title what the dialog is about; inserted as text
- * @property {Array<Node | string | null | undefined | false>} content what the dialog shows,
- *   inside its body
- * @property {boolean} [dismissible] false for content that must not be closed by accident;
- *   defaults to true
- * @property {HTMLElement | null} [initialFocus] the control that receives focus once the content
- *   is on screen; by default the first field or button of the content
+ * @property {string} title o assunto do diálogo; inserido como texto
+ * @property {Array<Node | string | null | undefined | false>} content o que o diálogo mostra,
+ *   dentro do corpo
+ * @property {boolean} [dismissible] false para um conteúdo que não pode ser fechado sem querer; por
+ *   padrão, true
+ * @property {HTMLElement | null} [initialFocus] o controle que recebe o foco quando o conteúdo está
+ *   na tela; por padrão, o primeiro campo ou botão do conteúdo
  */
 
 /**
  * @typedef {object} OpenDialog
- * @property {HTMLElement} element the dialog itself, for a caller that needs to look inside
- * @property {(view: DialogView) => void} replace shows something else in the same dialog and
- *   moves focus to it
- * @property {(mayDismiss: boolean) => void} setDismissible says whether Escape, the close button
- *   and a click outside close the dialog from now on, without changing what it shows
- * @property {() => void} close closes the dialog whether it is dismissible or not; safe to call
- *   while it is still opening, and more than once
- * @property {Promise<void>} closed settles once the dialog is gone and focus is back on the page
+ * @property {HTMLElement} element o próprio diálogo, para quem precisa olhar dentro dele
+ * @property {(view: DialogView) => void} replace mostra outra coisa no mesmo diálogo e leva o foco
+ *   até ela
+ * @property {(mayDismiss: boolean) => void} setDismissible diz se Escape, o botão de fechar e um
+ *   clique fora fecham o diálogo daqui em diante, sem mudar o que ele mostra
+ * @property {() => void} close fecha o diálogo, possa ele ser dispensado ou não; pode ser chamado
+ *   enquanto ele ainda abre, e mais de uma vez
+ * @property {Promise<void>} closed termina quando o diálogo saiu e o foco está de volta na página
  */
 
 /**
- * Opens a dialog.
+ * Abre um diálogo.
  *
- * @param {DialogView} view what the dialog shows first
+ * @param {DialogView} view o que o diálogo mostra primeiro
  * @returns {OpenDialog}
  */
 export function openDialog(view) {
   sequence += 1;
   const titleId = `nx-dialog-title-${sequence}`;
   const opener = document.activeElement;
-  // Until the dialog takes the focus, no control of the page may hold it: a key pressed again
-  // would activate the opener again.
+  // Até o diálogo receber o foco, nenhum controle da página pode tê-lo: a tecla apertada de novo
+  // acionaria outra vez quem o abriu.
   if (opener instanceof HTMLElement) {
     opener.blur();
   }
@@ -117,7 +117,7 @@ export function openDialog(view) {
   /** @type {HTMLElement | null} */
   let wantedFocus = null;
 
-  /** Puts focus on what the caller named, or on the first control of the content. */
+  /** Põe o foco no que quem chama indicou, ou no primeiro controle do conteúdo. */
   function focusContent() {
     const target = wantedFocus ?? body.querySelector(FIRST_CONTROL);
     if (target instanceof HTMLElement) {
@@ -125,17 +125,18 @@ export function openDialog(view) {
     }
   }
 
-  /** Decides whether Escape, the close button and a click outside close the dialog. */
+  /** Decide se Escape, o botão de fechar e um clique fora fecham o diálogo. */
   function setDismissible(mayDismiss) {
     dismissible = mayDismiss;
-    // A hidden control cannot keep the focus: it goes to the dialog itself, never to the page.
+    // Um controle escondido não pode manter o foco: ele vai para o próprio diálogo, nunca para a
+    // página.
     if (!mayDismiss && document.activeElement === dismiss) {
       element.focus();
     }
     dismiss.hidden = !mayDismiss;
   }
 
-  /** Draws a view; focus follows only when the dialog is already on screen. */
+  /** Desenha um conteúdo; o foco só o acompanha quando o diálogo já está na tela. */
   function show({ title: text, content, dismissible: mayDismiss = true, initialFocus = null }) {
     title.textContent = text;
     render(body, ...content);
@@ -149,9 +150,9 @@ export function openDialog(view) {
   show(view);
   document.body.append(element);
 
-  // Bootstrap fixes "static or not" when the modal is created. It is created static, and the
-  // dismissal is granted here, at the moment it is asked for: Escape and a click outside reach
-  // `hidePrevented.bs.modal`, and cancelling that event also cancels the refusal animation.
+  // O Bootstrap fixa "estático ou não" quando o modal é criado. Ele é criado estático, e a dispensa
+  // é concedida aqui, na hora em que é pedida: Escape e um clique fora chegam a
+  // `hidePrevented.bs.modal`, e cancelar esse evento também cancela a animação de recusa.
   const modal = new Modal(element, { backdrop: 'static', keyboard: false });
   element.addEventListener('hidePrevented.bs.modal', (event) => {
     if (dismissible) {
@@ -164,8 +165,8 @@ export function openDialog(view) {
     'shown.bs.modal',
     () => {
       shown = true;
-      // A close asked for while the dialog was opening is carried out now: Bootstrap ignores
-      // `hide()` during the opening transition.
+      // Um fechamento pedido enquanto o diálogo abria é feito agora: o Bootstrap ignora `hide()`
+      // durante a transição de abertura.
       if (closing) {
         modal.hide();
         return;
@@ -175,17 +176,17 @@ export function openDialog(view) {
     { once: true },
   );
 
-  /** Takes the dialog out of use: from here on it is only something on its way out. */
+  /** Tira o diálogo de uso: daqui em diante ele é só algo que está saindo. */
   function retire() {
     element.inert = true;
-    // The browser takes the focus out of an inert element only when it next paints (measured in
-    // Chromium), and an Enter pressed before that would still submit the form.
+    // O navegador só tira o foco de um elemento inerte na próxima vez que pinta a tela (medido no
+    // Chromium), e um Enter apertado antes disso ainda enviaria o formulário.
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && element.contains(focused)) {
       focused.blur();
     }
   }
-  // Whoever closes it: a control of the content, the close button, Escape or a click outside.
+  // Quem quer que o feche: um controle do conteúdo, o botão de fechar, Escape ou um clique fora.
   element.addEventListener('hide.bs.modal', retire);
 
   const closed = new Promise((resolve) => {
@@ -210,7 +211,7 @@ export function openDialog(view) {
     setDismissible,
     close() {
       closing = true;
-      // Here too, because a dialog still opening only starts to close once it is on screen.
+      // Aqui também, porque um diálogo que ainda abre só começa a fechar depois de estar na tela.
       retire();
       if (shown) {
         modal.hide();

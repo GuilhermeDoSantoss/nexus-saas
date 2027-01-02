@@ -1,25 +1,27 @@
 /**
- * The hold of Tab while a modal opens (src/shared/components/modal-opening.js).
+ * A retenção do Tab enquanto um modal abre (src/shared/components/modal-opening.js).
  *
- * What is proven here is the rule itself: which key is held, from when to when, and that nothing
- * is left behind. That a real browser keeps the focus out of the page during a real opening
- * transition is proven in tests/e2e/pages/keyboard.spec.js; jsdom has no transitions, so a
- * dialog there is shown in the same task in which it is opened.
+ * O que se prova aqui é a própria regra: que tecla é retida, de quando até quando, e que nada fica
+ * para trás. Que um navegador real mantém o foco fora da página durante uma transição de abertura
+ * real é provado em tests/e2e/pages/keyboard.spec.js; o jsdom não tem transições, então um diálogo
+ * ali é mostrado na mesma tarefa em que é aberto.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { holdTabWhileOpening } from '../../src/shared/components/modal-opening.js';
 
-/** Presses a key on the document and says whether its default action was prevented. */
+/** Aperta uma tecla no documento e diz se a ação padrão dela foi impedida. */
 function pressed(key, init = {}) {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
   document.body.dispatchEvent(event);
   return event.defaultPrevented;
 }
 
-/** The stand-ins created by a test, so that none of their holds outlives it. */
+/**
+ * Os substitutos criados por um teste, para que nenhuma das retenções deles viva mais do que ele.
+ */
 const modals = [];
 
-/** A stand-in for the element of a modal: the hold only listens to its events. */
+/** Um substituto do elemento de um modal: a retenção só ouve os eventos dele. */
 function modalElement() {
   const element = document.createElement('div');
   document.body.append(element);
@@ -28,7 +30,8 @@ function modalElement() {
 }
 
 afterEach(() => {
-  // The hold lives on the document, which the tests share: each one ends as a modal does.
+  // A retenção vive no documento, que os testes compartilham: cada uma termina como termina um
+  // modal.
   for (const modal of modals.splice(0)) {
     modal.dispatchEvent(new Event('hidden.bs.modal'));
   }

@@ -1,14 +1,13 @@
 <!doctype html>
 <!--
-  The audit trail of one organization: who did what, and when. Which organization is named in the
-  address (`?organization=<id>`), together with the filters in use, and the server ignores both
-  when serving this document: the script reads them and asks the browser API, and the API answers
-  the trail to a proprietário or an administrador (src/features/audit/audit-page.js).
+  A trilha de auditoria de uma organização: quem fez o quê, e quando. A organização é nomeada no
+  endereço (`?organization=<id>`), junto com os filtros em uso, e o servidor ignora os dois ao
+  servir este documento: o script os lê e pergunta à API do navegador, e a API responde a trilha a
+  um proprietário ou a um administrador (src/features/audit/audit-page.js).
 
-  The document itself holds no data: it is the same for everyone and is served without a session.
-  What the person sees comes from the browser API, which requires the session cookie; with no
-  session the script sends the browser to the entry page. The skeleton below is what is on screen
-  until the answers arrive.
+  O documento em si não traz dados: é o mesmo para todos e é servido sem sessão. O que a pessoa vê
+  vem da API do navegador, que exige o cookie de sessão; sem sessão, o script manda o navegador para
+  a página de entrada. O esqueleto abaixo é o que fica na tela até as respostas chegarem.
 -->
 <html lang="pt-BR">
   <head>

@@ -1,6 +1,7 @@
 /**
- * The scope of an organization: its requests go to that organization only, and once the person
- * left it no answer is delivered, so data of one organization is never drawn into another.
+ * O escopo de uma organização: as requisições dele vão só para aquela organização e, depois que a
+ * pessoa saiu dela, nenhuma resposta é entregue, e assim dados de uma nunca são desenhados em
+ * outra.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
@@ -15,12 +16,12 @@ const json = (body, headers = {}) =>
   });
 
 /**
- * A fetch whose answer is released by the test.
+ * Um fetch cuja resposta é liberada pelo teste.
  *
  * @param {object} [options]
- * @param {boolean} [options.honoursAbort] true, the default, ends the request when its signal
- *   aborts, as a browser does; false keeps it going, which stands for an answer that was already
- *   on its way and that only the scope can keep from being delivered
+ * @param {boolean} [options.honoursAbort] true, o padrão, encerra a requisição quando o sinal dela
+ *   aborta, como faz um navegador; false a mantém em andamento, o que representa uma resposta que
+ *   já estava a caminho e que só o escopo pode impedir de ser entregue
  */
 function controllableFetch({ honoursAbort = true } = {}) {
   const calls = [];
@@ -85,8 +86,9 @@ describe('createOrganizationScope', () => {
     expect(createOrganizationScope(AURORA.toUpperCase()).tenantId).toBe(AURORA.toUpperCase());
   });
 
-  // The last five start with a slash and would still be sent to another organization's path:
-  // the browser resolves dot segments, their encoded forms and backslashes before sending.
+  // Os cinco últimos começam com uma barra e ainda seriam enviados ao caminho de outra organização:
+  // o navegador resolve segmentos de ponto, as formas codificadas deles e barras invertidas antes
+  // de enviar.
   it.each([
     'projects',
     'https://attacker.example/x',
@@ -128,8 +130,8 @@ describe('leaving an organization', () => {
   });
 
   it('never delivers the late answer of the organization that was left', async () => {
-    // The cancellation does not stop the transport here: the answer of Aurora really arrives,
-    // after the person left, and it is the scope that has to withhold it.
+    // Aqui o cancelamento não para o transporte: a resposta da Aurora chega mesmo, depois de a
+    // pessoa ter saído, e é o escopo que precisa retê-la.
     const { fetchMock, calls } = controllableFetch({ honoursAbort: false });
     vi.stubGlobal('fetch', fetchMock);
     const aurora = createOrganizationScope(AURORA);
@@ -143,7 +145,7 @@ describe('leaving an organization', () => {
         lateFailure = error;
       },
     );
-    // The person switches to another organization while the first answer is on its way.
+    // A pessoa troca para outra organização enquanto a primeira resposta está a caminho.
     aurora.close();
     const current = boreal.request('/projects').then((page) => drawn.push(page));
     calls[0].answer({ items: ['a project of Aurora'] });
@@ -155,7 +157,7 @@ describe('leaving an organization', () => {
   });
 
   it('withholds an answer that had fully arrived when the organization was left', async () => {
-    // The body was already read; cancelling the request cannot take it back, the scope must.
+    // O corpo já foi lido; cancelar a requisição não pode desfazer isso, o escopo precisa.
     const scope = createOrganizationScope(AURORA);
     fetch.mockImplementation(async () => {
       const response = json({ items: ['a project of Aurora'] });

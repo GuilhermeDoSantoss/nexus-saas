@@ -1,11 +1,13 @@
-/** A page with session data is loaded again when the browser restores it from its history. */
+/**
+ * Uma página com dados da sessão é carregada de novo quando o navegador a restaura do histórico.
+ */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reloadWhenRestoredFromHistory } from '../../src/shared/utils/page-restore.js';
 
 /**
- * Dispatches `pageshow` the way a browser does.
+ * Dispara `pageshow` como faz um navegador.
  *
- * @param {boolean} persisted true for a page restored from the back/forward cache
+ * @param {boolean} persisted true para uma página restaurada do cache de histórico
  * @returns {void}
  */
 function showPage(persisted) {

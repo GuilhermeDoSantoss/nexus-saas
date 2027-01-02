@@ -1,30 +1,30 @@
 /**
- * What a change of role brings besides the role itself.
+ * O que uma troca de papel traz além do próprio papel.
  *
- * A role is not only a label: when it changes, the backend changes other things in the same
- * transaction (docs/architecture/MEMBER_ADMINISTRATION.md and INVITATIONS.md, section 12):
+ * Um papel não é só um nome: quando ele muda, o backend muda outras coisas na mesma transação
+ * (docs/architecture/MEMBER_ADMINISTRATION.md e INVITATIONS.md, seção 12):
  *
- *   - whoever stops being proprietário or administrador has the pending invitations they issued
- *     revoked; a proprietário who becomes administrador loses only the ones that grant the role
- *     of proprietário, which an administrador may not grant;
- *   - whoever becomes leitor has their open tasks in active projects unassigned, and a later
- *     promotion does not give them back. Done and cancelled tasks, and the ones of archived
- *     projects, keep the assignee (docs/architecture/TASKS.md).
+ * - quem deixa de ser proprietário ou administrador tem revogados os convites pendentes que emitiu;
+ *   um proprietário que vira administrador perde só os que concedem o papel de proprietário, que um
+ *   administrador não pode conceder;
+ * - quem vira leitor tem as tarefas em aberto de projetos ativos desatribuídas, e uma promoção
+ *   posterior não as devolve. Tarefas concluídas e canceladas, e as de projetos arquivados, mantêm
+ *   o responsável (docs/architecture/TASKS.md).
  *
- * The screen says so before the person confirms, because none of it can be undone by changing the
- * role back. This module only writes the sentences; the backend is what applies the rules.
+ * A tela diz isso antes de a pessoa confirmar, porque nada disso se desfaz trocando o papel de
+ * volta. Este módulo só escreve as frases; quem aplica as regras é o backend.
  */
 
 /** @typedef {import('../../shared/utils/roles.js').RoleCode} RoleCode */
 
 /**
- * What else a change of role brings, so the person decides knowing it.
+ * O que mais uma troca de papel traz, para a pessoa decidir sabendo.
  *
  * @param {object} change
- * @param {RoleCode} change.from the role the member has
- * @param {string | null} change.to the role chosen
- * @param {boolean} change.self whether the member is the person acting
- * @returns {string[]} one sentence per consequence; empty when the change brings none
+ * @param {RoleCode} change.from o papel que o membro tem
+ * @param {string | null} change.to o papel escolhido
+ * @param {boolean} change.self se o membro é a própria pessoa que age
+ * @returns {string[]} uma frase por consequência; vazio quando a troca não traz nenhuma
  */
 export function roleChangeConsequences({ from, to, self }) {
   if (to === null || to === from) {

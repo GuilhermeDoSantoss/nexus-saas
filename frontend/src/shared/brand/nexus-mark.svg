@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Nexus">
   <!--
-    Nexus mark: two columns joined by a diagonal, an "N" drawn as a connection between two
-    points, with one node lit. Original artwork of this project; colors follow the design tokens
-    (indigo 600 to indigo 800 for the tile, violet 400 for the node).
+    Símbolo do Nexus: duas colunas unidas por uma diagonal, um "N" desenhado como a ligação entre
+    dois pontos, com um nó aceso. Arte original deste projeto; as cores seguem os tokens de design
+    (do índigo 600 ao índigo 800 no quadro, violeta 400 no nó).
   -->
   <defs>
     <linearGradient id="nexus-mark-tile" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">

@@ -1,13 +1,13 @@
 /*
- * Landing page (`/`). One long document divided into sections with alternating surfaces, so the
- * rhythm comes from the background and the spacing rather than from boxes around everything.
- * Nothing loads late and nothing shifts while the page renders. The only motion is the hover of a
- * link, the chevron of an open question and the scroll to a section, which is smooth unless the
- * person asked the system for less motion (base.css).
+ * Página pública de entrada (`/`). Um documento longo dividido em seções de superfícies alternadas:
+ * o ritmo vem do fundo e do espaçamento, e não de caixas em volta de tudo. Nada carrega depois e
+ * nada se desloca enquanto a página é desenhada. O único movimento é o de um link sob o ponteiro, o
+ * da seta de uma pergunta aberta e a rolagem até uma seção, suave a menos que a pessoa tenha pedido
+ * menos movimento ao sistema (base.css).
  *
- * Layout rule of the page: one column until there is room for two. Every grid below starts as a
- * single column and gains columns at a breakpoint, so the 360 px layout is the default and never
- * an afterthought.
+ * Regra de layout da página: uma coluna até haver espaço para duas. Toda grade abaixo começa com
+ * uma coluna só e ganha outras em um ponto de quebra; o layout de 360 px é o padrão, e não um
+ * remendo.
  */
 .nx-entry {
   display: flex;
@@ -19,12 +19,14 @@
   flex: 1;
 }
 
-/* ------------------------------------------------------------------------------ availability */
+/*
+ * --------------------------------------------------------------------------------- disponibilidade
+ */
 
 /*
- * What already works, stated above everything else in the page. The attention colors set it
- * apart from the content without the weight of an alert: it is information, not an error. It is
- * part of the content, so it scrolls away while the header stays.
+ * O que já funciona, dito acima de todo o resto da página. As cores de atenção separam o aviso do
+ * conteúdo sem o peso de um alerta: é uma informação, e não um erro. Ele faz parte do conteúdo,
+ * então rola para fora enquanto o cabeçalho fica.
  */
 .nx-entry__availability {
   padding-block: var(--nx-space-3);
@@ -38,9 +40,11 @@
   margin: 0;
 }
 
-/* ------------------------------------------------------------------------------------ header */
+/*
+ * --------------------------------------------------------------------------------------- cabeçalho
+ */
 
-/* Sticky, so the way in stays one click away at any point of a long page. */
+/* Fixo no topo, para a entrada ficar a um clique em qualquer ponto de uma página longa. */
 .nx-entry__header {
   position: sticky;
   top: 0;
@@ -57,8 +61,8 @@
 }
 
 /*
- * Section links. Hidden below 992 px, where they would not fit beside the brand and the sign-in
- * button; the footer repeats them at every width, so no section is unreachable on a phone.
+ * Links das seções. Escondidos abaixo de 992 px, onde não caberiam ao lado da marca e do botão de
+ * entrar; o rodapé os repete em todas as larguras, e nenhuma seção fica inalcançável em um celular.
  */
 .nx-entry__nav {
   display: none;
@@ -88,14 +92,16 @@
   background-color: var(--nx-color-surface-sunken);
 }
 
-/* Pushed to the far end whether or not the section links are on screen. */
+/* Empurrado para a ponta, estejam ou não na tela os links das seções. */
 .nx-entry__sign-in {
   margin-inline-start: auto;
 }
 
-/* -------------------------------------------------------------------------------------- hero */
+/*
+ * ---------------------------------------------------------------------------------------- abertura
+ */
 
-/* One soft radial tint, anchored to the top right: brand presence without a heavy gradient. */
+/* Um tom radial suave, preso ao canto superior direito: presença da marca sem um degradê pesado. */
 .nx-entry__hero {
   padding-block: var(--nx-space-12);
   background-image: radial-gradient(
@@ -142,7 +148,10 @@
   margin-top: var(--nx-space-8);
 }
 
-/* On a phone each action takes the full row: two buttons of different widths look unfinished. */
+/*
+ * Em um celular cada ação ocupa a linha inteira: dois botões de larguras diferentes parecem
+ * inacabados.
+ */
 .nx-entry__actions > .btn {
   flex: 1 1 100%;
 }
@@ -153,7 +162,9 @@
   color: var(--nx-color-text-subtle);
 }
 
-/* ---------------------------------------------------------------------------------- sections */
+/*
+ * ------------------------------------------------------------------------------------------ seções
+ */
 .nx-entry__section {
   padding-block: var(--nx-space-12);
 }
@@ -164,12 +175,12 @@
 }
 
 /*
- * The one dark band of the page, kept for the security section: the change of surface marks it
- * as the part a buyer looks for. Text and icon colors are the on-brand tokens, whose contrast
- * against this surface the token test checks.
+ * A única faixa escura da página, reservada à seção de segurança: a mudança de superfície a marca
+ * como a parte que quem compra procura. As cores do texto e dos ícones são os tokens para fundo da
+ * marca, cujo contraste sobre esta superfície o teste dos tokens confere.
  */
 .nx-entry__section--brand {
-  /* Bootstrap colors headings through this variable, not through inheritance. */
+  /* O Bootstrap pinta os títulos por esta variável, e não por herança. */
   --bs-heading-color: var(--nx-color-text-on-brand);
 
   color: var(--nx-color-text-on-brand);
@@ -201,7 +212,9 @@
   color: var(--nx-color-text-on-brand-muted);
 }
 
-/* ------------------------------------------------------------------- features and safeguards */
+/*
+ * --------------------------------------------------------------------- funcionalidades e proteções
+ */
 .nx-entry__feature-list {
   display: grid;
   gap: var(--nx-space-8);
@@ -239,9 +252,11 @@
   color: var(--nx-color-text-muted);
 }
 
-/* ----------------------------------------------------------------------------- collaboration */
+/*
+ * ------------------------------------------------------------------------------------- colaboração
+ */
 
-/* Text beside its picture; the same two columns serve the hero. */
+/* O texto ao lado da figura; as mesmas duas colunas servem à abertura. */
 .nx-entry__split {
   display: grid;
   gap: var(--nx-space-10);
@@ -249,8 +264,8 @@
 }
 
 /*
- * Numbered steps. The number is drawn by a counter so it cannot drift from the order of the
- * list, which is what a screen reader announces.
+ * Passos numerados. O número é desenhado por um contador, para não se afastar da ordem da lista,
+ * que é o que o leitor de tela anuncia.
  */
 .nx-entry__steps {
   display: grid;
@@ -288,7 +303,7 @@
   margin: 0 0 var(--nx-space-2);
   font-size: var(--nx-font-size-lg);
 
-  /* Same height as the number beside it, so the first line of the title sits on its center. */
+  /* A mesma altura do número ao lado, para a primeira linha do título ficar no centro dele. */
   line-height: 2rem;
 }
 
@@ -302,7 +317,10 @@
   font-size: var(--nx-font-size-xl);
 }
 
-/* Roles as rows of one panel: name and description, stacked until there is room for both. */
+/*
+ * Os papéis como linhas de um painel só: nome e descrição, empilhados até haver espaço para os
+ * dois.
+ */
 .nx-entry__roles {
   margin: 0;
   background-color: var(--nx-color-surface);
@@ -329,7 +347,9 @@
   color: var(--nx-color-text-muted);
 }
 
-/* ------------------------------------------------------------------------------------- plans */
+/*
+ * ------------------------------------------------------------------------------------------ planos
+ */
 .nx-entry__plans {
   display: grid;
   gap: var(--nx-space-6);
@@ -345,8 +365,8 @@
 }
 
 /*
- * The paid plan is told apart by a tinted border and a slight lift, never by size: the two cards
- * keep the same dimensions, so neither plan is pushed.
+ * O plano pago se distingue por uma borda colorida e uma leve elevação, nunca pelo tamanho: os dois
+ * cartões têm as mesmas dimensões, e nenhum plano é empurrado.
  */
 .nx-entry__plan--featured {
   border-color: var(--nx-color-primary-subtle-border);
@@ -354,8 +374,8 @@
 }
 
 /*
- * Name of the plan and, on the paid one, its availability. The minimum height is the height of a
- * badge, so the prices of the two cards start on the same line whether or not a badge is there.
+ * O nome do plano e, no pago, a disponibilidade dele. A altura mínima é a de um selo, para os
+ * preços dos dois cartões começarem na mesma linha, haja ou não um selo ali.
  */
 .nx-entry__plan-heading {
   display: flex;
@@ -416,7 +436,7 @@
   color: var(--nx-color-text-muted);
 }
 
-/* The check is decoration; nudged down so it sits on the first line of a wrapped item. */
+/* O sinal é decoração; descido um pouco para ficar na primeira linha de um item que quebra. */
 .nx-entry__check-item .nx-icon {
   margin-top: 0.2em;
   color: var(--nx-color-success);
@@ -428,16 +448,18 @@
   color: var(--nx-color-text-muted);
 }
 
-/* The second note belongs with the first: one block of small print, not two. */
+/* A segunda nota pertence à primeira: um bloco de letras miúdas, e não dois. */
 .nx-entry__plans-note + .nx-entry__plans-note {
   margin-top: var(--nx-space-3);
 }
 
-/* ------------------------------------------------------------------------------- questions */
+/*
+ * --------------------------------------------------------------------------------------- perguntas
+ */
 
 /*
- * Native <details>: opens with a click, Enter or Space, announces its state by itself and works
- * with scripts disabled. Only the marker is replaced, by a chevron that turns when open.
+ * `<details>` nativo: abre com um clique, Enter ou Espaço, anuncia o próprio estado e funciona com
+ * scripts desligados. Só o marcador é trocado, por uma seta que gira quando aberto.
  */
 .nx-entry__faq {
   border-top: 1px solid var(--nx-color-border);
@@ -453,7 +475,7 @@
   align-items: center;
   justify-content: space-between;
 
-  /* 3.5rem leaves a comfortable target for a finger on every pointer type. */
+  /* 3.5rem deixam um alvo confortável para um dedo em qualquer tipo de ponteiro. */
   min-height: 3.5rem;
   padding-block: var(--nx-space-3);
   font-size: var(--nx-font-size-lg);
@@ -463,7 +485,7 @@
   border-radius: var(--nx-radius-sm);
 }
 
-/* Safari draws the marker through this pseudo-element instead of `list-style`. */
+/* O Safari desenha o marcador por este pseudoelemento, e não por `list-style`. */
 .nx-entry__faq-question::-webkit-details-marker {
   display: none;
 }
@@ -488,7 +510,9 @@
   color: var(--nx-color-text-muted);
 }
 
-/* ------------------------------------------------------------------------------ closing call */
+/*
+ * ----------------------------------------------------------------------------------- chamada final
+ */
 .nx-entry__section--closing {
   padding-block-start: 0;
 }
@@ -513,7 +537,9 @@
   color: var(--nx-color-text-muted);
 }
 
-/* ------------------------------------------------------------------------------------ footer */
+/*
+ * ------------------------------------------------------------------------------------------ rodapé
+ */
 .nx-entry__footer-grid {
   display: grid;
   gap: var(--nx-space-6);
@@ -532,7 +558,7 @@
   list-style: none;
 }
 
-/* Tall enough for a finger, since on a phone these are the only links to the sections. */
+/* Altos o bastante para um dedo, já que em um celular estes são os únicos links para as seções. */
 .nx-entry__footer-link {
   display: inline-flex;
   align-items: center;
@@ -546,7 +572,9 @@
   text-decoration: underline;
 }
 
-/* ------------------------------------------------------------------------------- breakpoints */
+/*
+ * -------------------------------------------------------------------------------- pontos de quebra
+ */
 @media (width >= 576px) {
   .nx-entry__actions > .btn {
     flex: 0 1 auto;
@@ -570,7 +598,7 @@
     padding-block: var(--nx-space-16);
   }
 
-  /* Stated again because the rule above, later in the file, would give the top padding back. */
+  /* Repetido porque a regra acima, mais adiante no arquivo, devolveria o espaço do topo. */
   .nx-entry__section--closing {
     padding-block-start: 0;
   }
@@ -618,7 +646,9 @@
     gap: var(--nx-space-16);
   }
 
-  /* Heading on the left, questions on the right: both start at the same edge as every section. */
+  /*
+   * O título à esquerda, as perguntas à direita: os dois começam na mesma borda de todas as seções.
+   */
   .nx-entry__faq-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);

@@ -1,6 +1,6 @@
 /**
- * The address the audit trail is asked for with: every filter travels under the name the contract
- * gives it, and what is not chosen is not sent.
+ * O endereço com que a trilha de auditoria é pedida: todo filtro viaja com o nome que o contrato
+ * lhe dá, e o que não foi escolhido não é enviado.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listAuditEvents } from '../../src/shared/api/audit-trail.js';

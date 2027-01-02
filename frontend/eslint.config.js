@@ -1,14 +1,15 @@
 /**
- * ESLint rules of the interface. Besides the recommended set, four project rules are enforced
- * here because a reviewer cannot be the only thing standing between a slip and production
+ * Regras de ESLint da interface. Além do conjunto recomendado, quatro regras do projeto são
+ * impostas aqui, porque quem revisa não pode ser a única coisa entre um descuido e a produção
  * (ADR-010, "Invariantes e impacto de mudança"):
  *
- *   1. no HTML string ever becomes DOM (`innerHTML` and its relatives): data is written as text;
- *   2. no token or business data is kept in web storage;
- *   3. `fetch` is called in src/shared/api only, so every request carries the CSRF token and every
- *      failure becomes an ApiError;
- *   4. imports point one way: a feature uses `shared`, never another feature; `shared` never uses
- *      a feature; and the API layer of `shared` never uses a component, so it stays free of DOM.
+ *   1. nenhum texto HTML vira DOM (`innerHTML` e parentes): um dado é escrito como texto;
+ *   2. nenhum token nem dado de negócio fica no armazenamento do navegador;
+ *   3. `fetch` só é chamado em src/shared/api, e assim toda requisição leva o token de CSRF e toda
+ *      falha vira um ApiError;
+ *   4. os imports apontam para um lado só: uma funcionalidade usa `shared`, nunca outra
+ *      funcionalidade; `shared` nunca usa uma funcionalidade; e a camada de API de `shared` nunca
+ *      usa um componente, para continuar livre de DOM.
  */
 import js from '@eslint/js';
 import globals from 'globals';
@@ -41,12 +42,12 @@ const ONLY_THE_SHARED_CLIENT_CALLS_FETCH = {
 };
 
 /**
- * Direction of the imports (docs/architecture/WEB_FRONTEND.md, section 2).
+ * A direção dos imports (docs/architecture/WEB_FRONTEND.md, seção 2).
  *
- * The rule looks at the specifier as written, so it relies on the layout it protects: a feature
- * is one folder directly under src/features, and reaches shared code through `../../shared/`.
- * From such a folder, any other path that climbs out of it (`../`) or starts at the root (`/`)
- * lands in another feature or outside the source tree. Packages are not affected.
+ * A regra olha o caminho como foi escrito, então depende do layout que protege: uma funcionalidade
+ * é uma pasta logo abaixo de src/features, e chega ao código compartilhado por `../../shared/`. A
+ * partir de uma pasta assim, qualquer outro caminho que suba para fora dela (`../`) ou comece na
+ * raiz (`/`) cai em outra funcionalidade ou fora da árvore de fontes. Os pacotes não são afetados.
  */
 const A_FEATURE_IMPORTS_ONLY_ITSELF_AND_SHARED = {
   regex: '^(\\.\\./(?!\\.\\./shared/)|/)',
@@ -110,7 +111,7 @@ export default [
     },
   },
   {
-    // The one place allowed to call fetch; it is also the layer that must stay free of DOM.
+    // O único lugar que pode chamar fetch; é também a camada que precisa continuar livre de DOM.
     files: ['src/shared/api/**/*.js'],
     rules: {
       'no-restricted-globals': ['error', ...NO_WEB_STORAGE],

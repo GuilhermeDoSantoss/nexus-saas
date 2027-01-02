@@ -1,5 +1,6 @@
 /**
- * Safe DOM construction: the property that keeps user-supplied text from ever becoming markup.
+ * Construção segura do DOM: a propriedade que impede um texto fornecido por uma pessoa de virar
+ * marcação.
  */
 import { describe, expect, it } from 'vitest';
 import { el, render } from '../../src/shared/utils/dom.js';

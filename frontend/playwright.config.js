@@ -1,33 +1,40 @@
 /**
- * Browser tests of the interface. Three projects, two kinds of evidence:
+ * Testes de navegador da interface. Três projetos, dois tipos de evidência:
  *
- *   desktop, mobile  the built pages (`dist/`, served by `vite preview`), with the backend answers
- *                    simulated in the browser (tests/e2e/support/backend.js). Fast, deterministic,
- *                    no infrastructure: they prove what each screen does with each answer, on the
- *                    files that ship and under the content security policy of production. The
- *                    design system reference is not part of the build and is opened on the
- *                    development server (tests/e2e/support/servers.js). Run by `npm run e2e`, which
- *                    builds first, so the pages under test are never a stale build.
- *   runtime          the real application and the real identity provider (Compose environment).
- *                    They prove what a simulated answer cannot: the delivery of the built pages
- *                    (static files, headers, sign-in, session, sign-out) and the contract the
- *                    HTTP client relies on (CSRF token, versions, cursors, a session that ends).
- *                    The client is exercised module by module from the development server, whose
- *                    proxy forwards the API to the application. Run by `npm run e2e:runtime`,
- *                    with the environment already up; the address comes from NEXUS_BASE_URL.
+ *   desktop, mobile  as páginas construídas (`dist/`, servidas pelo `vite preview`), com as
+ *                    respostas do backend simuladas no navegador (tests/e2e/support/backend.js).
+ *                    Rápidos, determinísticos, sem infraestrutura: provam o que cada tela faz com
+ *                    cada resposta, nos arquivos que são entregues e sob a política de conteúdo de
+ *                    produção. A referência do design system não faz parte do build e é aberta no
+ *                    servidor de desenvolvimento (tests/e2e/support/servers.js). Rodados por `npm
+ *                    run e2e`, que constrói antes, e assim as páginas em teste nunca são um build
+ *                    velho.
+ *   runtime          a aplicação real e o provedor de identidade real (ambiente do Compose). Provam
+ *                    o que uma resposta simulada não pode: a entrega das páginas construídas
+ *                    (arquivos estáticos, cabeçalhos, login, sessão, logout) e o contrato de que o
+ *                    cliente HTTP depende (token de CSRF, versões, cursores, uma sessão que
+ *                    termina). O cliente é exercitado módulo a módulo a partir do servidor de
+ *                    desenvolvimento, cujo proxy encaminha a API para a aplicação. Rodados por `npm
+ *                    run e2e:runtime`, com o ambiente já no ar; o endereço vem de NEXUS_BASE_URL.
  *
- * A simulated answer proves the screen, not the integration; the runtime project proves the
- * integration for the flows it covers. Neither replaces the other.
+ * Uma resposta simulada prova a tela, e não a integração; o projeto de runtime prova a integração
+ * nos fluxos que cobre. Nenhum substitui o outro.
  */
 import { defineConfig } from '@playwright/test';
 import { BUILT_PAGES_URL, DEVELOPMENT_URL } from './tests/e2e/support/servers.js';
 
 const RUNTIME_URL = process.env.NEXUS_BASE_URL ?? 'http://localhost:8080';
 
-/** True when only the runtime project was asked for: the preview of the build is not needed. */
+/**
+ * Verdadeiro quando só o projeto de runtime foi pedido: a pré-visualização do build não é
+ * necessária.
+ */
 const runtimeOnly = process.argv.includes('--project=runtime');
 
-/** Settings shared by the two local servers. A server already running is reused outside the CI. */
+/**
+ * As configurações comuns dos dois servidores locais. Fora do CI, um servidor que já está no ar é
+ * reaproveitado.
+ */
 const localServer = { reuseExistingServer: !process.env.CI, timeout: 60_000 };
 
 export default defineConfig({
@@ -36,8 +43,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
-  // The runtime scenarios share one account at the identity provider and change the same
-  // organization, so they run one at a time, files included.
+  // Os cenários de runtime compartilham uma conta no provedor de identidade e mudam a mesma
+  // organização, então rodam um de cada vez, inclusive entre arquivos.
   workers: runtimeOnly ? 1 : undefined,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
@@ -74,7 +81,7 @@ export default defineConfig({
         {
           command: 'npm run dev',
           url: `${DEVELOPMENT_URL}/styleguide`,
-          // The proxy of the development server points at the application under test.
+          // O proxy do servidor de desenvolvimento aponta para a aplicação em teste.
           env: { NEXUS_BACKEND_URL: RUNTIME_URL },
           ...localServer,
         },

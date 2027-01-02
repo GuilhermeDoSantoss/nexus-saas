@@ -1,20 +1,19 @@
 /**
- * How the item of an event is written: the type, and what tells it from the others of its type.
+ * Como o item de um evento é escrito: o tipo, e o que o distingue dos outros do mesmo tipo.
  *
- * The trail keeps identifiers and no names (docs/architecture/AUDIT.md), so a project, a task and
- * an invitation are told apart by the end of their identifier. A person is an exception: the name
- * they have today is in the list of collaborators (people-directory.js).
+ * A trilha guarda identificadores e nenhum nome (docs/architecture/AUDIT.md), então um projeto, uma
+ * tarefa e um convite se distinguem pelo fim do identificador. Uma pessoa é a exceção: o nome que
+ * ela tem hoje está na lista de colaboradores (people-directory.js).
  */
 import { resourceTypeOf } from './audit-catalog.js';
 
-/** The end of an identifier, enough to tell two items of a page apart. */
+/** O fim de um identificador, suficiente para distinguir dois itens de uma página. */
 const ending = (id) => `final ${id.slice(-4)}`;
 
 /**
- * The person an event was done to, when the event names one.
+ * A pessoa a quem um evento foi feito, quando o evento nomeia uma.
  *
- * The identifier of a membership is the person's. The one of a participant is
- * `<project>:<person>`.
+ * O identificador de uma membership é o da pessoa. O de um participante é `<projeto>:<pessoa>`.
  *
  * @param {{ resourceType: unknown, resourceId: unknown }} event
  * @returns {string | null}
@@ -30,12 +29,12 @@ export function personOf({ resourceType, resourceId }) {
 }
 
 /**
- * Writes the item of an event.
+ * Escreve o item de um evento.
  *
  * @param {{ resourceType: unknown, resourceId: unknown }} event
- * @param {(identityId: string) => string} nameOf the name a person is shown by
- * @returns {string} "Projeto (final 3f10)", "Membro: Carla Dias"; a type the interface has no
- *   name for is said to be unknown, never shown as its code
+ * @param {(identityId: string) => string} nameOf o nome por que uma pessoa é mostrada
+ * @returns {string} "Projeto (final 3f10)", "Membro: Carla Dias"; de um tipo que a interface não
+ *   sabe nomear, diz-se que é desconhecido, e o código nunca é mostrado
  */
 export function describeItem({ resourceType, resourceId }, nameOf) {
   const type = resourceTypeOf(resourceType);

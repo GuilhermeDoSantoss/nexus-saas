@@ -1,7 +1,6 @@
 /**
- * The names of the people of an organization, for a screen that only has identifiers: how much
- * is read, what a person without a name is called, and what never breaks the list the names
- * decorate.
+ * Os nomes das pessoas de uma organização, para uma tela que só tem identificadores: quanto é lido,
+ * como é chamada uma pessoa sem nome, e o que nunca quebra a lista que os nomes decoram.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
@@ -26,7 +25,7 @@ const json = (body, init = {}) =>
 const problem = (status, code) =>
   json({ status, code }, { status, headers: { 'Content-Type': 'application/problem+json' } });
 
-/** One page of collaborators as the API answers it. */
+/** Uma página de colaboradores como a API a responde. */
 const page = (people, nextCursor = null) =>
   json({
     items: people.map(([identityId, displayName]) => ({ identityId, displayName })),
@@ -80,7 +79,7 @@ describe('createPeopleDirectory', () => {
       `${BASE}/collaborators?limit=100&cursor=c100`,
     ]);
 
-    // Already known: nothing is asked for again while the page is open.
+    // Já conhecidos: nada é pedido de novo enquanto a página está aberta.
     await directory.resolve([CARLA, ANA]);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
@@ -90,7 +89,7 @@ describe('createPeopleDirectory', () => {
     const directory = directoryFor();
 
     await directory.resolve([DAVI]);
-    // Somebody without a name is not a failure to read the names.
+    // Alguém sem nome não é uma falha ao ler os nomes.
     await expect(directory.resolve([DAVI])).resolves.toBe('named');
 
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -126,7 +125,7 @@ describe('createPeopleDirectory', () => {
     expect(directory.knownName(ANA)).toBeNull();
     expect(directory.nameOf(ANA)).toBe('Pessoa (final 5f60)');
     expect(directory.nameOf(CARLA)).toBe('Pessoa (final 6a71)');
-    // Known to have no name: not a reason to read the list again.
+    // Sabe-se que não tem nome: não é motivo para ler a lista de novo.
     await directory.resolve([ANA, CARLA]);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -145,7 +144,7 @@ describe('createPeopleDirectory', () => {
 
     expect(fetch).not.toHaveBeenCalled();
     expect(directory.nameOf(ANA)).toBe('Pessoa (final 5f60)');
-    // The person's own name is theirs to see, whatever the role.
+    // O nome da própria pessoa é dela para ver, seja qual for o papel.
     expect(directory.nameOf(BRUNO)).toBe('Bruno Lima');
   });
 
@@ -198,7 +197,7 @@ describe('createPeopleDirectory', () => {
     expect(leavesPage).not.toHaveBeenCalled();
   });
 
-  /** The participants and the five columns of the board ask for names at the same moment. */
+  /** Os participantes e as cinco colunas do quadro pedem nomes no mesmo momento. */
   it('reads a page once for everybody who asks while it is on its way', async () => {
     let answer;
     fetch.mockImplementation(

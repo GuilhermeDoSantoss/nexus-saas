@@ -1,23 +1,23 @@
 /**
- * The name of an organization, for the two forms that ask for it: the creation
- * (new-organization-page.js) and the settings (settings-page.js).
+ * O nome de uma organização, para os dois formulários que o pedem: a criação
+ * (new-organization-page.js) e as configurações (settings-page.js).
  *
- * The rule belongs to the backend, which validates again and is the only authority. What is here
- * is the check made before sending, for an immediate answer, and the text for the refusals of the
- * name, so the same name is not accepted by one form and refused by the other, nor refused with
- * two different explanations.
+ * A regra é do backend, que valida de novo e é a única autoridade. O que está aqui é a conferência
+ * feita antes do envio, para uma resposta imediata, e o texto das recusas do nome. Assim o mesmo
+ * nome não é aceito por um formulário e recusado pelo outro, nem recusado com duas explicações
+ * diferentes.
  */
 import { nameLength } from '../../shared/utils/names.js';
 
-/** Longest name the API accepts, counted in characters as a person counts them. */
+/** O nome mais longo que a API aceita, contado em caracteres como uma pessoa os conta. */
 export const NAME_MAX_LENGTH = 150;
 
 /**
- * The refusal of a name by the API, by error code and with the field it is about.
+ * A recusa de um nome pela API, por código de erro e com o campo de que ela trata.
  *
- * The backend refuses a name for its length and also for control characters and characters that
- * change the direction of the text, which arrive unseen in a pasted name. The code is the same
- * for both, so the text covers both and says what to do about the second.
+ * O backend recusa um nome pelo comprimento e também por caracteres de controle e por caracteres
+ * que mudam a direção do texto, que chegam sem ser vistos em um nome colado. O código é o mesmo
+ * para os dois, então o texto cobre ambos e diz o que fazer com o segundo.
  */
 export const NAME_FIELDS_BY_CODE = {
   'organization.invalid_name': {
@@ -26,16 +26,16 @@ export const NAME_FIELDS_BY_CODE = {
   },
 };
 
-/** The same text for a name refused by the validation of the body, which names the field. */
+/** O mesmo texto para um nome recusado pela validação do corpo, que nomeia o campo. */
 export const NAME_FIELD_MESSAGES = {
   name: NAME_FIELDS_BY_CODE['organization.invalid_name'].message,
 };
 
 /**
- * Checks a name before it is sent.
+ * Confere um nome antes do envio.
  *
- * @param {string} name the name, already normalized (names.js)
- * @returns {string | null} what to tell the person, or null when the name can be sent
+ * @param {string} name o nome, já normalizado (names.js)
+ * @returns {string | null} o que dizer à pessoa, ou null quando o nome pode ser enviado
  */
 export function organizationNameProblem(name) {
   if (name === '') {

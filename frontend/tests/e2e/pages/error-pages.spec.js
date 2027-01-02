@@ -1,13 +1,13 @@
 /**
- * The pages a person receives when the address they opened cannot be answered: it does not exist,
- * the sign-in failed, or the application is unavailable.
+ * As páginas que uma pessoa recebe quando o endereço que abriu não pode ser atendido: ele não
+ * existe, o login falhou, ou a aplicação está indisponível.
  *
- * The build serves each document at its own name here; the application gives them no address and
- * sends them in the place of a refusal (tests/e2e/runtime/sign-in.spec.js proves that part, and
- * the choice between a page and JSON is proved by the backend's suites). What is proved here is the
- * document: it says what happened and what to do, its ways out lead where they say, and it depends
- * on nothing else, since it is shown when something is already wrong. The keyboard and the widths
- * are in keyboard.spec.js and responsive.spec.js, with the other pages.
+ * Aqui o build serve cada documento pelo próprio nome; a aplicação não dá endereço a eles e os
+ * envia no lugar de uma recusa (tests/e2e/runtime/sign-in.spec.js prova essa parte, e a escolha
+ * entre uma página e JSON é provada pelas suítes do backend). O que se prova aqui é o documento:
+ * ele diz o que aconteceu e o que fazer, as saídas dele levam aonde dizem, e ele não depende de
+ * mais nada, já que é mostrado quando algo já está errado. O teclado e as larguras estão em
+ * keyboard.spec.js e responsive.spec.js, com as outras páginas.
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -15,7 +15,7 @@ import { watchConsole } from '../support/console.js';
 
 const SIGN_IN = '/oauth2/authorization/keycloak';
 
-/** What the application replaces with the identifier of the request before sending the page. */
+/** O que a aplicação troca pelo identificador da requisição antes de enviar a página. */
 const SUPPORT_CODE_MARK = '{{supportCode}}';
 
 const PAGES = [
@@ -59,7 +59,7 @@ for (const { path, title, says, ways, supportCode } of PAGES) {
       for (const [label, address] of ways) {
         await expect(main.getByRole('link', { name: label })).toHaveAttribute('href', address);
       }
-      // The code is asked for only where it is on the page, and the other way round.
+      // O código só é pedido onde ele está na página, e o contrário também.
       await expect(main.getByText(SUPPORT_CODE_MARK)).toHaveCount(supportCode ? 1 : 0);
       await expect(main.getByText('informe o código de suporte')).toHaveCount(supportCode ? 1 : 0);
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
@@ -82,8 +82,8 @@ for (const { path, title, says, ways, supportCode } of PAGES) {
     });
 
     /**
-     * The files of the page can be refused by the very limit, or lost in the very outage, that the
-     * page is about.
+     * Os arquivos da página podem ser recusados pelo mesmo limite, ou perdidos na mesma
+     * indisponibilidade, de que a página trata.
      */
     test('still says it when none of its files arrives', async ({ page }) => {
       await page.route('**/assets/**', (route) => route.abort());
@@ -94,8 +94,8 @@ for (const { path, title, says, ways, supportCode } of PAGES) {
       for (const [label] of ways) {
         await expect(page.getByRole('link', { name: label })).toBeVisible();
       }
-      // The symbol above the title has a size of its own: without the styles it would fill the
-      // screen and push the message out of it.
+      // O símbolo acima do título tem um tamanho próprio: sem os estilos ele encheria a tela e
+      // empurraria a mensagem para fora dela.
       const symbol = await page.locator('main svg').boundingBox();
       expect(symbol?.width).toBe(24);
     });
@@ -103,10 +103,10 @@ for (const { path, title, says, ways, supportCode } of PAGES) {
 }
 
 /**
- * The page takes the place of the one that was asked for, address included, and the address may
- * end in an invitation (`/invitation#token=...`): a part the server never sees and a link to "the
- * same address" drops. So trying again is reloading, which keeps it, and nothing on the page may
- * offer to stay at this address in another way or change its fragment.
+ * A página toma o lugar da que foi pedida, endereço incluído, e o endereço pode terminar em um
+ * convite (`/invitation#token=...`): uma parte que o servidor nunca vê e que um link para "o mesmo
+ * endereço" descarta. Por isso tentar de novo é recarregar, o que a mantém, e nada na página pode
+ * oferecer continuar neste endereço de outro jeito nem mudar o fragmento dele.
  */
 test('the address, invitation included, survives the page and trying again', async ({ page }) => {
   const address = '/unavailable?view=list#token=marker-of-the-invitation';

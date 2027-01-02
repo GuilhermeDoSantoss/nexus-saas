@@ -1,25 +1,27 @@
 /**
- * The HTTP client of the interface against the real application: what it sends is accepted, and
- * what the application answers is what the client was written for. Nothing is simulated.
+ * O cliente HTTP da interface contra a aplicação real: o que ele envia é aceito, e o que a
+ * aplicação responde é aquilo para que ele foi escrito. Nada é simulado.
  *
- * The other projects prove what each module does with each answer, with the answers written by
- * the test. These scenarios prove the other half, the part a simulated answer can get wrong: the
- * CSRF token the application really issues, the `ETag` it really returns and the refusals it
- * really gives to a stale or missing version, the cursors of a real list, and a session that
- * really ended.
+ * Os outros projetos provam o que cada módulo faz com cada resposta, com as respostas escritas pelo
+ * teste. Estes cenários provam a outra metade, a parte que uma resposta simulada pode errar: o
+ * token de CSRF que a aplicação emite de verdade, a `ETag` que ela devolve e as recusas que ela dá
+ * a uma versão velha ou ausente, os cursores de uma lista real, e uma sessão que terminou de
+ * verdade.
  *
- * How it runs: the person signs in on the application; the browser then opens a page of the
- * development server, where every module can be imported by its path, and the modules call the
- * API through that server's proxy. A cookie belongs to a host and not to a port, so the session
- * that began on the application is the one the proxy forwards. This is also the arrangement a
- * developer works in (`npm run dev`), so the scenarios prove it works.
+ * Como roda: a pessoa entra na aplicação; o navegador então abre uma página do servidor de
+ * desenvolvimento, onde todo módulo pode ser importado pelo caminho, e os módulos chamam a API pelo
+ * proxy desse servidor. Um cookie pertence a um host e não a uma porta, então a sessão que começou
+ * na aplicação é a que o proxy encaminha. É também o arranjo em que se desenvolve (`npm run dev`),
+ * e assim os cenários provam que ele funciona.
  *
- * Preconditions: the environment is up, NEXUS_SYNTHETIC_USER_PASSWORD is set (../support/
- * sign-in.js) and the application is on this machine, because the development server is.
+ * Pré-condições: o ambiente está no ar, NEXUS_SYNTHETIC_USER_PASSWORD está definida
+ * (../support/sign-in.js) e a aplicação está nesta máquina, porque o servidor de desenvolvimento
+ * está.
  *
- * Data: the scenarios need one organization owned by the person. They use the one that exists and
- * create it only when there is none, so repeated runs do not add organizations; what does grow is
- * the audit trail of that organization, by the renames made here, which is its nature.
+ * Dados: os cenários precisam de uma organização de que a pessoa seja dona. Usam a que existe e só
+ * a criam quando não há nenhuma, e assim execuções repetidas não acrescentam organizações; o que
+ * cresce é a trilha de auditoria dela, pelas mudanças de nome feitas aqui, o que é da natureza
+ * dela.
  */
 import { expect, test } from '@playwright/test';
 import { DEVELOPMENT_URL } from '../support/servers.js';
@@ -33,14 +35,14 @@ test.beforeEach(({ baseURL }) => {
 });
 
 /**
- * Opens a page of the interface on the development server, with the session of the application.
+ * Abre uma página da interface no servidor de desenvolvimento, com a sessão da aplicação.
  *
- * The list of organizations is used because every signed-in person can open it, whatever they
- * have, and because it does what every internal page does on load: it reads the session and
- * starts watching it (src/shared/components/app-page.js).
+ * A lista de organizações é usada porque toda pessoa conectada pode abri-la, tenha o que tiver, e
+ * porque ela faz o que toda página interna faz ao carregar: lê a sessão e começa a vigiá-la
+ * (src/shared/components/app-page.js).
  *
- * @param {import('@playwright/test').Page} page a page of a browser that is signed in
- * @returns {Promise<void>} resolves once the page is loaded and quiet
+ * @param {import('@playwright/test').Page} page uma página de um navegador conectado
+ * @returns {Promise<void>} termina quando a página está carregada e quieta
  */
 async function openClientPage(page) {
   await page.goto(`${DEVELOPMENT_URL}/organizations`);
@@ -49,10 +51,11 @@ async function openClientPage(page) {
 }
 
 /**
- * The organization the scenarios work on: one the person owns, created when there is none.
+ * A organização em que os cenários trabalham: uma de que a pessoa é dona, criada quando não há
+ * nenhuma.
  *
- * @param {import('@playwright/test').Page} page a page opened by {@link openClientPage}
- * @returns {Promise<string>} the identifier of the organization
+ * @param {import('@playwright/test').Page} page uma página aberta por {@link openClientPage}
+ * @returns {Promise<string>} o identificador da organização
  */
 function ownedOrganization(page) {
   return page.evaluate(async () => {
@@ -107,7 +110,7 @@ test.describe('the HTTP client against the real application', () => {
         body: { name: `${read.value.name} (em revisão)` },
         ifMatch: read.etag,
       });
-      // Somebody who still holds the first version tries to change the organization.
+      // Alguém que ainda tem a primeira versão tenta mudar a organização.
       const stale = await refusal(() =>
         scope.requestVersioned('', {
           method: 'PATCH',
@@ -136,7 +139,7 @@ test.describe('the HTTP client against the real application', () => {
     }, tenantId);
 
     expect(outcome.renamedTo).toBe(`${outcome.original} (em revisão)`);
-    // Every accepted change produced a new version, and a read returns the current one.
+    // Toda mudança aceita produziu uma versão nova, e uma leitura devolve a atual.
     expect(new Set(outcome.tags.slice(0, 3)).size).toBe(3);
     expect(outcome.tags[3]).toBe(outcome.tags[2]);
     expect(outcome.stale).toEqual({
@@ -148,12 +151,12 @@ test.describe('the HTTP client against the real application', () => {
       status: 428,
       code: 'request.precondition_required',
     });
-    // The refused changes changed nothing.
+    // As mudanças recusadas não mudaram nada.
     expect(outcome.finalName).toBe(outcome.original);
     expect(outcome.storage).toBe(0);
 
-    // What left the browser: the CSRF token on every change, the version where one was named,
-    // and no credential written by the script.
+    // O que saiu do navegador: o token de CSRF em toda mudança, a versão onde uma foi nomeada, e
+    // nenhuma credencial escrita pelo script.
     expect(changes).toHaveLength(4);
     for (const headers of changes) {
       expect(headers['x-xsrf-token']).toMatch(/\S{16,}/);
@@ -179,7 +182,7 @@ test.describe('the HTTP client against the real application', () => {
       const { describeError } = await import('/src/shared/api/error-messages.js');
       const scope = createOrganizationScope(id);
 
-      // Two more events in the audit trail, so the list has more than one page of one event.
+      // Mais dois eventos na trilha de auditoria, para a lista ter mais de uma página de um evento.
       const read = await scope.requestVersioned('');
       const renamed = await scope.requestVersioned('', {
         method: 'PATCH',
@@ -208,7 +211,7 @@ test.describe('the HTTP client against the real application', () => {
       const second = summary(await pager.next());
       const back = summary(await pager.previous());
 
-      // A list whose cursor the server no longer accepts when the person asks for the next page.
+      // Uma lista cujo cursor o servidor não aceita mais quando a pessoa pede a próxima página.
       const broken = createCursorPager({
         limit: 1,
         loadPage: ({ cursor, limit, signal }) =>
@@ -250,7 +253,7 @@ test.describe('the HTTP client against the real application', () => {
     expect(outcome.restarted).toMatchObject({ pageNumber: 1, restarted: true });
     expect(outcome.restarted.ids).toEqual(outcome.first.ids);
 
-    // An organization the person does not belong to looks exactly like one that does not exist.
+    // Uma organização a que a pessoa não pertence é exatamente igual a uma que não existe.
     expect(outcome.otherOrganization).toEqual({
       status: 404,
       code: 'tenant.not_found',
@@ -264,13 +267,14 @@ test.describe('the HTTP client against the real application', () => {
   }) => {
     await signIn(page);
     await openClientPage(page);
-    // The page already watches its session, as every internal page does; nothing is started here.
+    // A página já vigia a sessão dela, como toda página interna; nada é iniciado aqui.
     await page.evaluate(() => {
-      // What the page holds in memory, to be found untouched afterwards: a reload would lose it.
+      // O que a página guarda em memória, para ser encontrado intacto depois: uma recarga o
+      // perderia.
       window.workInProgress = 'Rascunho que não pode se perder';
     });
 
-    // The session ends on the server's terms while the page is open; here, by losing its cookie.
+    // A sessão termina nos termos do servidor com a página aberta; aqui, perdendo o cookie dela.
     await context.clearCookies({ name: 'NEXUS_SESSION' });
     const refused = await page.evaluate(async () => {
       const { request } = await import('/src/shared/api/http-client.js');
@@ -282,22 +286,22 @@ test.describe('the HTTP client against the real application', () => {
       { status: 401, code: 'auth.authentication_required' },
     ]);
 
-    // Two requests failed; the person is told once.
+    // Duas requisições falharam; a pessoa é avisada uma vez.
     const dialog = page.getByRole('dialog', { name: 'Sua sessão terminou' });
     await expect(dialog).toHaveCount(1);
     await expect(dialog).toBeVisible();
 
-    // The way back offered by the dialog: a sign-in in another tab.
+    // O caminho de volta que o diálogo oferece: um login em outra aba.
     const [tab] = await Promise.all([
       context.waitForEvent('page'),
       dialog.getByRole('link', { name: 'Entrar em nova aba' }).click(),
     ]);
     await finishSignIn(tab);
-    // The tab that signed in got no handle on the page that opened it.
+    // A aba que entrou não recebeu nenhuma referência à página que a abriu.
     expect(await tab.evaluate(() => window.opener)).toBeNull();
     await tab.close();
 
-    // Back on the first tab.
+    // De volta à primeira aba.
     await page.bringToFront();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(dialog).toHaveCount(0);
@@ -306,7 +310,7 @@ test.describe('the HTTP client against the real application', () => {
       'Rascunho que não pode se perder',
     );
 
-    // The same page works again, with the new session.
+    // A mesma página funciona de novo, com a sessão nova.
     const organizations = await page.evaluate(async () => {
       const { request } = await import('/src/shared/api/http-client.js');
       return (await request('/organizations')).items.length;

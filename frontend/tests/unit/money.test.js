@@ -1,6 +1,6 @@
 /**
- * Amounts in cents written as reais. The expected texts carry the space that does not break the
- * line, which is what keeps the symbol and the number together on a narrow screen.
+ * Valores em centavos escritos como reais. Os textos esperados levam o espaço que não quebra a
+ * linha, que é o que mantém o símbolo e o número juntos em uma tela estreita.
  */
 import { describe, expect, it } from 'vitest';
 import { formatReais } from '../../src/shared/utils/money.js';
