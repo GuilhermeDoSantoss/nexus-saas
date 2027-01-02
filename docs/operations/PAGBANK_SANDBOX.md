@@ -107,6 +107,18 @@ criou, e o PagBank nada sabe de uma cobrança simulada. Em um laboratório, bast
 O desafio do 3DS abre páginas do banco emissor, e o PagBank pede para **não restringir** os domínios dele ([fonte][3ds]). Isso
 contraria a política de conteúdo estrita do projeto, e a escolha é a decisão `GOV-22`, a tomar com o que o sandbox mostrar.
 
+**Como observar o desafio:**
+
+1. Suba a aplicação com `NEXUS_PAGBANK_DEBIT_CARD=true`. A política de `/checkout` passa a só relatar o que recusaria.
+2. Abra a contratação com o console do navegador visível, escolha o débito e use um cartão de teste da seção 6.
+3. Anote cada linha do console que traga `report-only Content Security Policy directive`: a diretiva e a origem. É a lista que
+   falta. O texto é o do Chromium; outro navegador escreve o seu.
+4. Repita com um cartão de cada bandeira da lista oficial, com e sem desafio, e compare. Se a lista mudar a cada banco, ela não
+   serve de política, e a `GOV-22` precisa de outra saída.
+5. Volte a variável para `false`.
+
+Anote também se a janela do banco fica na tela quando o tempo de 30 minutos acaba.
+
 ## 5. Endereço para receber notificações (`EXT-04`)
 
 O PagBank avisa de cada mudança com um `POST` ao endereço informado no próprio pedido, no campo `notification_urls`

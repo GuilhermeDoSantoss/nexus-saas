@@ -19,6 +19,9 @@ export const PAYER = { written: '12.ABC.345/01DE-35', sent: '12ABC34501DE35' };
 /** Trinta minutos depois da hora do servidor: o prazo de um Pix criado agora. */
 export const PIX_EXPIRES_AT = '2027-01-20T12:30:00Z';
 
+/** O mesmo tanto para uma confirmação do banco, também pela hora do servidor. */
+const CARD_AUTHENTICATION_EXPIRES_AT = '2027-01-20T12:30:00Z';
+
 /** Um código no formato do Pix, com um endereço que não existe: nenhum banco o paga. */
 export const PIX_CODE =
   '00020101021226850014br.gov.bcb.pix2563example.invalid/pix/v2/00000000-0000-4000-8000-0000000000005204899953039865802BR5913Nexus Exemplo6009SAO PAULO62070503***63040000';
@@ -99,6 +102,13 @@ export async function simulateCheckout(target, tenantId, initial = {}) {
     options: { environment: 'SIMULATED', methods: [{ method: 'PIX', cardPublicKey: null }] },
     payments: /** @type {any[]} */ ([]),
     onPurchase: (purchase, self) => self.create({ method: purchase.body.method }),
+    /** A confirmação do banco, que o débito abre antes da compra. */
+    cardAuthentication: () => ({
+      json: {
+        session: 'SESSAO-DOS-TESTES',
+        expiresAt: CARD_AUTHENTICATION_EXPIRES_AT,
+      },
+    }),
     ...initial,
     /** As compras que chegaram. */
     purchases: /** @type {Purchase[]} */ ([]),
@@ -135,6 +145,9 @@ export async function simulateCheckout(target, tenantId, initial = {}) {
       };
       backend.purchases.push(purchase);
       return backend.onPurchase(purchase, backend, route);
+    }
+    if (request.method() === 'POST' && path === 'card-authentications') {
+      return backend.cardAuthentication();
     }
     const [resource, id] = path.split('/');
     if (resource === 'payments' && id) {

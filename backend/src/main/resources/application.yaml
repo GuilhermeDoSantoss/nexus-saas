@@ -314,8 +314,9 @@ nexus:
       # aplicação se recusa a subir com `provider: pagbank`.
       base-url: ${NEXUS_PAGBANK_BASE_URL:https://sandbox.api.pagseguro.com}
       # Se o cartão de débito é oferecido. Ele exige o 3DS, e o desafio do banco abre endereços que
-      # o provedor não lista e a política de conteúdo da página bloqueia (GOV-22). Ligue só num
-      # laboratório ou no sandbox, para observar quais são.
+      # o provedor não lista e a política de conteúdo da página bloquearia (GOV-22). Por isso, com
+      # ele ligado, a política de /checkout só relata o que recusaria. Ligue só num laboratório ou no
+      # sandbox, para observar quais são.
       debit-card: ${NEXUS_PAGBANK_DEBIT_CARD:false}
       # Onde se abre a autenticação de um cartão. Vale a mesma regra de `base-url`.
       authentication-url: ${NEXUS_PAGBANK_AUTHENTICATION_URL:https://sandbox.sdk.pagseguro.com}

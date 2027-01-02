@@ -344,10 +344,11 @@ cifrado, faz falta. Seguimos a referência para o nome e os exemplos para a vali
 ### 2.9 O cartão de débito pelo PagBank (`PAY-09`)
 
 **Vem desligado.** No débito, o banco do cliente autentica quem está com o cartão (3DS), e o desafio abre endereços que o
-PagBank não lista e que a política de conteúdo da página bloqueia. O que fazer com isso é a decisão `GOV-22`, a tomar com o
+PagBank não lista e que a política de conteúdo da página bloquearia. O que fazer com isso é a decisão `GOV-22`, a tomar com o
 que o sandbox mostrar. Até lá, `NEXUS_PAGBANK_DEBIT_CARD=true` só serve para observar o desafio, no sandbox ou num
-laboratório. Desligado, o meio não aparece entre as opções, e comprar por ele ou abrir uma autenticação responde
-`422 payment.method_unavailable` sem chamar o provedor.
+laboratório: com ele, a política da página de contratação deixa de ser imposta e passa a só relatar o que recusaria
+([ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 11). Desligado, o meio não aparece entre as opções, e
+comprar por ele ou abrir uma autenticação responde `422 payment.method_unavailable` sem chamar o provedor.
 
 ```mermaid
 sequenceDiagram
@@ -386,6 +387,10 @@ auditoria, e a resposta proíbe o navegador de guardá-la.
 **Só a forma é conferida aqui.** Se a autenticação foi aprovada, e por quem, só o PagBank sabe, e ele decide ao receber a
 cobrança. Daí em diante o débito segue as regras do crédito (seção 2.8): a aprovação só ativa o PRO depois da consulta, a
 recusa libera a organização na hora, e uma resposta que se perde a mantém bloqueada.
+
+**Na página,** a confirmação toma o lugar do formulário, com a desistência sempre à mão, e nenhum dos finais ruins dela vira
+pagamento: banco que não atende, cartão sem débito pela internet, tempo esgotado. Em todos, a escolha do meio volta
+([interface](WEB_FRONTEND.md), seção 3.11).
 
 **No pedido,** o débito leva a autenticação e não leva parcelamento nem captura, que a documentação diz não existirem nele.
 
@@ -1037,11 +1042,11 @@ PagBank existe e foi testado contra um servidor local que responde como a docume
 | Reconciliação e tratamento por operador (`PAY-06`) | Implementado | Sim | Adaptador pronto | Não | `EXT-03` |
 | Pix (`PAY-07`) | Implementado, com tela | Sim, com servidor local | Adaptador pronto | Não | Homologação: `EXT-03` |
 | Cartão de crédito (`PAY-08`) | Implementado, com tela | Sim, com servidor local e uma biblioteca substituta que cifra de verdade | Adaptador pronto | Não | Homologação, com a biblioteca oficial: `EXT-03` |
-| Cartão de débito com 3DS (`PAY-09`) | Só o backend, desligado por padrão; sem tela | Sim, com servidor local | Adaptador pronto | Não | A parte da página, e a política de conteúdo do desafio (`GOV-22`), que só o sandbox decide |
+| Cartão de débito com 3DS (`PAY-09`) | Implementado, com tela, e desligado por padrão | Sim, com servidor local e uma biblioteca substituta que faz o papel do banco | Adaptador pronto | Não | A política de conteúdo do desafio (`GOV-22`), que só o sandbox decide: `EXT-03` |
 | Histórico (`PAY-10`) | Implementado, com tela | Sim | Não se aplica | Não se aplica | — |
 | Homologação (`PAY-11`) | Não iniciado | — | Não | Não | `EXT-03`, `EXT-04` |
 | Boleto (`PAY-12`) | Não iniciado | — | Não | Não | Prazo de vencimento a aprovar (`GOV-44`) |
-| Tela de contratação (`WEB-09`) | Implementada para Pix e crédito ([interface](WEB_FRONTEND.md), seção 3.11) | Sim, com os dois provedores | Não se aplica | Não | Débito, com `PAY-09`; boleto, com `PAY-12`; homologação, com `PAY-11` |
+| Tela de contratação (`WEB-09`) | Implementada para Pix, crédito e débito ([interface](WEB_FRONTEND.md), seção 3.11) | Sim, com os dois provedores | Não se aplica | Não | Boleto, com `PAY-12`; homologação, com `PAY-11` |
 | Resultado desconhecido (`R-19`) | Implementado, somente simulado | Sim | Não | Não | — |
 | Troca de meio (`R-20`) | Implementado, somente simulado | Sim | Não | Não | Boleto, com `PAY-12` |
 | Observabilidade financeira | Implementado: indicadores, painel próprio e sete alertas, com disparo e recuperação medidos | Sim, com o provedor simulado | Não | Não | Entrega do alerta a alguém fora do Prometheus e do Grafana; os limites, com o volume real |
@@ -1051,7 +1056,7 @@ PagBank existe e foi testado contra um servidor local que responde como a docume
 
 | Falta | Entra com |
 |---|---|
-| A autenticação 3DS na página de contratação, sem a qual o débito do PagBank não se compra | `PAY-09`, `GOV-22` |
+| A política de conteúdo definitiva do desafio 3DS, sem a qual o débito não pode ser ligado para clientes | `GOV-22` |
 | Repetir a criação com a mesma chave de idempotência, se o sandbox provar que é seguro | `EXT-03` |
 | Prova, em sandbox, de qual mecanismo de autenticidade acompanha as notificações, e do reenvio delas | `EXT-03`, `EXT-04` |
 

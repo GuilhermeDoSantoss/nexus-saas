@@ -39,6 +39,7 @@ import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentsUse
 import com.guilhermedosantoss.nexus.payments.application.usecase.OpenCardAuthenticationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReconcilePaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.shared.adapter.inbound.web.ProviderCardLibrary;
 import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
@@ -47,6 +48,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -186,15 +188,18 @@ class PaymentsConfiguration {
   }
 
   /**
-   * Diz à segurança HTTP se a página de contratação carrega a biblioteca do provedor. Sai do que o
-   * provedor exige, e não do nome dele, para os dois nunca discordarem.
+   * Diz à segurança HTTP se a página de contratação carrega a biblioteca do provedor, e se ela
+   * conduz a confirmação do banco. Sai do que o provedor exige, e não do nome dele, para os dois
+   * nunca discordarem.
    */
   @Bean
   ProviderCardLibrary providerCardLibrary(Optional<PaymentGateway> gateway) {
-    return new ProviderCardLibrary(
+    List<PaymentMethod> withCard =
         gateway
-            .filter(provider -> provider.methods().stream().anyMatch(provider::needsCard))
-            .isPresent());
+            .map(provider -> provider.methods().stream().filter(provider::needsCard).toList())
+            .orElse(List.of());
+    return new ProviderCardLibrary(
+        !withCard.isEmpty(), withCard.stream().anyMatch(PaymentMethod::needsCardAuthentication));
   }
 
   @Bean

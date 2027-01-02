@@ -440,7 +440,12 @@ preservada:
    para que outro script do mesmo endereço continue bloqueado. Ele só existe quando o provedor em uso
    precisa da biblioteca; com o provedor simulado, `/checkout` recebe a política de todas as páginas. Se
    a biblioteca carrega outros arquivos, só o sandbox mostra (`EXT-03`): nesse caso o navegador os
-   bloqueia e o cartão fica indisponível, sem afrouxar nada. O 3DS do débito continua fora (`GOV-22`).
+   bloqueia e o cartão fica indisponível, sem afrouxar nada. O 3DS do débito não está nela (`GOV-22`).
+6. **Com o débito ligado, a política de `/checkout` é observada, e não imposta** (`PAY-09`). É o modo
+   somente-relatório do item 4: o navegador escreve no console cada origem que teria recusado.
+   Continuam impostos `object-src 'none'`, `frame-ancestors 'none'` e `base-uri 'none'`, que o desafio
+   não tem motivo para precisar. Isso não serve a clientes, e não chega a eles: o débito vem desligado,
+   e a aplicação só sobe com o PagBank no endereço de testes. O que for observado decide a `GOV-22`.
 
 O que a documentação oficial confirma e o que ela não diz (consulta de 2026-12-20; além das
 páginas referenciadas, busca textual por `Content-Security-Policy`, `CSP`, `script-src`,

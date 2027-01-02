@@ -9,7 +9,8 @@
  *
  * - "Pago" só aparece quando a API confirmou;
  * - uma intenção gera uma compra, com clique duplo, duas abas ou uma resposta perdida;
- * - o cartão sai do navegador cifrado com a chave que a API informou, e não fica em lugar nenhum.
+ * - o cartão sai do navegador cifrado com a chave que a API informou, e não fica em lugar nenhum;
+ * - um cartão de débito só é cobrado depois que o banco respondeu.
  */
 import jsQR from 'jsqr';
 import { expectAccessible } from '../support/accessibility.js';
@@ -27,7 +28,12 @@ import {
   signedOut,
   withCsrfCookie,
 } from '../support/backend.js';
-import { CARD_PUBLIC_KEY, openCard, simulateCardLibrary } from '../support/card-library.js';
+import {
+  CARD_AUTHENTICATION,
+  CARD_PUBLIC_KEY,
+  openCard,
+  simulateCardLibrary,
+} from '../support/card-library.js';
 import { watchConsole } from '../support/console.js';
 import { PAYER, PIX_CODE, payment, simulateCheckout } from '../support/payments.js';
 import { PERIOD, PRO_IN_FORCE } from '../support/plan.js';
@@ -48,6 +54,16 @@ const EVERY_METHOD = {
 /** O número de teste que as bandeiras publicam, com o resto inventado. */
 const CARD = { number: '4242424242424242', expiry: '12/30', code: '123', holder: 'Ana Prado' };
 
+/** O que o banco exige de quem paga com débito, como a pessoa escreve. Nada é de alguém. */
+const CARDHOLDER = {
+  'E-mail': 'ana.prado@exemplo.com',
+  Celular: '11987654321',
+  CEP: '01311300',
+  Cidade: 'São Paulo',
+  'Rua ou avenida': 'Avenida de Exemplo',
+  Número: '100',
+};
+
 /** O que aparece em cada ponto da compra, pelo nome que o leitor de tela dá. */
 const purchase = (page) => page.getByRole('region', { name: 'Pagamento', exact: true });
 const summary = (page) => page.getByRole('region', { name: 'Resumo' });
@@ -57,6 +73,10 @@ const method = (page, name) => page.getByRole('radio', { name: new RegExp(`^${na
 const pixButton = (page) => page.getByRole('button', { name: /^Gerar Pix de R\$\s49,90$/ });
 const creditButton = (page) =>
   page.getByRole('button', { name: /^Pagar R\$\s49,90 com cartão de crédito$/ });
+
+const debitButton = (page) =>
+  page.getByRole('button', { name: /^Pagar R\$\s49,90 com cartão de débito$/ });
+const heading = (page, name) => page.getByRole('heading', { name, exact: true });
 
 /**
  * Abre a página com o backend simulado.
@@ -72,14 +92,23 @@ async function openCheckout(page, { role = 'OWNER', ...initial } = {}) {
   return backend;
 }
 
-/** Escolhe o crédito, espera os campos e os preenche. */
-async function fillCard(page, { number = CARD.number } = {}) {
-  await method(page, 'Cartão de crédito').check();
+/** Escolhe o cartão, espera os campos e os preenche. */
+async function fillCard(page, { number = CARD.number, name = 'Cartão de crédito' } = {}) {
+  await method(page, name).check();
   await page.getByLabel('Número do cartão').fill(number);
   await page.getByLabel('Validade').fill(CARD.expiry);
   await page.getByLabel('Código de segurança').fill(CARD.code);
   await page.getByLabel('Nome impresso no cartão').fill(CARD.holder);
   await documentField(page).fill(PAYER.written);
+}
+
+/** Escolhe o débito e preenche o cartão e os dados que o banco exige. */
+async function fillDebit(page) {
+  await fillCard(page, { name: 'Cartão de débito' });
+  for (const [label, value] of Object.entries(CARDHOLDER)) {
+    await page.getByLabel(label, { exact: true }).fill(value);
+  }
+  await page.getByLabel('Estado', { exact: true }).selectOption('SP');
 }
 
 /** O que um QR Code na tela diz, lido de uma imagem dele, como a câmera de um aparelho faria. */
@@ -452,6 +481,173 @@ test.describe('buying with a credit card', () => {
   });
 });
 
+test.describe('buying with a debit card', () => {
+  test('is charged only after the bank answered, and tells only the bank who pays', async ({
+    page,
+  }) => {
+    const console = watchConsole(page);
+    await simulateCardLibrary(page, { challenges: true });
+    const backend = await openCheckout(page, {
+      options: EVERY_METHOD,
+      onPurchase: ({ body }, self) => self.create({ method: body.method, status: 'PROCESSING' }),
+    });
+    await fillDebit(page);
+    await expect(page.getByLabel('Celular')).toHaveValue('(11) 98765-4321');
+    await expect(page.getByLabel('CEP')).toHaveValue('01311-300');
+    await debitButton(page).click();
+
+    await expect(heading(page, 'Seu banco quer confirmar que é você')).toBeFocused();
+    await expect(page.getByText('Banco de Exemplo vai pedir')).toBeVisible();
+    // Enquanto o banco fala, não há formulário para mudar.
+    await expect(documentField(page)).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Janela do banco' })).toHaveCount(0);
+    expect(backend.purchases).toEqual([]);
+
+    await page.getByRole('button', { name: 'Continuar no banco' }).click();
+    await page.getByRole('button', { name: 'Aprovar no banco' }).click();
+    await expect(tracking(page, 'Pagamento em análise')).toBeVisible();
+
+    const [{ body }] = backend.purchases;
+    expect(backend.purchases).toHaveLength(1);
+    expect(body).toEqual({
+      plan: 'PRO',
+      method: 'DEBIT_CARD',
+      payerDocument: PAYER.sent,
+      card: {
+        encrypted: expect.any(String),
+        holderName: CARD.holder,
+        authenticationId: CARD_AUTHENTICATION,
+      },
+    });
+    const asked = await page.evaluate(() => /** @type {any} */ (window).askedToTheBank);
+    expect(asked).toEqual([
+      {
+        session: 'SESSAO-DOS-TESTES',
+        env: 'SANDBOX',
+        data: {
+          customer: {
+            name: 'Ana Prado',
+            email: 'ana.prado@exemplo.com',
+            phones: [{ country: '55', area: '11', number: '987654321', type: 'MOBILE' }],
+          },
+          paymentMethod: {
+            type: 'DEBIT_CARD',
+            installments: 1,
+            card: { encrypted: expect.any(String) },
+          },
+          amount: { value: 4990, currency: 'BRL' },
+          billingAddress: {
+            street: 'Avenida de Exemplo',
+            number: '100',
+            city: 'São Paulo',
+            regionCode: 'SP',
+            country: 'BRA',
+            postalCode: '01311300',
+          },
+          dataOnly: false,
+        },
+      },
+    ]);
+    // O mesmo cartão, cifrado duas vezes: um texto cifrado serve a um uso só.
+    const { encrypted } = asked[0].data.paymentMethod.card;
+    expect(openCard(encrypted)).toEqual(openCard(body.card.encrypted));
+    expect(encrypted).not.toBe(body.card.encrypted);
+
+    const kept = await keptByThePage(page);
+    for (const text of ['4242 4242', CARD.number, ...Object.values(CARDHOLDER).slice(0, 5)]) {
+      expect(kept).not.toContain(text);
+    }
+    console.expectClean();
+  });
+
+  test('a card without the confirmation charges nothing, and another method goes on', async ({
+    page,
+  }) => {
+    await simulateCardLibrary(page, { answer: { status: 'AUTH_NOT_SUPPORTED' } });
+    const backend = await openCheckout(page, { options: EVERY_METHOD });
+    await fillDebit(page);
+    await debitButton(page).click();
+
+    await expect(page.getByRole('alert')).toContainText('Este cartão não faz débito pela internet');
+    await expect(page.getByRole('alert')).toContainText('Nada foi cobrado.');
+    await expect(page.getByLabel('E-mail')).toHaveValue(CARDHOLDER['E-mail']);
+    await expect(page.getByLabel('Código de segurança')).toHaveValue('');
+    expect(backend.purchases).toEqual([]);
+
+    await method(page, 'Pix').check();
+    await expect(page.getByLabel('E-mail')).toHaveCount(0);
+    await pixButton(page).click();
+    await expect(tracking(page, 'Aguardando o pagamento')).toBeVisible();
+    expect(backend.purchases).toHaveLength(1);
+  });
+
+  test('giving up gives the form back, and charges nothing', async ({ page }) => {
+    await simulateCardLibrary(page, { challenges: true });
+    const backend = await openCheckout(page, { options: EVERY_METHOD });
+    await fillDebit(page);
+    await debitButton(page).click();
+    await page.getByRole('button', { name: 'Desistir' }).click();
+
+    await expect(debitButton(page)).toBeFocused();
+    await expect(page.getByText('Confirmação interrompida')).toBeVisible();
+    await expect(page.getByLabel('Número do cartão')).toHaveValue('4242 4242 4242 4242');
+    expect(backend.purchases).toEqual([]);
+  });
+
+  test('giving up with the bank open reads the page again, with the method and nothing typed', async ({
+    page,
+  }) => {
+    await simulateCardLibrary(page, { challenges: true });
+    const backend = await openCheckout(page, { options: EVERY_METHOD });
+    await fillDebit(page);
+    await debitButton(page).click();
+    await page.getByRole('button', { name: 'Continuar no banco' }).click();
+    await expect(page.getByRole('dialog', { name: 'Janela do banco' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Desistir' }).click();
+
+    await expect(method(page, 'Cartão de débito')).toBeChecked();
+    await expect(page.getByLabel('Número do cartão')).toHaveValue('');
+    await expect(page.getByLabel('E-mail')).toHaveValue('');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(backend.purchases).toEqual([]);
+  });
+
+  test('without the confirmation of the bank available, says so and charges nothing', async ({
+    page,
+  }) => {
+    await simulateCardLibrary(page);
+    const backend = await openCheckout(page, {
+      options: EVERY_METHOD,
+      cardAuthentication: () => problem(503, 'payment.card_authentication_unavailable'),
+    });
+    await fillDebit(page);
+    await debitButton(page).click();
+
+    await expect(page.getByRole('alert')).toContainText(
+      'A confirmação do banco está indisponível agora',
+    );
+    await expect(page.getByRole('button', { name: 'Verificar de novo' })).toHaveCount(0);
+    expect(backend.purchases).toEqual([]);
+  });
+
+  test('what the bank would refuse is said at each field before anything is sent', async ({
+    page,
+  }) => {
+    await simulateCardLibrary(page);
+    const backend = await openCheckout(page, { options: EVERY_METHOD });
+    await fillDebit(page);
+    await page.getByLabel('Nome impresso no cartão').fill('Ana');
+    await page.getByLabel('Celular').fill('1134567890');
+    await debitButton(page).click();
+
+    await expect(page.getByLabel('Nome impresso no cartão')).toBeFocused();
+    await expect(page.getByLabel('Celular')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('CEP')).not.toHaveAttribute('aria-invalid', 'true');
+    expect(backend.requests.filter((sent) => sent.startsWith('POST'))).toEqual([]);
+  });
+});
+
 test.describe('one intention, one purchase', () => {
   test('a double click buys once', async ({ page }) => {
     let answer;
@@ -730,6 +926,23 @@ test.describe('accessibility', () => {
     await creditButton(page).click();
     await expect(page.getByLabel('Número do cartão')).toBeFocused();
 
+    await expectAccessible(page);
+  });
+
+  test('has no violation with what the bank asks of who pays, nor while it confirms', async ({
+    page,
+  }) => {
+    await simulateCardLibrary(page, { challenges: true });
+    await openCheckout(page, { options: EVERY_METHOD });
+    await method(page, 'Cartão de débito').check();
+    await expect(page.getByLabel('E-mail')).toBeVisible();
+    await debitButton(page).click();
+    await expect(page.getByLabel('Número do cartão')).toBeFocused();
+    await expectAccessible(page);
+
+    await fillDebit(page);
+    await debitButton(page).click();
+    await expect(heading(page, 'Seu banco quer confirmar que é você')).toBeFocused();
     await expectAccessible(page);
   });
 

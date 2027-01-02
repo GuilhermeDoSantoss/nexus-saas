@@ -73,6 +73,16 @@ class PageContentSecurityPolicyTest {
         .doesNotContain("unsafe-inline", "unsafe-eval", "unsafe-hashes", "*", "http:");
   }
 
+  /**
+   * PAY-09: o que continua imposto enquanto as origens da confirmação do banco são observadas.
+   * Nenhuma diretiva libera uma origem: as três recusam tudo.
+   */
+  @Test
+  void whileTheBankIsObservedWhatItDoesNotNeedIsStillRefused() {
+    assertThat(directives(PageResponseHeaders.CHECKOUT_OBSERVATION_POLICY))
+        .containsExactly("object-src 'none'", "frame-ancestors 'none'", "base-uri 'none'");
+  }
+
   private static List<String> directives(String policy) {
     return Arrays.stream(policy.split(";")).map(String::strip).toList();
   }

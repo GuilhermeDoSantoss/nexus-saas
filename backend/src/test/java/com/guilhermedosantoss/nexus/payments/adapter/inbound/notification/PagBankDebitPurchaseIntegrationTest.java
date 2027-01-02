@@ -2,6 +2,9 @@ package com.guilhermedosantoss.nexus.payments.adapter.inbound.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.PageResponseHeaders;
+import com.guilhermedosantoss.nexus.bootstrap.web.StaticPage;
+import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PagBankLaboratory;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
@@ -10,6 +13,7 @@ import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.PublishedContract;
 import com.guilhermedosantoss.nexus.testsupport.SyntheticCardKey;
 import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpResponse;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -18,6 +22,8 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
@@ -68,6 +74,30 @@ class PagBankDebitPurchaseIntegrationTest extends PagBankPurchaseJourney {
   void theBankApprovesAndTheProviderAuthenticates() {
     PAGBANK.answerCardsWith("PAID");
     PAGBANK.authenticatesCards(true);
+  }
+
+  /**
+   * Com o débito ligado, as origens que a confirmação do banco abre são observadas: a política da
+   * página de contratação vai em modo somente-relatório, e o que ela não precisa continua recusado.
+   * Toda outra página fica como estava ({@code GOV-20}, {@code GOV-22}).
+   */
+  @ParameterizedTest
+  @EnumSource(StaticPage.class)
+  void onlyThePolicyOfTheCheckoutIsObservedInsteadOfImposed(StaticPage page) {
+    boolean checkout = page == StaticPage.CHECKOUT;
+    for (String method : List.of("GET", "HEAD")) {
+      HttpHeaders headers =
+          new HttpProbe(port).exchange(method, page.path(), Map.of(), null).headers();
+
+      assertThat(headers.allValues("Content-Security-Policy"))
+          .containsExactly(
+              checkout
+                  ? PageResponseHeaders.CHECKOUT_OBSERVATION_POLICY
+                  : PageResponseHeaders.CONTENT_SECURITY_POLICY);
+      assertThat(headers.allValues("Content-Security-Policy-Report-Only"))
+          .isEqualTo(
+              checkout ? List.of(PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY) : List.of());
+    }
   }
 
   /** O meio aparece com a chave, como o crédito, e a página sabe que precisa de um cartão. */

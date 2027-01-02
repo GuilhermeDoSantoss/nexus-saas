@@ -5,6 +5,8 @@
  * ser cifrados não têm por que ser preenchidos. Enquanto ela carrega, a área diz isso; se não
  * carregar, oferece outra tentativa. O resto do formulário continua em uso, com os outros meios.
  *
+ * No débito vêm também os dados de quem paga (cardholder-fields.js), que o banco exige.
+ *
  * O que foi digitado fica nos campos e em nenhum outro lugar. Trocar de meio os retira do
  * documento, e o que havia neles vai junto. O código de segurança sai também depois de cada envio:
  * ele serve a uma tentativa só, e quem volta a uma tela esquecida não o encontra preenchido.
@@ -22,6 +24,8 @@ import {
   readCard,
 } from './card-data.js';
 import { loadCardLibrary } from './card-library.js';
+import { createCardholderFields } from './cardholder-fields.js';
+import { formatWhileTyping } from './formatted-input.js';
 
 /** @typedef {import('./card-data.js').CardFields} CardFields */
 
@@ -38,23 +42,6 @@ const REFUSED_BY_LIBRARY = 'Confira este campo: ele não foi aceito.';
  *   | { problems: Record<string, string> }} SealedCard `problems` leva do nome do campo à mensagem,
  *   na ordem da tela; o que não é de campo nenhum vem com o nome `card`, e aparece acima deles
  */
-
-/**
- * Reescreve um campo enquanto ele é digitado.
- *
- * Só com o cursor no fim: reescrever o valor leva o cursor para o fim, e quem corrige um algarismo
- * no meio do número seria arrastado a cada tecla.
- *
- * @param {HTMLInputElement} input
- * @param {(typed: string) => string} format
- */
-function formatWhileTyping(input, format) {
-  input.addEventListener('input', () => {
-    if (input.selectionStart === input.value.length) {
-      input.value = format(input.value);
-    }
-  });
-}
 
 /** Os quatro campos, vazios, na ordem em que aparecem e em que um erro é procurado. */
 function createInputs() {
@@ -103,12 +90,13 @@ function createInputs() {
  *   biblioteca do provedor
  * @returns {{
  *   element: HTMLElement,
- *   open: () => void,
+ *   open: (method: string, options?: { withCardholder?: boolean }) => void,
  *   close: () => void,
  *   seal: (values: FormData, publicKey: string) => SealedCard,
  *   clearSecurityCode: () => void,
- * }} `open` mostra a área, `close` a esvazia, `seal` confere e cifra o que está nos campos, e
- *   `clearSecurityCode` apaga o código de segurança depois de um envio
+ * }} `open` mostra a área para um meio de pagamento, com os dados de quem paga quando o banco os
+ *   exige; `close` a esvazia, `seal` confere e cifra o que está nos campos, e `clearSecurityCode`
+ *   apaga o código de segurança depois de um envio
  */
 export function createCardFields({ clock, loadLibrary = loadCardLibrary }) {
   // Escondida enquanto vazia: um espaço reservado para nada separaria os campos em volta.
@@ -117,7 +105,9 @@ export function createCardFields({ clock, loadLibrary = loadCardLibrary }) {
   let library = null;
   /** @type {HTMLInputElement | null} */
   let securityCode = null;
-  let opened = false;
+  /** O meio para que a área está aberta; null enquanto fechada. @type {string | null} */
+  let openedFor = null;
+  let asksCardholder = false;
 
   function showFields() {
     const fields = createInputs();
@@ -137,6 +127,7 @@ export function createCardFields({ clock, loadLibrary = loadCardLibrary }) {
           text: 'O cartão é cifrado neste navegador, com a biblioteca oficial do PagBank. O Nexus não recebe nem guarda o número.',
         }),
       ]),
+      asksCardholder && createCardholderFields(),
     );
   }
 
@@ -173,32 +164,38 @@ export function createCardFields({ clock, loadLibrary = loadCardLibrary }) {
     try {
       library = await loadLibrary();
     } catch {
-      if (opened) {
+      if (openedFor !== null) {
         showUnavailable();
       }
       return;
     }
-    if (opened && securityCode === null) {
+    if (openedFor !== null && securityCode === null) {
       showFields();
     }
   }
 
+  function close() {
+    openedFor = null;
+    securityCode = null;
+    element.hidden = true;
+    render(element);
+  }
+
   return {
     element,
-    open() {
-      if (opened) {
+    open(method, { withCardholder = false } = {}) {
+      if (openedFor === method) {
         return;
       }
-      opened = true;
+      // De um cartão para outro também é trocar de meio: o que foi digitado para um não fica para
+      // o outro.
+      close();
+      openedFor = method;
+      asksCardholder = withCardholder;
       element.hidden = false;
       void prepare();
     },
-    close() {
-      opened = false;
-      securityCode = null;
-      element.hidden = true;
-      render(element);
-    },
+    close,
     seal(values, publicKey) {
       if (library === null || securityCode === null) {
         return {

@@ -416,16 +416,25 @@ class PaymentProviderSelectionTest {
   }
 
   /**
-   * WEB-09: a página de contratação só pode carregar a biblioteca do provedor onde há um cartão a
-   * cifrar. O simulado vende por cartão sem pedir nenhum.
+   * WEB-09 e PAY-09: a página de contratação só pode carregar a biblioteca do provedor onde há um
+   * cartão a cifrar, e só espera a confirmação do banco onde o débito está ligado. O simulado vende
+   * por cartão, débito incluído, sem pedir nenhum.
    */
   @Test
-  void onlyAProviderThatNeedsACardOpensThePageToItsLibrary() {
-    pagBank().run(context -> assertThat(cardLibrary(context).needed()).isTrue());
+  void thePageIsOpenedOnlyToWhatTheProviderNeeds() {
+    pagBank()
+        .run(context ->
+            assertThat(cardLibrary(context)).isEqualTo(new ProviderCardLibrary(true, false)));
+    pagBank()
+        .withPropertyValues("nexus.payments.pagbank.debit-card=true")
+        .run(context ->
+            assertThat(cardLibrary(context)).isEqualTo(new ProviderCardLibrary(true, true)));
     provider("simulated", "http://localhost:8080")
-        .run(context -> assertThat(cardLibrary(context).needed()).isFalse());
+        .run(context ->
+            assertThat(cardLibrary(context)).isEqualTo(new ProviderCardLibrary(false, false)));
     provider("none", "https://nexus.example.com")
-        .run(context -> assertThat(cardLibrary(context).needed()).isFalse());
+        .run(context ->
+            assertThat(cardLibrary(context)).isEqualTo(new ProviderCardLibrary(false, false)));
   }
 
   private static ProviderCardLibrary cardLibrary(ApplicationContext context) {

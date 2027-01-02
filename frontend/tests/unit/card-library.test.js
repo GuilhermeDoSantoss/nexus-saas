@@ -33,10 +33,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Carrega com uma função de cifrar que responde isto. */
-async function loaded(encryptCard) {
+/** Carrega com uma função de cifrar que responde isto, e com o que mais a biblioteca tiver. */
+async function loaded(encryptCard, others = {}) {
   const loading = library.loadCardLibrary();
-  window.PagSeguro = { encryptCard };
+  window.PagSeguro = { encryptCard, ...others };
   script().dispatchEvent(new Event('load'));
   return loading;
 }
@@ -139,5 +139,130 @@ describe('encrypt', () => {
   ])('encrypts nothing and repeats nothing when the library %s', async (_, encryptCard) => {
     const { encrypt } = await loaded(encryptCard);
     expect(encrypt(CARD, 'CHAVE')).toEqual({ fields: [] });
+  });
+});
+
+describe('authenticate', () => {
+  const ID = '3DS_0000000F-0000-4000-8000-00000000001F';
+  const REQUEST = {
+    session: 'SESSAO',
+    environment: 'SANDBOX',
+    encryptedCard: 'CIFRADO',
+    amountCents: 4990,
+    cardholder: {
+      name: 'Ana Teste',
+      email: 'ana@exemplo.com',
+      phone: { area: '11', number: '987654321' },
+      address: {
+        street: 'Avenida de Exemplo',
+        number: '100',
+        city: 'São Paulo',
+        state: 'SP',
+        postalCode: '01311300',
+      },
+    },
+  };
+  const ask = async (authenticate3DS, { setUp = vi.fn(), onChallenge = vi.fn() } = {}) => {
+    const { authenticate } = await loaded(vi.fn(), { setUp, authenticate3DS });
+    return authenticate({ ...REQUEST, onChallenge });
+  };
+
+  it('opens the session and sends the purchase in the documented form', async () => {
+    const calls = [];
+    const setUp = vi.fn(() => calls.push('setUp'));
+    const authenticate3DS = vi.fn(async () => {
+      calls.push('authenticate3DS');
+      return { status: 'AUTH_FLOW_COMPLETED', authenticationStatus: 'AUTHENTICATED', id: ID };
+    });
+
+    await expect(ask(authenticate3DS, { setUp })).resolves.toEqual({ id: ID });
+    expect(calls).toEqual(['setUp', 'authenticate3DS']);
+    expect(setUp).toHaveBeenCalledExactlyOnceWith({ session: 'SESSAO', env: 'SANDBOX' });
+    expect(authenticate3DS).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        customer: {
+          name: 'Ana Teste',
+          email: 'ana@exemplo.com',
+          phones: [{ country: '55', area: '11', number: '987654321', type: 'MOBILE' }],
+        },
+        paymentMethod: { type: 'DEBIT_CARD', installments: 1, card: { encrypted: 'CIFRADO' } },
+        amount: { value: 4990, currency: 'BRL' },
+        billingAddress: {
+          street: 'Avenida de Exemplo',
+          number: '100',
+          city: 'São Paulo',
+          regionCode: 'SP',
+          country: 'BRA',
+          postalCode: '01311300',
+        },
+        dataOnly: false,
+      },
+      beforeChallenge: expect.any(Function),
+    });
+  });
+
+  it('goes on when the bank did not confirm, because it is the provider that decides', async () => {
+    const answer = { status: 'AUTH_FLOW_COMPLETED', authenticationStatus: 'NOT_AUTHENTICATED' };
+    await expect(ask(async () => ({ ...answer, id: ID }))).resolves.toEqual({ id: ID });
+  });
+
+  it.each([
+    ['AUTH_NOT_SUPPORTED', 'NOT_SUPPORTED'],
+    ['CHANGE_PAYMENT_METHOD', 'ANOTHER_METHOD'],
+    ['REQUIRE_CHALLENGE', 'FAILED'],
+    ['SOMETHING_NEW', 'FAILED'],
+    ['AUTH_FLOW_COMPLETED', 'FAILED'],
+    ['constructor', 'FAILED'],
+  ])('reads %s without an identifier as %s', async (status, reason) => {
+    await expect(ask(async () => ({ status }))).resolves.toEqual({ reason });
+  });
+
+  it('uses no identifier of a path that did not reach the end', async () => {
+    const answer = { status: 'CHANGE_PAYMENT_METHOD', id: ID };
+    await expect(ask(async () => answer)).resolves.toEqual({ reason: 'ANOTHER_METHOD' });
+  });
+
+  it.each([
+    ['answers nothing', { authenticate3DS: async () => undefined }],
+    [
+      'refuses, repeating the data of who pays',
+      {
+        authenticate3DS: async () => {
+          throw new Error(`invalid ${REQUEST.cardholder.email}`);
+        },
+      },
+    ],
+    [
+      'refuses the session',
+      {
+        setUp: () => {
+          throw new Error('SESSAO');
+        },
+      },
+    ],
+    ['came without the function', { authenticate3DS: undefined }],
+  ])('fails, and repeats nothing, when the library %s', async (_, library) => {
+    const { authenticate3DS, ...others } = { authenticate3DS: vi.fn(), ...library };
+    await expect(ask(authenticate3DS, others)).resolves.toEqual({ reason: 'FAILED' });
+  });
+
+  it.each([
+    [' Banco de Teste ', 'Banco de Teste'],
+    [undefined, null],
+    [{ name: 'Banco' }, null],
+    ['   ', null],
+    ['x'.repeat(61), null],
+  ])('tells who asks for the confirmation: %j', async (issuer, shown) => {
+    const open = vi.fn();
+    const onChallenge = vi.fn();
+    const authenticate3DS = async ({ beforeChallenge }) => {
+      beforeChallenge({ brand: 'visa', issuer, open });
+      return { status: 'AUTH_FLOW_COMPLETED', id: ID };
+    };
+
+    await ask(authenticate3DS, { onChallenge });
+    expect(onChallenge).toHaveBeenCalledExactlyOnceWith({ issuer: shown, open });
+    // Quem abre a janela do banco é a tela, quando a pessoa manda.
+    expect(open).not.toHaveBeenCalled();
   });
 });

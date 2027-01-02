@@ -188,7 +188,7 @@ escrito" não é evidência; "teste executado, com resultado" é.
 | GOV-12 | Prazo × escopo do P0 | Manter o escopo e tratar as datas como metas ([plano](DELIVERY_PLAN.md#4-caminho-crítico-e-riscos-de-prazo)) | Pressão de prazo sobre os gates de qualidade | `Aguardando decisão` |
 | GOV-13 | Lacunas de produto encontradas no discovery simulado: prazo por tarefa (`due_date`), papel financeiro, auditor somente leitura | Avaliar no backlog; prazo por tarefa é candidato a P0 | Jornada da agência fictícia fica com contorno manual. **Prazo por tarefa decidido em 2026-12-24 e confirmado em 2026-12-25:** `due_date` opcional, data de calendário, sem notificações, lembretes ou jobs (implementação com o `TSK`). Papel financeiro e auditor somente leitura continuam fora | `Decidido em parte` |
 | GOV-14 | Regras de nova contratação com PRO vigente e de reativação de projeto arquivado | Propostas no [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md) | Bloqueia `ENT-04`. **Decidido em 2026-12-25 para o P0:** PRO de 30 dias sem renovação automática; vigência começa na confirmação do pagamento; sem contratação antecipada com PRO vigente; a expiração preserva todos os projetos, que continuam editáveis e arquiváveis; novas criações respeitam a quota vigente; reativar projeto arquivado fica fora do P0; o período contratado continua correndo durante a suspensão da organização. **Pendências registradas para pagamentos (`PAY`), sem implementação agora:** confirmação tardia, pagamentos simultâneos, sobreposição de períodos, chargeback e reativação de assinatura suspensa; bloquear o checkout com PRO vigente **não** elimina cobrança duplicada (dois checkouts antes da primeira confirmação, confirmação que chega depois do vencimento), e isso precisa de tratamento próprio no `PAY` | `Decidido para o P0` |
-| GOV-22 | Débito com 3DS × política de conteúdo. A decisão `GOV-20` proíbe curinga; a documentação do provedor orienta a não restringir domínios no desafio 3DS, porque os dos emissores variam ([ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 11) | Decidir só com evidência do sandbox (política em modo somente-relatório). Se as origens não forem enumeráveis: isolar o desafio em documento próprio, usar o checkout hospedado como contingência para o débito, ou rever a regra só para esse passo | Bloqueia o débito na página (`PAY-09`); o backend dele existe e vem desligado. Crédito e Pix não dependem | `Aguardando evidência` (depende de `EXT-03`) |
+| GOV-22 | Débito com 3DS × política de conteúdo. A decisão `GOV-20` proíbe curinga; a documentação do provedor orienta a não restringir domínios no desafio 3DS, porque os dos emissores variam ([ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 11) | Decidir só com evidência do sandbox (política em modo somente-relatório). Se as origens não forem enumeráveis: isolar o desafio em documento próprio, usar o checkout hospedado como contingência para o débito, ou rever a regra só para esse passo | Impede de ligar o débito para clientes. Ele está pronto e vem desligado (`PAY-09`), e a página já manda a política em modo somente-relatório onde for ligado. Crédito e Pix não dependem | `Aguardando evidência` (depende de `EXT-03`) |
 | GOV-46 | Mockito. O blueprint o lista entre as ferramentas de teste (`BP-STK-04`), e nenhum teste o usa: os dublês são escritos à mão e implementam as portas, então uma mudança de contrato já reprova na compilação. O [`CLAUDE.md`](../CLAUDE.md) proíbe dependência sem uso. Achado na auditoria de aderência, em 2026-12-30 | Registrar a exceção no [ADR-000](adr/ADR-000-version-baseline.md) e manter como está | Nada para. O requisito continua contado como divergência | `Aguardando decisão` |
 
 ## Decisões tomadas
@@ -398,7 +398,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Entregue para revisão` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Tratamento operacional auditado integrado na `main` em 2026-12-30** (UTC) pelo responsável (PR 115, merge `6e93829`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-115); [registro](#tratamento-operacional-dos-pagamentos-pay-06), [runbook](operations/runbooks/payment-treatment.md)): divergência, devolução, chargeback e o cartão cuja resposta se perdeu, registrados por um operador com o próprio login, sem mover dinheiro, com dois alertas novos. **Fim do PRO na auditoria** (decisão D2) integrado na `main` em 2026-12-30 (UTC) pelo responsável (PR 116, merge `fb1aaa1`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-116); [registro](#fim-do-pro-na-auditoria-pay-06-decisão-d2)): não falta mais nada a implementar neste item. O `R-20` não está incluído: foi aprovado depois (`GOV-43`) e tem [registro próprio](#troca-de-meio-de-pagamento-r-20-gov-43). Os indicadores, o alerta do pagamento que o provedor passa a negar e a proteção dos dados de quem paga vieram depois (PR 122, merge `0d9adee`: [registro](#privacidade-e-observabilidade-financeira)) |
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Entregue para revisão` | **Integrado na `main` em 2027-01-02** pelo responsável (PR 123, merge `bb68b79`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-123)); aceite formal pendente. Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#pix-pelo-pagbank-pay-07), [desenho](architecture/PAYMENTS.md), seção 2.7). **Não é homologação:** nenhuma chamada chegou ao PagBank, o que depende do `EXT-03`. A tela que mostra o QR Code veio com o `WEB-09`. Antes de ligar o provedor real num ambiente que usou o simulado, zero pagamentos em aberto do anterior ([pagamentos](architecture/PAYMENTS.md), seção 4.7, traz a consulta): o novo não conhece aquelas cobranças |
 | PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Entregue para revisão` | Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#cartão-de-crédito-pelo-pagbank-pay-08), [desenho](architecture/PAYMENTS.md), seção 2.8). **Não é homologação** (`EXT-03`). A cifragem do cartão na página veio com o `WEB-09` |
-| PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Em andamento` | **Backend pronto e desligado por padrão**, provado contra um servidor local ([registro](#cartão-de-débito-pelo-pagbank-pay-09), [desenho](architecture/PAYMENTS.md), seção 2.9). Falta a página conduzir o desafio, e o sandbox dizer o que ele abre (`EXT-03`, `GOV-22`) |
+| PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Entregue para revisão` | **Pronto, com a página, e desligado por padrão**, provado contra um servidor local e uma biblioteca substituta ([registro](#cartão-de-débito-pelo-pagbank-pay-09), [desenho](architecture/PAYMENTS.md), seção 2.9). O sandbox ainda precisa dizer o que o desafio abre (`EXT-03`, `GOV-22`) |
 | PAY-10 | Histórico de pagamentos | Consulta autorizada ao OWNER | PAY-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-30** pelo responsável (PR 117, merge `b6a46f5`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-117)). [Registro](#histórico-de-pagamentos-pay-10), [desenho](architecture/PAYMENTS.md), seção 2.6. O Proprietário lista tudo o que a organização contratou, em páginas, com situação, meio, valor, datas e o identificador. Cada pagamento traz também o dinheiro que chegou e não comprou nada e o que voltou, porque a situação sozinha engana. Nenhum código que paga, nenhuma referência do provedor e nada de quem tratou. A tela veio com o `WEB-09` |
 | PAY-11 | Homologação em sandbox | Três meios homologados; evidências; limitações reais. Com a `GOV-44`, também o boleto | PAY-09, PAY-12, EXT-03, EXT-04, autorização | `Pendente` | — |
 | PAY-12 | Boleto (extensão de escopo, `GOV-44`) | Linha digitável, vencimento, visualização protegida, confirmação só pelo provedor, retomada, vencido e pago com atraso | PAY-07, PAY-00 | `Pendente` | Acrescentado em 2026-12-30. Não conta nos percentuais do escopo original: o impacto é apresentado à parte |
@@ -1355,8 +1355,8 @@ não é restaurada desse cache); a revisão independente não cobriu o CSS nem a
 
 Branch `feat/pagbank-debit-card-3ds`. Seção 11.3 da autorização de 2026-12-30.
 
-**O que muda para quem compra:** nada enquanto o débito estiver desligado, que é como ele vem. A API passa a poder abrir a
-confirmação do banco (3DS) e a cobrar um cartão de débito confirmado, no ambiente de testes do PagBank.
+**O que muda para quem compra:** nada enquanto o débito estiver desligado, que é como ele vem. Ligado, no ambiente de testes do
+PagBank, a página pede também contato e endereço de cobrança, conduz a confirmação do banco (3DS) e só então cobra.
 
 **O que falta para dizer que funciona:** uma conta no sandbox (`EXT-03`), que mostra o que a confirmação abre na página e decide a
 `GOV-22`.
@@ -1365,27 +1365,39 @@ confirmação do banco (3DS) e a cobrar um cartão de débito confirmado, no amb
 |---|---|
 | Autenticação 3DS | Rota nova `POST …/card-authentications`: abre a sessão no PagBank e devolve só ela e o prazo. Só o Proprietário a usa, com limite de frequência próprio |
 | Aprovação | Débito só é cobrado com o identificador da confirmação, na forma documentada. O PRO só é ativado depois de a consulta conferir valor e situação |
-| Recusa, cancelamento e timeout do banco | Acontecem antes da compra: sem identificador não há pedido, e nada é gravado nem cobrado |
+| Desafio | A página avisa o que o banco vai pedir, e é a pessoa que abre a janela dele. Enquanto isso, o formulário sai da tela: mudar o cartão no meio do caminho confirmaria uma compra e enviaria outra |
+| Recusa, cancelamento e timeout do banco | Acontecem antes da compra: sem identificador não há pedido, e nada é gravado nem cobrado. Cada fim tem a sua mensagem, e todos devolvem a escolha do meio |
 | Recusa na cobrança e consulta após timeout | As mesmas regras do crédito (`PAY-08`) |
 | Troca segura de meio | Uma confirmação que não terminou não deixa pagamento em aberto, então outro meio pode ser usado na hora |
 | Dados de quem paga (`GOV-19`) | Nome, e-mail, celular e endereço vão da página ao PagBank. O backend não os recebe; a sessão e o identificador não são gravados nem registrados |
+| Compatibilidade com a política de conteúdo | **Em aberto, de propósito.** O PagBank não publica o que o desafio abre. Com o débito ligado, a política de `/checkout` só relata o que recusaria, e o sandbox dirá o que falta decidir (`GOV-22`). Desligado, ela continua imposta |
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Gate completo do backend | `./gradlew clean check --no-build-cache` | 4.867 testes (2.717 de unidade e 2.150 de integração), nenhuma falha e nenhum pulado |
+| Gate completo do backend | `./gradlew clean check --no-build-cache` | 4.881 testes (2.718 de unidade e 2.163 de integração), nenhuma falha e nenhum pulado |
+| Módulos da interface | `npm test` | 2.321 aprovados em 88 arquivos |
+| Navegador sobre o build, computador e celular | `npm run e2e` | 1.679 aprovados e nenhuma falha; 313 pulados em um dos dois projetos, de propósito. O desafio é o de uma biblioteca substituta |
+| Execução na imagem, com o Keycloak real | `scripts/smoke-test.sh` e `npm run e2e:runtime` | Smoke 67 de 67 em cada configuração: provedor simulado, PagBank sem o débito e PagBank com o débito; 56 testes de navegador aprovados com o simulado |
+| A mesma imagem contra um servidor local no lugar do PagBank, com o débito ligado | Laboratório fora do repositório | 2 de 2. O que um banco fictício abriu apareceu no relatório da política sem ser impedido. Com o banco fora do ar e com a desistência, nenhum pagamento existiu; recusado e depois aprovado, o PRO entrou em vigor. Número do cartão, nome, e-mail, celular, endereço, documento, sessão, identificador do 3DS e token: nenhuma ocorrência no log nem no banco. Isso não é homologação: a biblioteca e o banco são de teste, e nenhuma requisição saiu para o PagBank |
 | Da abertura da confirmação ao PRO, com a aplicação inteira | `PagBankDebitPurchaseIntegrationTest` | Aprovado dentro do gate, contra um servidor local no lugar do PagBank. Isso não é homologação: nenhuma requisição saiu para o PagBank |
 | Autorização da rota nova | `AuthorizationBoundaryHttpIntegrationTest` | Aprovado dentro do gate, nas 12 identidades da matriz |
 | Regras dos alertas | `promtool test rules` | Aprovado; 6 de 6 defeitos inseridos nas regras detectados |
-| Defeitos inseridos de propósito | Código alterado em cópia separada, um defeito por vez | 46 de 46 detectados, depois de os que passaram ganharem teste |
+| Defeitos inseridos de propósito | Código alterado em cópia separada, um defeito por vez | 132 de 132 detectados (53 no backend e 79 na página), depois de os que passaram ganharem teste |
 
 **Defeitos achados e corrigidos no caminho:**
 
 | Severidade | Defeito | Correção |
 |---|---|---|
+| Média | Se o relógio do provedor e o da aplicação discordassem, a confirmação terminaria no instante em que começa | Uma sessão recém-aberta que parece vencida vale o tempo documentado, de 30 minutos |
 | Média | O alerta de falha do provedor acendia quando só a abertura da confirmação falhava, ao contrário do que o runbook dizia | A regra ignora essa operação, como já ignorava a da chave do cartão; dois cenários novos |
+| Média | Com o débito ligado, o smoke test reprovava `/checkout`: esperava a política imposta | Ele confere a política imposta e a que só relata, e reprova se a configuração for outra |
 | Baixa | Um identificador com uma letra fora do formato passaria pelos testes | Caso novo no teste do identificador |
 | Baixa | Sem o limite de tamanho do identificador, nenhum teste falharia | Caso novo no teste da requisição, que confere também que o texto não é repetido |
 | Baixa | O documento de limites dizia que a rota nova estava coberta por um teste que não a exercitava | O teste passou a exercitá-la |
+| Baixa | Quem desistia e comprava em seguida via "Nada foi cobrado" ao lado do resultado da compra nova | O aviso sai quando o novo pedido é enviado |
+| Baixa | O roteiro do sandbox mandava procurar no console um texto que o navegador não escreve | Passou a citar o texto visto no laboratório |
+| Baixa | No formulário, os dados para o banco apareciam colados aos do cartão | Espaço entre os dois grupos, conferido na tela |
+| Baixa | Quatro testes de módulos da página prometiam mais do que conferiam | Passaram a conferir a mensagem exata, o formato enquanto se digita e o aviso da desistência |
 | Baixa | Um identificador de teste, aleatório demais, foi acusado pelo Gitleaks como chave de API antes do commit | Trocado por um visivelmente sintético, sem exceção no verificador; os testes do formato e o gate foram repetidos |
 
 **Limitações conhecidas:**
@@ -1395,6 +1407,7 @@ confirmação do banco (3DS) e a cobrar um cartão de débito confirmado, no amb
 - O PagBank manda seguir para a cobrança mesmo quando o banco não confirmou a pessoa. Nesse caso, a responsabilidade por uma
   contestação fica com o lojista. É uma decisão a tomar antes de vender de verdade.
 - Uma abertura que falha aparece no log e no painel, e não tem alerta próprio.
+- Se o tempo acabar com a janela do banco aberta, a da biblioteca oficial pode ficar sobre a página. Só o sandbox mostra.
 
 ### Contratação na interface (`WEB-09`)
 
@@ -1439,7 +1452,7 @@ nunca foi exercitada: os testes usam uma substituta que cifra de verdade.
 
 **Limitações conhecidas:**
 
-- Com o PagBank, débito não aparece: a página dele é do `PAY-09`, que depende da decisão do 3DS (`GOV-22`). O provedor simulado o
+- Com o PagBank, débito não aparece: ele veio depois, no `PAY-09`, e fica desligado até a `GOV-22`. O provedor simulado o
   oferece, sem 3DS e sem dados de cartão, e isso não prova o débito. Boleto não aparece em nenhum dos dois: entra com o
   `PAY-12`, que depende do prazo de vencimento.
 - Se a biblioteca do PagBank carregar outro arquivo, o navegador o bloqueia e o cartão fica indisponível. Só o sandbox mostra.

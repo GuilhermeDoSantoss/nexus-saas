@@ -30,6 +30,27 @@ const WITH_CARD = {
   ],
 };
 
+const WITH_DEBIT = {
+  environment: 'SANDBOX',
+  methods: [
+    { method: 'PIX', cardPublicKey: null },
+    { method: 'CREDIT_CARD', cardPublicKey: 'CHAVE' },
+    { method: 'DEBIT_CARD', cardPublicKey: 'CHAVE' },
+  ],
+};
+/** Os dados que o banco exige, como a pessoa os digita. */
+const CARDHOLDER = {
+  'checkout-payerEmail': 'ana@exemplo.com',
+  'checkout-payerPhone': '(11) 98765-4321',
+  'checkout-billingPostalCode': '01311-300',
+  'checkout-billingState': 'SP',
+  'checkout-billingCity': 'São Paulo',
+  'checkout-billingStreet': 'Avenida de Exemplo',
+  'checkout-billingNumber': '100',
+};
+const AUTHENTICATION = '3DS_0000000F-0000-4000-8000-00000000001F';
+const SESSION = { session: 'SESSAO', expiresAt: '2027-01-12T14:30:00Z' };
+
 const payment = (overrides = {}) => ({
   id: CREATED,
   plan: 'PRO',
@@ -56,11 +77,16 @@ let onPayment;
 let onStale;
 let leavesPage;
 let encrypt;
+let authenticate;
+let reload;
+/** O que a abertura da confirmação do banco responde. */
+let session;
 
 /** Responde a contratação e, depois dela, as leituras do histórico, uma a uma. */
 function answer(purchase, ...histories) {
-  request.mockImplementation(async (_resource, { method = 'GET' } = {}) => {
-    const next = method === 'POST' ? purchase : histories.shift();
+  request.mockImplementation(async (resource, { method = 'GET' } = {}) => {
+    const written = resource === '/card-authentications' ? session : purchase;
+    const next = method === 'POST' ? written : histories.shift();
     if (next instanceof Error) {
       throw next;
     }
@@ -68,7 +94,11 @@ function answer(purchase, ...histories) {
   });
 }
 
-const sent = () => request.mock.calls.filter(([, options]) => options?.method === 'POST');
+/** As contratações enviadas. */
+const sent = () =>
+  request.mock.calls.filter(
+    ([resource, options]) => options?.method === 'POST' && resource === '/payments',
+  );
 const input = (id) => document.getElementById(id);
 const button = (text) =>
   [...document.querySelectorAll('button')].find((candidate) => candidate.textContent === text);
@@ -77,7 +107,7 @@ const plain = (node) => node.textContent.replaceAll('\u00a0', ' ');
 /** Põe a contratação na página. */
 function open(
   options = PIX_ONLY,
-  loadLibrary = async () => ({ encrypt }),
+  loadLibrary = async () => ({ encrypt, authenticate }),
   now = '2027-01-12T14:00:00Z',
 ) {
   document.body.append(
@@ -91,6 +121,7 @@ function open(
       onPayment,
       onStale,
       loadLibrary,
+      reload,
     }),
   );
 }
@@ -106,8 +137,8 @@ function submit(fields = {}) {
 const chosenMethod = () => document.querySelector('input[name="method"]:checked').value;
 
 /** Escolhe o cartão e espera os campos dele. */
-async function chooseCard() {
-  const choice = document.querySelector('input[value="CREDIT_CARD"]');
+async function chooseCard(method = 'CREDIT_CARD') {
+  const choice = document.querySelector(`input[value="${method}"]`);
   choice.click();
   await vi.waitFor(() => expect(input('checkout-cardNumber')).not.toBeNull());
 }
@@ -119,6 +150,9 @@ beforeEach(() => {
   onStale = vi.fn();
   leavesPage = vi.fn().mockReturnValue(false);
   encrypt = vi.fn().mockReturnValue({ encrypted: 'CIFRADO' });
+  authenticate = vi.fn().mockResolvedValue({ id: AUTHENTICATION });
+  reload = vi.fn();
+  session = SESSION;
 });
 
 afterEach(() => document.body.replaceChildren());
@@ -478,4 +512,398 @@ describe('an answer that was lost', () => {
     await vi.waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()[1][1].idempotencyKey).toBe(sent()[0][1].idempotencyKey);
   });
+});
+
+describe('a debit card, which the bank confirms first', () => {
+  const panel = () => document.querySelector('[aria-labelledby="authentication-title"]');
+  const title = () => document.getElementById('authentication-title')?.textContent;
+  const form = () => document.querySelector('form');
+  const sessionsAsked = () =>
+    request.mock.calls.filter(([resource]) => resource === '/card-authentications');
+
+  /** Escolhe o débito, preenche tudo e envia. */
+  async function buy(fields = {}) {
+    open(WITH_DEBIT);
+    await chooseCard('DEBIT_CARD');
+    submit({ ...CARD, ...CARDHOLDER, ...fields });
+  }
+
+  /** Faz o banco pedir a confirmação, e devolve como a biblioteca termina. */
+  function challenge(issuer = 'Banco de Teste') {
+    const window = { open: vi.fn(), finish: () => {} };
+    authenticate.mockImplementation(
+      ({ onChallenge }) =>
+        new Promise((resolve) => {
+          window.finish = resolve;
+          onChallenge({ issuer, open: window.open });
+        }),
+    );
+    return window;
+  }
+
+  it('tells before the choice that the bank may ask for it, only when it may', () => {
+    open(WITH_DEBIT);
+    expect(document.body.textContent).toContain('O banco pode pedir uma confirmação.');
+    document.body.replaceChildren();
+    open({
+      environment: 'SIMULATED',
+      methods: [{ method: 'DEBIT_CARD', cardPublicKey: null }],
+    });
+    expect(document.body.textContent).not.toContain('O banco pode pedir uma confirmação.');
+  });
+
+  it('asks who pays only for debit, and keeps nothing from one card to the other', async () => {
+    open(WITH_DEBIT);
+    await chooseCard();
+    expect(input('checkout-payerEmail')).toBeNull();
+    input('checkout-cardNumber').value = '4111 1111 1111 1111';
+
+    await chooseCard('DEBIT_CARD');
+    expect(input('checkout-payerEmail')).not.toBeNull();
+    expect(input('checkout-cardNumber').value).toBe('');
+    input('checkout-payerEmail').value = 'ana@exemplo.com';
+
+    await chooseCard();
+    expect(input('checkout-payerEmail')).toBeNull();
+    expect(input('checkout-cardNumber').value).toBe('');
+  });
+
+  it('is charged with the confirmation, and who pays is told only to the bank', async () => {
+    encrypt.mockReturnValueOnce({ encrypted: 'PARA-COBRAR' });
+    encrypt.mockReturnValueOnce({ encrypted: 'PARA-CONFIRMAR' });
+    const charged = payment({ method: 'DEBIT_CARD', status: 'CONFIRMED' });
+    answer(charged);
+    await buy();
+    await vi.waitFor(() => expect(onPayment).toHaveBeenCalledExactlyOnceWith(charged));
+
+    expect(authenticate).toHaveBeenCalledExactlyOnceWith({
+      session: 'SESSAO',
+      environment: 'SANDBOX',
+      encryptedCard: 'PARA-CONFIRMAR',
+      amountCents: 4990,
+      cardholder: {
+        name: expect.stringMatching(/^ana teste$/i),
+        email: 'ana@exemplo.com',
+        phone: { area: '11', number: '987654321' },
+        address: {
+          street: 'Avenida de Exemplo',
+          number: '100',
+          city: 'São Paulo',
+          state: 'SP',
+          postalCode: '01311300',
+        },
+      },
+      onChallenge: expect.any(Function),
+    });
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0][1].body.card).toEqual({
+      encrypted: 'PARA-COBRAR',
+      holderName: expect.stringMatching(/^ana teste$/i),
+      authenticationId: AUTHENTICATION,
+    });
+    const everything = JSON.stringify(request.mock.calls);
+    for (const told of ['4111', 'exemplo.com', '98765', '01311', 'Avenida', 'SESSAO']) {
+      expect(everything, told).not.toContain(told);
+    }
+  });
+
+  it('asks the bank nothing for credit, nor where the debit is simulated', async () => {
+    answer(payment({ method: 'CREDIT_CARD', status: 'CONFIRMED' }));
+    open(WITH_DEBIT);
+    await chooseCard();
+    submit(CARD);
+    await vi.waitFor(() => expect(onPayment).toHaveBeenCalledOnce());
+    expect(sent()[0][1].body.card).not.toHaveProperty('authenticationId');
+
+    document.body.replaceChildren();
+    answer(payment({ method: 'DEBIT_CARD', status: 'CONFIRMED' }));
+    open({
+      environment: 'SIMULATED',
+      methods: [{ method: 'DEBIT_CARD', cardPublicKey: null }],
+    });
+    submit();
+    await vi.waitFor(() => expect(onPayment).toHaveBeenCalledTimes(2));
+    expect(sent()[1][1].body).not.toHaveProperty('card');
+    expect(sessionsAsked()).toHaveLength(0);
+    expect(authenticate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['checkout-payerPhone', '11987654321', '(11) 98765-4321'],
+    ['checkout-billingPostalCode', '01311300', '01311-300'],
+  ])('writes %s as it is read, while it is typed', async (id, typed, shown) => {
+    open(WITH_DEBIT);
+    await chooseCard('DEBIT_CARD');
+    input(id).value = typed;
+    input(id).dispatchEvent(new Event('input'));
+    expect(input(id).value).toBe(shown);
+  });
+
+  it('shows what is missing at its field, the card first, and asks the bank nothing', async () => {
+    await buy({ 'checkout-payerEmail': 'ana', 'checkout-billingNumber': '' });
+    await vi.waitFor(() =>
+      expect(input('checkout-payerEmail').getAttribute('aria-invalid')).toBe('true'),
+    );
+    expect(input('checkout-billingNumber').getAttribute('aria-invalid')).toBe('true');
+    expect(input('checkout-cardNumber').getAttribute('aria-invalid')).not.toBe('true');
+    expect(document.activeElement).toBe(input('checkout-payerEmail'));
+
+    submit({ ...CARD, 'checkout-cardNumber': '4111 1111 1111 1112' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(input('checkout-cardNumber')));
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('says alone that the library did not load, without complaining of absent fields', async () => {
+    open(WITH_DEBIT, async () => {
+      throw new Error('card library');
+    });
+    document.querySelector('input[value="DEBIT_CARD"]').click();
+    await vi.waitFor(() => expect(button('Tentar novamente')).toBeDefined());
+    submit();
+    await vi.waitFor(() =>
+      expect(form().textContent).toContain('Os campos do cartão ainda não carregaram'),
+    );
+    expect(form().textContent).not.toContain('Informe');
+    expect(request).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+  });
+
+  it('takes the place of the form, and opens the bank only when the person goes on', async () => {
+    const bank = challenge();
+    answer(payment({ method: 'DEBIT_CARD', status: 'CONFIRMED' }));
+    await buy();
+    await vi.waitFor(() => expect(title()).toBe('Seu banco quer confirmar que é você'));
+    expect(panel().hidden).toBe(false);
+    expect(form().hidden).toBe(true);
+    expect(panel().textContent).toContain('Banco de Teste vai pedir');
+    expect(document.activeElement.id).toBe('authentication-title');
+    // O código de segurança não espera na página pela resposta do banco.
+    expect(input('checkout-cardSecurityCode').value).toBe('');
+    expect(bank.open).not.toHaveBeenCalled();
+    expect(sent()).toHaveLength(0);
+
+    button('Continuar no banco').click();
+    expect(bank.open).toHaveBeenCalledOnce();
+    expect(title()).toBe('Conclua a confirmação do banco');
+    expect(document.activeElement.id).toBe('authentication-title');
+
+    bank.finish({ id: AUTHENTICATION });
+    await vi.waitFor(() => expect(onPayment).toHaveBeenCalledOnce());
+    expect(panel().hidden).toBe(true);
+  });
+
+  it('says that the payment is on its way while the charge is not answered', async () => {
+    let charge;
+    request.mockImplementation((resource) =>
+      resource === '/payments'
+        ? new Promise((resolve) => {
+            charge = resolve;
+          })
+        : Promise.resolve(SESSION),
+    );
+    await buy();
+    await vi.waitFor(() => expect(title()).toBe('Enviando o pagamento'));
+    // Daqui em diante desistir não desfaz nada, e a tela não oferece.
+    expect(panel().querySelector('button')).toBeNull();
+    charge(payment({ method: 'DEBIT_CARD', status: 'CONFIRMED' }));
+    await vi.waitFor(() => expect(onPayment).toHaveBeenCalledOnce());
+  });
+
+  it('names no bank when the library does not know it', async () => {
+    challenge(null);
+    answer(payment());
+    await buy();
+    await vi.waitFor(() => expect(panel().textContent).toContain('O banco do cartão vai pedir'));
+  });
+
+  it.each([
+    ['NOT_SUPPORTED', 'Este cartão não faz débito pela internet'],
+    ['ANOTHER_METHOD', 'O débito com este cartão não foi aceito'],
+    ['FAILED', 'Não foi possível confirmar a compra com o banco'],
+  ])('%s charges nothing and gives the form back', async (reason, shown) => {
+    authenticate.mockResolvedValue({ reason });
+    answer(payment());
+    await buy();
+    await vi.waitFor(() => expect(form().textContent).toContain(shown));
+    expect(form().textContent).toContain('Nada foi cobrado');
+    expect(form().hidden).toBe(false);
+    expect(panel().hidden).toBe(true);
+    expect(sent()).toHaveLength(0);
+    expect(input('checkout-payerEmail').value).toBe('ana@exemplo.com');
+  });
+
+  it.each([
+    [
+      'the provider opens none',
+      new ApiError({ status: 503, code: 'payment.card_authentication_unavailable', write: true }),
+    ],
+    [
+      'the database is away',
+      new ApiError({ status: 503, code: 'platform.dependency_unavailable', write: true }),
+    ],
+    ['the answer was lost', networkError({ write: true })],
+    ['the answer cannot be read', {}],
+  ])('charges nothing, and leaves no doubt, when %s', async (_, answered) => {
+    session = answered;
+    answer(payment());
+    await buy();
+    await vi.waitFor(() =>
+      expect(form().textContent).toContain('A confirmação do banco está indisponível agora'),
+    );
+    expect(button('Verificar de novo')).toBeUndefined();
+    expect(authenticate).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it('reads the page again when debit is no longer offered', async () => {
+    session = new ApiError({ status: 422, code: 'payment.method_unavailable', write: true });
+    answer(payment());
+    await buy();
+    await vi.waitFor(() =>
+      expect(onStale).toHaveBeenCalledExactlyOnceWith('payment.method_unavailable'),
+    );
+    expect(sent()).toHaveLength(0);
+  });
+
+  it('given up before the bank opens, charges nothing and keeps the form', async () => {
+    const bank = challenge();
+    answer(payment());
+    await buy();
+    await vi.waitFor(() => expect(button('Desistir')).toBeDefined());
+    button('Desistir').click();
+    await vi.waitFor(() => expect(form().hidden).toBe(false));
+    expect(reload).not.toHaveBeenCalled();
+    expect(document.activeElement.type).toBe('submit');
+    expect(input('checkout-payerEmail').value).toBe('ana@exemplo.com');
+    expect(document.querySelector('.nx-toast').textContent).toContain('Nada foi cobrado.');
+
+    // A biblioteca ainda responde, e a resposta não vale mais.
+    bank.finish({ id: AUTHENTICATION });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    expect(sent()).toHaveLength(0);
+    expect(onPayment).not.toHaveBeenCalled();
+  });
+
+  it('given up, is not said to have charged nothing beside the result of the next one', async () => {
+    challenge();
+    const pix = payment();
+    answer(pix);
+    await buy();
+    await vi.waitFor(() => expect(button('Desistir')).toBeDefined());
+    button('Desistir').click();
+    await vi.waitFor(() => expect(document.querySelector('.nx-toast')).not.toBeNull());
+
+    document.querySelector('input[value="PIX"]').click();
+    submit();
+    await vi.waitFor(() => expect(onPayment).toHaveBeenCalledExactlyOnceWith(pix));
+    expect(document.querySelector('.nx-toast')).toBeNull();
+  });
+
+  it('given up while the session opens, never calls the bank', async () => {
+    let opened;
+    let signal;
+    request.mockImplementation((_resource, options) => {
+      ({ signal } = options);
+      return new Promise((resolve) => {
+        opened = resolve;
+      });
+    });
+    await buy();
+    await vi.waitFor(() => expect(opened).toBeDefined());
+    button('Desistir').click();
+    await vi.waitFor(() => expect(form().hidden).toBe(false));
+    expect(signal.aborted).toBe(true);
+    opened(SESSION);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    expect(authenticate).not.toHaveBeenCalled();
+  });
+
+  it('a challenge that arrives after giving up is not shown', async () => {
+    let arrive;
+    authenticate.mockImplementation(({ onChallenge }) => {
+      arrive = () => onChallenge({ issuer: null, open: vi.fn() });
+      return new Promise(() => {});
+    });
+    answer(payment());
+    await buy();
+    await vi.waitFor(() => expect(arrive).toBeDefined());
+    button('Desistir').click();
+    await vi.waitFor(() => expect(form().hidden).toBe(false));
+    arrive();
+    expect(panel().hidden).toBe(true);
+  });
+
+  it('given up with the window of the bank open, reads the whole page again', async () => {
+    challenge();
+    answer(payment());
+    await buy();
+    await vi.waitFor(() => expect(button('Continuar no banco')).toBeDefined());
+    button('Continuar no banco').click();
+    button('Desistir').click();
+    expect(reload).toHaveBeenCalledOnce();
+    expect(sent()).toHaveLength(0);
+  });
+
+  it.each([
+    ['by the time of the server', '2027-01-12T14:10:00Z', 10],
+    ['never beyond the longest session', '2099-01-01T00:00:00Z', 30],
+    ['after the longest one when the clocks disagree', '2027-01-12T13:00:00Z', 30],
+    ['after the longest one when it seems to end at once', '2027-01-12T14:00:00Z', 30],
+  ])('ends with the session, %s', async (_, expiresAt, minutes) => {
+    session = { ...SESSION, expiresAt };
+    challenge();
+    answer(payment());
+    open(WITH_DEBIT);
+    await chooseCard('DEBIT_CARD');
+    vi.useFakeTimers();
+    try {
+      submit({ ...CARD, ...CARDHOLDER });
+      await vi.advanceTimersByTimeAsync(minutes * 60_000 - 1000);
+      expect(panel().hidden).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(panel().hidden).toBe(true);
+      expect(form().textContent).toContain('O tempo para confirmar com o banco acabou');
+      expect(sent()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    [
+      'refused',
+      async () => authenticate.mockResolvedValue({ reason: 'FAILED' }),
+      async () => {},
+      'O novo pedido não foi enviado. Motivo: Não foi possível confirmar a compra com o banco.',
+    ],
+    [
+      'given up',
+      async () => challenge(),
+      async () => {
+        await vi.waitFor(() => expect(button('Desistir')).toBeDefined());
+        button('Desistir').click();
+      },
+      'O novo pedido não foi enviado.',
+    ],
+  ])(
+    '%s after a lost answer, does not say of that one that nothing was charged',
+    async (_, prepare, finish, note) => {
+      const old = entry({ id: KNOWN, status: 'EXPIRED' });
+      answer(networkError({ write: true }), [old]);
+      await buy();
+      await vi.waitFor(() => expect(button('Verificar de novo')).toBeDefined());
+
+      await prepare();
+      submit({ ...CARD, ...CARDHOLDER });
+      await finish();
+      await vi.waitFor(() => expect(form().textContent).toContain(note));
+      expect(form().textContent).not.toContain('Nada foi cobrado');
+      expect(button('Verificar de novo')).toBeDefined();
+      expect(sent()).toHaveLength(1);
+    },
+  );
 });

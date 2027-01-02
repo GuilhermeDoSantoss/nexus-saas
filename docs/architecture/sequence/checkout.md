@@ -155,7 +155,8 @@ sequenceDiagram
 - **Política de conteúdo do checkout** (decisão `GOV-20`, 2026-12-20): só a rota de checkout
   recebe uma política dedicada e mínima, com as origens do provedor listadas por diretiva, sem
   fonte curinga, `unsafe-inline` ou `unsafe-eval`. Implementada no `WEB-09` com um só acréscimo, o
-  arquivo da biblioteca que cifra o cartão; o sandbox ainda precisa confirmar que ele basta ([ADR-010](../../adr/ADR-010-framework-free-frontend.md); ADR-007,
+  arquivo da biblioteca que cifra o cartão; o sandbox ainda precisa confirmar que ele basta. Com o débito ligado, a
+  política dessa rota só relata o que recusaria, até o sandbox mostrar o que o desafio abre ([ADR-010](../../adr/ADR-010-framework-free-frontend.md); ADR-007,
   seção 11).
 - **Retomada após recarregar a página:** o estado vem sempre do `GET` do pagamento; o QR Code
   e o Pix Copia e Cola de uma cobrança ainda válida podem ser reexibidos.
@@ -190,8 +191,9 @@ sequenceDiagram
   oficiais estão no ADR-007, com a fonte de cada um. O comportamento da chave de idempotência em
   `POST /orders`, de que a recuperação acima depende, ainda precisa ser provado em sandbox (`EXT-03`).
 - **Débito com 3DS:** o desafio acontece no browser, entre o SDK e o emissor, **antes** da criação da
-  cobrança; o pedido leva o identificador da autenticação. Está desenhado em
-  [pagamentos](../PAYMENTS.md), seção 2.9, e vem desligado até a decisão da política de conteúdo (`GOV-22`).
+  cobrança; o pedido leva o identificador da autenticação. Está em
+  [pagamentos](../PAYMENTS.md), seção 2.9, com a página que o conduz, e vem desligado até a decisão da
+  política de conteúdo (`GOV-22`).
 - **Código de resposta** da criação (fixado no `PAY-03`): não depende do método, e sim de o resultado ser
   conhecido. `202` com o pagamento em `CREATED` ou `PROCESSING`, `201` em qualquer outra situação.
 - **Cobrança em aberto:** uma por organização. Pedir de novo com o mesmo meio devolve a existente. Pedir

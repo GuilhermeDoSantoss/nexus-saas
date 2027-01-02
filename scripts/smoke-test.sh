@@ -23,7 +23,7 @@ IDP_URL="http://localhost:${KEYCLOAK_PORT:-8081}"
 REALM_URL="$IDP_URL/realms/nexus"
 failures=0
 
-report() { # report <ok|fail> <description> <detail>
+report() { # report <ok|fail> <descrição> <detalhe>
   if [ "$1" = ok ]; then
     printf 'PASS  %s (%s)\n' "$2" "$3"
   else
@@ -32,7 +32,7 @@ report() { # report <ok|fail> <description> <detail>
   fi
 }
 
-expect_status() { # expect_status <description> <expected> <curl args...>
+expect_status() { # expect_status <descrição> <status esperado> <argumentos do curl...>
   description=$1
   expected=$2
   shift 2
@@ -48,7 +48,7 @@ expect_status() { # expect_status <description> <expected> <curl args...>
 # identificador de correlação igual no cabeçalho e no corpo. O mesmo contrato é provado a fundo
 # pelos testes de integração; esta verificação existe para pegar uma implantação em que a imagem
 # empacotada (e não o classpath de teste) responde com um corpo vazio ou gerado pelo servidor.
-expect_problem() { # expect_problem <description> <expected status> <expected code> <curl args...>
+expect_problem() { # expect_problem <descrição> <status esperado> <código esperado> <argumentos do curl...>
   description=$1
   expected_status=$2
   expected_code=$3
@@ -76,7 +76,7 @@ expect_problem() { # expect_problem <description> <expected status> <expected co
 # Confere o desafio `WWW-Authenticate` exato. A comparação é literal porque a aplicação fixa o
 # valor: qualquer parâmetro a mais (a descrição do erro, o endereço de metadados) diria que o
 # desafio padrão do framework voltou, e aquele explica por que um token foi recusado.
-expect_challenge() { # expect_challenge <description> <expected value> <curl args...>
+expect_challenge() { # expect_challenge <descrição> <valor esperado> <argumentos do curl...>
   description=$1
   expected=$2
   shift 2
@@ -137,7 +137,7 @@ echo "== Interface (pages and their files, served by the application)"
 # O que os testes de integração provam com um arquivo de teste, conferido aqui na imagem empacotada
 # com a interface construída: as páginas estão lá, todo arquivo que elas carregam está lá, e a
 # política de segurança de conteúdo é aquela sob a qual elas foram escritas e testadas.
-header_of() { # header_of <name> <curl args...>: first value of a response header
+header_of() { # header_of <nome> <argumentos do curl...>: o primeiro valor de um cabeçalho da resposta
   name=$1
   shift
   curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - "$@" \
@@ -157,25 +157,37 @@ expect_status "the pages are read-only" 401 -X POST "$APP_URL/"
 # O mesmo texto que o servidor de desenvolvimento do frontend envia; o build falha quando o da
 # aplicação é diferente (PageContentSecurityPolicyTest), então isto compara a imagem com os dois. A
 # página de contratação só recebe a política com a biblioteca do cartão quando o provedor em uso é o
-# PagBank (GOV-20); com o simulado, a dela é a de todas.
+# PagBank (GOV-20); com o simulado, a dela é a de todas. Com o débito ligado, essa política só relata
+# o que recusaria, e a imposta encolhe para o que a confirmação do banco não usa (PAY-09, GOV-22): o
+# relatório tem de existir ali, e em nenhum outro caso.
 policy_named() { # policy_named <constante>: o texto de uma política de content-security-policy.js
   sed -n "s/^export const $1 = \"\(.*\)\";\$/\1/p" frontend/content-security-policy.js
 }
 document_policy=$(policy_named DOCUMENT_CONTENT_SECURITY_POLICY)
 checkout_policy=$document_policy
+checkout_report=''
 if [ "${NEXUS_PAYMENTS_PROVIDER:-simulated}" = "pagbank" ]; then
   checkout_policy=$(policy_named CHECKOUT_CONTENT_SECURITY_POLICY)
+  if [ "${NEXUS_PAGBANK_DEBIT_CARD:-false}" = "true" ]; then
+    checkout_report=$checkout_policy
+    checkout_policy="object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+  fi
 fi
 for page in $pages; do
   expected_policy=$document_policy
+  expected_report=''
   if [ "$page" = "/checkout" ]; then
     expected_policy=$checkout_policy
+    expected_report=$checkout_report
   fi
   policy=$(header_of 'Content-Security-Policy' "$APP_URL$page")
-  if [ -n "$expected_policy" ] && [ "$policy" = "$expected_policy" ]; then
-    report ok "page $page carries its content security policy" "no inline script, no other origin than declared"
+  reported=$(header_of 'Content-Security-Policy-Report-Only' "$APP_URL$page")
+  if [ -z "$expected_policy" ] || [ "$policy" != "$expected_policy" ] || [ "$reported" != "$expected_report" ]; then
+    report fail "page $page carries its content security policy" "got '${policy:-<none>}', only reported '${reported:-<none>}'"
+  elif [ -n "$expected_report" ]; then
+    report ok "page $page carries its content security policy" "only reported while debit is on: the origins of the bank are being observed"
   else
-    report fail "page $page carries its content security policy" "got '${policy:-<none>}'"
+    report ok "page $page carries its content security policy" "no inline script, no other origin than declared"
   fi
 done
 page_cache=$(header_of 'Cache-Control' "$APP_URL/")
@@ -207,7 +219,7 @@ fi
 # A mesma recusa, pedida por uma pessoa que abriu o endereço em um navegador: uma página da
 # interface, com o status e sob a política das páginas, e com o código de suporte preenchido. As
 # sondas acima não pedem formato nenhum e recebem JSON, que é a outra metade da regra.
-expect_error_page() { # expect_error_page <description> <status> <title> <address>
+expect_error_page() { # expect_error_page <descrição> <status> <título> <endereço>
   description=$1
   answer=$(curl -sS --noproxy '*' --max-time 10 -i -H 'Accept: text/html,*/*;q=0.8' "$4" \
     | tr -d '\r' || true)
@@ -332,10 +344,10 @@ echo "== Browser login (authorization code + PKCE through the backend-for-fronte
 BROWSER_APP_URL="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 jars=$(mktemp -d)
 trap 'rm -rf "$jars"' EXIT
-browser() { # browser <curl args...>: one browser, cookies kept across calls, redirects not followed
+browser() { # browser <argumentos do curl...>: um navegador só, que guarda os cookies e não segue redirecionamentos
   curl -sS --noproxy '*' --max-time 15 -c "$jars/cookies" -b "$jars/cookies" "$@"
 }
-cookie_value() { # cookie_value <name>: value from the jar, never printed by the callers
+cookie_value() { # cookie_value <nome>: o valor guardado, que quem chama nunca imprime
   awk -v name="$1" '$6 == name { value = $7 } END { print value }' "$jars/cookies" 2>/dev/null
 }
 

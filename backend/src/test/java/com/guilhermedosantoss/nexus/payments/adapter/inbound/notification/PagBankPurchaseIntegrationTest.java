@@ -12,6 +12,7 @@ import com.guilhermedosantoss.nexus.testsupport.PlatformWrites;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.SyntheticCardKey;
 import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpResponse;
 import java.sql.SQLException;
 import java.util.List;
@@ -186,15 +187,16 @@ class PagBankPurchaseIntegrationTest extends PagBankPurchaseJourney {
   @EnumSource(StaticPage.class)
   void onlyTheCheckoutPageMayRunTheLibraryThatEncryptsTheCard(StaticPage page) {
     for (String method : List.of("GET", "HEAD")) {
-      assertThat(
-              new HttpProbe(port)
-                  .exchange(method, page.path(), Map.of(), null)
-                  .headers()
-                  .allValues("Content-Security-Policy"))
+      HttpHeaders headers =
+          new HttpProbe(port).exchange(method, page.path(), Map.of(), null).headers();
+
+      assertThat(headers.allValues("Content-Security-Policy"))
           .containsExactly(
               page == StaticPage.CHECKOUT
                   ? PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY
                   : PageResponseHeaders.CONTENT_SECURITY_POLICY);
+      // Nada é observado enquanto o débito está desligado: a política é imposta.
+      assertThat(headers.allValues("Content-Security-Policy-Report-Only")).isEmpty();
     }
   }
 

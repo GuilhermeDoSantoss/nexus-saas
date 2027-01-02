@@ -52,7 +52,9 @@ e somente a partir do que a documentação oficial afirma. Hoje ela confirma uma
 formulário do desafio 3DS não estão documentadas e serão observadas em sandbox, com a política
 em modo somente-relatório, antes de serem impostas. Para o Pix e o cartão de crédito a política
 **está implementada** (`WEB-09`): libera o arquivo da biblioteca, e não o host, só em `/checkout` e
-só quando o provedor em uso precisa dela; o
+só quando o provedor em uso precisa dela. Com o débito ligado (`PAY-09`, desligado por padrão e só contra
+o ambiente de testes), ela vai em modo somente-relatório, para mostrar as origens do desafio; seguem
+impostos `object-src`, `frame-ancestors` e `base-uri`, todos `'none'`. O
 detalhe, as referências e o conflito com a orientação do provedor estão no
 [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 11, e no
 [ADR-010](../adr/ADR-010-framework-free-frontend.md).
