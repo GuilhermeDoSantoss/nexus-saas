@@ -148,7 +148,7 @@ check "PROM  problems by status and code" true \
   "$([ "$(series 'nexus_http_problems_total{code="auth.authentication_required"}')" -gt 0 ] && echo true || echo false)"
 check "PROM  the organization is counted as a business event" true \
   "$([ "$(series 'nexus_audit_events_total{action="organization.provisioned"} > 0')" -gt 0 ] && echo true || echo false)"
-check "PROM  a refusal counter for each of the nine limits, from zero" 9 \
+check "PROM  a refusal counter for each of the ten limits, from zero" 10 \
   "$(series 'nexus_rate_limit_refused_total')"
 check "PROM  the migration lock is reported, and free" 1 "$(series 'nexus_migration_lock_held == 0')"
 check "PROM  no payment is without an outcome for too long" 1 "$(series 'nexus_payments_overdue == 0')"
