@@ -21,48 +21,49 @@ import org.springframework.util.unit.DataSize;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Bounds the size of every request body (SEC-02): {@code 413 request.body_too_large} above {@code
- * nexus.security.request-body-limit}.
+ * Limita o tamanho do corpo de toda requisição (SEC-02): {@code 413 request.body_too_large} acima
+ * de {@code nexus.security.request-body-limit}.
  *
- * <p>Why the application needs its own limit: the servlet container limits form posts and headers,
- * not a JSON body, which it would read whole into memory for the converter. The largest legitimate
- * body is far smaller than the limit (see {@code application.yaml}).
+ * <p>Por que a aplicação precisa de um limite próprio: o contêiner de servlets limita formulários e
+ * cabeçalhos, mas não um corpo JSON, que ele leria inteiro para a memória, para o conversor. O
+ * maior corpo legítimo é muito menor do que o limite (ver {@code application.yaml}).
  *
- * <p>Two paths, because a client may or may not declare the length:
+ * <p>São dois caminhos, porque um cliente pode declarar ou não o tamanho:
  *
  * <ul>
- *   <li>a declared {@code Content-Length} above the limit is refused before anything else runs;
- *   <li>a body without a declared length (chunked transfer) is read through a counting stream that
- *       fails as soon as the limit is passed, so the application never buffers more than the limit
- *       plus one read.
+ *   <li>um {@code Content-Length} declarado acima do limite é recusado antes de qualquer outra
+ *       coisa rodar;
+ *   <li>um corpo sem tamanho declarado (transferência em blocos) é lido por um fluxo que conta e
+ *       falha assim que o limite é passado, então a aplicação nunca guarda em memória mais do que o
+ *       limite e uma leitura.
  * </ul>
  *
- * <p>The second path only sees what is read through the request. A multipart body would be read by
- * the container behind it, and written to disk, before the application looked at it. Nothing here
- * takes files, so the framework does not take them apart ({@code spring.servlet.multipart.enabled}
- * in {@code application.yaml}), and such a body is read, and bounded, like any other. An operation
- * that receives a file needs a limit of its own before that is turned on.
+ * <p>O segundo caminho só enxerga o que é lido pela requisição. Um corpo multipart seria lido pelo
+ * contêiner por trás dele, e gravado em disco, antes de a aplicação o ver. Nada aqui recebe
+ * arquivos, então o framework não os separa ({@code spring.servlet.multipart.enabled} em {@code
+ * application.yaml}), e um corpo assim é lido, e limitado, como qualquer outro. Uma operação que
+ * receba um arquivo precisa de um limite próprio antes de isso ser ligado.
  *
- * <p>Ordering: right after the error translation filter (which turns the exception into the error
- * document and logs it with the correlation id) and before the security filter chains, so an
- * oversized body is refused whoever sends it, at the cost of a length comparison.
+ * <p>Ordem: logo depois do filtro de tradução de erros (que transforma a exceção no documento de
+ * erro e a registra com o identificador de correlação) e antes das cadeias de segurança. Assim, um
+ * corpo grande demais é recusado seja quem for que o envie, ao custo de comparar um tamanho.
  */
 @Component
 @Order(RequestBodyLimitFilter.ORDER)
 final class RequestBodyLimitFilter extends OncePerRequestFilter {
 
   /**
-   * One position after {@code ProblemTranslationFilter} (highest precedence + 2), so its exception
-   * is rendered by it; far before Spring Security, which runs at {@code -100}.
+   * Uma posição depois de {@code ProblemTranslationFilter} (maior precedência + 2), para a exceção
+   * deste ser respondida por ele; e bem antes do Spring Security, que roda em {@code -100}.
    */
   static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 3;
 
   private final long limit;
 
   /**
-   * Creates the filter.
+   * Cria o filtro.
    *
-   * @param limit largest body accepted, in bytes
+   * @param limit maior corpo aceito, em bytes
    */
   RequestBodyLimitFilter(@Value("${nexus.security.request-body-limit}") DataSize limit) {
     if (limit.toBytes() < 1) {
@@ -79,12 +80,12 @@ final class RequestBodyLimitFilter extends OncePerRequestFilter {
     if (declared > limit) {
       throw new RequestBodyTooLargeException();
     }
-    // A declared length within the limit is enforced by the container itself: it never delivers
-    // more bytes than declared. Only a body of unknown length needs counting.
+    // Um tamanho declarado dentro do limite é imposto pelo próprio contêiner: ele nunca entrega
+    // mais bytes do que o declarado. Só um corpo de tamanho desconhecido precisa ser contado.
     chain.doFilter(declared < 0 ? new BoundedBodyRequest(request, limit) : request, response);
   }
 
-  /** Request whose body stream fails once it has delivered more than the limit. */
+  /** Requisição cujo fluxo do corpo falha quando já entregou mais do que o limite. */
   private static final class BoundedBodyRequest extends HttpServletRequestWrapper {
 
     private final long limit;
@@ -111,7 +112,7 @@ final class RequestBodyLimitFilter extends OncePerRequestFilter {
     }
   }
 
-  /** Counts the bytes delivered and fails past the limit. */
+  /** Conta os bytes entregues e falha acima do limite. */
   private static final class BoundedInputStream extends ServletInputStream {
 
     private final ServletInputStream delegate;

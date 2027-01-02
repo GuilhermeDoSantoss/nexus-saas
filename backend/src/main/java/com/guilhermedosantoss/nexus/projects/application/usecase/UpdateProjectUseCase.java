@@ -5,7 +5,7 @@ import com.guilhermedosantoss.nexus.projects.application.dto.UpdateProjectComman
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Revises the name and the description of a project from a known version (PRJ-03, FR-PRJ-05), and
- * returns the project as stored afterwards. Never touches the plan's quota.
+ * Revê o nome e a descrição de um projeto a partir de uma versão conhecida (PRJ-03, FR-PRJ-05) e
+ * devolve o projeto como ficou gravado. Nunca toca a quota do plano.
  */
 public interface UpdateProjectUseCase extends UseCase<UpdateProjectCommand, ProjectDetails> {}

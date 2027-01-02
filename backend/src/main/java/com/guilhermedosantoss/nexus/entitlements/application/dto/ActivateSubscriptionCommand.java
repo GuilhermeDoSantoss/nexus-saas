@@ -6,15 +6,15 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * The period that a confirmed payment bought ({@code PAY-04}).
+ * O período que um pagamento confirmado comprou ({@code PAY-04}).
  *
- * @param context the organization that paid. The identity in it did not activate anything: the
- *     platform does, and the audit trail says so
- * @param paymentId the payment, which buys one period and never another
- * @param confirmedAt the instant of the confirmation, when the period begins ({@code GOV-39}): the
- *     organization does not lose the time that the money took to be noticed
- * @param periodDays how many days were bought, as recorded with the payment. Not read from the
- *     catalog again: the catalog may have changed since the organization paid
+ * @param context a organização que pagou. A identidade nele não ativou nada: quem ativa é a
+ *     plataforma, e a trilha de auditoria diz isso
+ * @param paymentId o pagamento, que compra um período e nunca outro
+ * @param confirmedAt o instante da confirmação, quando o período começa ({@code GOV-39}): a
+ *     organização não perde o tempo que o dinheiro levou para ser percebido
+ * @param periodDays quantos dias foram comprados, como registrado com o pagamento. Não são lidos de
+ *     novo do catálogo: ele pode ter mudado desde que a organização pagou
  */
 public record ActivateSubscriptionCommand(
     TenantContext context, UUID paymentId, Instant confirmedAt, int periodDays) {

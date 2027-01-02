@@ -5,8 +5,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Where the one invitation carrying a token hash lives ({@code ACC-04}): its organization and its
- * identifier, and nothing else. Never the hash, the address, the role or the status.
+ * Onde fica o único convite que tem um hash de token ({@code ACC-04}): a organização e o
+ * identificador dele, e mais nada. Nunca o hash, o endereço, o papel ou a situação.
  */
 public record InvitationLocator(TenantId tenantId, UUID invitationId) {
 

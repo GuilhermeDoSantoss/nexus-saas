@@ -12,7 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The audit vocabulary is closed and carries identifiers only: free text is refused up front. */
+/**
+ * O vocabulário da auditoria é fechado e só leva identificadores: texto livre é recusado de saída.
+ */
 class AuditEventTest {
 
   private static final TenantId TENANT = new TenantId(UUID.randomUUID());
@@ -73,7 +75,10 @@ class AuditEventTest {
     return new AuditEvent(TENANT, UUID.randomUUID(), ACTOR, action, type, id);
   }
 
-  /** A role change carries both roles, never one, never the same twice; other events carry none. */
+  /**
+   * Uma mudança de papel leva os dois papéis, nunca um só, nunca o mesmo duas vezes; os outros
+   * eventos não levam nenhum.
+   */
   @Test
   void aRoleChangeCarriesTwoDifferentRolesOrNone() {
     assertThatCode(() ->

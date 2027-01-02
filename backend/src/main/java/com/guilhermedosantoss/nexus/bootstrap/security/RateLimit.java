@@ -4,17 +4,17 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * One rate limit (SEC-02, ADR-019): a caller may send {@code burst} requests at once and, after
- * that, {@code requests} requests per {@code per} on average.
+ * Um limite de frequência (SEC-02, ADR-019): quem chama pode enviar {@code burst} requisições de
+ * uma vez e, depois disso, {@code requests} requisições a cada {@code per}, em média.
  *
- * <p>Expressed as a sustained rate plus a burst because that is how the two kinds of legitimate
- * traffic differ: a page that loads fires several requests together, then the person reads; an
- * integration job sends a steady stream. The values and their justification live in {@code
- * application.yaml} and in {@code docs/security/RATE_LIMITING.md}.
+ * <p>É expresso como ritmo sustentado mais rajada porque é nisso que os dois tipos de tráfego
+ * legítimo diferem: uma página que carrega dispara várias requisições juntas e depois a pessoa lê;
+ * um job de integração envia um fluxo constante. Os valores e a justificativa deles estão em {@code
+ * application.yaml} e em {@code docs/security/RATE_LIMITING.md}.
  *
- * @param burst requests admitted back to back by a caller that was idle; at least one
- * @param requests requests admitted per {@code per} once the burst is spent; at least one
- * @param per period of the sustained rate; positive
+ * @param burst requisições aceitas em sequência de quem estava parado; no mínimo uma
+ * @param requests requisições aceitas a cada {@code per} depois de gasta a rajada; no mínimo uma
+ * @param per período do ritmo sustentado; positivo
  */
 record RateLimit(int burst, int requests, Duration per) {
 
@@ -28,7 +28,7 @@ record RateLimit(int burst, int requests, Duration per) {
     }
   }
 
-  /** Sustained rate in tokens per nanosecond, the unit {@link TokenBucket} works in. */
+  /** Ritmo sustentado em fichas por nanossegundo, a unidade em que {@link TokenBucket} trabalha. */
   double tokensPerNanosecond() {
     return requests / (double) per.toNanos();
   }

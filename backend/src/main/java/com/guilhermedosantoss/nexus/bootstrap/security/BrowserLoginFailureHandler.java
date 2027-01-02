@@ -14,20 +14,22 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * Answers a browser login that failed with the application's error document ({@code IAM-02}).
+ * Responde a uma entrada pelo navegador que falhou com o documento de erro da aplicação ({@code
+ * IAM-02}).
  *
- * <p>The framework's default would redirect to a generated login page with the reason in the query
- * string. There is no such page, and the reason must not be published: it can quote the {@code
- * error_description} the callback URL carried, which anyone can forge. Every refusal is reported
- * alike ({@code 401 auth.login_failed}): an invalid state, a replayed code, a wrong PKCE verifier,
- * a nonce or issuer mismatch and a refused identity are not told apart to the browser.
+ * <p>O padrão do framework redirecionaria para uma página de entrada gerada por ele, com o motivo
+ * na query string. Essa página não existe, e o motivo não pode ser publicado: ele pode citar a
+ * {@code error_description} que veio na URL de callback, que qualquer um pode forjar. Toda recusa é
+ * comunicada do mesmo jeito ({@code 401 auth.login_failed}): um state inválido, um code repetido,
+ * um verifier de PKCE errado, um nonce ou um emissor que não confere e uma identidade recusada não
+ * são distinguidos para o navegador.
  *
- * <p>One distinction is kept: when the identity provider could not be reached (the token exchange
- * or its signing keys timed out or were refused), the answer is 503, because starting the login
- * again later may succeed and the person did nothing wrong.
+ * <p>Uma distinção é mantida: quando o provedor de identidade não pôde ser alcançado (a troca do
+ * token ou a busca das chaves de assinatura estourou o tempo ou foi recusada), a resposta é 503,
+ * porque recomeçar a entrada mais tarde pode dar certo e a pessoa não fez nada de errado.
  *
- * <p>Nothing is stored on failure: the framework only stores an authentication after success, so a
- * failed callback leaves the browser without a signed-in session.
+ * <p>Nada é guardado numa falha: o framework só guarda uma autenticação depois do sucesso, então um
+ * callback que falhou deixa o navegador sem sessão autenticada.
  */
 final class BrowserLoginFailureHandler implements AuthenticationFailureHandler {
 
@@ -48,19 +50,19 @@ final class BrowserLoginFailureHandler implements AuthenticationFailureHandler {
             ? BrowserLoginFailedException.identityProviderUnavailable(failure)
             : BrowserLoginFailedException.refused(failure);
     if (exceptionResolver.resolveException(request, response, null, translated) == null) {
-      // Fail closed: if no handler wrote a body, the login is still refused.
+      // Falha fechada: se nenhum tratador escreveu um corpo, a entrada continua recusada.
       response.setStatus(HttpStatus.UNAUTHORIZED.value());
     }
   }
 
   /**
-   * True when the failure comes from not reaching the provider: an I/O failure of the token
-   * exchange, or the signing keys of the ID token that could not be fetched. A provider that
-   * answered and refused is a refusal, not an outage.
+   * Verdadeiro quando a falha vem de não alcançar o provedor: uma falha de entrada e saída na troca
+   * do token, ou as chaves de assinatura do ID token que não puderam ser buscadas. Um provedor que
+   * respondeu e recusou é uma recusa, não uma indisponibilidade.
    */
   static boolean providerUnreachable(Throwable failure) {
-    // Bounded walk: a cause chain is short, and a cycle built by a misbehaving library must not
-    // turn a failed login into an endless loop.
+    // Percurso limitado: uma cadeia de causas é curta, e um ciclo criado por uma biblioteca
+    // malcomportada não pode transformar uma entrada que falhou num laço sem fim.
     Throwable cause = failure;
     for (int depth = 0; cause != null && depth < MAXIMUM_CAUSE_DEPTH; depth++) {
       if (cause instanceof AuthenticationServiceException

@@ -6,10 +6,10 @@ import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 import java.io.Serial;
 
 /**
- * The {@code Idempotency-Key} header is present but is not an acceptable key.
+ * O cabeçalho {@code Idempotency-Key} está presente, mas não é uma chave aceitável.
  *
- * <p>The code keeps the name it was published with, when the only creation that took a key was the
- * provisioning of an organization: clients match on it, and one header has one code.
+ * <p>O código mantém o nome com que foi publicado, de quando a única criação que recebia uma chave
+ * era a de uma organização: os clientes o comparam, e um cabeçalho tem um código só.
  */
 public final class InvalidIdempotencyKeyException extends NexusException {
 

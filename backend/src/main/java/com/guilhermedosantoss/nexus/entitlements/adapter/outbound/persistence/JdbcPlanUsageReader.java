@@ -14,18 +14,18 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link PlanUsageReader} in one statement over {@code usage}, {@code subscriptions} and {@code
- * plans}, filtered by the organization and by Row-Level Security.
+ * O {@link PlanUsageReader} num comando só sobre {@code usage}, {@code subscriptions} e {@code
+ * plans}, filtrado pela organização e pelo Row-Level Security.
  *
- * <p><b>Why one statement.</b> In READ COMMITTED every statement takes its own snapshot; reading
- * the counter and the periods separately could pair a count with periods from another moment. One
- * statement sees one snapshot, and {@code statement_timestamp()} is the instant of that snapshot,
- * the instant the plan in force is decided at. Not {@code now()}, which is the start of the
- * transaction, and not the quota lock: a read never queues with writers.
+ * <p><b>Por que um comando só.</b> Em READ COMMITTED, cada comando tira a própria fotografia dos
+ * dados; ler o contador e os períodos em separado poderia juntar uma contagem com períodos de outro
+ * momento. Um comando vê uma fotografia, e {@code statement_timestamp()} é o instante dela, aquele
+ * em que o plano em vigor é decidido. Não é {@code now()}, que é o começo da transação, nem há o
+ * lock da quota: uma leitura nunca entra na fila de quem escreve.
  *
- * <p>The periods are left-joined so an organization whose FREE baseline is missing still returns
- * its counter, with no periods, and the domain fails closed on it instead of the read pretending
- * the counter is missing.
+ * <p>Os períodos entram por left join para uma organização sem o FREE de base ainda devolver o
+ * contador, sem períodos, e o domínio recusar por segurança, em vez de a leitura fingir que falta o
+ * contador.
  */
 @Component
 final class JdbcPlanUsageReader implements PlanUsageReader {

@@ -1,7 +1,8 @@
 /**
- * Global identity: who a principal is for the platform, independently of any organization.
+ * Identidade global: quem um principal é para a plataforma, independentemente de qualquer
+ * organização.
  *
- * <p>An identity carries no organization, role or permission. Those belong to memberships; being
- * registered grants nothing.
+ * <p>Uma identidade não leva organização, papel nem permissão. Isso pertence às memberships; estar
+ * registrado não concede nada.
  */
 package com.guilhermedosantoss.nexus.organizations.domain.identity;

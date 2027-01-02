@@ -22,16 +22,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Thin controller of {@link OrganizationAPI}: converts, delegates, translates. The version of an
- * organization travels as an {@code ETag} on reads and as {@code If-Match} on changes; the
- * conversion is {@link VersionPrecondition}'s ({@code API-04}); the evaluation, with its {@code
- * 428}, {@code 400} and {@code 412} answers, is the use case's, after the permission and the
- * membership checks, and its update statement guarantees it. The tag also names the caller's role,
- * the one part of the body that differs by caller.
+ * Controller fino de {@link OrganizationAPI}: converte, delega e traduz. A versão de uma
+ * organização viaja como {@code ETag} nas leituras e como {@code If-Match} nas mudanças; a
+ * conversão é de {@link VersionPrecondition} ({@code API-04}); a avaliação, com as respostas {@code
+ * 428}, {@code 400} e {@code 412}, é do caso de uso, depois da permissão e das conferências de
+ * membership, e o comando de atualização a garante. A tag também nomeia o papel de quem chama, a
+ * única parte do corpo que muda conforme quem lê.
  *
- * <p>The creator comes from the session through {@code access}; nothing in the body or headers can
- * name another person or an organization identifier. A replay is logged at INFO with the
- * organization identifier only: never the key, the name or the slug.
+ * <p>Quem cria vem da sessão, por {@code access}; nada no corpo nem nos cabeçalhos pode nomear
+ * outra pessoa ou o identificador de uma organização. Uma repetição é registrada em INFO só com o
+ * identificador da organização: nunca a chave, o nome ou o slug.
  */
 @RestController
 class OrganizationController implements OrganizationAPI {
@@ -80,9 +80,9 @@ class OrganizationController implements OrganizationAPI {
   @Override
   public ResponseEntity<OrganizationDetailsResponse> updateSettings(
       TenantAccess access, String ifMatch, UpdateOrganizationSettingsRequest request) {
-    // The tag the caller holds was issued for its own representation, which shows its role: only
-    // tags of the role it holds now can match. The use case re-reads that role under lock and
-    // evaluates the condition after its own checks.
+    // A tag que quem chama tem foi emitida para a representação dele, que mostra o papel: só as
+    // tags do papel que ele tem agora podem corresponder. O caso de uso lê esse papel de novo, sob
+    // lock, e avalia a condição depois das próprias conferências.
     VersionCondition condition = VersionPrecondition.condition(ifMatch, variant(access.role()));
     return withVersion(
         updateSettings.execute(
@@ -97,9 +97,9 @@ class OrganizationController implements OrganizationAPI {
   }
 
   /**
-   * The part of the representation that differs by caller: the body shows the caller's role, so the
-   * strong tag names it too (RFC 9110 section 8.8.1). Two members with different roles see
-   * different tags for the same version, and a change of role changes the tag.
+   * A parte da representação que muda conforme quem chama: o corpo mostra o papel, então a tag
+   * forte também o nomeia (RFC 9110, seção 8.8.1). Dois membros com papéis diferentes veem tags
+   * diferentes para a mesma versão, e uma mudança de papel muda a tag.
    */
   private static String variant(TenantRole role) {
     return role.name().toLowerCase(Locale.ROOT);

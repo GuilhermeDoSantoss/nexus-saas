@@ -38,9 +38,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The person's organizations over real HTTP ({@code ORG-03}): the BFF login, the session cookie,
- * the CSRF token, the tenant resolver, the permission matrix, {@code ETag}/{@code If-Match} and the
- * stored rows behind each answer.
+ * As organizações da pessoa por HTTP real ({@code ORG-03}): o login do BFF, o cookie de sessão, o
+ * token de CSRF, o resolvedor de acesso à organização, a matriz de permissões, {@code ETag}/{@code
+ * If-Match} e as linhas gravadas por trás de cada resposta.
  */
 @IntegrationTest
 class OrganizationWorkspaceHttpIntegrationTest {
@@ -66,7 +66,7 @@ class OrganizationWorkspaceHttpIntegrationTest {
     this.port = port;
   }
 
-  /** Guilherme is OWNER of A and MANAGER of B; Clara is ADMIN of A; Vítor is VIEWER of A. */
+  /** Guilherme é OWNER de A e MANAGER de B; Clara é ADMIN de A; Vítor é VIEWER de A. */
   @BeforeEach
   void organizations() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
@@ -102,7 +102,7 @@ class OrganizationWorkspaceHttpIntegrationTest {
         .doesNotContain("subject");
   }
 
-  /** Scenario 1: before creating or joining an organization the list is empty, not an error. */
+  /** Cenário 1: antes de criar ou entrar numa organização, a lista é vazia, e não um erro. */
   @Test
   void aNewcomerGetsAnEmptyList() {
     HttpResponse<String> response = browser("novato").get(LIST);
@@ -123,7 +123,10 @@ class OrganizationWorkspaceHttpIntegrationTest {
     assertThat(body.get("status").asString()).isEqualTo("ACTIVE");
   }
 
-  /** Scenarios 7 to 9: unknown, foreign or malformed organizations; headers never choose one. */
+  /**
+   * Cenários 7 a 9: organizações desconhecidas, alheias ou malformadas; cabeçalhos nunca escolhem
+   * uma.
+   */
   @Test
   void unknownForeignOrManipulatedOrganizationsAreNotFound() {
     assertProblem(browser("guilherme").get(organization(c)), 404, "tenant.not_found");
@@ -150,7 +153,7 @@ class OrganizationWorkspaceHttpIntegrationTest {
     assertThat(stored(a)).isEqualTo("Empresa A Nova 1");
   }
 
-  /** Scenarios 11 to 13 and invalid input: nothing changes in any of these cases. */
+  /** Cenários 11 a 13 e entrada inválida: nada muda em nenhum destes casos. */
   @Test
   void refusalsAndInvalidRequestsChangeNothing() throws SQLException {
     String before = stored(a);
@@ -185,11 +188,12 @@ class OrganizationWorkspaceHttpIntegrationTest {
   }
 
   /**
-   * Every form of {@code If-Match} over HTTP ({@code API-04}, RFC 9110 section 13.1.1): absent or
-   * {@code *} is {@code 428}; invalid syntax, {@code *} inside a list or a list over the limit is
-   * {@code 400}; a list with no tag that can match (weak, another role's, without the role, not a
-   * version, an old version) is {@code 412}. Each answer is a problem document with its correlation
-   * identifier that does not echo the header, and nothing changes.
+   * Todas as formas de {@code If-Match} por HTTP ({@code API-04}, RFC 9110, seção 13.1.1): ausente
+   * ou {@code *} é {@code 428}; sintaxe inválida, {@code *} dentro de uma lista ou uma lista acima
+   * do limite é {@code 400}; uma lista sem nenhuma tag que possa corresponder (fraca, de outro
+   * papel, sem o papel, que não é uma versão, de uma versão antiga) é {@code 412}. Cada resposta é
+   * um documento de problema com o identificador de correlação dele, que não repete o cabeçalho, e
+   * nada muda.
    */
   @Test
   void everyFormOfIfMatchThatCannotProceedHasItsAnswerAndChangesNothing() throws Exception {
@@ -230,9 +234,9 @@ class OrganizationWorkspaceHttpIntegrationTest {
   }
 
   /**
-   * RFC 9110 section 13.1.1: a list is true when any listed tag matches. A list holding the current
-   * tag among stale ones renames, and so do two header lines, which are the same list (section
-   * 5.3). Each confirmed change advances the version by one.
+   * RFC 9110, seção 13.1.1: uma lista é verdadeira quando qualquer tag dela corresponde. Uma lista
+   * com a tag atual entre outras velhas renomeia, e duas linhas do cabeçalho também, porque são a
+   * mesma lista (seção 5.3). Cada mudança confirmada avança a versão em um.
    */
   @Test
   void aListOrRepeatedLinesHoldingTheCurrentTagProceed() throws Exception {
@@ -254,9 +258,9 @@ class OrganizationWorkspaceHttpIntegrationTest {
   }
 
   /**
-   * RFC 9110 section 13.2.1: a request refused without the precondition is refused the same way
-   * with it. An ADMIN or a VIEWER is denied whether {@code If-Match} is absent, a wildcard, invalid
-   * or even the current tag of their own representation; a non-member is not found.
+   * RFC 9110, seção 13.2.1: uma requisição recusada sem a precondição é recusada do mesmo jeito com
+   * ela. Um ADMIN ou um VIEWER é negado seja o {@code If-Match} ausente, um curinga, inválido ou
+   * até a tag atual da própria representação deles; para quem não é membro, é não encontrado.
    */
   @Test
   void refusalsThatDoNotDependOnThePreconditionComeFirst() throws SQLException {
@@ -273,9 +277,9 @@ class OrganizationWorkspaceHttpIntegrationTest {
   }
 
   /**
-   * RFC 9110 section 8.8.1: the body shows the caller's role, so the strong tag names it. Two
-   * members see different tags for the same version, and when Clara becomes OWNER her tag changes
-   * with no change of version: the tag she held no longer matches, the new one does.
+   * RFC 9110, seção 8.8.1: o corpo mostra o papel de quem chama, então a tag forte o inclui. Dois
+   * membros veem tags diferentes para a mesma versão, e quando Clara vira OWNER a tag dela muda sem
+   * a versão mudar: a que ela tinha não corresponde mais, a nova sim.
    */
   @Test
   void theTagChangesWithTheRoleTheBodyShows() throws SQLException {
@@ -298,10 +302,10 @@ class OrganizationWorkspaceHttpIntegrationTest {
   }
 
   /**
-   * RFC 6585 section 3: a {@code 428} explains how to resubmit and must not be stored by a cache.
-   * The answer is a problem document with the stable code, guidance naming {@code If-Match}, the
-   * correlation identifier, and {@code Cache-Control: no-store}; the wildcard gets its own guidance
-   * under the same code.
+   * RFC 6585, seção 3: um {@code 428} explica como reenviar e não pode ser guardado por um cache. A
+   * resposta é um documento de problema com o código estável, uma orientação que cita {@code
+   * If-Match}, o identificador de correlação e {@code Cache-Control: no-store}; o curinga recebe
+   * uma orientação própria sob o mesmo código.
    */
   @Test
   void aPreconditionRequiredAnswerGuidesTheClientAndIsNeverCached() {
@@ -324,7 +328,7 @@ class OrganizationWorkspaceHttpIntegrationTest {
         .contains("names no version");
   }
 
-  /** A header larger than the container accepts never reaches the application. */
+  /** Um cabeçalho maior do que o contêiner aceita nunca chega à aplicação. */
   @Test
   void anOversizedIfMatchIsRefusedBeforeTheApplication() throws SQLException {
     String before = stored(a);
@@ -337,7 +341,7 @@ class OrganizationWorkspaceHttpIntegrationTest {
     assertThat(stored(a)).isEqualTo(before);
   }
 
-  /** Extra fields never reach the slug, the status or the identifier. */
+  /** Campos a mais nunca chegam ao slug, à situação ou ao identificador. */
   @Test
   void onlyTheNameChangesWhateverTheBodyCarries() throws SQLException {
     String slug = text("select slug from public.tenants where id = ?", a.value());
@@ -355,7 +359,7 @@ class OrganizationWorkspaceHttpIntegrationTest {
         .isEqualTo(slug + " ACTIVE");
   }
 
-  /** Scenarios 16 to 18: no session, no CSRF token, or an integration token: nothing changes. */
+  /** Cenários 16 a 18: sem sessão, sem token de CSRF ou com um token de integração: nada muda. */
   @Test
   void withoutASessionTheTokenOrWithAnIntegrationTokenNothingChanges() throws SQLException {
     String before = stored(a);
@@ -376,7 +380,7 @@ class OrganizationWorkspaceHttpIntegrationTest {
     assertThat(stored(a)).isEqualTo(before);
   }
 
-  /** Scenario 21: one session, A then B then A: each answer is the organization of its route. */
+  /** Cenário 21: uma sessão, A, depois B, depois A: cada resposta é a organização da rota dela. */
   @Test
   void oneSessionMovesBetweenOrganizationsByRouteOnly() {
     for (TenantId organization : List.of(a, b, a, b, a)) {
@@ -388,8 +392,8 @@ class OrganizationWorkspaceHttpIntegrationTest {
   }
 
   /**
-   * Scenario 22: two "tabs" of the same session read A and B at the same time, many times. Each
-   * answer belongs to its own route: no state of one request reaches the other.
+   * Cenário 22: duas "abas" da mesma sessão leem A e B ao mesmo tempo, muitas vezes. Cada resposta
+   * é da própria rota: nenhum estado de uma requisição chega à outra.
    */
   @Test
   void twoTabsOfTheSameSessionReadDifferentOrganizationsAtTheSameTime() {
@@ -420,7 +424,9 @@ class OrganizationWorkspaceHttpIntegrationTest {
     checks.forEach(check -> assertThat(check.join()).isTrue());
   }
 
-  /** Scenario 23: removed between two requests, the session is still valid and A is gone. */
+  /**
+   * Cenário 23: removida entre duas requisições, a pessoa continua com a sessão válida, e A sumiu.
+   */
   @Test
   void aRevocationTakesEffectOnTheNextRequest() throws SQLException {
     assertThat(browser("clara").get(organization(a)).statusCode()).isEqualTo(200);
@@ -432,7 +438,7 @@ class OrganizationWorkspaceHttpIntegrationTest {
     assertThat(browser("clara").get(BrowserSession.SESSION_PATH).statusCode()).isEqualTo(200);
   }
 
-  /** Scenario 5: a suspended organization stays in the list and cannot be opened. */
+  /** Cenário 5: uma organização suspensa continua na lista e não pode ser aberta. */
   @Test
   void aSuspendedOrganizationIsListedWithItsStatusAndCannotBeOpened() throws SQLException {
     TenantAccessScenario.suspend(b);
@@ -446,7 +452,7 @@ class OrganizationWorkspaceHttpIntegrationTest {
     assertProblem(browser("guilherme").get(organization(b)), 403, "tenant.suspended");
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private IdentityId signIn(String label) {
     BrowserSession browser = new BrowserSession(port);
@@ -472,8 +478,8 @@ class OrganizationWorkspaceHttpIntegrationTest {
   }
 
   /**
-   * A PATCH with two {@code If-Match} header lines. RFC 9110 section 5.3 makes them one list, and
-   * the framework joins them with a comma.
+   * Um PATCH com duas linhas do cabeçalho {@code If-Match}. A RFC 9110, seção 5.3, faz delas uma
+   * lista só, e o framework as junta com uma vírgula.
    */
   private HttpResponse<String> twoIfMatchLines(
       String person, TenantId organization, String first, String second, String body)

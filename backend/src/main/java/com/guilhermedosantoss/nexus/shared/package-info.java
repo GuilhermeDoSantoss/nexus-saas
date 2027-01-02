@@ -1,7 +1,8 @@
 /**
- * Shared kernel: the minimal set of abstractions that two or more modules need with the same
- * meaning (use case contracts, tenant context, transaction port, base errors).
+ * Núcleo compartilhado: o conjunto mínimo de abstrações de que dois ou mais módulos precisam com o
+ * mesmo significado (contratos de caso de uso, contexto de tenant, porta de transação, erros base).
  *
- * <p>Every addition must be justified in review. This module depends on no business module.
+ * <p>Todo acréscimo precisa ser justificado na revisão. Este módulo não depende de nenhum módulo de
+ * negócio.
  */
 package com.guilhermedosantoss.nexus.shared;

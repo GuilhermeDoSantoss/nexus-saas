@@ -12,11 +12,12 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /**
- * How the read routes of projects and tasks turn path variables and filters into values, shared by
- * the browser API and the integration API ({@code API-07}) so both refuse the same inputs with the
- * same codes: a malformed project or task identifier answers as absent ({@code 404}), never as a
- * bad request that would tell a malformed identifier from a hidden one; a filter outside the exact
- * state names or not a canonical identity answers {@code 400 task.invalid_filter}.
+ * Como as rotas de leitura de projetos e tarefas transformam variáveis de caminho e filtros em
+ * valores, comum à API do navegador e à de integração ({@code API-07}), para as duas recusarem as
+ * mesmas entradas com os mesmos códigos: um identificador malformado de projeto ou tarefa responde
+ * como ausente ({@code 404}), nunca como uma requisição inválida, que distinguiria um identificador
+ * malformado de um escondido; um filtro que não é o nome exato de um estado nem uma identidade
+ * canônica responde {@code 400 task.invalid_filter}.
  */
 final class TaskReadParameters {
 
@@ -30,14 +31,14 @@ final class TaskReadParameters {
     return TaskId.parse(taskId).orElseThrow(TaskNotFoundException::new);
   }
 
-  /** The optional filters of a task list; each absent parameter is no filter. */
+  /** Os filtros opcionais de uma lista de tarefas; cada parâmetro ausente é filtro nenhum. */
   static TaskFilter filter(String status, String assigneeId) {
     return new TaskFilter(
         Optional.ofNullable(status).map(TaskReadParameters::status),
         Optional.ofNullable(assigneeId).map(TaskReadParameters::assignee));
   }
 
-  // Only the exact names of the state machine; no case folding, no partial match.
+  // Só os nomes exatos da máquina de estados; sem ignorar maiúsculas e sem correspondência parcial.
   private static TaskStatus status(String text) {
     return Arrays.stream(TaskStatus.values())
         .filter(candidate -> candidate.name().equals(text))

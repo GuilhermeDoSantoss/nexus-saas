@@ -12,11 +12,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link SubscriptionRepository} over {@code subscriptions}.
+ * O {@link SubscriptionRepository} sobre {@code subscriptions}.
  *
- * <p>The FREE baseline takes its start from the database default. A paid period starts at the
- * instant recorded as the confirmation of its payment, so the caller says it. No statement writes
- * the status, and the runtime role could not: a period is never born suspended.
+ * <p>O FREE de base recebe o começo do valor padrão do banco. Um período pago começa no instante
+ * registrado como a confirmação do pagamento, então quem chama é que o informa. Nenhum comando
+ * grava a situação, e a role de runtime nem poderia: um período nunca nasce suspenso.
  */
 @Component
 final class JdbcSubscriptionRepository implements SubscriptionRepository {

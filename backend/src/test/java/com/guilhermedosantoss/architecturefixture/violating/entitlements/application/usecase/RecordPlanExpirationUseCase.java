@@ -1,6 +1,6 @@
 package com.guilhermedosantoss.architecturefixture.violating.entitlements.application.usecase;
 
-/** Stand-in for the second routine of the platform, so that no rule looks only at the first. */
+/** Faz as vezes da segunda rotina da plataforma, para nenhuma regra olhar só para a primeira. */
 public interface RecordPlanExpirationUseCase {
 
   void execute(String tenantId);

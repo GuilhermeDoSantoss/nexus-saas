@@ -5,11 +5,12 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * One member assigned to a project, as the participant list shows it (PRJ-05): who, and since when.
- * Names and roles belong to {@code organizations}; a client joins them from the member list.
+ * Um participante de um projeto, como a lista de participantes o mostra (PRJ-05): quem é, e desde
+ * quando. Nomes e papéis são de {@code organizations}; um cliente os junta a partir da lista de
+ * membros.
  *
- * @param identityId the assigned member
- * @param assignedAt when the assignment was recorded, at the database's time
+ * @param identityId o membro que participa
+ * @param assignedAt quando a participação foi gravada, pela hora do banco
  */
 public record ProjectMember(IdentityId identityId, Instant assignedAt) {
 

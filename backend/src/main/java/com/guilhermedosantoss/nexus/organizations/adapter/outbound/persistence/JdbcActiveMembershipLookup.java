@@ -15,34 +15,34 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link ActiveMembershipLookup} on the two restricted lookup functions of ADR-013, as the runtime
- * role ({@code ISO-06}).
+ * O {@link ActiveMembershipLookup} sobre as duas funções de consulta restrita da ADR-013, com a
+ * role de runtime ({@code ISO-06}).
  *
- * <p><b>One statement, one snapshot.</b> The identity ({@code lookup.identity_of_principal}) and
- * the active memberships ({@code lookup.memberships_of_principal}) are read by a single statement,
- * so both come from the same database snapshot: a revocation or a suspension committed before the
- * statement is seen by it, and no state in between two reads can be mixed. It is one round trip per
- * resolution, whatever the number of organizations the person belongs to; the organization filter
- * is applied to the function's result, at most one row per organization by the primary key of
+ * <p><b>Um comando, uma fotografia.</b> A identidade ({@code lookup.identity_of_principal}) e as
+ * memberships ativas ({@code lookup.memberships_of_principal}) são lidas por um comando só, então
+ * as duas vêm da mesma fotografia do banco: uma revogação ou uma suspensão confirmada antes do
+ * comando é vista por ele, e nenhum estado entre duas leituras pode se misturar. É uma ida ao banco
+ * por resolução, seja qual for o número de organizações da pessoa; o filtro da organização é
+ * aplicado ao resultado da função, com no máximo uma linha por organização, pela chave primária de
  * {@code memberships}.
  *
- * <p><b>No tenant context, no transaction.</b> Both functions are {@code SECURITY DEFINER}, owned
- * by {@code nexus_lookup}; they return only rows of the principal named in their arguments, which
- * is why they can run before a tenant is chosen. The runtime role still cannot read {@code
- * identities}, {@code memberships} or {@code tenants} across tenants directly. Outside a
- * transaction the statement commits on its own, like any read.
+ * <p><b>Sem contexto de tenant e sem transação.</b> As duas funções são {@code SECURITY DEFINER},
+ * da {@code nexus_lookup}, e só devolvem linhas do principal nomeado nos argumentos; é por isso que
+ * podem rodar antes de uma organização ser escolhida. A role de runtime continua sem poder ler
+ * diretamente {@code identities}, {@code memberships} ou {@code tenants} de várias organizações.
+ * Fora de uma transação, o comando se confirma sozinho, como qualquer leitura.
  *
- * <p><b>Failures.</b> A database failure propagates unchanged (the edge answers {@code 503} for an
- * unreachable database). A result that the constraints should make impossible (an unknown role or
- * state, a membership without an identity, two rows for one organization) fails with {@link
- * IllegalStateException}: the store is inconsistent and no access is granted.
+ * <p><b>Falhas.</b> Uma falha do banco segue sem mudança (a borda responde {@code 503} para um
+ * banco inalcançável). Um resultado que as constraints deveriam tornar impossível (um papel ou uma
+ * situação desconhecida, uma membership sem identidade, duas linhas para uma organização) falha com
+ * {@link IllegalStateException}: os dados estão inconsistentes, e nenhum acesso é concedido.
  *
- * <p>Nothing is logged: the subject identifies a person.
+ * <p>Nada é registrado em log: o subject identifica uma pessoa.
  */
 @Component
 final class JdbcActiveMembershipLookup implements ActiveMembershipLookup {
 
-  // The identity function runs once per returned row, and at most one row is returned.
+  // A função da identidade roda uma vez por linha devolvida, e no máximo uma linha é devolvida.
   private static final String FIND =
       """
       select lookup.identity_of_principal(:issuer, :subject) as identity_id,
@@ -86,9 +86,9 @@ final class JdbcActiveMembershipLookup implements ActiveMembershipLookup {
         suspended(row.getString("tenant_status")));
   }
 
-  // Explicit names, so renaming a constant can never change what is read. The defaults are
-  // unreachable while the CHECK constraints of memberships and tenants hold; failing is the safe
-  // answer if they ever do not.
+  // Nomes explícitos, para a renomeação de uma constante nunca mudar o que é lido. Os casos padrão
+  // são inalcançáveis enquanto as CHECK de memberships e tenants valerem; falhar é a resposta
+  // segura se um dia não valerem.
   private static TenantRole role(String stored) {
     return switch (stored) {
       case "OWNER" -> TenantRole.OWNER;

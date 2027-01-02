@@ -4,16 +4,16 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * One plan of the catalog, as the database holds it.
+ * Um plano do catálogo, como o banco o guarda.
  *
- * <p>Invariants: the active project limit is positive, and a plan requires a payment exactly when
- * it has the terms of one. The values are never chosen by code: an instance is only ever restored
- * from the catalog. That is why a client can never set the limit, the price or the period of its
- * own organization: nothing outside the catalog produces a {@code Plan}.
+ * <p>Invariantes: o limite de projetos ativos é positivo, e um plano exige pagamento exatamente
+ * quando tem as condições de um. Os valores nunca são escolhidos pelo código: uma instância só é
+ * restaurada do catálogo. É por isso que um cliente nunca pode definir o limite, o preço ou o
+ * período da própria organização: nada fora do catálogo produz um {@code Plan}.
  *
- * @param code which plan
- * @param activeProjectLimit how many projects may be active at the same time
- * @param paidTerms the price and the period of one payment, or empty for a plan that costs nothing
+ * @param code qual plano
+ * @param activeProjectLimit quantos projetos podem estar ativos ao mesmo tempo
+ * @param paidTerms o preço e o período de um pagamento, ou vazio num plano que não custa nada
  */
 public record Plan(PlanCode code, int activeProjectLimit, Optional<PaidTerms> paidTerms) {
 
@@ -25,18 +25,19 @@ public record Plan(PlanCode code, int activeProjectLimit, Optional<PaidTerms> pa
     }
   }
 
-  /** Whether the plan is only activated by a confirmed payment. */
+  /** Se o plano só é ativado por um pagamento confirmado. */
   public boolean requiresPayment() {
     return paidTerms.isPresent();
   }
 
   /**
-   * Checks that this plan can be given to a new organization without any payment.
+   * Confere que este plano pode ser dado a uma organização nova sem pagamento nenhum.
    *
-   * <p>Provisioning never charges anyone. If the catalog ever said the starting plan needs a
-   * payment, starting it would silently give away a paid plan, so the check fails closed instead.
+   * <p>A criação de uma organização nunca cobra ninguém. Se o catálogo um dia dissesse que o plano
+   * inicial exige pagamento, começá-lo daria de graça, em silêncio, um plano pago; por isso a
+   * conferência recusa por segurança.
    *
-   * @throws IllegalStateException if the plan requires a payment
+   * @throws IllegalStateException se o plano exige pagamento
    */
   public Plan requireStartableWithoutPayment() {
     if (requiresPayment()) {

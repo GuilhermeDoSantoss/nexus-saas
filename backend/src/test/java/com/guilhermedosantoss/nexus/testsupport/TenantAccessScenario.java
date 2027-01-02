@@ -19,13 +19,14 @@ import java.sql.SQLException;
 import java.util.UUID;
 
 /**
- * Prepares organizations and memberships for tenant resolution tests ({@code ISO-06}).
+ * Prepara organizações e memberships para os testes que dependem do acesso à organização ({@code
+ * ISO-06}).
  *
- * <p>Organizations and memberships are written the way the application writes them: through the
- * production repositories, as the runtime role, inside a tenant transaction. Revocation and
- * suspension have no production operation yet (member and organization administration), so they are
- * applied by the container superuser, exactly as the stored state those operations will produce:
- * {@code REVOKED} with a revocation time, and {@code SUSPENDED}.
+ * <p>Organizações e memberships são gravadas como a aplicação as grava: pelos repositórios de
+ * produção, como a role de runtime, dentro de uma transação de tenant. A revogação, a mudança de
+ * papel e a suspensão são aplicadas pelo superusuário do contêiner, exatamente com o estado que as
+ * operações reais deixam ({@code REVOKED} com o horário da revogação, e {@code SUSPENDED}): o teste
+ * precisa do efeito delas, e cada operação tem testes próprios.
  */
 public final class TenantAccessScenario {
 
@@ -42,7 +43,7 @@ public final class TenantAccessScenario {
     this.transactions = transactions;
   }
 
-  /** A new, active organization named {@code label} followed by its identifier. */
+  /** Uma nova organização ativa, chamada {@code label} seguido do identificador dela. */
   public TenantId organization(String label) {
     TenantId id = new TenantId(UUID.randomUUID());
     Organization organization =
@@ -58,7 +59,7 @@ public final class TenantAccessScenario {
     transactions.run(setup(tenant), () -> memberships.add(Membership.grant(tenant, person, role)));
   }
 
-  /** Revokes an active membership, as member administration will. */
+  /** Revoga uma membership ativa, sem os eventos de auditoria da administração de membros. */
   public static void revoke(TenantId tenant, IdentityId person) throws SQLException {
     superuserUpdate(
         "update public.memberships set status = 'REVOKED', revoked_at = now()"
@@ -67,7 +68,7 @@ public final class TenantAccessScenario {
         person.value());
   }
 
-  /** Changes the role of a member, as member administration will. */
+  /** Muda o papel de um membro, sem os eventos de auditoria da administração de membros. */
   public static void changeRole(TenantId tenant, IdentityId person, String role)
       throws SQLException {
     superuserUpdate(
@@ -78,9 +79,9 @@ public final class TenantAccessScenario {
   }
 
   /**
-   * Suspends an active organization, writing the state the operator procedure writes ({@code
-   * ORG-04}) without its history and audit event: for tests about the effect of a suspension, not
-   * about the procedure itself ({@code OrganizationSuspensionIntegrationTest}).
+   * Suspende uma organização ativa, gravando o estado que o procedimento do operador grava ({@code
+   * ORG-04}), sem o histórico e o evento de auditoria dele: para testes sobre o efeito de uma
+   * suspensão, não sobre o procedimento ({@code OrganizationSuspensionIntegrationTest}).
    */
   public static void suspend(TenantId tenant) throws SQLException {
     superuserUpdate(
@@ -89,7 +90,7 @@ public final class TenantAccessScenario {
         tenant.value());
   }
 
-  /** Reactivates a suspended organization. */
+  /** Reativa uma organização suspensa. */
   public static void reactivate(TenantId tenant) throws SQLException {
     superuserUpdate(
         "update public.tenants set status = 'ACTIVE', suspended_at = null, suspension_reason = null"
@@ -97,7 +98,8 @@ public final class TenantAccessScenario {
         tenant.value());
   }
 
-  // Setup writes need a context; the acting identity is irrelevant to persistence.
+  // As escritas da preparação precisam de um contexto; a identidade que age é indiferente para a
+  // persistência.
   private static TenantContext setup(TenantId tenant) {
     return new TenantContext(tenant, new IdentityId(UUID.randomUUID()));
   }

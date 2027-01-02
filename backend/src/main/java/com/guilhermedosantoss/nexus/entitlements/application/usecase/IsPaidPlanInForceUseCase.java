@@ -4,19 +4,19 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Whether the organization has a paid period in force right now ({@code PAY-03}, ADR-012): with
- * one, it cannot buy another, because the product sells no renewal and no purchase in advance.
+ * Se a organização tem um período pago em vigor agora ({@code PAY-03}, ADR-012): com um, ela não
+ * pode comprar outro, porque o produto não vende renovação nem compra antecipada.
  *
- * <p>The answer is as good as the moment it is asked. The caller asks <em>after</em> it has stored
- * the new payment, in the same transaction: storing may have waited for another payment that was
- * being confirmed, and an answer obtained before that wait would let the organization that has just
- * paid be charged again.
+ * <p>A resposta vale o momento em que é pedida. Quem chama pergunta <em>depois</em> de gravar o
+ * novo pagamento, na mesma transação: gravar pode ter esperado por outro pagamento que estava sendo
+ * confirmado, e uma resposta obtida antes dessa espera deixaria ser cobrada de novo a organização
+ * que acabou de pagar.
  *
- * <p>Joins the caller's tenant transaction and never opens one; called outside one, it fails before
- * touching the database. It takes no lock and asks for no permission: who may buy is decided by the
- * caller.
+ * <p>Participa da transação de tenant de quem chama e nunca abre uma; chamado fora de uma, falha
+ * antes de tocar no banco. Não pega lock e não pede permissão: quem pode comprar é decidido por
+ * quem chama.
  *
- * @throws IllegalStateException if the organization has no usage counter or no FREE baseline (a
- *     broken provisioning)
+ * @throws IllegalStateException se a organização não tem contador de consumo ou o FREE de base (uma
+ *     criação defeituosa)
  */
 public interface IsPaidPlanInForceUseCase extends UseCase<TenantContext, Boolean> {}

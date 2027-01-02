@@ -5,10 +5,10 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * Is {@code principal} linked to {@code tenantId}? ({@code IAM-05}).
+ * O {@code principal} está vinculado a {@code tenantId}? ({@code IAM-05}).
  *
- * @param principal the issuer and subject of a validated client credentials token
- * @param tenantId the organization named by the route
+ * @param principal o emissor e o subject de um token de client credentials validado
+ * @param tenantId a organização que a rota nomeia
  */
 public record ServicePrincipalLinkQuery(ServicePrincipal principal, TenantId tenantId) {
 

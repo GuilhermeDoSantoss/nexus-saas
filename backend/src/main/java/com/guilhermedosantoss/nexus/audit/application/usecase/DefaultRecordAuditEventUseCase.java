@@ -8,10 +8,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Default {@link RecordAuditEventUseCase}: builds the event from the record, with the identity of
- * the tenant context as the actor, or nobody when the platform did it by itself, and appends it.
- * Deliberately without a transaction runner: the transaction must be the caller's, which {@link
- * AuditTrail} enforces.
+ * O {@link RecordAuditEventUseCase} padrão: monta o evento a partir do registro, com a identidade
+ * do contexto de tenant como autor, ou ninguém quando a plataforma fez sozinha, e o acrescenta. Não
+ * recebe quem roda transações, de propósito: a transação tem de ser a de quem chama, o que {@link
+ * AuditTrail} impõe.
  */
 public final class DefaultRecordAuditEventUseCase implements RecordAuditEventUseCase {
 

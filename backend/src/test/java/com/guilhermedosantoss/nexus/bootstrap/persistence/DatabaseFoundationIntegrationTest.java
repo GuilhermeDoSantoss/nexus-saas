@@ -23,18 +23,18 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Proves the database privilege model with a real PostgreSQL: migrations are applied by the
- * migration role, and the application talks to the database as a role that can neither bypass
- * Row-Level Security nor change the schema.
+ * Prova o modelo de privilégios do banco com um PostgreSQL real: as migrations são aplicadas pela
+ * role de migrations, e a aplicação fala com o banco como uma role que não pode contornar o
+ * Row-Level Security nem mudar o schema.
  *
- * <p>These facts are the precondition for tenant isolation. If any of them stops holding, every
- * isolation guarantee built on top is void, so they are verified against the catalog instead of
- * being assumed from the provisioning script.
+ * <p>Estes fatos são a precondição do isolamento entre organizações. Se algum deles deixar de
+ * valer, toda garantia construída sobre eles cai, então são conferidos no catálogo, em vez de
+ * supostos a partir do script de provisionamento.
  */
 @IntegrationTest
 class DatabaseFoundationIntegrationTest {
 
-  /** PostgreSQL SQLSTATE for insufficient_privilege. */
+  /** O SQLSTATE do PostgreSQL para insufficient_privilege. */
   private static final String INSUFFICIENT_PRIVILEGE = "42501";
 
   private final JdbcClient jdbcClient;
@@ -47,9 +47,10 @@ class DatabaseFoundationIntegrationTest {
   }
 
   /**
-   * Both identities are checked: {@code current_user} can be changed by {@code SET ROLE}, while
-   * {@code session_user} is the login that authenticated. A pool connected as the migration role
-   * would own the tables, and an owner is not subject to Row-Level Security unless it is forced.
+   * As duas identidades são conferidas: {@code current_user} pode ser mudado por {@code SET ROLE},
+   * enquanto {@code session_user} é o login que se autenticou. Um pool conectado como a role de
+   * migrations seria dono das tabelas, e uma dona não está sujeita ao Row-Level Security, a menos
+   * que ele seja forçado.
    */
   @Test
   void runtimePoolConnectsAsTheRuntimeRole() {
@@ -71,9 +72,9 @@ class DatabaseFoundationIntegrationTest {
   }
 
   /**
-   * SUPERUSER or BYPASSRLS on any application role would turn Row-Level Security into a no-op for
-   * that role, and CREATEROLE would let it grant itself such an attribute. The migration role is
-   * included on purpose: owning the schema must not require any cluster-level power.
+   * SUPERUSER ou BYPASSRLS em qualquer role da aplicação faria o Row-Level Security não valer nada
+   * para ela, e CREATEROLE a deixaria conceder a si mesma um atributo desses. A role de migrations
+   * está incluída de propósito: ser dona do schema não pode exigir poder nenhum sobre o cluster.
    */
   @ParameterizedTest
   @ValueSource(
@@ -104,8 +105,8 @@ class DatabaseFoundationIntegrationTest {
   }
 
   /**
-   * The lookup role is a container of privileges for lookups that run before a tenant is known, not
-   * an identity: nobody may open a session as it.
+   * A role de consulta é um recipiente de privilégios para as consultas que rodam antes de se saber
+   * a organização, e não uma identidade: ninguém pode abrir uma sessão como ela.
    */
   @Test
   void lookupRoleCannotLogIn() {
@@ -120,8 +121,9 @@ class DatabaseFoundationIntegrationTest {
   }
 
   /**
-   * An owner can alter or drop the policies of its own tables and is exempt from them unless {@code
-   * FORCE ROW LEVEL SECURITY} is set, so the runtime role must own nothing at all.
+   * Uma dona pode alterar ou apagar as políticas das próprias tabelas e fica fora delas, a menos
+   * que {@code FORCE ROW LEVEL SECURITY} esteja definido, então a role de runtime não pode ser dona
+   * de nada.
    */
   @Test
   void runtimeRoleOwnsNoDatabaseObject() {
@@ -141,7 +143,10 @@ class DatabaseFoundationIntegrationTest {
     assertThat(ownedRelations).isZero();
   }
 
-  /** A membership would let a runtime connection {@code SET ROLE} into a more privileged role. */
+  /**
+   * Pertencer a outra role deixaria uma conexão de runtime fazer {@code SET ROLE} para uma com mais
+   * privilégios.
+   */
   @Test
   void runtimeRoleIsNotMemberOfAnyOtherRole() {
     Long memberships =
@@ -161,8 +166,8 @@ class DatabaseFoundationIntegrationTest {
   }
 
   /**
-   * Catalog view of the baseline changeset: nothing is reachable through PUBLIC, and the runtime
-   * role can resolve names in the schema but can create neither objects nor temporary tables.
+   * A visão, no catálogo, do primeiro changeset: nada é alcançável por PUBLIC, e a role de runtime
+   * resolve nomes no schema, mas não cria objetos nem tabelas temporárias.
    */
   @Test
   void schemaPrivilegesAreDenyByDefault() {
@@ -191,7 +196,9 @@ class DatabaseFoundationIntegrationTest {
         .containsEntry("runtime_temporary", false);
   }
 
-  /** Behavioural counterpart of the catalog check above: the statement itself is refused. */
+  /**
+   * O comportamento que corresponde à conferência do catálogo acima: o próprio comando é recusado.
+   */
   @Test
   void runtimeRoleCannotCreateSchemaObjects() {
     Throwable failure =
@@ -203,8 +210,9 @@ class DatabaseFoundationIntegrationTest {
   }
 
   /**
-   * The history tables belong to the migration role and receive no grant. A runtime role able to
-   * write them could mark a changeset as applied, or make Liquibase run it again.
+   * As tabelas de histórico são da role de migrations e não recebem concessão nenhuma. Uma role de
+   * runtime capaz de gravá-las poderia marcar um changeset como aplicado ou fazer o Liquibase
+   * rodá-lo de novo.
    */
   @Test
   void runtimeRoleCannotReadTheMigrationHistory() {
@@ -217,8 +225,8 @@ class DatabaseFoundationIntegrationTest {
   }
 
   /**
-   * PostgreSQL grants EXECUTE on new functions to PUBLIC unless default privileges say otherwise.
-   * The probe function is created inside a transaction that is always rolled back.
+   * O PostgreSQL concede EXECUTE em funções novas a PUBLIC, a menos que os privilégios padrão digam
+   * outra coisa. A função de sondagem é criada dentro de uma transação que é sempre desfeita.
    */
   @Test
   void functionsCreatedByMigrationsAreNotExecutableByTheRuntimeRoleByDefault() throws SQLException {
@@ -243,9 +251,9 @@ class DatabaseFoundationIntegrationTest {
   }
 
   /**
-   * The runtime credential is valid for the application database only: CONNECT on the maintenance
-   * databases is revoked from PUBLIC by the provisioning script, so a leaked credential cannot be
-   * used to explore the rest of the cluster.
+   * A credencial de runtime só vale para o banco da aplicação: o script de provisionamento revoga
+   * de PUBLIC o CONNECT nos bancos de manutenção, então uma credencial vazada não serve para
+   * explorar o resto do cluster.
    */
   @ParameterizedTest
   @ValueSource(strings = {"postgres", "template1"})
@@ -265,8 +273,9 @@ class DatabaseFoundationIntegrationTest {
   }
 
   /**
-   * Ownership of the history table shows which credential ran the migrations: had Liquibase used
-   * the runtime pool, the runtime role would own it (and the creation would have failed first).
+   * A dona da tabela de histórico mostra qual credencial rodou as migrations: se o Liquibase
+   * tivesse usado o pool de runtime, a role de runtime seria a dona (e a criação teria falhado
+   * antes).
    */
   @Test
   void liquibaseAppliedTheBaselineAsTheMigrationRole() throws SQLException {
@@ -285,8 +294,8 @@ class DatabaseFoundationIntegrationTest {
       }
       try (ResultSet owner =
           statement.executeQuery(
-              // Fixtures keep Liquibase histories of their own in fixture schemas: only the
-              // application's history, in public, says who ran the application's changesets.
+              // Os exemplos de teste guardam históricos próprios do Liquibase em schemas de teste:
+              // só o histórico da aplicação, em public, diz quem rodou os changesets dela.
               "select tableowner from pg_tables"
                   + " where schemaname = 'public' and tablename = 'databasechangelog'")) {
         assertThat(owner.next()).isTrue();

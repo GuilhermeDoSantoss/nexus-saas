@@ -4,30 +4,30 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A request for one page of a keyset-paginated list ({@code API-02}): where to continue and how
- * many items to return.
+ * Um pedido de uma página de uma lista paginada por posição ({@code API-02}): de onde continuar e
+ * quantos itens devolver.
  *
- * <p>The position type {@code C} belongs to each list, because each list has its own total order
- * (an identity identifier for members, creation instant and identifier for invitations); this
- * record only carries it. The bounds are the published contract of every paginated list today: 1 to
- * 100 items, 50 when the client does not ask. A list that needs other bounds gets them by a
- * decision, not by drift.
+ * <p>O tipo da posição, {@code C}, é de cada lista, porque cada uma tem a própria ordem total (o
+ * identificador da identidade para membros; o instante de criação e o identificador para convites);
+ * este record só o transporta. Os limites são o contrato publicado de toda lista paginada de hoje:
+ * de 1 a 100 itens, 50 quando o cliente não pede. Uma lista que precise de outros os recebe por
+ * decisão, não por desvio.
  *
- * @param after the position of the last item of the previous page; empty for the first page
- * @param size how many items the page may hold
- * @param <C> the list's position type
+ * @param after a posição do último item da página anterior; vazia na primeira
+ * @param size quantos itens a página pode ter
+ * @param <C> o tipo da posição da lista
  */
 public record PageRequest<C>(Optional<C> after, int size) {
 
-  /** The size of a page when the client does not choose one. */
+  /** O tamanho da página quando o cliente não escolhe um. */
   public static final int DEFAULT_SIZE = 50;
 
-  /** The largest page a client may ask for. */
+  /** A maior página que um cliente pode pedir. */
   public static final int MAX_SIZE = 100;
 
   /**
-   * @throws IllegalArgumentException if {@code size} is outside 1 to {@link #MAX_SIZE}; the HTTP
-   *     adapters validate the parameter first, so this guards the use cases themselves
+   * @throws IllegalArgumentException se {@code size} estiver fora de 1 a {@link #MAX_SIZE}; os
+   *     adaptadores HTTP validam o parâmetro antes, então isto protege os próprios casos de uso
    */
   public PageRequest {
     Objects.requireNonNull(after, "after");
@@ -36,14 +36,14 @@ public record PageRequest<C>(Optional<C> after, int size) {
     }
   }
 
-  /** The first page, of {@code size} items. */
+  /** A primeira página, de {@code size} itens. */
   public static <C> PageRequest<C> first(int size) {
     return new PageRequest<>(Optional.empty(), size);
   }
 
   /**
-   * How many rows to read to fill this page and learn whether another one follows: one more than
-   * the page holds, so no count query is ever needed.
+   * Quantas linhas ler para encher esta página e saber se há outra: uma a mais do que ela comporta,
+   * então nenhuma consulta de contagem é necessária.
    */
   public int rowsToRead() {
     return size + 1;

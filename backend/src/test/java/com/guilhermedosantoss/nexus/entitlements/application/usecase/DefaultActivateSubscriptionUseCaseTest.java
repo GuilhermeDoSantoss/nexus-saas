@@ -21,9 +21,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The PRO period that a payment buys (PAY-04), with recording stand-ins for the repositories: how
- * long it is, when there is none, and what the trail says. The transaction, the locks and the
- * constraints are proven against PostgreSQL in {@code PaymentConfirmationIntegrationTest}.
+ * O período PRO que um pagamento compra (PAY-04), com substitutos dos repositórios que registram o
+ * que recebem: quanto dura, quando não há nenhum e o que a trilha diz. A transação, os locks e as
+ * constraints estão provados no PostgreSQL em {@code PaymentConfirmationIntegrationTest}.
  */
 class DefaultActivateSubscriptionUseCaseTest {
 
@@ -45,7 +45,7 @@ class DefaultActivateSubscriptionUseCaseTest {
   private final ActivateSubscriptionUseCase activate =
       new DefaultActivateSubscriptionUseCase(new Periods(), new Subscriptions(), audited::add);
 
-  /** It begins with the confirmation, to the microsecond, and lasts the days that were bought. */
+  /** Começa com a confirmação, até o microssegundo, e dura os dias que foram comprados. */
   @Test
   void theFreeOrganizationGetsTheDaysThatItBought() {
     assertThat(activate.execute(command(30))).isTrue();
@@ -59,7 +59,7 @@ class DefaultActivateSubscriptionUseCaseTest {
     assertThat(period.endsAt()).isEqualTo(Instant.parse("2027-01-28T14:30:00.123456Z"));
   }
 
-  /** The days come from the payment, whatever the catalog says today. */
+  /** Os dias vêm do pagamento, diga o catálogo o que disser hoje. */
   @Test
   void anotherNumberOfDaysIsAnotherEnd() {
     activate.execute(command(7));
@@ -67,7 +67,7 @@ class DefaultActivateSubscriptionUseCaseTest {
     assertThat(started.getFirst().endsAt()).isEqualTo(Instant.parse("2027-01-05T14:30:00.123456Z"));
   }
 
-  /** Everybody who reads the trail sees this event, so it has the period and not the payment. */
+  /** Todo mundo que lê a trilha vê este evento, então ele leva o período, e não o pagamento. */
   @Test
   void theTrailNamesThePlatformAndThePeriodAndNeverThePayment() {
     activate.execute(command(30));
@@ -93,9 +93,7 @@ class DefaultActivateSubscriptionUseCaseTest {
     assertThat(audited).isEmpty();
   }
 
-  /**
-   * The end is the first instant that the period does not cover: there the organization is FREE.
-   */
+  /** O fim é o primeiro instante que o período não cobre: ali a organização é FREE. */
   @Test
   void aPeriodThatEndedAtTheVeryInstantIsNotInTheWay() {
     periods.add(paid(false, CONFIRMED_AT.minusSeconds(60), CONFIRMED_AT));
@@ -103,7 +101,7 @@ class DefaultActivateSubscriptionUseCaseTest {
     assertThat(activate.execute(command(30))).isTrue();
   }
 
-  /** What was withdrawn after a reversal does not keep the organization from buying again. */
+  /** O que foi retirado depois de uma reversão não impede a organização de comprar de novo. */
   @Test
   void aSuspendedPeriodIsNotInTheWay() {
     periods.add(paid(true, CONFIRMED_AT.minusSeconds(60), CONFIRMED_AT.plusSeconds(60)));
@@ -111,7 +109,7 @@ class DefaultActivateSubscriptionUseCaseTest {
     assertThat(activate.execute(command(30))).isTrue();
   }
 
-  /** No plan at all is a broken provisioning, not an organization to give a period to. */
+  /** Nenhum plano é uma criação quebrada, e não uma organização a quem dar um período. */
   @Test
   void anOrganizationWithoutAnyPlanIsADefect() {
     periods.clear();

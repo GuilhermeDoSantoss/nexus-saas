@@ -12,18 +12,19 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The tasks a participant leaves behind (GOV-05, decided on 2026-12-25): when someone stops taking
- * part in a project, or leaves the organization, every task assigned to them loses its assignee in
- * the same transaction, archived projects included, and each one is audited as {@code
- * task.unassigned} with the person who caused the removal as actor. The task itself, its status and
- * its history stay.
+ * As tarefas que um participante deixa para trás (GOV-05, decidida em 2026-12-25): quando alguém
+ * deixa de participar de um projeto, ou sai da organização, toda tarefa de que é responsável fica
+ * sem responsável na mesma transação, projetos arquivados incluídos, e cada uma é auditada como
+ * {@code task.unassigned}, com quem causou a saída como autor. A própria tarefa, a situação e o
+ * histórico dela ficam.
  *
- * <p><b>Order.</b> Called before the participation is removed: the foreign key {@code
- * tasks_assignee_fkey} refuses to remove a {@code project_members} row that a task still points to,
- * so a path that forgot this step fails loudly instead of losing the audit trail. The caller
- * already holds the member's membership lock (for share when a participant is removed, for update
- * when the member leaves), which every writer of an assignment takes first (ADR-006, order amended
- * on 2026-12-25), so writing these rows here cannot form a waiting cycle.
+ * <p><b>Ordem.</b> É chamada antes de a participação ser retirada: a chave estrangeira {@code
+ * tasks_assignee_fkey} recusa retirar uma linha de {@code project_members} para a qual uma tarefa
+ * ainda aponta, então um caminho que esquecesse este passo falha às claras, em vez de perder a
+ * trilha de auditoria. Quem chama já tem o lock da membership do membro (compartilhado quando um
+ * participante é retirado, para atualização quando o membro sai), que todo mundo que grava um
+ * responsável pega primeiro (ADR-006, ordem emendada em 2026-12-25), então gravar estas linhas aqui
+ * não pode formar um ciclo de espera.
  */
 final class TaskUnassignment {
 
@@ -35,17 +36,20 @@ final class TaskUnassignment {
     this.audit = Objects.requireNonNull(audit, "audit");
   }
 
-  /** {@code member} stops taking part in {@code project}. */
+  /** {@code member} deixa de participar de {@code project}. */
   void fromProject(TenantContext context, ProjectId project, IdentityId member) {
     record(context, tasks.unassignInProject(context.tenantId(), project, member));
   }
 
-  /** {@code member} leaves the organization. */
+  /** {@code member} sai da organização. */
   void everywhere(TenantContext context, IdentityId member) {
     record(context, tasks.unassignEverywhere(context.tenantId(), member));
   }
 
-  /** {@code member} can no longer hold tasks: its open tasks in active projects only (TSK-03). */
+  /**
+   * {@code member} não pode mais ser responsável por tarefas: só as abertas dele, em projetos
+   * ativos (TSK-03).
+   */
   void openInActiveProjects(TenantContext context, IdentityId member) {
     record(context, tasks.unassignOpenInActiveProjects(context.tenantId(), member));
   }

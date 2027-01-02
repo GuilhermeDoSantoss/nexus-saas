@@ -28,14 +28,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Service principal links ({@code IAM-05}, ADR-016) against real PostgreSQL: the runbook's own SQL
- * writes them, the restricted lookup reads them through the published use case, and the runtime
- * role cannot touch the table.
+ * Os vínculos de service principal ({@code IAM-05}, ADR-016) num PostgreSQL real: o próprio SQL do
+ * runbook os grava, a consulta restrita os lê pelo caso de uso publicado, e a role de runtime não
+ * pode tocar a tabela.
  *
- * <p>What is proved: a link answers only for its organization, issuer and subject; revocation and
- * relinking take effect on the next lookup; a principal has at most one active link, the index
- * deciding; a suspended organization is reported as such; the constraints refuse malformed rows;
- * the runtime role has no privilege on the table, even inside the organization's own transaction.
+ * <p>O que se prova: um vínculo só responde pela organização, pelo emissor e pelo subject dele; a
+ * revogação e um novo vínculo valem na consulta seguinte; um principal tem no máximo um vínculo
+ * ativo, e quem decide é o índice; uma organização suspensa é relatada como tal; as constraints
+ * recusam linhas malformadas; a role de runtime não tem privilégio nenhum na tabela, nem dentro da
+ * própria transação da organização.
  */
 @IntegrationTest
 class ServicePrincipalLinkIntegrationTest {
@@ -89,7 +90,7 @@ class ServicePrincipalLinkIntegrationTest {
     assertThat(find(ISSUER, subject, a)).contains(new ServicePrincipalLink(a, false));
   }
 
-  /** ADR-016: one organization per principal; the index decides, not a prior read. */
+  /** ADR-016: uma organização por principal; quem decide é o índice, e não uma leitura anterior. */
   @Test
   void aPrincipalHasAtMostOneActiveLink() throws SQLException {
     ServicePrincipalLinkRunbook.run("link", variables(a));
@@ -109,9 +110,9 @@ class ServicePrincipalLinkIntegrationTest {
   }
 
   /**
-   * Two operators link the same client to A and to B at the same instant, each in a transaction of
-   * its own connection: the index lets exactly one commit; the other fails with a unique violation
-   * once the first commits. Nothing in between reads first.
+   * Dois operadores vinculam o mesmo cliente a A e a B no mesmo instante, cada um numa transação da
+   * própria conexão: o índice deixa exatamente um confirmar; o outro falha com uma violação de
+   * unicidade quando o primeiro confirma. Nada lê antes, nesse meio-tempo.
    */
   @Test
   void twoConcurrentLinksOfOnePrincipalEndInExactlyOne() throws Exception {
@@ -190,7 +191,7 @@ class ServicePrincipalLinkIntegrationTest {
         .isEqualTo(CHECK_VIOLATION);
   }
 
-  /** The runtime role reaches links only through the lookup, even in the organization's context. */
+  /** A role de runtime só chega aos vínculos pela consulta, mesmo no contexto da organização. */
   @Test
   void theRuntimeRoleHasNoPrivilegeOnTheTable() throws SQLException {
     ServicePrincipalLinkRunbook.run("link", variables(a));

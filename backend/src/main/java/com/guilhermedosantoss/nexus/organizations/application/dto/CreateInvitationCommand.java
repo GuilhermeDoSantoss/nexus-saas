@@ -6,11 +6,11 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
 
 /**
- * Invite someone to the organization of {@code access} with {@code role} ({@code ACC-03}).
+ * Convidar alguém para a organização de {@code access} com {@code role} ({@code ACC-03}).
  *
- * @param access the resolved organization and the inviter's role
- * @param email the normalized address of the intended recipient
- * @param role the role the recipient gets on acceptance
+ * @param access a organização já resolvida e o papel de quem convida
+ * @param email o endereço normalizado do destinatário
+ * @param role o papel que o destinatário recebe ao aceitar
  */
 public record CreateInvitationCommand(
     TenantAccess access, InvitationEmail email, MembershipRole role) {

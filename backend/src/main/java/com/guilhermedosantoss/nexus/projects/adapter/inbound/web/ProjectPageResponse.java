@@ -5,9 +5,9 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.List;
 
 /**
- * One page of the projects the caller may read, newest first, and the cursor of the next page or
- * {@code null} on the last one. Items carry no version: a change starts from reading the project,
- * whose {@code ETag} names it.
+ * Uma página dos projetos que quem chama pode ler, do mais recente ao mais antigo, e o cursor da
+ * próxima, ou {@code null} na última. Os itens não trazem a versão: uma mudança começa pela leitura
+ * do projeto, cujo {@code ETag} a nomeia.
  */
 public record ProjectPageResponse(List<ProjectResponse> items, String nextCursor) {
 

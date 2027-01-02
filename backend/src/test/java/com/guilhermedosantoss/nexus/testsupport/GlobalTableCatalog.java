@@ -14,24 +14,25 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Holds every declared global table to its {@link GlobalTableDeclaration} ({@code ISO-04}).
+ * Cobra de toda tabela global declarada a {@link GlobalTableDeclaration} dela ({@code ISO-04}).
  *
- * <p>What it protects: a global table is the one place where Row-Level Security cannot fall back on
- * the tenant: whatever the runtime role may read there, it may read for every customer. The tenant
- * isolation check accepts such a table only because it is declared; this check makes the
- * declaration binding, rule by rule (one {@link Rule} each): the table exists, is under {@code
- * ENABLE} and {@code FORCE} Row-Level Security, is owned by the migration role, and grants the
- * runtime role exactly the declared privileges through exactly the declared policies. The lookup
- * role's reads are accepted only as declared in {@link ApprovedLookupAccess}; every other role, and
- * PUBLIC, may hold nothing.
+ * <p>O que protege: uma tabela global é o único lugar em que a Row-Level Security não pode recorrer
+ * à organização: o que a role de runtime pode ler ali, pode ler de todos os clientes. A conferência
+ * de isolamento só aceita uma tabela dessas porque ela é declarada; esta torna a declaração
+ * obrigatória, regra por regra (uma {@link Rule} cada): a tabela existe, está sob {@code ENABLE} e
+ * {@code FORCE} na Row-Level Security, pertence à role de migrations e concede à role de runtime
+ * exatamente os privilégios declarados, por exatamente as políticas declaradas. As leituras da role
+ * de consulta só são aceitas como declaradas em {@link ApprovedLookupAccess}; as roles com exceção
+ * própria e nominal são a que grava o nome de exibição e as donas das funções do operador; nenhuma
+ * outra, nem PUBLIC, pode ter coisa alguma.
  *
- * <p>Test support only. Catalog tables are readable by any role.
+ * <p>Só apoio de teste. As tabelas do catálogo podem ser lidas por qualquer role.
  */
 public final class GlobalTableCatalog {
 
   private GlobalTableCatalog() {}
 
-  /** One broken rule on one declared table. */
+  /** Uma regra quebrada numa tabela declarada. */
   public record Violation(String table, Rule rule, String detail) {
 
     @Override
@@ -40,36 +41,42 @@ public final class GlobalTableCatalog {
     }
   }
 
-  /** The declaration, rule by rule. Each constant names the exposure it prevents. */
+  /** A declaração, regra por regra. Cada constante nomeia a exposição que evita. */
   public enum Rule {
-    /** A declared table that does not exist: the declaration no longer describes the schema. */
+    /** Uma tabela declarada que não existe: a declaração não descreve mais o schema. */
     GLOBAL_TABLE_MISSING,
-    /** Without it, any grant exposes every row: no policy is evaluated at all. */
+    /** Sem ela, qualquer concessão expõe todas as linhas: política nenhuma é avaliada. */
     GLOBAL_TABLE_RLS_NOT_ENABLED,
-    /** Without it, the owner reads and writes every row without any policy. */
+    /** Sem ela, o dono lê e grava todas as linhas sem política nenhuma. */
     GLOBAL_TABLE_RLS_NOT_FORCED,
-    /** The owner can drop the policies; only the migration role may be one. */
+    /** O dono consegue apagar as políticas; só a role de migrations pode ser um. */
     GLOBAL_TABLE_OWNER_NOT_MIGRATION_ROLE,
-    /** A privilege nobody declared: a read of every customer's rows, a write, or PUBLIC. */
+    /**
+     * Um privilégio que ninguém declarou: uma leitura das linhas de todos os clientes, uma escrita
+     * ou PUBLIC.
+     */
     GLOBAL_TABLE_PRIVILEGE_NOT_DECLARED,
-    /** A policy nobody declared: for permissive policies, one more is one more way in. */
+    /**
+     * Uma política que ninguém declarou: entre políticas permissivas, uma a mais é mais uma porta
+     * de entrada.
+     */
     GLOBAL_TABLE_POLICY_NOT_DECLARED,
-    /** Declared but not in place: the documented access model is not the real one. */
+    /** Declarado, mas não aplicado: o modelo de acesso documentado não é o verdadeiro. */
     GLOBAL_TABLE_DECLARED_ACCESS_MISSING,
     /**
-     * A declaration that lets the runtime role read a global table other than the plan catalog:
-     * whatever it reads there, it reads for every customer. Declaring it does not make it allowed
-     * (ADR-014: the catalog read is a named exception, not a shape to reuse).
+     * Uma declaração que deixa a role de runtime ler uma tabela global que não é o catálogo de
+     * planos: o que ela lê ali, lê de todos os clientes. Declarar não torna isso permitido
+     * (ADR-014: a leitura do catálogo é uma exceção nominal, não uma forma a reaproveitar).
      */
     GLOBAL_TABLE_RUNTIME_READ_NOT_NOMINAL
   }
 
   /**
-   * Every violation of the declarations, in {@code schema}.
+   * Toda violação das declarações, em {@code schema}.
    *
-   * @param declared the global tables of the schema and what the runtime role may do with each
-   * @param lookupAccess the lookup role's reads that are approved; checked in full by {@link
-   *     RestrictedLookupCatalog}, accepted here
+   * @param declared as tabelas globais do schema e o que a role de runtime pode fazer com cada uma
+   * @param lookupAccess as leituras aprovadas da role de consulta; conferidas por inteiro por
+   *     {@link RestrictedLookupCatalog}, aceitas aqui
    */
   public static List<Violation> violations(
       Connection connection,
@@ -128,7 +135,10 @@ public final class GlobalTableCatalog {
     }
   }
 
-  /** Whether the declaration gives the runtime role any read: a SELECT grant or a read policy. */
+  /**
+   * Se a declaração dá alguma leitura à role de runtime: uma concessão de SELECT ou uma política de
+   * leitura.
+   */
   private static boolean declaresRuntimeRead(GlobalTableDeclaration declaration) {
     return declaration.runtimeGrants().stream().anyMatch(grant -> grant.startsWith("SELECT"))
         || declaration.runtimePolicies().stream()
@@ -160,8 +170,8 @@ public final class GlobalTableCatalog {
       }
       String privilege =
           grant.privilege() + (grant.column().isEmpty() ? "" : "(" + grant.column() + ")");
-      // The owners of the operator functions (GOV-35, GOV-39) read the operator registry; their
-      // exact privileges are declared in ApprovedOperatorAccess.
+      // As donas das funções do operador (GOV-35, GOV-39) leem o cadastro de operadores; os
+      // privilégios exatos delas são declarados em ApprovedOperatorAccess.
       if (ApprovedOperatorAccess.allowsGrant(grant.grantee(), table, privilege)) {
         continue;
       }
@@ -223,8 +233,8 @@ public final class GlobalTableCatalog {
           policy.permissive()
               && policy.roles().equals(List.of(PostgresTestDatabase.RUNTIME_ROLE))
               && declaration.runtimePolicies().contains(shape);
-      // The display name writer (ADR-015) is the only other role a global table may name, and
-      // only with the exact policies its declaration lists.
+      // A role que grava o nome de exibição (ADR-015) é a única outra que uma tabela global pode
+      // citar, e só com as políticas exatas que a declaração dela lista.
       boolean declaredWriterPolicy =
           policy.permissive()
               && policy.roles().equals(List.of(PostgresTestDatabase.PROFILE_WRITER_ROLE))

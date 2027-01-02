@@ -9,14 +9,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Two test-only routes that start a response and then stop it (API-06): one writes far more than a
- * client will read, so the client can disconnect in the middle; the other writes the start of a
- * body and then fails. No production route streams today, so the behaviour of the error handling in
- * those two situations is proved against these.
+ * Duas rotas só de teste que começam uma resposta e depois param (API-06): uma escreve muito mais
+ * do que um cliente lerá, para ele poder se desconectar no meio; a outra escreve o começo de um
+ * corpo e depois falha. Nenhuma rota de produção transmite em partes hoje, então o comportamento do
+ * tratamento de erros nessas duas situações é provado com estas.
  *
- * <p>Present only in the context that sets {@code nexus.test.response-interruption=true}, under
- * {@code /app/test-support/}: the browser chain protects it like any browser route (a session is
- * required), and it is outside the paths the OpenAPI generator documents.
+ * <p>Só está presente no contexto que define {@code nexus.test.response-interruption=true}, sob
+ * {@code /app/test-support/}: a cadeia do navegador a protege como a qualquer rota do navegador (é
+ * preciso uma sessão), e ela fica fora dos caminhos que o gerador do OpenAPI documenta.
  */
 @RestController
 @ConditionalOnProperty(name = "nexus.test.response-interruption", havingValue = "true")
@@ -25,7 +25,7 @@ class ResponseInterruptionTestController {
   static final String LONG = "/app/test-support/long-response";
   static final String FAILS_AFTER_START = "/app/test-support/fails-after-start";
 
-  /** About 256 MB in 64 KB chunks: far more than any socket buffer holds. */
+  /** Cerca de 256 MB em partes de 64 KB: muito mais do que cabe em qualquer buffer de socket. */
   @GetMapping(LONG)
   void longResponse(HttpServletResponse response) throws IOException {
     response.setContentType("application/json");
@@ -40,7 +40,7 @@ class ResponseInterruptionTestController {
     out.write(']');
   }
 
-  /** The start of a document is sent (the response is committed), then the handler fails. */
+  /** O começo de um documento é enviado (a resposta está comprometida), e depois o método falha. */
   @GetMapping(FAILS_AFTER_START)
   void failsAfterStart(HttpServletResponse response) throws IOException {
     response.setContentType("application/json");

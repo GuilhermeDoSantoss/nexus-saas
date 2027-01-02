@@ -10,8 +10,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the summary of an organization ({@code WEB-05}). The number of members comes from {@code
- * organizations} through its use case; no table of that module is read here.
+ * Monta o resumo de uma organização ({@code WEB-05}). O número de membros vem de {@code
+ * organizations}, pelo caso de uso dele; nenhuma tabela daquele módulo é lida aqui.
  */
 @Configuration(proxyBeanMethods = false)
 class OrganizationSummaryConfiguration {

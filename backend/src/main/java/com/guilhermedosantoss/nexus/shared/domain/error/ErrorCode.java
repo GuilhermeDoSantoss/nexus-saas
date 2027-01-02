@@ -5,33 +5,36 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * Stable, machine-readable identifier of a failure, written as {@code <context>.<reason>} (for
- * example {@code projects.quota_exceeded}).
+ * Identificador estável e legível por máquina de uma falha, escrito como {@code
+ * <contexto>.<motivo>} (por exemplo, {@code projects.quota_exceeded}).
  *
- * <p>The code is part of the public API contract: clients branch on it, dashboards group by it and
- * support searches the logs for it. Once published, a code is never renamed and never reused with
- * another meaning; a new situation gets a new code. Human-readable texts may be reworded, the code
- * may not.
+ * <p>O código faz parte do contrato público da API: clientes decidem por ele, painéis agrupam por
+ * ele e o suporte o procura nos logs. Depois de publicado, um código nunca é renomeado nem
+ * reaproveitado com outro significado; situação nova recebe código novo. O texto para pessoas pode
+ * ser reescrito, o código não.
  *
- * <p>The format is restricted to lowercase ASCII so the value travels unescaped through JSON, log
- * pipelines and metric labels. An invalid code is a programming error, reported at construction.
+ * <p>O formato é restrito a ASCII minúsculo para o valor atravessar JSON, coletores de log e
+ * rótulos de métrica sem escape. Um código inválido é erro de programação, acusado na construção.
  *
- * @param value the identifier, for example {@code organizations.slug_already_taken}
+ * @param value o identificador, por exemplo {@code organizations.slug_already_taken}
  */
 public record ErrorCode(String value) implements Serializable {
 
-  /** Upper bound that keeps a code usable as a metric label and as a log field. */
+  /** Limite superior que mantém o código utilizável como rótulo de métrica e como campo de log. */
   private static final int MAX_LENGTH = 80;
 
-  /** Two or more dot-separated segments in lowercase snake case, each starting with a letter. */
+  /**
+   * Dois ou mais segmentos separados por ponto, em snake case minúsculo, cada um começando por
+   * letra.
+   */
   private static final Pattern FORMAT =
       Pattern.compile("[a-z][a-z0-9]*(_[a-z0-9]+)*(\\.[a-z][a-z0-9]*(_[a-z0-9]+)*)+");
 
   /**
-   * Validates the format.
+   * Confere o formato.
    *
-   * @throws NullPointerException if {@code value} is null
-   * @throws IllegalArgumentException if {@code value} does not follow the documented format
+   * @throws NullPointerException se {@code value} for nulo
+   * @throws IllegalArgumentException se {@code value} não seguir o formato documentado
    */
   public ErrorCode {
     Objects.requireNonNull(value, "value");
@@ -41,7 +44,7 @@ public record ErrorCode(String value) implements Serializable {
     }
   }
 
-  /** Factory that reads better than the constructor at the declaration site of a constant. */
+  /** Fábrica que se lê melhor do que o construtor onde uma constante é declarada. */
   public static ErrorCode of(String value) {
     return new ErrorCode(value);
   }

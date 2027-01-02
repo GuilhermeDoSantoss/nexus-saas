@@ -14,8 +14,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The member list cursor ({@code ACC-02}): what it issues round-trips, and anything it did not
- * issue is refused with the same constant error, without echoing the value.
+ * O cursor da lista de membros ({@code ACC-02}): o que ele emite volta igual, e tudo o que não
+ * emitiu é recusado com o mesmo erro constante, sem repetir o valor.
  */
 class MemberCursorTest {
 
@@ -35,8 +35,8 @@ class MemberCursorTest {
   }
 
   /**
-   * A cursor continues only the list and filter it came from: another status, the other list, or
-   * the format issued before the kinds were separated are refused like any invalid cursor.
+   * Um cursor só continua a lista e o filtro de onde veio: outra situação, a outra lista ou o
+   * formato emitido antes de os tipos serem separados são recusados como qualquer cursor inválido.
    */
   @Test
   void aCursorContinuesOnlyItsOwnListAndFilter() {
@@ -77,7 +77,7 @@ class MemberCursorTest {
         .hasMessage(REFUSAL);
   }
 
-  /** A raw identity, the form a client might try to build, is not a cursor. */
+  /** Uma identidade crua, a forma que um cliente poderia tentar montar, não é um cursor. */
   @Test
   void aRawIdentityIsNotACursor() {
     String raw = UUID.randomUUID().toString();

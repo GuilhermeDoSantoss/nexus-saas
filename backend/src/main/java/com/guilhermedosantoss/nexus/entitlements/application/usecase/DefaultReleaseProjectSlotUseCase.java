@@ -5,9 +5,9 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import java.util.Objects;
 
 /**
- * Default {@link ReleaseProjectSlotUseCase}. The decrement and its floor are one statement, so no
- * interleaving can take the counter below zero; the {@code usage_active_projects_not_negative}
- * constraint backs it in the database.
+ * O {@link ReleaseProjectSlotUseCase} padrão. A diminuição e o piso dela são um comando só, então
+ * nenhum entrelaçamento leva o contador abaixo de zero; a constraint {@code
+ * usage_active_projects_not_negative} reforça isso no banco.
  */
 public final class DefaultReleaseProjectSlotUseCase implements ReleaseProjectSlotUseCase {
 

@@ -5,7 +5,7 @@ import com.guilhermedosantoss.nexus.projects.application.port.TaskStore.StoredTa
 import com.guilhermedosantoss.nexus.projects.domain.task.Task;
 import com.guilhermedosantoss.nexus.projects.domain.task.TaskDescription;
 
-/** The one mapping from a stored task to what the API shows. */
+/** A única conversão de uma tarefa gravada no que a API mostra. */
 final class TaskViews {
 
   private TaskViews() {}

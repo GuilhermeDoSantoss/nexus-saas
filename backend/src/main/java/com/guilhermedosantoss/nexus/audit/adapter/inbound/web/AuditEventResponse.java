@@ -4,14 +4,14 @@ import com.guilhermedosantoss.nexus.audit.application.dto.AuditEntry;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 
 /**
- * One event of the trail as the browser API shows it (AUD-03). {@code actor.kind} says who did it:
- * {@code IDENTITY} for a person of the platform, {@code PLATFORM_OPERATOR} for the platform's
- * operator team (a suspension or a reactivation, ORG-04), whose identifier is not shown, {@code
- * SYSTEM} for what the platform did by itself (the plan activated by a payment, PAY-04). For an
- * identity, {@code actor.currentDisplayName} is the author's name now, or {@code null} when the
- * author is no longer an active member or has no name (decision D5): the identifier is there to
- * fall back on, and no historical name exists. {@code previousRole} and {@code newRole} are filled
- * only for role changes. Never an e-mail, a token, a correlation id or free text.
+ * Um evento da trilha como a API do navegador o mostra (AUD-03). {@code actor.kind} diz quem fez:
+ * {@code IDENTITY} para uma pessoa da plataforma; {@code PLATFORM_OPERATOR} para a equipe de
+ * operação (uma suspensão ou uma reativação, ORG-04), cujo identificador não é mostrado; {@code
+ * SYSTEM} para o que a plataforma fez sozinha (o plano ativado por um pagamento, PAY-04). Para uma
+ * identidade, {@code actor.currentDisplayName} é o nome do autor agora, ou {@code null} quando ele
+ * não é mais membro ativo ou não tem nome (decisão D5): o identificador está ali para isso, e não
+ * existe nome histórico. {@code previousRole} e {@code newRole} só vêm preenchidos em mudanças de
+ * papel. Nunca há e-mail, token, identificador de correlação nem texto livre.
  */
 public record AuditEventResponse(
     String id,
@@ -24,8 +24,8 @@ public record AuditEventResponse(
     String newRole) {
 
   /**
-   * Who did it: the kind of author; for an identity, its identifier and its current name when there
-   * is one; for a platform operator or for the platform itself, neither ({@code null}).
+   * Quem fez: o tipo de autor; para uma identidade, o identificador e o nome atual, quando há; para
+   * um operador da plataforma ou para a própria plataforma, nenhum dos dois ({@code null}).
    */
   public record Actor(String kind, String identityId, String currentDisplayName) {}
 

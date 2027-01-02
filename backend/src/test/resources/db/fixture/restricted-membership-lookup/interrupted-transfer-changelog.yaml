@@ -1,4 +1,5 @@
-# Test fixture: a lookup transfer interrupted by a failure, to prove it leaves nothing behind.
+# Exemplo de teste: uma passagem de consulta interrompida por uma falha, para provar que não deixa
+# nada para trás.
 databaseChangeLog:
   - include:
       file: db/fixture/restricted-membership-lookup/interrupted-transfer.sql

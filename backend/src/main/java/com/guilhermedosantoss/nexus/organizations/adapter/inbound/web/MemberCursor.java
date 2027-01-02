@@ -8,19 +8,19 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The opaque cursors of the member lists ({@code ACC-02}, {@code API-02}): the last identity of the
- * previous page, the lists' total order.
+ * Os cursores opacos das listas de membros ({@code ACC-02}, {@code API-02}): a última identidade da
+ * página anterior, na ordem total das listas.
  *
- * <p>Each list has its own cursor kind, and the administrative list one per status filter ({@code
- * member-active}, {@code member-revoked}, {@code collaborator}): a cursor of the collaboration view
- * is not accepted by the administrative list, and one taken under {@code status=ACTIVE} is not
- * accepted under {@code status=REVOKED}. Mixing them would not reveal anything (every page is read
- * again under the caller's authorization and Row-Level Security), but it would continue one order
- * from a position of another. Refused cursors answer {@code 400
- * organization.invalid_member_cursor}, and the rejected text is never echoed.
+ * <p>Cada lista tem o próprio tipo de cursor, e a administrativa tem um por filtro de situação
+ * ({@code member-active}, {@code member-revoked}, {@code collaborator}): um cursor da visão de
+ * colaboração não é aceito pela lista administrativa, e um obtido com {@code status=ACTIVE} não é
+ * aceito com {@code status=REVOKED}. Misturá-los não revelaria nada (toda página é lida de novo sob
+ * a autorização de quem chama e o Row-Level Security), mas continuaria uma ordem a partir da
+ * posição de outra. Cursores recusados respondem {@code 400 organization.invalid_member_cursor}, e
+ * o texto recusado nunca é repetido.
  *
- * <p>Cursors issued before the kinds were separated ({@code member:<id>}) are refused the same way;
- * the client starts the list again, which is what an opaque cursor allows.
+ * <p>Cursores emitidos antes de os tipos serem separados ({@code member:<id>}) são recusados do
+ * mesmo jeito; o cliente recomeça a lista, que é o que um cursor opaco permite.
  */
 final class MemberCursor {
 
@@ -28,12 +28,12 @@ final class MemberCursor {
 
   private MemberCursor() {}
 
-  /** The cursor that continues the administrative list filtered by {@code status}. */
+  /** O cursor que continua a lista administrativa filtrada por {@code status}. */
   static String encodeMember(MembershipStatus status, IdentityId lastOfPage) {
     return OpaqueCursor.encode(memberKind(status), List.of(lastOfPage.toString()));
   }
 
-  /** The cursor that continues the collaboration view. */
+  /** O cursor que continua a visão de colaboração. */
   static String encodeCollaborator(IdentityId lastOfPage) {
     return OpaqueCursor.encode(COLLABORATORS, List.of(lastOfPage.toString()));
   }

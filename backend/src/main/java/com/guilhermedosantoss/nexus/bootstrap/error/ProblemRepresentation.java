@@ -15,36 +15,35 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
 /**
- * Last step of every error answer the application gives: the problem already exists, was classified
- * and logged, and this class decides in which format it leaves ({@code WEB-10}). The one error that
- * does not come through here is a request the servlet container refuses while reading it, always
- * answered in JSON ({@link ContainerProblemReportValve}).
+ * Último passo de toda resposta de erro da aplicação: o problema já existe, foi classificado e
+ * registrado, e esta classe decide em que formato ele sai ({@code WEB-10}). O único erro que não
+ * passa por aqui é o da requisição que o contêiner de servlets recusa enquanto lê, sempre
+ * respondido em JSON ({@link ContainerProblemReportValve}).
  *
- * <p>A program receives the JSON document of the contract (RFC 9457). A person who opened an
- * address in the browser receives a page of the interface, because raw JSON tells them neither what
- * happened nor what to do next. <strong>Only the format is negotiated.</strong> The status, the
- * headers ({@code Retry-After}, {@code Allow}, the correlation id), the log entry and the metric
- * are the same either way, so a refusal cannot be softened, hidden or told apart by asking for
- * HTML.
+ * <p>Um programa recebe o documento JSON do contrato (RFC 9457). Quem abriu um endereço no
+ * navegador recebe uma página da interface, porque um JSON cru não diz nem o que houve nem o que
+ * fazer em seguida. <strong>Só o formato é negociado.</strong> O status, os cabeçalhos ({@code
+ * Retry-After}, {@code Allow}, o identificador de correlação), o registro de log e a métrica são os
+ * mesmos nos dois casos, então pedir HTML não abranda, não esconde nem distingue uma recusa.
  *
- * <p>The APIs and the operational endpoints always answer JSON, even to a browser: their contract
- * publishes one error format, and an address of theirs typed by hand is somebody inspecting the
- * API, who wants to see exactly that.
+ * <p>As APIs e os endpoints operacionais respondem sempre JSON, até a um navegador: o contrato
+ * deles publica um só formato de erro, e quem digita um endereço deles está inspecionando a API e
+ * quer ver exatamente isso.
  *
- * <p>The page carries the content security policy of documents, set here because the chain that
- * refused the request may be one of the JSON answers, whose policy forbids the page its own style
- * sheet. The answer leaves with this policy alone, whichever comes first: the header writers of the
- * chains only fill in what is absent, and a header already written is replaced by the one of the
- * answer. Two policies would be enforced together. No {@code Vary} is sent: an error is never
- * stored ({@code no-store}).
+ * <p>A página leva a política de conteúdo dos documentos, escrita aqui porque a cadeia que recusou
+ * a requisição pode ser uma das que respondem JSON, cuja política proibiria à página a própria
+ * folha de estilo. A resposta sai só com esta política, venha qual vier primeiro: os escritores de
+ * cabeçalho das cadeias só preenchem o que falta, e um cabeçalho já escrito é substituído pelo da
+ * resposta. Duas políticas seriam impostas juntas. Nenhum {@code Vary} é enviado: um erro nunca é
+ * guardado ({@code no-store}).
  */
 @Component
 class ProblemRepresentation {
 
-  /** Addresses whose callers are programs, each with everything below it. */
+  /** Endereços chamados por programas, cada um com tudo o que está abaixo dele. */
   private static final List<String> JSON_ONLY = List.of("/app/", "/api/", "/actuator/");
 
-  /** Where the identity provider returns the browser to finish a sign-in. */
+  /** Para onde o provedor de identidade devolve o navegador no fim de uma entrada. */
   private static final String SIGN_IN_RETURN = "/login/oauth2/code/";
 
   private final ErrorPages pages;
@@ -54,18 +53,18 @@ class ProblemRepresentation {
   }
 
   /**
-   * Builds the answer that carries a problem.
+   * Monta a resposta que leva um problema.
    *
-   * @param problem what happened, as published
-   * @param headers headers the failure adds to the answer
-   * @param request the request being answered
-   * @return the problem itself, or the page that stands for it, with the status of the problem
+   * @param problem o que aconteceu, como é publicado
+   * @param headers cabeçalhos que a falha acrescenta à resposta
+   * @param request a requisição que está sendo respondida
+   * @return o próprio problema, ou a página que o representa, com o status do problema
    */
   ResponseEntity<Object> of(
       ProblemDetail problem, HttpHeaders headers, HttpServletRequest request) {
     ResponseEntity.BodyBuilder answer = ResponseEntity.status(problem.getStatus()).headers(headers);
     String path = pathOf(problem);
-    // The slash makes "/api" one of these addresses and keeps "/apiary" out of them.
+    // A barra faz de "/api" um destes endereços e deixa "/apiary" de fora.
     if (JSON_ONLY.stream().anyMatch((path + "/")::startsWith)
         || !BrowserNavigation.asksForADocument(request)) {
       return answer.body(problem);
@@ -77,12 +76,12 @@ class ProblemRepresentation {
   }
 
   /**
-   * The page of a problem: what the person can do next, not what went wrong inside.
+   * A página de um problema: o que a pessoa pode fazer em seguida, não o que deu errado por dentro.
    *
-   * <p>The order matters. Too many requests is asked first because it says nothing about the
-   * address, and opening the same one again a little later works, the return of a sign-in included:
-   * it was refused before it was processed. Any other failure of that return is a sign-in to start
-   * again, an unreachable identity provider too, since the pending sign-in was already spent.
+   * <p>A ordem importa. O excesso de requisições é perguntado primeiro porque não diz nada sobre o
+   * endereço, e abrir o mesmo um pouco depois funciona, inclusive a volta de uma entrada: ela foi
+   * recusada antes de ser processada. Qualquer outra falha dessa volta é uma entrada a recomeçar,
+   * mesmo com o provedor de identidade fora do ar, porque a entrada pendente já foi gasta.
    */
   private static ErrorPage pageFor(ProblemDetail problem, String path) {
     if (problem.getStatus() == HttpStatus.TOO_MANY_REQUESTS.value()) {
@@ -101,15 +100,18 @@ class ProblemRepresentation {
   }
 
   /**
-   * Path the problem reports. Read from the problem and not from the request, because during the
-   * container's ERROR dispatch the request is for the error page.
+   * O caminho que o problema informa. É lido do problema, e não da requisição, porque durante o
+   * dispatch de ERROR do contêiner a requisição é a da página de erro.
    */
   private static String pathOf(ProblemDetail problem) {
     URI instance = problem.getInstance();
     return instance == null || instance.getPath() == null ? "" : instance.getPath();
   }
 
-  /** What the person reads to support; a dash in the case no request reaches, one without an id. */
+  /**
+   * O que a pessoa lê para o suporte; um traço no caso que nenhuma requisição alcança, o de uma sem
+   * identificador.
+   */
   private static String supportCodeOf(ProblemDetail problem) {
     Object correlationId = member(problem, ProblemDetailFactory.CORRELATION_ID);
     return correlationId == null ? "-" : correlationId.toString();

@@ -43,15 +43,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Revocation on authority loss ({@code GOV-33}) racing the other operations on invitations and
- * memberships, each on its own transaction and connection, started together at a barrier.
+ * A revogação na perda de autoridade ({@code GOV-33}) disputando com as outras operações sobre
+ * convites e memberships, cada uma na própria transação e conexão, iniciadas juntas numa barreira.
  *
- * <p>Every operation that touches invitations or memberships of an organization first locks the
- * membership rows of the actor, the target and every active OWNER, ordered by identity; every
- * organization has an active OWNER, so they serialize on those rows and never hold an invitation
- * lock while waiting for a membership one. Each test asserts the persisted state against the orders
- * of execution that are valid; none relies on a particular order winning. The acceptance racing a
- * demotion or a removal is proved by {@code InvitationAcceptanceConcurrencyIntegrationTest}.
+ * <p>Toda operação que toca convites ou memberships de uma organização trava antes as linhas de
+ * membership do autor, do alvo e de todo OWNER ativo, na ordem da identidade; toda organização tem
+ * um OWNER ativo, então elas se serializam nessas linhas e nunca seguram um lock de convite
+ * enquanto esperam um de membership. Cada teste confere o estado gravado com as ordens de execução
+ * válidas; nenhum depende de uma ordem específica vencer. O aceite disputando com um rebaixamento
+ * ou uma remoção está provado em {@code InvitationAcceptanceConcurrencyIntegrationTest}.
  */
 @IntegrationTest
 class IssuedInvitationRevocationConcurrencyIntegrationTest {
@@ -74,7 +74,7 @@ class IssuedInvitationRevocationConcurrencyIntegrationTest {
   private AuthenticatedIdentity bia;
   private AuthenticatedIdentity edu;
 
-  /** Organization A with two OWNERs, Ana and Bia, and an ADMIN, Edu. */
+  /** A organização A com dois OWNERs, Ana e Bia, e um ADMIN, Edu. */
   @BeforeEach
   void anOrganizationWithTwoOwnersAndAnAdmin() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
@@ -88,10 +88,10 @@ class IssuedInvitationRevocationConcurrencyIntegrationTest {
   }
 
   /**
-   * Scenario 16: Edu issues an invitation while Ana demotes Edu to MEMBER. Valid orders: the
-   * invitation first, then the demotion revokes it; or the demotion first, then Edu's request,
-   * authorized with a role Edu no longer has, is refused. Either way no invitation of Edu stays
-   * pending.
+   * Cenário 16: Edu emite um convite enquanto Ana o rebaixa para MEMBER. Ordens válidas: o convite
+   * primeiro, e o rebaixamento o revoga; ou o rebaixamento primeiro, e o pedido de Edu, autorizado
+   * com um papel que ele não tem mais, é recusado. Nos dois casos, nenhum convite de Edu continua
+   * pendente.
    */
   @Test
   void anInvitationIssuedWhileItsIssuerIsDemotedNeverStaysPending() throws Exception {
@@ -134,9 +134,9 @@ class IssuedInvitationRevocationConcurrencyIntegrationTest {
   }
 
   /**
-   * Scenario 18: Bia revokes Edu's invitation by hand while Ana removes Edu. Exactly one of the two
-   * revokes it, so the invitation carries exactly one revocation event: the manual one, or the one
-   * of the authority loss, never both.
+   * Cenário 18: Bia revoga à mão o convite de Edu enquanto Ana remove Edu. Exatamente uma das duas
+   * o revoga, então o convite leva exatamente um evento de revogação: o manual ou o da perda de
+   * autoridade, nunca os dois.
    */
   @Test
   void aManualAndAnAutomaticRevocationNeverBothHappen() throws Exception {
@@ -170,8 +170,8 @@ class IssuedInvitationRevocationConcurrencyIntegrationTest {
   }
 
   /**
-   * Two OWNERs change Edu at once: Ana demotes Edu to MEMBER while Bia removes Edu. Whatever the
-   * order, Edu ends removed and each of Edu's invitations is revoked exactly once.
+   * Dois OWNERs mudam Edu ao mesmo tempo: Ana o rebaixa para MEMBER enquanto Bia o remove. Seja
+   * qual for a ordem, Edu termina removido, e cada convite dele é revogado exatamente uma vez.
    */
   @Test
   void twoOwnersChangingTheSameAdminRevokeEachInvitationOnce() throws Exception {
@@ -208,8 +208,8 @@ class IssuedInvitationRevocationConcurrencyIntegrationTest {
   }
 
   /**
-   * Scenario 5 of the concurrency analysis: Edu is demoted in A while issuing an invitation in B.
-   * Nothing is shared between the two organizations: both succeed, and B's invitation is pending.
+   * Cenário 5 da análise de concorrência: Edu é rebaixado em A enquanto emite um convite em B. Nada
+   * é compartilhado entre as duas organizações: os dois dão certo, e o convite de B está pendente.
    */
   @Test
   void aDemotionInOneOrganizationDoesNotBlockOrTouchAnother() throws Exception {
@@ -245,9 +245,12 @@ class IssuedInvitationRevocationConcurrencyIntegrationTest {
         .isEqualTo("PENDING");
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
-  /** Runs every task on its own thread; all start together at a barrier. Returns their failures. */
+  /**
+   * Roda cada tarefa na própria thread; todas partem juntas de uma barreira. Devolve as falhas
+   * delas.
+   */
   private static List<Throwable> together(List<Callable<Void>> tasks) throws Exception {
     CyclicBarrier start = new CyclicBarrier(tasks.size());
     ExecutorService pool = Executors.newFixedThreadPool(tasks.size());

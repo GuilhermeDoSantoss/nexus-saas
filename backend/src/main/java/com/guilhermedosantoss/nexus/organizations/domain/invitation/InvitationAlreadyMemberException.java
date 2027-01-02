@@ -5,14 +5,14 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The person accepting is already an active member of the invitation's organization ({@code
- * ACC-04}). Nothing changes: the invitation stays pending and the membership keeps its role.
+ * Quem aceita já é um membro ativo da organização do convite ({@code ACC-04}). Nada muda: o convite
+ * continua pendente, e a membership mantém o papel dela.
  */
 public final class InvitationAlreadyMemberException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("invitation.already_member");
 
   public InvitationAlreadyMemberException() {

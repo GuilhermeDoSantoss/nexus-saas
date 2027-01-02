@@ -1,6 +1,6 @@
 --liquibase formatted sql
 
--- Test fixture: the replacement of the function published by evolution.sql.
+-- Exemplo de teste: a substituição da função publicada por evolution.sql.
 
 --changeset nexus-fixture:evolution-probe-replaced splitStatements:true
 drop function fixture_lookup_evolution.version_probe(text);

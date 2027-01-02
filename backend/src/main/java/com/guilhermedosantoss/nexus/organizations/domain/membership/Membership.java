@@ -5,35 +5,35 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * Aggregate root of one membership: identity X belongs to organization Y with role Z ({@code
- * ORG-06}).
+ * A raiz do aggregate de uma membership: a identidade X pertence à organização Y com o papel Z
+ * ({@code ORG-06}).
  *
- * <p><b>Identity of the aggregate.</b> The pair ({@link TenantId}, {@link IdentityId}), exactly the
- * primary key of the table (Blueprint). There is no membership identifier of its own: a surrogate
- * key would allow two rows for the same person in the same organization unless a second constraint
- * forbade it, and every reference to a membership (invitations, project members, audit) can use the
- * pair. Equality follows the pair.
+ * <p><b>A identidade do aggregate.</b> O par ({@link TenantId}, {@link IdentityId}), exatamente a
+ * chave primária da tabela (Blueprint). Não há um identificador próprio da membership: uma chave
+ * substituta permitiria duas linhas da mesma pessoa na mesma organização, a menos que uma segunda
+ * constraint proibisse, e toda referência a uma membership (convites, participantes de projeto,
+ * auditoria) pode usar o par. A igualdade segue o par.
  *
- * <p><b>Invariants.</b>
+ * <p><b>Invariantes.</b>
  *
  * <ul>
- *   <li>Exactly one organization and one identity, both mandatory; the identity exists (foreign
- *       key) and the organization is the tenant of the transaction that writes the row (Row-Level
- *       Security), so a membership can never point across organizations.
- *   <li>A new membership is {@link MembershipStatus#ACTIVE}.
- *   <li>{@link #revoke()} moves an active membership to revoked; revoking twice is a conflict. The
- *       only approved way back is accepting a new invitation ({@code ACC-04}), which calls {@link
- *       #rejoin(MembershipRole)} on the same row; this type offers no other.
- *   <li>Only an active membership {@linkplain #grantsAccess() grants access}; the role of a revoked
- *       membership is history, not authority.
- *   <li>{@link #changeRole(MembershipRole)} applies only to an active membership: the role of a
- *       revoked membership is history and never changes.
+ *   <li>Exatamente uma organização e uma identidade, as duas obrigatórias; a identidade existe
+ *       (chave estrangeira), e a organização é a da transação que grava a linha (Row-Level
+ *       Security), então uma membership nunca pode apontar de uma organização para outra.
+ *   <li>Uma membership nova está {@link MembershipStatus#ACTIVE}.
+ *   <li>{@link #revoke()} leva uma membership ativa a revogada; revogar duas vezes é um conflito. A
+ *       única volta aprovada é aceitar um novo convite ({@code ACC-04}), que chama {@link
+ *       #rejoin(MembershipRole)} na mesma linha; este tipo não oferece outra.
+ *   <li>Só uma membership ativa {@linkplain #grantsAccess() dá acesso}; o papel de uma revogada é
+ *       histórico, e não autoridade.
+ *   <li>{@link #changeRole(MembershipRole)} só vale para uma membership ativa: o papel de uma
+ *       revogada é histórico e nunca muda.
  * </ul>
  *
- * <p><b>Not here, on purpose.</b> Who may revoke or change a member is the permission matrix
- * ({@code ACC-01}); that the organization keeps an OWNER is {@link OwnerContinuity}, which needs
- * the other OWNER rows of the organization, read under lock ({@code ACC-02}); invitations are
- * {@code ACC-03}. The revocation time is kept by the database.
+ * <p><b>O que não está aqui, de propósito.</b> Quem pode revogar ou mudar um membro é a matriz de
+ * permissões ({@code ACC-01}); que a organização mantenha um OWNER é {@link OwnerContinuity}, que
+ * precisa das outras linhas de OWNER da organização, lidas sob lock ({@code ACC-02}); os convites
+ * são {@code ACC-03}. A data da revogação é guardada pelo banco.
  */
 public final class Membership {
 
@@ -50,13 +50,14 @@ public final class Membership {
     this.status = Objects.requireNonNull(status, "status");
   }
 
-  /** A new, active membership of {@code identityId} in {@code tenantId} with {@code role}. */
+  /** Uma membership nova e ativa de {@code identityId} em {@code tenantId} com {@code role}. */
   public static Membership grant(TenantId tenantId, IdentityId identityId, MembershipRole role) {
     return new Membership(tenantId, identityId, role, MembershipStatus.ACTIVE);
   }
 
   /**
-   * A membership read back from the store, exactly as stored. Only persistence adapters call this.
+   * Uma membership lida do banco, exatamente como gravada. Só os adaptadores de persistência o
+   * chamam.
    */
   public static Membership restore(
       TenantId tenantId, IdentityId identityId, MembershipRole role, MembershipStatus status) {
@@ -64,9 +65,9 @@ public final class Membership {
   }
 
   /**
-   * Ends the membership: from now on it grants nothing in its organization.
+   * Termina a membership: daqui em diante ela não concede nada na organização dela.
    *
-   * @throws MembershipAlreadyRevokedException if it was already revoked
+   * @throws MembershipAlreadyRevokedException se já estava revogada
    */
   public void revoke() {
     if (status == MembershipStatus.REVOKED) {
@@ -76,12 +77,12 @@ public final class Membership {
   }
 
   /**
-   * Gives the member another role in this organization.
+   * Dá ao membro outro papel nesta organização.
    *
-   * @return {@code false} when the member already has {@code newRole}: nothing changes, so there is
-   *     nothing to store or audit
-   * @throws MembershipAlreadyRevokedException if the membership is revoked
-   * @throws NullPointerException if {@code newRole} is null
+   * @return {@code false} quando o membro já tem {@code newRole}: nada muda, então não há o que
+   *     gravar nem auditar
+   * @throws MembershipAlreadyRevokedException se a membership está revogada
+   * @throws NullPointerException se {@code newRole} é nulo
    */
   public boolean changeRole(MembershipRole newRole) {
     Objects.requireNonNull(newRole, "newRole");
@@ -96,13 +97,13 @@ public final class Membership {
   }
 
   /**
-   * Brings a revoked membership back with {@code role}: the return of a former member through the
-   * acceptance of a new invitation ({@code ACC-04}; relational model, point 3: one row per person
-   * and organization, reactivated, never duplicated). The trigger {@code
-   * memberships_stamp_revocation} clears the end of the previous membership.
+   * Traz de volta uma membership revogada com {@code role}: a volta de um antigo membro pela
+   * aceitação de um novo convite ({@code ACC-04}; modelo relacional, ponto 3: uma linha por pessoa
+   * e organização, reativada, nunca duplicada). O trigger {@code memberships_stamp_revocation}
+   * limpa o fim da membership anterior.
    *
-   * @throws IllegalStateException if the membership is active: an active member is not re-invited
-   *     into the organization, the caller must refuse first
+   * @throws IllegalStateException se a membership está ativa: um membro ativo não entra de novo na
+   *     organização, e quem chama tem de recusar antes
    */
   public void rejoin(MembershipRole newRole) {
     Objects.requireNonNull(newRole, "newRole");
@@ -113,12 +114,12 @@ public final class Membership {
     status = MembershipStatus.ACTIVE;
   }
 
-  /** {@code true} only for an active OWNER: what {@link OwnerContinuity} counts. */
+  /** {@code true} só para um OWNER ativo: o que {@link OwnerContinuity} conta. */
   public boolean isActiveOwner() {
     return status == MembershipStatus.ACTIVE && role == MembershipRole.OWNER;
   }
 
-  /** {@code true} only for an active membership: a revoked one grants nothing. */
+  /** {@code true} só para uma membership ativa: uma revogada não concede nada. */
   public boolean grantsAccess() {
     return status == MembershipStatus.ACTIVE;
   }

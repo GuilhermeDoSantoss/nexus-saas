@@ -5,17 +5,17 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * One period of a plan for an organization, with the limit the catalog gives that plan.
+ * Um período de um plano para uma organização, com o limite que o catálogo dá a esse plano.
  *
- * <p>The FREE baseline is open-ended; a PRO period is bounded and exists only after a confirmed
- * payment (ENT-01, PAY). {@code suspended} is the GOV-15 status that withdraws a PRO benefit after
- * a confirmed reversal; expiry is not a status, it follows from {@code endsAt}.
+ * <p>O FREE de base não tem fim; um período PRO tem, e só existe depois de um pagamento confirmado
+ * (ENT-01, PAY). {@code suspended} é a situação da GOV-15 que retira um benefício PRO depois de um
+ * estorno confirmado; o vencimento não é uma situação, ele decorre de {@code endsAt}.
  *
- * @param plan the plan of the period
- * @param suspended whether the period is SUSPENDED
- * @param startsAt first instant the period covers
- * @param endsAt first instant it no longer covers, or {@code null} when open-ended
- * @param activeProjectLimit the catalog's active project limit of {@code plan}
+ * @param plan o plano do período
+ * @param suspended se o período está SUSPENDED
+ * @param startsAt primeiro instante que o período cobre
+ * @param endsAt primeiro instante que ele não cobre mais, ou {@code null} quando não tem fim
+ * @param activeProjectLimit o limite de projetos ativos que o catálogo dá a {@code plan}
  */
 public record PlanPeriod(
     PlanCode plan, boolean suspended, Instant startsAt, Instant endsAt, int activeProjectLimit) {
@@ -31,7 +31,7 @@ public record PlanPeriod(
     }
   }
 
-  /** Whether the period is in force at {@code instant}: not suspended and covering it. */
+  /** Se o período está em vigor em {@code instant}: não suspenso e cobrindo-o. */
   boolean inForceAt(Instant instant) {
     return !suspended && !startsAt.isAfter(instant) && (endsAt == null || endsAt.isAfter(instant));
   }

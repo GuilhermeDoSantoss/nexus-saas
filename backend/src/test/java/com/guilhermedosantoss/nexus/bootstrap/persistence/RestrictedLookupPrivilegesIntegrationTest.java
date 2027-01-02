@@ -27,21 +27,22 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Who may do what with a restricted lookup function, and how such a function is created and changed
- * ({@code ISO-03}, ADR-013 alternative A2).
+ * Quem pode fazer o quê com uma função de consulta restrita, e como uma função dessas é criada e
+ * mudada ({@code ISO-03}, ADR-013, alternativa A2).
  *
- * <p>The privilege model under test: the runtime role {@code nexus_app} may execute the approved
- * lookup and nothing else around it (it cannot alter, replace, drop or take over the function, nor
- * assume the role that owns it); the lookup role {@code nexus_lookup} owns the function, cannot log
- * in and can be assumed by the migration role only; the migration role owns the schema, creates the
- * function and hands it over inside one transaction, and cannot pass the lookup role on.
+ * <p>O modelo de privilégios em teste: a role de runtime {@code nexus_app} pode executar a consulta
+ * aprovada e mais nada em volta dela (não pode alterar, substituir, apagar nem tomar a função, nem
+ * assumir a role que é dona dela); a role de consulta {@code nexus_lookup} é dona da função, não
+ * pode abrir sessão e só pode ser assumida pela role de migrations; a role de migrations é dona do
+ * schema, cria a função, a entrega dentro de uma transação só e não pode repassar a role de
+ * consulta.
  *
- * <p>How the function is created and changed is proven through Liquibase itself, as a real
- * migration would run it: the transfer inside one changeset, a changeset interrupted half-way that
- * must leave nothing behind, and the replacement of a published function.
+ * <p>Como a função é criada e mudada é provado pelo próprio Liquibase, como uma migration de
+ * verdade a rodaria: a transferência dentro de um changeset, um changeset interrompido no meio, que
+ * não pode deixar nada para trás, e a substituição de uma função publicada.
  *
- * <p>Every negative assertion checks SQLSTATE 42501 (insufficient privilege) or the specific error
- * PostgreSQL raises, never "some error", and sits next to a positive control.
+ * <p>Toda conferência negativa verifica o SQLSTATE 42501 (privilégio insuficiente) ou o erro
+ * específico que o PostgreSQL levanta, nunca "algum erro", e fica ao lado de um controle positivo.
  */
 @IntegrationTest
 class RestrictedLookupPrivilegesIntegrationTest {
@@ -49,7 +50,7 @@ class RestrictedLookupPrivilegesIntegrationTest {
   private static final String INSUFFICIENT_PRIVILEGE = "42501";
   private static final String DIVISION_BY_ZERO = "22012";
 
-  /** A lookup schema of its own for the evolution proof, created like the others. */
+  /** Um schema de consulta só para a prova da evolução, criado como os outros. */
   private static final String EVOLUTION_SCHEMA = "fixture_lookup_evolution";
 
   private static final String EVOLUTION_PROBE = EVOLUTION_SCHEMA + ".version_probe(text)";
@@ -60,10 +61,10 @@ class RestrictedLookupPrivilegesIntegrationTest {
   }
 
   /**
-   * The model in the catalog: owner, SECURITY DEFINER, pinned search_path, plain stable strict SQL,
-   * EXECUTE for the runtime role alone, column reads through read-only policies. The second
-   * assertion shows that the tenant isolation check of {@code ISO-02} still holds on the tables the
-   * lookup reads, and that it accepts the lookup's reads only because they are declared.
+   * O modelo no catálogo: dona, SECURITY DEFINER, search_path fixado, SQL puro, estável e estrito,
+   * EXECUTE só para a role de runtime, leituras de colunas por políticas só de leitura. A segunda
+   * conferência mostra que a verificação de isolamento de {@code ISO-02} continua valendo nas
+   * tabelas que a consulta lê, e que só aceita as leituras dela porque estão declaradas.
    */
   @Test
   void theLookupCreatedByLiquibaseMatchesTheApprovedModelExactly() throws SQLException {
@@ -83,8 +84,8 @@ class RestrictedLookupPrivilegesIntegrationTest {
                   RestrictedMembershipLookupFixture.APPROVED))
           .isEmpty();
 
-      // Without the declaration the same catalog is a violation: acceptance comes from the
-      // reviewed declaration, not from a blind spot of the checks.
+      // Sem a declaração, o mesmo catálogo é uma violação: a aceitação vem da declaração revisada,
+      // e não de um ponto cego das conferências.
       assertThat(
               RestrictedLookupCatalog.violations(
                   connection, LOOKUP_SCHEMA, DATA_SCHEMA, ApprovedLookupAccess.NONE))
@@ -104,7 +105,7 @@ class RestrictedLookupPrivilegesIntegrationTest {
     }
   }
 
-  /** The search_path the function runs with is exactly the contract, as PostgreSQL stores it. */
+  /** O search_path com que a função roda é exatamente o do contrato, como o PostgreSQL o guarda. */
   @Test
   void theFunctionRunsWithThePinnedSearchPath() throws SQLException {
     assertThat(
@@ -116,7 +117,7 @@ class RestrictedLookupPrivilegesIntegrationTest {
         .isEqualTo(RestrictedLookupCatalog.PINNED_SEARCH_PATH);
   }
 
-  /** The runtime role executes the approved function; another function in the schema, not. */
+  /** A role de runtime executa a função aprovada; outra função do schema, não. */
   @Test
   void theRuntimeRoleExecutesOnlyTheApprovedLookup() throws SQLException {
     String unapproved = LOOKUP_SCHEMA + ".unapproved_probe()";
@@ -147,7 +148,7 @@ class RestrictedLookupPrivilegesIntegrationTest {
     }
   }
 
-  /** Not even the role that created it: once handed over, EXECUTE exists for nexus_app only. */
+  /** Nem a role que a criou: depois da entrega, EXECUTE só existe para nexus_app. */
   @Test
   void theMigrationRoleCannotExecuteTheLookupItHandedOver() throws SQLException {
     try (Connection migrator = migrationRole()) {
@@ -159,7 +160,9 @@ class RestrictedLookupPrivilegesIntegrationTest {
     }
   }
 
-  /** The runtime role cannot change, replace, drop or take over the function, nor add another. */
+  /**
+   * A role de runtime não pode mudar, substituir, apagar nem tomar a função, nem acrescentar outra.
+   */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -184,10 +187,10 @@ class RestrictedLookupPrivilegesIntegrationTest {
   }
 
   /**
-   * GRANT and REVOKE by a role that holds EXECUTE without the grant option do not fail in
-   * PostgreSQL: they raise a warning (01007 "no privileges were granted", 01006 "no privileges
-   * could be revoked") and change nothing. The guarantee is therefore asserted on the result, the
-   * function's ACL, and not on an error.
+   * GRANT e REVOKE feitos por uma role que tem EXECUTE sem a opção de concessão não falham no
+   * PostgreSQL: levantam um aviso (01007 "no privileges were granted", 01006 "no privileges could
+   * be revoked") e não mudam nada. Por isso a garantia é conferida no resultado, a ACL da função, e
+   * não num erro.
    */
   @ParameterizedTest
   @CsvSource(
@@ -218,7 +221,7 @@ class RestrictedLookupPrivilegesIntegrationTest {
     }
   }
 
-  /** The runtime role cannot become the lookup role or the migration role. */
+  /** A role de runtime não pode virar a role de consulta nem a de migrations. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -233,9 +236,9 @@ class RestrictedLookupPrivilegesIntegrationTest {
   }
 
   /**
-   * Only the migration role may assume the lookup role: with SET, without INHERIT (it does not
-   * carry the lookup role's reads implicitly) and without ADMIN (it cannot pass the role on). The
-   * lookup role itself belongs to no role.
+   * Só a role de migrations pode assumir a de consulta: com SET, sem INHERIT (não leva
+   * implicitamente as leituras dela) e sem ADMIN (não pode repassar a role). A própria role de
+   * consulta não pertence a nenhuma outra.
    */
   @Test
   void onlyTheMigrationRoleMayAssumeTheLookupRoleAndItCannotPassItOn() throws SQLException {
@@ -259,8 +262,8 @@ class RestrictedLookupPrivilegesIntegrationTest {
       assertThat(sqlState(migrator, "grant nexus_lookup to nexus_app"))
           .isEqualTo(INSUFFICIENT_PRIVILEGE);
 
-      // INHERIT FALSE: without SET ROLE the migration role does not carry the lookup role's
-      // privileges, not even EXECUTE on the function the lookup role owns.
+      // INHERIT FALSE: sem SET ROLE, a role de migrations não leva os privilégios da role de
+      // consulta, nem o EXECUTE na função de que esta é dona.
       assertThat(
               single(
                   migrator,
@@ -271,7 +274,7 @@ class RestrictedLookupPrivilegesIntegrationTest {
     }
   }
 
-  /** The lookup role reads the declared columns only, writes nothing and changes nothing. */
+  /** A role de consulta só lê as colunas declaradas, não grava nada e não muda nada. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -301,12 +304,13 @@ class RestrictedLookupPrivilegesIntegrationTest {
   }
 
   /**
-   * A published function is never edited in place: CREATE OR REPLACE by the migration role fails
-   * with "must be owner". The supported change is DROP + CREATE + grant + transfer in one
-   * changeset; after it the new body answers and the function again matches the approved model.
+   * Uma função publicada nunca é editada no lugar: o CREATE OR REPLACE da role de migrations falha
+   * com "must be owner". A mudança prevista é DROP + CREATE + concessão + transferência num
+   * changeset só; depois dela, o corpo novo responde, e a função volta a corresponder ao modelo
+   * aprovado.
    *
-   * <p>The proof uses a function and a schema of its own: replacing the membership lookup here
-   * would make every other test of the fixture exercise the replacement instead of the recipe.
+   * <p>A prova usa uma função e um schema próprios: substituir aqui a consulta de memberships faria
+   * todo outro teste do exemplo exercitar a substituição, e não a receita.
    */
   @Test
   void aPublishedLookupChangesOnlyByRepeatingTheWholeRecipe() throws SQLException {
@@ -367,7 +371,7 @@ class RestrictedLookupPrivilegesIntegrationTest {
     }
   }
 
-  /** Called as the runtime role: the replacement kept EXECUTE for it, and only for it. */
+  /** Chamada como a role de runtime: a substituição manteve EXECUTE para ela, e só para ela. */
   private static String evolutionProbeVersion() throws SQLException {
     try (Connection runtime = runtimeRole()) {
       return single(runtime, "select version from " + EVOLUTION_SCHEMA + ".version_probe('x')");
@@ -375,8 +379,9 @@ class RestrictedLookupPrivilegesIntegrationTest {
   }
 
   /**
-   * Liquibase runs a formatted SQL changeset in one transaction: a failure between the transient
-   * grant and its revoke leaves no function, no CREATE for the lookup role and no history row.
+   * O Liquibase roda um changeset de SQL formatado numa transação só: uma falha entre a concessão
+   * temporária e a revogação dela não deixa função, nem CREATE para a role de consulta, nem linha
+   * no histórico.
    */
   @Test
   void aTransferInterruptedByAFailureLeavesNothingBehind() throws SQLException {
@@ -417,13 +422,13 @@ class RestrictedLookupPrivilegesIntegrationTest {
   }
 
   /**
-   * STABLE is not what keeps a lookup read-only. PostgreSQL rejects an INSERT, UPDATE or DELETE
-   * written directly in a non-volatile SQL function, but a STABLE function may still call a
-   * volatile function that writes, or {@code set_config}. The positive control shows exactly that:
-   * called by the superuser, a STABLE function writes through a volatile one. What stops a lookup
-   * is the lookup role's privileges: it owns the function, holds no EXECUTE on the writer and no
-   * INSERT on the table, so the same call made by the runtime role fails with 42501 and writes
-   * nothing.
+   * Não é STABLE que mantém uma consulta só de leitura. O PostgreSQL recusa um INSERT, UPDATE ou
+   * DELETE escrito diretamente numa função SQL não volátil, mas uma função STABLE ainda pode chamar
+   * uma volátil que grava, ou {@code set_config}. O controle positivo mostra exatamente isso:
+   * chamada pelo superusuário, uma função STABLE grava por meio de uma volátil. O que segura uma
+   * consulta são os privilégios da role de consulta: ela é dona da função, não tem EXECUTE na que
+   * grava nem INSERT na tabela, então a mesma chamada feita pela role de runtime falha com 42501 e
+   * não grava nada.
    */
   @Test
   void privilegesNotVolatilityKeepALookupFromWriting() throws SQLException {
@@ -463,8 +468,8 @@ class RestrictedLookupPrivilegesIntegrationTest {
               () -> statement.execute("select " + schema + ".stable_reader('x')"));
       assertThat((Throwable) refused).isNotNull();
       assertThat(refused.getSQLState()).isEqualTo(INSUFFICIENT_PRIVILEGE);
-      // The refusal is the lookup role's missing EXECUTE on the writer, not anything about the
-      // runtime role, which may call the lookup itself.
+      // A recusa é a falta de EXECUTE da role de consulta na função que grava, e não algo da role
+      // de runtime, que pode chamar a própria consulta.
       assertThat(refused.getMessage()).contains("permission denied for function volatile_writer");
     }
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser()) {
@@ -474,7 +479,7 @@ class RestrictedLookupPrivilegesIntegrationTest {
     }
   }
 
-  /** The lookup role exists for ownership only: it can never open a session. */
+  /** A role de consulta só existe para ser dona: nunca pode abrir uma sessão. */
   @Test
   void theLookupRoleCannotLogInEvenWithThePasswordOfAnotherRole() {
     SQLException refused =
@@ -501,7 +506,7 @@ class RestrictedLookupPrivilegesIntegrationTest {
         PostgresTestDatabase.shared().runtimePassword());
   }
 
-  /** Statements are constants of this class; nothing comes from input. */
+  /** Os comandos são constantes desta classe; nada vem da entrada. */
   private static String single(Connection connection, String sql) throws SQLException {
     List<String> values = rows(connection, sql);
     assertThat(values).hasSize(1);
@@ -520,8 +525,8 @@ class RestrictedLookupPrivilegesIntegrationTest {
   }
 
   /**
-   * Runs the statement inside a savepoint when the connection is in a transaction, so a test can
-   * keep using the transaction after an expected failure.
+   * Executa o comando dentro de um savepoint quando a conexão está numa transação, para um teste
+   * poder continuar usando a transação depois de uma falha esperada.
    */
   private static String sqlState(Connection connection, String sql) throws SQLException {
     boolean inTransaction = !connection.getAutoCommit();

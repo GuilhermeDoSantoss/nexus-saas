@@ -12,20 +12,20 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link PlanExpirationRecords} over {@code subscriptions}, as the runtime role.
+ * O {@link PlanExpirationRecords} sobre {@code subscriptions}, com a role de runtime.
  *
- * <p>The organizations come from the restricted function {@code lookup.expirations_to_record}
- * (ADR-013), because the runtime role sees the rows of one organization at a time and the question
- * is about all of them. The record is made on the rows of one organization, in its transaction.
+ * <p>As organizações vêm da função restrita {@code lookup.expirations_to_record} (ADR-013), porque
+ * a role de runtime só vê as linhas de uma organização por vez, e a pergunta é sobre todas. O
+ * registro é feito nas linhas de uma organização, na transação dela.
  *
- * <p>Finding and marking are one statement. A second worker waits for the lock of the row, and the
- * database evaluates the conditions again on what the first one left: nothing. The end is compared
- * with the clock at that moment, and not with the start of the transaction, for the same reason as
- * the plan in force (ADR-012, D1), and with the same border: at {@code ends_at} the period is over.
+ * <p>Encontrar e marcar são um comando só. Um segundo trabalhador espera pelo lock da linha, e o
+ * banco avalia de novo as condições sobre o que o primeiro deixou: nada. O fim é comparado com o
+ * relógio daquele momento, e não com o começo da transação, pela mesma razão do plano em vigor
+ * (ADR-012, D1), e com o mesmo limite: em {@code ends_at} o período já terminou.
  *
- * <p>Another transaction can hold the period: an operator interrupting it, or another record. The
- * wait is bounded as the one for the usage counter, and past the bound the record fails as a
- * transient error, to be tried again.
+ * <p>Outra transação pode estar com o período: um operador que o interrompe ou outro registro. A
+ * espera é limitada como a do contador de consumo; passado o limite, o registro falha como erro
+ * passageiro, para ser tentado de novo.
  */
 @Component
 final class JdbcPlanExpirationRecords implements PlanExpirationRecords {

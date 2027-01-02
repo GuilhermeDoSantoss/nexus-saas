@@ -5,49 +5,48 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 
 /**
- * Decides whether an authenticated identity may act in the organization a request names, and in
- * which context ({@code ISO-06}).
+ * Decide se uma identidade autenticada pode agir na organização que uma requisição nomeia, e em
+ * qual contexto ({@code ISO-06}).
  *
- * <p>The organization named by the request (the route) is only a request for a context. It becomes
- * a {@link TenantAccess} only after the implementation has confirmed, in the database and at the
- * moment of the call, that the identity holds an active membership in that organization and that
- * the organization is active. Nothing else is evidence: not a header, a token claim, a slug, a
- * value the browser stored, or an organization resolved by an earlier request.
+ * <p>A organização nomeada pela requisição (a rota) é só o pedido de um contexto. Ela só vira um
+ * {@link TenantAccess} depois de a implementação confirmar, no banco e no momento da chamada, que a
+ * identidade tem uma membership ativa nessa organização e que a organização está ativa. Nada mais é
+ * prova: nem um cabeçalho, uma claim de token, um slug, um valor que o navegador guardou ou uma
+ * organização resolvida por uma requisição anterior.
  *
- * <p>The contract lives in the shared kernel so that controllers and use cases of every module can
- * call it; the only implementation is in the {@code access} module, the only module allowed to
- * build a tenant context.
+ * <p>O contrato vive no núcleo compartilhado para os controllers e os casos de uso de todo módulo
+ * poderem chamá-lo; a única implementação está no módulo {@code access}, o único que pode construir
+ * um contexto de tenant.
  *
- * <p><strong>Outcomes</strong>
+ * <p><strong>Desfechos</strong>
  *
  * <ul>
- *   <li>active membership in an active organization: the context and the member's role;
- *   <li>no membership, a revoked membership, an organization that does not exist, or one that
- *       belongs to others: {@link TenantNotFoundException}, one answer for all, so a caller cannot
- *       learn whether an organization it does not belong to exists;
- *   <li>active membership in a suspended organization: {@link TenantSuspendedException};
- *   <li>the membership store does not answer: its failure propagates unchanged. It is never turned
- *       into a context, and never into "not found" either, so an outage is not mistaken for a lost
- *       membership.
+ *   <li>membership ativa numa organização ativa: o contexto e o papel do membro;
+ *   <li>nenhuma membership, uma membership revogada, uma organização que não existe ou uma que é de
+ *       outros: {@link TenantNotFoundException}, uma resposta só para todos, para quem chama não
+ *       descobrir se existe uma organização a que não pertence;
+ *   <li>membership ativa numa organização suspensa: {@link TenantSuspendedException};
+ *   <li>o banco não responde: a falha dele segue sem mudança. Ela nunca vira um contexto, nem "não
+ *       encontrada", para uma indisponibilidade não ser confundida com uma membership perdida.
  * </ul>
  *
- * <p><strong>Consistency.</strong> Each call reads the committed state of that moment; nothing is
- * cached. A revocation committed before a call is honoured by that call. One committed after the
- * call while the operation is still running does not interrupt it: the window lasts as long as the
- * request. An operation that cannot accept that window re-reads the membership inside its own
- * tenant transaction.
+ * <p><strong>Consistência.</strong> Cada chamada lê o estado confirmado daquele momento; nada fica
+ * em cache. Uma revogação confirmada antes de uma chamada é respeitada por ela. Uma confirmada
+ * depois, com a operação ainda rodando, não a interrompe: a janela dura o que durar a requisição.
+ * Uma operação que não possa aceitar essa janela relê a membership dentro da própria transação de
+ * tenant.
  */
 public interface TenantAccessResolver {
 
   /**
-   * Resolves the context of {@code identity} in {@code requestedTenant}.
+   * Resolve o contexto de {@code identity} em {@code requestedTenant}.
    *
-   * @param identity the authenticated person, from the server-side session
-   * @param requestedTenant the organization named by the route; a request, not a proof
-   * @return the context and the role, never {@code null}
-   * @throws TenantNotFoundException if the identity has no active membership in the organization
-   * @throws TenantSuspendedException if it has one but the organization is suspended
-   * @throws NullPointerException if an argument is null
+   * @param identity a pessoa autenticada, vinda da sessão do servidor
+   * @param requestedTenant a organização que a rota nomeia; um pedido, não uma prova
+   * @return o contexto e o papel, nunca {@code null}
+   * @throws TenantNotFoundException se a identidade não tem membership ativa na organização
+   * @throws TenantSuspendedException se tem, mas a organização está suspensa
+   * @throws NullPointerException se algum argumento for nulo
    */
   TenantAccess resolve(AuthenticatedIdentity identity, TenantId requestedTenant);
 }

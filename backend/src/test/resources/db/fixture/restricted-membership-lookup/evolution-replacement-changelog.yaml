@@ -1,4 +1,4 @@
-# Test fixture: the published function, then its replacement by the full recipe.
+# Exemplo de teste: a função publicada e depois a substituição dela pela receita completa.
 databaseChangeLog:
   - include:
       file: db/fixture/restricted-membership-lookup/evolution.sql

@@ -17,23 +17,23 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link WorkIndicatorQueries} over {@code projects}, {@code project_members} and {@code tasks}, as
- * the runtime role ({@code WEB-05}).
+ * O {@link WorkIndicatorQueries} sobre {@code projects}, {@code project_members} e {@code tasks},
+ * com a role de runtime ({@code WEB-05}).
  *
- * <p><b>One statement.</b> {@code visible} holds the projects of the scope, with the predicate the
- * project list uses ({@link ReadableProjects}); the tasks are reached only through its active
- * projects. One statement is one snapshot: a project archived meanwhile is either counted with its
- * tasks or not at all. The answer is always exactly one row, zeros included, because an aggregate
- * without {@code group by} returns one row even over no task.
+ * <p><b>Um comando.</b> {@code visible} tem os projetos do alcance, com o predicado que a lista de
+ * projetos usa ({@link ReadableProjects}); as tarefas só são alcançadas pelos projetos ativos dele.
+ * Um comando é uma fotografia: um projeto arquivado nesse meio-tempo é contado com as tarefas dele
+ * ou não é contado. A resposta é sempre exatamente uma linha, zeros incluídos, porque uma agregação
+ * sem {@code group by} devolve uma linha mesmo sem tarefa nenhuma.
  *
- * <p><b>Isolation.</b> The organization is named in every table and the canonical policies filter
- * again.
+ * <p><b>Isolamento.</b> A organização é nomeada em toda tabela, e as políticas canônicas filtram de
+ * novo.
  *
- * <p><b>Cost.</b> It grows with the tasks of the organization, not with the platform: PostgreSQL
- * walks the active projects through {@code tasks_listing (tenant_id, project_id, …)} or, when that
- * costs less, reads the tasks of the organization at once. Measured with about one million tasks on
- * the platform: 17 ms for 25,000 tasks in 50 active projects, 4 ms for 4,000 tasks in 5, under 2 ms
- * for a member's own projects. An index of its own was measured and not created: see {@code
+ * <p><b>Custo.</b> Cresce com as tarefas da organização, e não com a plataforma: o PostgreSQL
+ * percorre os projetos ativos por {@code tasks_listing (tenant_id, project_id, …)} ou, quando isso
+ * custa menos, lê as tarefas da organização de uma vez. Medido com cerca de um milhão de tarefas na
+ * plataforma: 17 ms para 25.000 tarefas em 50 projetos ativos, 4 ms para 4.000 tarefas em 5, menos
+ * de 2 ms para os projetos de um membro. Um índice próprio foi medido e não foi criado: ver {@code
  * docs/architecture/ORGANIZATION_SUMMARY.md}.
  */
 @Component
@@ -43,8 +43,8 @@ final class JdbcWorkIndicatorQueries implements WorkIndicatorQueries {
       "with visible as (select p.id, p.status from public.projects p"
           + " where p.tenant_id = :tenantId";
 
-  // The names of the statuses are the ones tasks_status_valid and projects_status_valid accept.
-  // Which statuses are open comes from the domain (TaskStatus.isOpen), bound as a parameter.
+  // Os nomes das situações são os que tasks_status_valid e projects_status_valid aceitam. Quais
+  // estão abertas vem do domínio (TaskStatus.isOpen), ligado como parâmetro.
   private static final String COUNTS =
       """
       )

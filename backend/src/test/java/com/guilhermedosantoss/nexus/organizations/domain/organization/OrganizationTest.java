@@ -8,7 +8,7 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Invariants of the organization aggregate ({@code ORG-01}). */
+/** Os invariantes do aggregate de organização ({@code ORG-01}). */
 class OrganizationTest {
 
   private static final OrganizationName NAME = OrganizationName.of("Agência Lume Digital");
@@ -38,7 +38,7 @@ class OrganizationTest {
     assertThat(organization.status()).isEqualTo(OrganizationStatus.ACTIVE);
   }
 
-  /** A repeated command is visible as a conflict instead of silently succeeding. */
+  /** Um comando repetido é visível como conflito, em vez de dar certo em silêncio. */
   @Test
   void aTransitionToTheCurrentStateIsAConflict() {
     Organization active = Organization.create(new TenantId(UUID.randomUUID()), NAME, SLUG);
@@ -57,7 +57,7 @@ class OrganizationTest {
     assertThat(active.status()).isEqualTo(OrganizationStatus.SUSPENDED);
   }
 
-  /** The version is the store's token: the domain never advances it. */
+  /** A versão é a marca do armazenamento: o domínio nunca a avança. */
   @Test
   void aTransitionDoesNotChangeTheVersion() {
     Organization stored =
@@ -106,7 +106,7 @@ class OrganizationTest {
     assertThat(read).isNotEqualTo(Organization.create(new TenantId(UUID.randomUUID()), NAME, SLUG));
   }
 
-  /** Name and slug are customer data: they stay out of anything that may be logged. */
+  /** Nome e slug são dados do cliente: ficam fora de tudo o que possa ir para o log. */
   @Test
   void theTextFormCarriesNoCustomerData() {
     Organization organization = Organization.create(new TenantId(UUID.randomUUID()), NAME, SLUG);
@@ -114,7 +114,10 @@ class OrganizationTest {
     assertThat(organization.toString()).doesNotContain("Lume").doesNotContain("agencia");
   }
 
-  /** The name is the only setting: it changes while active, and a repeat changes nothing. */
+  /**
+   * O nome é a única configuração: muda enquanto a organização está ativa, e repeti-lo não muda
+   * nada.
+   */
   @Test
   void anActiveOrganizationIsRenamedAndARepeatChangesNothing() {
     Organization organization = Organization.create(new TenantId(UUID.randomUUID()), NAME, SLUG);
@@ -127,7 +130,7 @@ class OrganizationTest {
     assertThat(organization.version()).as("the store advances the version").isZero();
   }
 
-  /** A suspended organization changes nothing until it is reactivated (GOV-15). */
+  /** Uma organização suspensa não muda nada até ser reativada (GOV-15). */
   @Test
   void aSuspendedOrganizationCannotBeRenamed() {
     Organization organization = Organization.create(new TenantId(UUID.randomUUID()), NAME, SLUG);

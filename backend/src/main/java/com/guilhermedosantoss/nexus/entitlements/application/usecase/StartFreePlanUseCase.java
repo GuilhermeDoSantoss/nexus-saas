@@ -4,11 +4,11 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UnitUseCase;
 
 /**
- * Gives a newly provisioned organization its starting plan and opens its usage counter at zero.
+ * Dá a uma organização recém-criada o plano inicial e abre o contador de consumo dela em zero.
  *
- * <p>Published for the provisioning of {@code organizations} (ORG-02), which calls it inside its
- * own tenant transaction: the plan and the counter are written in that transaction, so they exist
- * exactly when the organization does. Called outside a tenant transaction it opens its own, which
- * only tests do.
+ * <p>É publicado para a criação de {@code organizations} (ORG-02), que o chama dentro da própria
+ * transação de tenant: o plano e o contador são gravados nela, então existem exatamente quando a
+ * organização existe. Chamado fora de uma transação de tenant, abre a própria, o que só os testes
+ * fazem.
  */
 public interface StartFreePlanUseCase extends UnitUseCase<TenantContext> {}

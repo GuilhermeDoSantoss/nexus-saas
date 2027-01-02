@@ -20,33 +20,34 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Architecture rules of the modular monolith, expressed relative to a root package.
+ * As regras de arquitetura do monólito modular, expressas em relação a um pacote raiz.
  *
- * <p>The rules are parameterized by root package and module names so the same definitions can be
- * evaluated against the production code and against small fixture trees. The fixtures prove that
- * each rule actually detects the violation it exists for: a rule that only ever ran against an
- * almost empty codebase would pass vacuously and protect nothing.
+ * <p>As regras recebem o pacote raiz e os nomes dos módulos como parâmetros, para as mesmas
+ * definições valerem para o código de produção e para pequenas árvores de exemplo. Os exemplos
+ * provam que cada regra detecta mesmo a violação para a qual existe: uma regra que só tivesse
+ * rodado contra um código quase vazio passaria sem dizer nada e não protegeria nada.
  *
- * <p>Layout assumed below the root: {@code <module>.{domain,application,adapter}}, plus the
- * composition root {@code bootstrap}. See {@code docs/architecture/ARCHITECTURE.md}.
+ * <p>A organização suposta abaixo da raiz: {@code <module>.{domain,application,adapter}}, mais a
+ * raiz de composição {@code bootstrap}. Ver {@code docs/architecture/ARCHITECTURE.md}.
  */
 final class ArchitectureRules {
 
   private static final String COMPOSITION_ROOT = "bootstrap";
   private static final String SHARED_KERNEL = "shared";
 
-  /** Module that validates tenant access; the only one allowed to create a tenant context. */
+  /** O módulo que valida o acesso à organização; o único que pode criar um contexto de tenant. */
   private static final String ACCESS_MODULE = "access";
 
-  /** From where a routine is started by a clock. */
+  /** De onde um relógio inicia uma rotina. */
   private static final String SCHEDULE = "adapter.inbound.schedule";
 
   /**
-   * What works without a person, by name, and from where each one may be started: the use cases
-   * beside them answer the requests of somebody. A new one is a security decision, taken here.
+   * O que trabalha sem uma pessoa, pelo nome, e de onde cada um pode ser iniciado: os casos de uso
+   * ao lado deles respondem às requisições de alguém. Um novo é uma decisão de segurança, tomada
+   * aqui.
    *
-   * <p>All but the last are started by a clock (PAY-06). The last one is started by a message of
-   * the payment provider (PAY-05), and only by the adapter that proves who sent it.
+   * <p>Todos, menos o último, são iniciados por um relógio (PAY-06). O último é iniciado por uma
+   * mensagem do provedor de pagamento (PAY-05), e só pelo adaptador que prova quem a enviou.
    */
   private static final List<Routine> ROUTINES =
       List.of(
@@ -66,7 +67,10 @@ final class ArchitectureRules {
               Set.of("ReceivePaymentNotificationUseCase"),
               "adapter.inbound.notification"));
 
-  /** Modules every business module may build on; they must never know a business module. */
+  /**
+   * Módulos sobre os quais todo módulo de negócio pode se apoiar; eles nunca podem conhecer um
+   * módulo de negócio.
+   */
   private static final Set<String> FOUNDATION_MODULES = Set.of(SHARED_KERNEL, "audit");
 
   private static final Set<String> LAYERS = Set.of("domain", "application", "adapter");
@@ -274,8 +278,8 @@ final class ArchitectureRules {
   }
 
   /**
-   * Bootstrap is exempt because it translates transaction failures into responses; it opens no
-   * transaction. Both the Spring and the Jakarta APIs are covered, so an annotation is caught too.
+   * O bootstrap fica de fora porque traduz falhas de transação em respostas; não abre transação
+   * nenhuma. As APIs do Spring e do Jakarta estão cobertas, então uma anotação também é apanhada.
    */
   ArchRule transactionsAreDemarcatedOnlyByTheSharedPersistenceAdapter() {
     return noClasses()
@@ -293,8 +297,9 @@ final class ArchitectureRules {
   }
 
   /**
-   * Covers direct calls and constructor references. It cannot see reflective construction (for
-   * example a framework deserializing a request body into the type), which stays a review item.
+   * Cobre chamadas diretas e referências a construtores. Não enxerga a construção por reflexão (por
+   * exemplo, um framework que desserializa o corpo de uma requisição nesse tipo), que continua
+   * sendo um item de revisão.
    */
   ArchRule tenantContextIsCreatedOnlyByTheAccessModule() {
     return classes()
@@ -309,10 +314,11 @@ final class ArchitectureRules {
   }
 
   /**
-   * The issuer and subject inside an authenticated identity are the arguments of the membership
-   * lookup, which cannot tell who calls it (ADR-013). Only the {@code access} module, which reads
-   * them from the validated session, may build one; a module that built one from request data could
-   * ask for anybody's memberships. Same limits as the tenant context rule above.
+   * O emissor e o subject de uma identidade autenticada são os argumentos da consulta de
+   * memberships, que não tem como saber quem a chama (ADR-013). Só o módulo {@code access}, que os
+   * lê da sessão validada, pode montar uma; um módulo que montasse uma com dados da requisição
+   * poderia pedir as memberships de qualquer pessoa. Os limites são os mesmos da regra do contexto
+   * de tenant acima.
    */
   ArchRule authenticatedIdentityIsCreatedOnlyByTheAccessModule() {
     return classes()
@@ -328,10 +334,10 @@ final class ArchitectureRules {
   }
 
   /**
-   * The contract gives a context for any organization, without asking who wants it. In a
-   * controller, or in a use case that answers one, it would replace the membership check with
-   * whatever identifier the client sent. So each routine is named, and the rest of its module is
-   * left out.
+   * O contrato dá um contexto para qualquer organização, sem perguntar quem o quer. Num controller,
+   * ou num caso de uso que responde a um, ele trocaria a conferência da membership pelo
+   * identificador que o cliente enviou, fosse qual fosse. Por isso cada rotina é nomeada, e o resto
+   * do módulo dela fica de fora.
    */
   ArchRule contextWithoutAPersonIsOnlyForRoutines() {
     return noClasses()
@@ -357,10 +363,11 @@ final class ArchitectureRules {
   }
 
   /**
-   * The other way around the membership check: calling the routine itself, which obtains the
-   * context and works in whatever organization it is given. Only the adapter named for it may start
-   * it: a clock, or what proves that the payment provider sent a message. Never the request of a
-   * person, and never the adapter of another routine or of another module.
+   * O outro caminho em volta da conferência da membership: chamar a própria rotina, que obtém o
+   * contexto e trabalha na organização que lhe derem, seja qual for. Só o adaptador nomeado para
+   * ela pode iniciá-la: um relógio, ou aquele que prova que o provedor de pagamento enviou uma
+   * mensagem. Nunca a requisição de uma pessoa, e nunca o adaptador de outra rotina ou de outro
+   * módulo.
    */
   ArchRule routinesAreStartedOnlyFromTheirOwnAdapter() {
     return CompositeArchRule.of(ROUTINES.stream().map(this::isStartedOnlyFromItsAdapter).toList())
@@ -390,13 +397,12 @@ final class ArchitectureRules {
   }
 
   /**
-   * A routine of the platform.
+   * Uma rotina da plataforma.
    *
-   * @param module the module it belongs to
-   * @param implementation the only use case of that module that works without a person
-   * @param contracts the ones that act on any organization, or name them, without asking who wants
-   *     it
-   * @param startedFrom the only package of the module that may call them
+   * @param module o módulo a que ela pertence
+   * @param implementation o único caso de uso desse módulo que trabalha sem uma pessoa
+   * @param contracts os que agem em qualquer organização, ou as nomeiam, sem perguntar quem quer
+   * @param startedFrom o único pacote do módulo que pode chamá-los
    */
   private record Routine(
       String module, String implementation, Set<String> contracts, String startedFrom) {
@@ -424,11 +430,10 @@ final class ArchitectureRules {
   }
 
   /**
-   * Keeps {@code access} at the top of the module graph (ADR-005): the other modules ask for tenant
-   * access through the contract of the shared kernel, and only the composition root wires the
-   * implementation. A module importing {@code access} directly would couple itself to the decision
-   * it is meant to delegate, and {@code organizations}, which {@code access} reads memberships
-   * from, would close a cycle.
+   * Mantém {@code access} no topo do grafo de módulos (ADR-005): os outros pedem o acesso à
+   * organização pelo contrato do núcleo comum, e só a raiz de composição liga a implementação. Um
+   * módulo que importasse {@code access} diretamente se acoplaria à decisão que deve delegar, e
+   * {@code organizations}, de onde {@code access} lê as memberships, fecharia um ciclo.
    */
   ArchRule noModuleDependsOnTheAccessModule() {
     return noClasses()
@@ -452,7 +457,10 @@ final class ArchitectureRules {
     return root + "." + COMPOSITION_ROOT + "..";
   }
 
-  /** Name of the module (first package segment below the root) a class belongs to, if any. */
+  /**
+   * O nome do módulo (o primeiro segmento de pacote abaixo da raiz) a que uma classe pertence, se
+   * houver.
+   */
   private Optional<String> moduleOf(JavaClass javaClass) {
     String packageName = javaClass.getPackageName();
     String prefix = root + ".";
@@ -469,7 +477,7 @@ final class ArchitectureRules {
       @Override
       public void check(JavaClass javaClass, ConditionEvents events) {
         String[] segments = javaClass.getPackageName().substring(root.length()).split("\\.");
-        // segments[0] is empty (the name starts with a dot) or the class sits directly in root.
+        // segments[0] é vazio (o nome começa com um ponto), ou a classe fica direto na raiz.
         String module = segments.length > 1 ? segments[1] : "";
         String layerName = segments.length > 2 ? segments[2] : "";
         boolean valid =
@@ -499,7 +507,7 @@ final class ArchitectureRules {
           if (targetModule.isEmpty()
               || targetModule.equals(originModule)
               || SHARED_KERNEL.equals(targetModule.get())
-              // Depending on bootstrap is reported by its own, more specific rule.
+              // Depender de bootstrap é apontado pela regra própria, mais específica.
               || COMPOSITION_ROOT.equals(targetModule.get())) {
             continue;
           }
@@ -522,7 +530,7 @@ final class ArchitectureRules {
           Optional<String> targetModule = moduleOf(dependency.getTargetClass());
           if (targetModule.isPresent()
               && !FOUNDATION_MODULES.contains(targetModule.get())
-              // Depending on bootstrap is reported by its own, more specific rule.
+              // Depender de bootstrap é apontado pela regra própria, mais específica.
               && !COMPOSITION_ROOT.equals(targetModule.get())) {
             events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
           }
@@ -539,8 +547,8 @@ final class ArchitectureRules {
                 origin.getConstructorCallsFromSelf().stream(),
                 origin.getConstructorReferencesFromSelf().stream())
             .filter(access -> access.getTargetOwner().getName().equals(className))
-            // A constructor of the class calling another creates nothing: somebody called it. A
-            // factory method in the class would, and would be reported.
+            // Um construtor da classe que chama outro não cria nada: alguém o chamou. Um método de
+            // fábrica na classe criaria, e seria apontado.
             .filter(access ->
                 !(origin.getName().equals(className) && access.getOrigin().isConstructor()))
             .forEach(access ->

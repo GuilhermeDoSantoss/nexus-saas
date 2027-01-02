@@ -12,9 +12,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * A record that would put anything but a catalog action and a well-shaped identifier in the trail
- * cannot be built (AUD-04): the resource type is always the action's, roles go only with the role
- * change and always in pairs, and a batch is never a role change.
+ * Um registro que poria na trilha algo além de uma ação do catálogo e de um identificador na forma
+ * certa não pode ser montado (AUD-04): o tipo de recurso é sempre o da ação, os papéis só vão com a
+ * mudança de papel e sempre em par, e um lote nunca é uma mudança de papel.
  */
 class AuditRecordTest {
 
@@ -53,7 +53,7 @@ class AuditRecordTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  /** An action is of the person in the context unless the caller says that nobody did it. */
+  /** Uma ação é da pessoa do contexto, a menos que quem chama diga que ninguém a fez. */
   @Test
   void onlyARecordThatSaysSoIsOfThePlatform() {
     assertThat(new AuditRecord(context, AuditAction.PAYMENT_CREATED, id).bySystem()).isFalse();

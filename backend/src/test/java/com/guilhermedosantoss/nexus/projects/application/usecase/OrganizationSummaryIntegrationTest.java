@@ -46,13 +46,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The summary of an organization ({@code WEB-05}) on PostgreSQL, as the runtime role, through the
- * real resolver, permission matrix and queries.
+ * O resumo de uma organização ({@code WEB-05}) no PostgreSQL, como a role de runtime, pelo
+ * resolvedor, pela matriz de permissões e pelas consultas reais.
  *
- * <p>Organization A has one member of each role; organization B has its own OWNER. The MEMBER of A
- * also belongs to B, with the same person assigned on both sides, so a count that forgot the
- * organization would show. The amounts of the scenarios are all different from one another: two
- * numbers exchanged, or one counted twice, cannot pass by coincidence.
+ * <p>A organização A tem um membro de cada papel; a B tem o próprio OWNER. O MEMBER de A também é
+ * de B, com a mesma pessoa participando dos dois lados, então uma contagem que esquecesse a
+ * organização apareceria. As quantidades dos cenários são todas diferentes entre si: dois números
+ * trocados, ou um contado duas vezes, não passam por coincidência.
  */
 @IntegrationTest
 class OrganizationSummaryIntegrationTest {
@@ -95,7 +95,7 @@ class OrganizationSummaryIntegrationTest {
     scenario.grant(b, member.identityId(), MembershipRole.MEMBER);
   }
 
-  /** An organization that has just been created: every number is zero, none is missing. */
+  /** Uma organização que acabou de ser criada: todo número é zero, nenhum falta. */
   @Test
   void aNewOrganizationHasNoWorkAndItsMembers() {
     OrganizationSummary seen = summary(owner, a);
@@ -106,8 +106,8 @@ class OrganizationSummaryIntegrationTest {
   }
 
   /**
-   * OWNER and ADMIN count the whole organization; MANAGER, MEMBER and VIEWER count exactly the
-   * projects they take part in and the tasks of those, whoever is responsible for each task.
+   * OWNER e ADMIN contam a organização inteira; MANAGER, MEMBER e VIEWER contam exatamente os
+   * projetos de que participam e as tarefas deles, seja quem for o responsável por cada tarefa.
    */
   @Test
   void eachRoleCountsExactlyWhatItMayRead() throws SQLException {
@@ -140,8 +140,8 @@ class OrganizationSummaryIntegrationTest {
   }
 
   /**
-   * The work of another organization is never counted: neither for its OWNER nor for a person who
-   * belongs to both and takes part in a project of each.
+   * O trabalho de outra organização nunca é contado: nem para o OWNER dela nem para uma pessoa que
+   * é das duas e participa de um projeto em cada.
    */
   @Test
   void theOtherOrganizationIsNeverCounted() throws SQLException {
@@ -164,8 +164,8 @@ class OrganizationSummaryIntegrationTest {
   }
 
   /**
-   * Overdue is an open task whose day has passed for the reader: not the one due today, not the one
-   * without a date, not a finished or canceled one. The day asked for moves the limit.
+   * Atrasada é uma tarefa aberta cujo dia já passou para quem lê: não a que vence hoje, não a sem
+   * data, não uma concluída ou cancelada. O dia pedido move o limite.
    */
   @Test
   void overdueFollowsTheDayOfTheReaderAndOnlyOpenTasks() throws SQLException {
@@ -185,8 +185,8 @@ class OrganizationSummaryIntegrationTest {
   }
 
   /**
-   * An archived project leaves the active ones together with its tasks, which nobody can work on
-   * any more; it is still counted as archived, for whoever may read it.
+   * Um projeto arquivado sai dos ativos junto com as tarefas dele, em que ninguém mais pode
+   * trabalhar; ainda é contado como arquivado, para quem pode lê-lo.
    */
   @Test
   void archivingTakesTheTasksOutOfTheNumbers() throws SQLException {
@@ -205,7 +205,7 @@ class OrganizationSummaryIntegrationTest {
     assertThat(summary(viewer, a).work()).isEqualTo(NOTHING);
   }
 
-  /** Leaving a project, or changing roles, is seen by the very next reading. */
+  /** Sair de um projeto, ou mudar de papel, é visto já na leitura seguinte. */
   @Test
   void losingTheAssignmentOrGainingARoleIsImmediate() throws SQLException {
     ProjectId project = project(a, "Rotativo");
@@ -223,8 +223,8 @@ class OrganizationSummaryIntegrationTest {
   }
 
   /**
-   * The members counted are the active ones of the organization; a VIEWER, who may not see the
-   * collaborators, is not told how many there are.
+   * Os membros contados são os ativos da organização; a um VIEWER, que não pode ver os
+   * colaboradores, não se diz quantos são.
    */
   @Test
   void onlyActiveMembersAreCountedAndNotForAViewer() throws SQLException {
@@ -238,7 +238,7 @@ class OrganizationSummaryIntegrationTest {
     assertThat(summary(viewer, a).activeMembers()).isEmpty();
   }
 
-  /** Neither count runs without the transaction of the organization it names. */
+  /** Nenhuma das contagens roda sem a transação da organização que ela nomeia. */
   @Test
   void countingOutsideTheTransactionOfTheOrganizationIsRefused() {
     IdentityId reader = owner.identityId();
@@ -256,7 +256,7 @@ class OrganizationSummaryIntegrationTest {
         .isInstanceOf(TenantTransactionViolationException.class);
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private OrganizationSummary summary(AuthenticatedIdentity reader, TenantId tenant) {
     return summary.execute(
@@ -271,7 +271,7 @@ class OrganizationSummaryIntegrationTest {
     return ProjectFixture.project(tenant, owner.identityId(), name, Instant.now());
   }
 
-  // Without a due date, so these never count as overdue.
+  // Sem prazo, então estas nunca contam como atrasadas.
   private void tasks(TenantId tenant, ProjectId project, TaskStatus status, int count)
       throws SQLException {
     for (int index = 0; index < count; index++) {

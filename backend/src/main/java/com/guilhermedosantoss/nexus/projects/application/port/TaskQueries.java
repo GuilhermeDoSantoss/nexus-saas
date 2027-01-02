@@ -11,20 +11,21 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Reading tasks (TSK-02). Every method runs inside a tenant transaction of the organization and
- * fails outside one. Who may read is decided before, on the project; these queries only read the
- * tasks of a project the caller may read.
+ * A leitura de tarefas (TSK-02). Todo método roda dentro de uma transação de tenant da organização
+ * e falha fora de uma. Quem pode ler é decidido antes, no projeto; estas consultas só leem as
+ * tarefas de um projeto que quem chama pode ler.
  */
 public interface TaskQueries {
 
   /**
-   * Up to {@link PageRequest#rowsToRead()} tasks of the project matching the filter, newest first
-   * with ties by identifier, strictly after the page's position: one query, no count, the filter
-   * part of the same query so a page is never short because other tasks were filtered out.
+   * Até {@link PageRequest#rowsToRead()} tarefas do projeto que correspondem ao filtro, da mais
+   * recente à mais antiga, com desempate pelo identificador, estritamente depois da posição da
+   * página: uma consulta, sem contagem, com o filtro na mesma consulta, para uma página nunca vir
+   * curta porque outras tarefas foram filtradas.
    */
   List<TaskDetails> page(
       TenantId tenantId, ProjectId projectId, TaskFilter filter, PageRequest<TaskCursor> page);
 
-  /** The task, only if it belongs to the project; empty otherwise. */
+  /** A tarefa, só se ela é do projeto; vazio em qualquer outro caso. */
   Optional<TaskDetails> find(TenantId tenantId, ProjectId projectId, TaskId taskId);
 }

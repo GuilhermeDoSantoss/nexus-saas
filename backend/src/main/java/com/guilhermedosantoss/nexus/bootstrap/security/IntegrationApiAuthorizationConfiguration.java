@@ -4,10 +4,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Provides the route catalog the integration API chain enforces ({@code IAM-03}).
+ * Fornece o catálogo de rotas que a cadeia da API de integração impõe ({@code IAM-03}).
  *
- * <p>A bean, rather than a constant read by the chain, so that tests can exercise the scope
- * enforcement of the real chain against fixture routes. Production always gets {@link
+ * <p>É um bean, e não uma constante lida pela cadeia, para os testes poderem exercitar a exigência
+ * de scopes da cadeia real contra rotas de teste. A produção sempre recebe {@link
  * IntegrationRouteCatalog#production()}.
  */
 @Configuration(proxyBeanMethods = false)

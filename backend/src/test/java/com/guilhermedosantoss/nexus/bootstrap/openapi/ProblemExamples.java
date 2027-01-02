@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Synthetic problem bodies for the contract's examples (API-03): the real {@code type} and {@code
- * title} of the code's status, the code itself, and placeholder values that are obviously
- * synthetic. {@code detail} is described rather than quoted: the API writes one fixed sentence per
- * code, listed in the error catalogue.
+ * Corpos sintéticos de problema para os exemplos do contrato (API-03): o {@code type} e o {@code
+ * title} reais do status do código, o próprio código, e valores de preenchimento que são
+ * evidentemente sintéticos. {@code detail} é descrito, e não citado: a API escreve uma frase fixa
+ * por código, listada no catálogo de erros.
  */
 final class ProblemExamples {
 
@@ -28,7 +28,7 @@ final class ProblemExamples {
     body.put("code", code);
     body.put("correlationId", CORRELATION_ID);
     if ("request.validation_failed".equals(code)) {
-      // A generic example of the shape: the field shown stands for any field of the request.
+      // Um exemplo genérico da forma: o campo mostrado representa qualquer campo da requisição.
       Map<String, Object> detail = new LinkedHashMap<>();
       detail.put("field", "name");
       detail.put("code", "Size");

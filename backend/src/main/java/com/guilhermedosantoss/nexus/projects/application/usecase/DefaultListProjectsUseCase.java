@@ -15,14 +15,14 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Default {@link ListProjectsUseCase}.
+ * O {@link ListProjectsUseCase} padrão.
  *
- * <p><b>Filter before the page.</b> The scope comes from the permission matrix ({@link
- * ProjectReadScopes}) before any connection, on every page: a cursor is only a position, so a
- * member whose role or assignments changed between two pages sees the next page with what it may
- * read now. The query that pages carries the scope as a predicate and reads one row more than the
- * page holds ({@code API-02}), so the page is full whenever enough readable projects exist, however
- * many invisible ones sort before them, and no count is ever made.
+ * <p><b>O filtro vem antes da página.</b> O alcance sai da matriz de permissões ({@link
+ * ProjectReadScopes}) antes de qualquer conexão, em toda página: um cursor é só uma posição, então
+ * um membro cujo papel ou cujas participações mudaram entre duas páginas vê a próxima com o que
+ * pode ler agora. A consulta que pagina leva o alcance como predicado e lê uma linha a mais do que
+ * cabe na página ({@code API-02}), então a página vem cheia sempre que há projetos suficientes que
+ * podem ser lidos, por mais invisíveis que haja antes deles, e nenhuma contagem é feita.
  */
 public final class DefaultListProjectsUseCase implements ListProjectsUseCase {
 

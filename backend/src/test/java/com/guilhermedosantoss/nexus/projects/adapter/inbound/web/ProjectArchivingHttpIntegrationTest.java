@@ -30,12 +30,12 @@ import org.springframework.beans.factory.annotation.Value;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Archiving over real HTTP (PRJ-04): {@code DELETE} on a project, with session, CSRF token and
- * {@code If-Match}; the stored status, counter and audit behind each answer are read back as the
- * superuser.
+ * O arquivamento por HTTP real (PRJ-04): {@code DELETE} num projeto, com sessão, token de CSRF e
+ * {@code If-Match}; a situação, o contador e a auditoria gravados por trás de cada resposta são
+ * lidos de volta como o superusuário.
  *
- * <p>Organization A is on FREE with one member of each role; its projects hold their slots of the
- * quota ({@link ProjectFixture#counted}), as real creations would.
+ * <p>A organização A está no FREE, com um membro de cada papel; os projetos dela ocupam as próprias
+ * vagas da quota ({@link ProjectFixture#counted}), como ocupariam criações de verdade.
  */
 @IntegrationTest
 class ProjectArchivingHttpIntegrationTest {
@@ -73,10 +73,9 @@ class ProjectArchivingHttpIntegrationTest {
   }
 
   /**
-   * The OWNER archives with the project's tag: {@code 204}, the project reads back ARCHIVED with a
-   * new tag, the counter is down by one and a change answers {@code 409 project.archived}.
-   * Repeating with the new tag answers {@code 204} and frees nothing; with the old one, {@code
-   * 412}.
+   * O OWNER arquiva com a tag do projeto: {@code 204}, o projeto é lido de volta como ARCHIVED com
+   * uma tag nova, o contador diminui em um, e uma mudança responde {@code 409 project.archived}.
+   * Repetir com a tag nova responde {@code 204} e não libera nada; com a antiga, {@code 412}.
    */
   @Test
   void archivingAnswersNoContentAndTheProjectStaysReadable() throws SQLException {
@@ -99,10 +98,10 @@ class ProjectArchivingHttpIntegrationTest {
   }
 
   /**
-   * Refusals over HTTP leave the project active and its slot taken: no {@code If-Match} {@code
-   * 428}, malformed {@code 400}, stale {@code 412}, no CSRF token {@code 403}, MEMBER {@code 403},
-   * an unassigned MANAGER {@code 404}, another organization's owner {@code 404}, an unknown project
-   * {@code 404}.
+   * As recusas por HTTP deixam o projeto ativo e a vaga dele ocupada: sem {@code If-Match}, {@code
+   * 428}; malformado, {@code 400}; velho, {@code 412}; sem token de CSRF, {@code 403}; MEMBER,
+   * {@code 403}; um MANAGER que não participa, {@code 404}; o OWNER de outra organização, {@code
+   * 404}; um projeto desconhecido, {@code 404}.
    */
   @Test
   void refusedArchivesLeaveTheProjectActive() throws SQLException {
@@ -127,7 +126,7 @@ class ProjectArchivingHttpIntegrationTest {
     assertThat(counter(a)).isEqualTo(1);
   }
 
-  /** An assigned MANAGER archives the project it takes part in. */
+  /** Um MANAGER participante arquiva o projeto de que participa. */
   @Test
   void anAssignedManagerArchives() throws SQLException {
     ProjectId project = ProjectFixture.counted(a, people.get("guilherme"), "Do gestor");

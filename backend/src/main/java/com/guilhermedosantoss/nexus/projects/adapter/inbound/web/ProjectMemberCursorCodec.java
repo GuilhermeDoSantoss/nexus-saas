@@ -10,12 +10,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The opaque cursor of a project's member list (PRJ-05, {@code API-02}): the last identity shown
- * and a fingerprint of the organization and project it was issued for. Kind {@code project-member}.
+ * O cursor opaco da lista de participantes de um projeto (PRJ-05, {@code API-02}): a última
+ * identidade mostrada e uma impressão digital da organização e do projeto para os quais foi
+ * emitido. O tipo é {@code project-member}.
  *
- * <p>The fingerprint ({@link CursorScope}) makes a cursor of another project's list, or of another
- * organization, fail with {@code 400 project.invalid_cursor} instead of silently positioning this
- * list.
+ * <p>A impressão digital ({@link CursorScope}) faz um cursor da lista de outro projeto, ou de outra
+ * organização, falhar com {@code 400 project.invalid_cursor}, em vez de posicionar esta lista em
+ * silêncio.
  */
 final class ProjectMemberCursorCodec {
 
@@ -28,7 +29,7 @@ final class ProjectMemberCursorCodec {
   }
 
   /**
-   * @throws InvalidProjectCursorException for anything this API did not issue for this project
+   * @throws InvalidProjectCursorException para tudo o que esta API não emitiu para este projeto
    */
   static IdentityId decode(String cursor, TenantId tenantId, ProjectId projectId) {
     List<String> fields =
@@ -44,7 +45,7 @@ final class ProjectMemberCursorCodec {
     return CursorScope.fingerprint(tenantId.toString(), projectId.toString());
   }
 
-  // Kept here so the codec and the routes share one parsing rule for identities.
+  // Fica aqui para o codec e as rotas terem uma regra só de leitura de identidades.
   static final class ProjectMemberPaths {
     private ProjectMemberPaths() {}
 

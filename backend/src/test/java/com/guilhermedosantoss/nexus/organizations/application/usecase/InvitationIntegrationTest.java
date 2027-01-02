@@ -61,13 +61,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Invitations ({@code ACC-03}) through their use cases, against real PostgreSQL with row-level
- * security, the production permission matrix and the application clock replaced by a clock the test
- * moves. Every outcome is read back from the tables as the superuser, never from the use case's own
- * answer alone.
+ * Os convites ({@code ACC-03}) pelos casos de uso deles, num PostgreSQL real com Row-Level
+ * Security, a matriz de permissões de produção e o relógio da aplicação trocado por um que o teste
+ * move. Todo resultado é lido de volta das tabelas como o superusuário, nunca só da resposta do
+ * próprio caso de uso.
  *
- * <p>One organization holds every role (Ana and Bruno OWNER, Carla ADMIN, Davi MANAGER, Elisa
- * MEMBER, Fabio VIEWER); a second, of Gabriel, is the other tenant.
+ * <p>Uma organização tem todos os papéis (Ana e Bruno OWNER, Carla ADMIN, Davi MANAGER, Elisa
+ * MEMBER, Fabio VIEWER); uma segunda, de Gabriel, é o outro tenant.
  */
 @IntegrationTest
 class InvitationIntegrationTest {
@@ -116,9 +116,9 @@ class InvitationIntegrationTest {
     clock.reset();
   }
 
-  // ----------------------------------------------------------------------------------- creation
+  // --------------------------------------------------------------------------------------- criação
 
-  /** Scenario 1: an OWNER invites with every role, OWNER included; only the hash is stored. */
+  /** Cenário 1: um OWNER convida com qualquer papel, inclusive OWNER; só o hash é gravado. */
   @Test
   void anOwnerInvitesWithEveryRoleAndOnlyTheHashOfTheTokenIsStored() throws Exception {
     for (MembershipRole role : MembershipRole.values()) {
@@ -147,7 +147,10 @@ class InvitationIntegrationTest {
         .isZero();
   }
 
-  /** Scenario 2: an ADMIN invites with every role but OWNER; the OWNER attempt stores nothing. */
+  /**
+   * Cenário 2: um ADMIN convida com qualquer papel, menos OWNER; a tentativa de OWNER não grava
+   * nada.
+   */
   @Test
   void anAdminInvitesWithEveryRoleButOwner() throws SQLException {
     for (MembershipRole role :
@@ -166,7 +169,7 @@ class InvitationIntegrationTest {
     assertThat(invitationsTo(address)).isZero();
   }
 
-  /** Scenario 3: MANAGER, MEMBER and VIEWER never invite, whatever the role. */
+  /** Cenário 3: MANAGER, MEMBER e VIEWER nunca convidam, seja qual for o papel. */
   @Test
   void managersMembersAndViewersCannotInvite() throws SQLException {
     String address = address();
@@ -179,7 +182,9 @@ class InvitationIntegrationTest {
     assertThat(invitationsTo(address)).isZero();
   }
 
-  /** Scenario 4: the address is normalized before storage and before the duplicate check. */
+  /**
+   * Cenário 4: o endereço é normalizado antes de ser gravado e antes da conferência de duplicidade.
+   */
   @Test
   void theAddressIsNormalizedAndADuplicateIsRefusedWhateverItsCase() throws SQLException {
     String local = "Pessoa." + UUID.randomUUID().toString().substring(0, 6);
@@ -193,7 +198,7 @@ class InvitationIntegrationTest {
     assertThat(invitationsTo(local.toLowerCase() + "@example.com")).isEqualTo(1);
   }
 
-  /** Scenario 5: two OWNERs invite the same address at the same time: exactly one invitation. */
+  /** Cenário 5: dois OWNERs convidam o mesmo endereço ao mesmo tempo: exatamente um convite. */
   @Test
   void twoConcurrentInvitationsToTheSameAddressEndInExactlyOne() throws Exception {
     String address = address();
@@ -227,7 +232,7 @@ class InvitationIntegrationTest {
     assertThat(invitationsTo(address)).isEqualTo(1);
   }
 
-  /** Scenario 6: the same address may be invited by another organization. */
+  /** Cenário 6: o mesmo endereço pode ser convidado por outra organização. */
   @Test
   void theSameAddressMayBePendingInTwoOrganizations() throws SQLException {
     String address = address();
@@ -244,7 +249,7 @@ class InvitationIntegrationTest {
     assertThat(invitationsTo(address)).isEqualTo(1);
   }
 
-  /** Scenario 7: an invitation creates no membership and grants nothing. */
+  /** Cenário 7: um convite não cria membership nenhuma e não concede nada. */
   @Test
   void anInvitationGrantsNothingUntilItIsAccepted() throws SQLException {
     long before =
@@ -258,11 +263,11 @@ class InvitationIntegrationTest {
         .isEqualTo(before);
   }
 
-  // ------------------------------------------------------------------------------------ expiry
+  // ------------------------------------------------------------------------------------ vencimento
 
   /**
-   * Scenarios 8 and 9: within its seven days a pending invitation blocks a new one; once expired, a
-   * new invitation marks it EXPIRED and takes its place in the same transaction.
+   * Cenários 8 e 9: dentro dos sete dias, um convite pendente impede um novo; vencido, um convite
+   * novo o marca como EXPIRED e toma o lugar dele na mesma transação.
    */
   @Test
   void anExpiredPendingInvitationIsReplacedInTheSameTransaction() throws SQLException {
@@ -287,7 +292,7 @@ class InvitationIntegrationTest {
         .isEqualTo(1);
   }
 
-  /** Scenario 10: the validity is seven days from the application clock, to the microsecond. */
+  /** Cenário 10: a validade é de sete dias pelo relógio da aplicação, até o microssegundo. */
   @Test
   void theValidityIsSevenDaysFromTheApplicationClock() throws SQLException {
     clock.advance(Duration.ofDays(40));
@@ -304,9 +309,9 @@ class InvitationIntegrationTest {
         .isEqualTo("t");
   }
 
-  // -------------------------------------------------------------------------------- revocation
+  // ------------------------------------------------------------------------------------- revogação
 
-  /** Scenario 11: an OWNER revokes a pending invitation; the event is audited. */
+  /** Cenário 11: um OWNER revoga um convite pendente; o evento vai para a auditoria. */
   @Test
   void anOwnerRevokesAPendingInvitation() throws SQLException {
     UUID id = invite(carla, address(), MembershipRole.MEMBER).invitation().id();
@@ -317,7 +322,7 @@ class InvitationIntegrationTest {
     assertThat(auditRows("invitation.revoked")).containsExactly(ana.identityId() + " " + id);
   }
 
-  /** Scenario 12: a revoked, expired or unknown invitation cannot be revoked. */
+  /** Cenário 12: um convite revogado, vencido ou desconhecido não pode ser revogado. */
   @Test
   void onlyAPendingUnexpiredInvitationCanBeRevoked() throws SQLException {
     UUID revoked = invite(ana, address(), MembershipRole.MEMBER).invitation().id();
@@ -339,7 +344,7 @@ class InvitationIntegrationTest {
     assertThat(auditRows("invitation.revoked")).hasSize(1);
   }
 
-  /** Scenario 13: an ADMIN revokes any invitation but an OWNER one, which it can still see. */
+  /** Cenário 13: um ADMIN revoga qualquer convite, menos um de OWNER, que ele ainda pode ver. */
   @Test
   void anAdminRevokesEveryInvitationButAnOwnerOne() throws SQLException {
     UUID forMember = invite(ana, address(), MembershipRole.MEMBER).invitation().id();
@@ -354,7 +359,7 @@ class InvitationIntegrationTest {
     assertThat(firstPage(carla).invitations()).extracting(Invitation::id).contains(forOwner);
   }
 
-  /** Scenario 14: MANAGER, MEMBER and VIEWER never revoke. */
+  /** Cenário 14: MANAGER, MEMBER e VIEWER nunca revogam. */
   @Test
   void managersMembersAndViewersCannotRevoke() throws SQLException {
     UUID id = invite(ana, address(), MembershipRole.VIEWER).invitation().id();
@@ -365,7 +370,7 @@ class InvitationIntegrationTest {
     assertThat(stored(id, "status")).isEqualTo("PENDING");
   }
 
-  /** Scenario 15: another organization's invitation is not found and stays untouched. */
+  /** Cenário 15: o convite de outra organização não é encontrado e fica intacto. */
   @Test
   void anInvitationOfAnotherOrganizationIsNotFound() throws SQLException {
     UUID foreign =
@@ -384,7 +389,7 @@ class InvitationIntegrationTest {
     assertThat(firstPage(ana).invitations()).extracting(Invitation::id).doesNotContain(foreign);
   }
 
-  /** Scenario 16: two concurrent revocations: one revokes, the other sees a terminal state. */
+  /** Cenário 16: duas revogações simultâneas: uma revoga, a outra vê um estado terminal. */
   @Test
   void twoConcurrentRevocationsHaveOneWinner() throws Exception {
     UUID id = invite(ana, address(), MembershipRole.MEMBER).invitation().id();
@@ -416,9 +421,9 @@ class InvitationIntegrationTest {
     assertThat(auditRows("invitation.revoked")).hasSize(1);
   }
 
-  // ----------------------------------------------------------------------------------- listing
+  // -------------------------------------------------------------------------------------- listagem
 
-  /** Scenario 17: OWNER and ADMIN list every invitation; the other roles cannot list. */
+  /** Cenário 17: OWNER e ADMIN listam todos os convites; os outros papéis não podem listar. */
   @Test
   void onlyOwnersAndAdminsListInvitations() {
     UUID forOwner = invite(ana, address(), MembershipRole.OWNER).invitation().id();
@@ -434,7 +439,7 @@ class InvitationIntegrationTest {
     }
   }
 
-  /** Scenario 18: the listing shows the effective status and writes nothing. */
+  /** Cenário 18: a listagem mostra a situação efetiva e não grava nada. */
   @Test
   void theListingShowsAnExpiredInvitationAsExpiredWithoutWritingIt() throws SQLException {
     UUID id = invite(ana, address(), MembershipRole.MEMBER).invitation().id();
@@ -448,7 +453,9 @@ class InvitationIntegrationTest {
     assertThat(stored(id, "status")).isEqualTo("PENDING");
   }
 
-  /** Scenario 19: pages are newest first and neither skip nor repeat an invitation. */
+  /**
+   * Cenário 19: as páginas vêm do mais novo para o mais antigo e não pulam nem repetem um convite.
+   */
   @Test
   void pagesAreNewestFirstWithoutGapsOrRepeats() {
     List<UUID> created = new ArrayList<>();
@@ -472,9 +479,9 @@ class InvitationIntegrationTest {
     assertThat(pages).isEqualTo(3);
   }
 
-  // ------------------------------------------------------------------------- actor and audit
+  // ----------------------------------------------------------------------------- autor e auditoria
 
-  /** Scenario 20: creation is audited without the token, the hash or the address. */
+  /** Cenário 20: a criação vai para a auditoria sem o token, o hash ou o endereço. */
   @Test
   void creationIsAuditedWithoutTheTokenHashOrAddress() throws SQLException {
     String address = address();
@@ -491,7 +498,7 @@ class InvitationIntegrationTest {
         .isZero();
   }
 
-  /** Scenario 21: if the audit event cannot be written, nothing of the operation remains. */
+  /** Cenário 21: se o evento de auditoria não pode ser gravado, nada da operação fica. */
   @Test
   void aFailingAuditLeavesNoInvitationAndNoRevocation() throws SQLException {
     RecordAuditEventUseCase failing =
@@ -520,7 +527,7 @@ class InvitationIntegrationTest {
     assertThat(auditRows("invitation.revoked")).isEmpty();
   }
 
-  /** Scenario 22: the inviter is re-read under the lock; a demoted or removed one is refused. */
+  /** Cenário 22: quem convida é lido de novo sob o lock; um rebaixado ou removido é recusado. */
   @Test
   void anInviterDemotedOrRemovedAfterTheResolutionIsRefused() throws SQLException {
     String address = address();
@@ -542,7 +549,7 @@ class InvitationIntegrationTest {
     assertThat(invitationsTo(address)).isZero();
   }
 
-  /** Scenario 23: a thousand tokens are all different and only their hashes ever reach storage. */
+  /** Cenário 23: mil tokens são todos diferentes, e só os hashes deles chegam ao armazenamento. */
   @Test
   void tokensAreUniqueAndUnpredictable() {
     Set<String> tokens = new HashSet<>();
@@ -554,7 +561,7 @@ class InvitationIntegrationTest {
     assertThat(tokens).hasSize(1_000);
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private IssuedInvitation invite(
       AuthenticatedIdentity actor, String address, MembershipRole role) {

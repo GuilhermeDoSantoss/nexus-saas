@@ -8,18 +8,19 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.util.Optional;
 
 /**
- * Turns the permission matrix's answer for {@code PROJECT_READ} into the scope of a list (PRJ-02).
+ * Transforma a resposta da matriz de permissões para {@code PROJECT_READ} no alcance de uma lista
+ * (PRJ-02).
  *
- * <p>The matrix is asked, never re-stated: a role that may read a project it is not assigned to
- * reads the whole organization; a role that may read only with the assignment fact reads its
- * assigned projects; any other role reads nothing. No role name appears here or in SQL, so a change
- * of the matrix (a new role, a condition removed) changes the list without touching this module.
+ * <p>A matriz é consultada, nunca reescrita: um papel que pode ler um projeto de que não participa
+ * lê a organização inteira; um papel que só pode ler com o fato da participação lê os projetos de
+ * que participa; qualquer outro não lê nada. Nenhum nome de papel aparece aqui ou no SQL, então uma
+ * mudança da matriz (um papel novo, uma condição retirada) muda a lista sem tocar este módulo.
  */
 final class ProjectReadScopes {
 
   private ProjectReadScopes() {}
 
-  /** The scope of {@code access}, or empty when the matrix lets it read no project at all. */
+  /** O alcance de {@code access}, ou vazio quando a matriz não o deixa ler projeto nenhum. */
   static Optional<ProjectReadScope> of(PermissionGuard guard, TenantAccess access) {
     if (guard.decide(access, Permission.PROJECT_READ, ResourceFacts.project(false)).allowed()) {
       return Optional.of(ProjectReadScope.ORGANIZATION);

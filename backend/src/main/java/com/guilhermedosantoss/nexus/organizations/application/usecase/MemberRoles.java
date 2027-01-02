@@ -4,11 +4,11 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRo
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 
 /**
- * Converts the stored membership role into the role of the authorization contract, explicitly.
+ * Converte o papel gravado na membership no papel do contrato de autorização, explicitamente.
  *
- * <p>Two types exist on purpose (see {@code TenantRole}); a switch with every constant, and no
- * {@code valueOf}, makes adding a role a compile error here instead of a silent mismatch. A parity
- * test fails if the two sets ever diverge.
+ * <p>Os dois tipos existem de propósito (ver {@code TenantRole}); um switch com todas as
+ * constantes, e sem {@code valueOf}, faz de um papel novo um erro de compilação aqui, em vez de uma
+ * diferença silenciosa. Um teste de paridade falha se os dois conjuntos um dia divergirem.
  */
 final class MemberRoles {
 

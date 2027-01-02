@@ -7,9 +7,9 @@ import com.guilhermedosantoss.nexus.shared.application.port.IntegrationTransacti
 import java.util.Objects;
 
 /**
- * Default {@link GetProjectForIntegrationUseCase}: one statement in a read-only transaction; absent
- * or of another organization, the same {@link ProjectNotFoundException} (Row-Level Security makes
- * the second case indistinguishable from the first).
+ * O {@link GetProjectForIntegrationUseCase} padrão: um comando numa transação só de leitura;
+ * ausente ou de outra organização, a mesma {@link ProjectNotFoundException} (o Row-Level Security
+ * torna o segundo caso indistinguível do primeiro).
  */
 public final class DefaultGetProjectForIntegrationUseCase
     implements GetProjectForIntegrationUseCase {

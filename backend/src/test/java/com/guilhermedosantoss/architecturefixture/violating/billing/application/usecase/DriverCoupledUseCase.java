@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.violating.billing.application
 
 import org.postgresql.core.TransactionState;
 
-/** Violation: a use case reading the transaction state from the PostgreSQL driver API. */
+/** Violação: um caso de uso que lê o estado da transação pela API do driver do PostgreSQL. */
 public final class DriverCoupledUseCase {
 
   private final TransactionState transactionState;

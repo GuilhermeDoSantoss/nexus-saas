@@ -12,16 +12,16 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Who may be the person responsible for a task (FR-TSK-03, TSK-03), one definition for creating,
- * assigning and reopening: an active membership ({@code 422 task.assignee_not_participant}
- * otherwise), a participation in the task's project (the same), and a role the permission matrix
- * lets hold tasks ({@code TASK_HOLD_ASSIGNMENT}; {@code 422 task.assignee_not_eligible} for a
- * VIEWER).
+ * Quem pode ser responsável por uma tarefa (FR-TSK-03, TSK-03), numa definição só para criar,
+ * atribuir e reabrir: uma membership ativa (senão, {@code 422 task.assignee_not_participant}), uma
+ * participação no projeto da tarefa (o mesmo código) e um papel que a matriz de permissões deixa
+ * ser responsável por tarefas ({@code TASK_HOLD_ASSIGNMENT}; {@code 422 task.assignee_not_eligible}
+ * para um VIEWER).
  *
- * <p>Must run inside the writer's transaction, with the assignee's membership already locked {@code
- * FOR SHARE} and the project locked against changes of its participants, so neither the role nor
- * the participation can change before commit. The database checks the participation once more
- * ({@code tasks_assignee_fkey}); the role it cannot see.
+ * <p>Tem de rodar dentro da transação de quem grava, com a membership do responsável já travada
+ * {@code FOR SHARE} e o projeto travado contra mudanças de participantes, para nem o papel nem a
+ * participação poderem mudar antes da confirmação. O banco confere a participação mais uma vez
+ * ({@code tasks_assignee_fkey}); o papel, ele não tem como ver.
  */
 final class TaskAssigneeEligibility {
 
@@ -36,7 +36,8 @@ final class TaskAssigneeEligibility {
   }
 
   /**
-   * @param lockedRole the assignee's role as locked; empty when it has no active membership
+   * @param lockedRole o papel do responsável, como travado; vazio quando ele não tem membership
+   *     ativa
    */
   void require(
       TenantId tenantId,

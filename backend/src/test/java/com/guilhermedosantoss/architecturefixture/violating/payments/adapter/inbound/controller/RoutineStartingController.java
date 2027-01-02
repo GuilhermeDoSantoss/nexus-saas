@@ -3,8 +3,8 @@ package com.guilhermedosantoss.architecturefixture.violating.payments.adapter.in
 import com.guilhermedosantoss.architecturefixture.violating.payments.application.usecase.ReconcilePaymentUseCase;
 
 /**
- * Violation: it never sees the context without a person, and still acts on whatever organization
- * the client named, because the routine obtains that context for it.
+ * Violação: nunca vê o contexto sem pessoa e, mesmo assim, age na organização que o cliente nomeou,
+ * porque a rotina obtém esse contexto por ele.
  */
 public final class RoutineStartingController {
 

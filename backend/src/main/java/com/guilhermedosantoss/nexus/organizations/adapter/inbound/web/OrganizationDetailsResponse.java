@@ -3,8 +3,8 @@ package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 import com.guilhermedosantoss.nexus.organizations.application.dto.OrganizationDetails;
 
 /**
- * One organization as a member reads it: identifier, name, slug, status and the caller's role. The
- * version is not in the body: it travels as the {@code ETag} header.
+ * Uma organização como um membro a lê: identificador, nome, slug, situação e o papel de quem chama.
+ * A versão não está no corpo: viaja no cabeçalho {@code ETag}.
  */
 public record OrganizationDetailsResponse(
     String id, String name, String slug, String status, String role) {

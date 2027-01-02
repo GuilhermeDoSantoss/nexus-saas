@@ -35,20 +35,21 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 
 /**
- * Minimal stand-in for the identity provider: an RSA key pair, an HTTP endpoint publishing its
- * public half as a JWKS document and a token endpoint for the authorization code flow of the
- * browser login ({@code IAM-02}).
+ * Substituto mínimo do provedor de identidade: um par de chaves RSA, um endpoint HTTP que publica a
+ * metade pública como documento JWKS e um endpoint de token para o fluxo de código de autorização
+ * do login pelo navegador ({@code IAM-02}).
  *
- * <p>The application under test fetches the keys from this endpoint and runs its real validation
- * (signature, expiry, issuer, audience). Nothing in Spring Security is mocked, so a token rejected
- * here would be rejected in production for the same reason. The end-to-end flow against a real
- * Keycloak is validated separately by the runtime smoke test of the local environment.
+ * <p>A aplicação testada busca as chaves neste endpoint e roda a validação real dela (assinatura,
+ * validade, issuer, audience). Nada do Spring Security é simulado, então um token recusado aqui
+ * seria recusado em produção pelo mesmo motivo. O fluxo de ponta a ponta com um Keycloak real é
+ * validado à parte, no ambiente em execução.
  *
- * <p>The authorization endpoint is played by the test itself: it reads the redirect the application
- * sent the browser to and calls {@link #issueAuthorizationCode}. The token endpoint then enforces
- * what a real provider enforces, so the application's side of each check is exercised: client
- * authentication, single-use code, the same redirect URI, and the PKCE verifier matching the S256
- * challenge. The ID token carries the nonce of the authorization request unless a test alters it.
+ * <p>O endpoint de autorização é feito pelo próprio teste: ele lê o redirecionamento para onde a
+ * aplicação mandou o navegador e chama {@link #issueAuthorizationCode}. O endpoint de token então
+ * cobra o que um provedor real cobra, para o lado da aplicação em cada conferência ser exercitado:
+ * autenticação do cliente, código de uso único, a mesma URI de redirecionamento e o verificador do
+ * PKCE que corresponde ao desafio S256. O ID token leva o nonce da requisição de autorização, a não
+ * ser que um teste o altere.
  */
 public final class TestIdentityProvider {
 
@@ -58,12 +59,14 @@ public final class TestIdentityProvider {
   private static final String JWKS_PATH = "/protocol/openid-connect/certs";
   private static final String TOKEN_PATH = "/protocol/openid-connect/token";
 
-  /** Client of the browser login; the secret is generated per JVM and never written anywhere. */
+  /**
+   * O cliente do login pelo navegador; o segredo é gerado por JVM e nunca gravado em lugar nenhum.
+   */
   public static final String BFF_CLIENT_ID = "nexus-bff";
 
   public static final String BFF_CLIENT_SECRET = HexFormat.of().formatHex(randomBytes(24));
 
-  /** What the token endpoint needs to know about a code it issued. */
+  /** O que o endpoint de token precisa saber sobre um código que emitiu. */
   private record IssuedCode(
       String clientId, String redirectUri, String codeChallenge, JWTClaimsSet idTokenClaims) {}
 
@@ -79,7 +82,7 @@ public final class TestIdentityProvider {
     this.baseUri = baseUri;
   }
 
-  /** Starts the JWKS endpoint on first use; it lives for the whole test JVM. */
+  /** Inicia o endpoint de JWKS no primeiro uso; ele vive durante a JVM de teste inteira. */
   public static TestIdentityProvider shared() {
     return Holder.INSTANCE;
   }
@@ -93,14 +96,15 @@ public final class TestIdentityProvider {
   }
 
   /**
-   * Plays the provider's authorization endpoint after the person signed in: issues a single-use
-   * code bound to the parameters of the authorization request the application sent the browser to.
+   * Faz o papel do endpoint de autorização do provedor depois de a pessoa entrar: emite um código
+   * de uso único amarrado aos parâmetros da requisição de autorização para onde a aplicação mandou
+   * o navegador.
    *
-   * @param authorizationRequest the query parameters of that request ({@code client_id}, {@code
+   * @param authorizationRequest os parâmetros dessa requisição ({@code client_id}, {@code
    *     redirect_uri}, {@code nonce}, {@code code_challenge})
-   * @param subject the {@code sub} the ID token will carry
-   * @param alteration changes applied to the ID token's claims, to forge a wrong nonce, issuer or
-   *     audience; {@link UnaryOperator#identity()} for a compliant token
+   * @param subject o {@code sub} que o ID token vai levar
+   * @param alteration mudanças aplicadas às claims do ID token, para forjar um nonce, issuer ou
+   *     audience errados; {@link UnaryOperator#identity()} para um token correto
    */
   public String issueAuthorizationCode(
       Map<String, String> authorizationRequest,
@@ -130,19 +134,19 @@ public final class TestIdentityProvider {
     return code;
   }
 
-  /** {@link #issueAuthorizationCode(Map, String, UnaryOperator)} with a compliant ID token. */
+  /** {@link #issueAuthorizationCode(Map, String, UnaryOperator)} com um ID token correto. */
   public String issueAuthorizationCode(Map<String, String> authorizationRequest, String subject) {
     return issueAuthorizationCode(authorizationRequest, subject, UnaryOperator.identity());
   }
 
-  /** Token a correctly configured service principal would present. */
+  /** O token que um service principal bem configurado apresentaria. */
   public String validToken() {
     return sign(trustedKey, claims(ISSUER, AUDIENCE, Instant.now().plusSeconds(300)));
   }
 
   /**
-   * Token of a correctly configured service principal whose {@code scope} claim is exactly {@code
-   * scopeClaim} (space-separated, as Keycloak issues it).
+   * Token de um service principal bem configurado cuja claim {@code scope} é exatamente {@code
+   * scopeClaim} (separada por espaços, como o Keycloak a emite).
    */
   public String tokenWithScope(String scopeClaim) {
     return sign(
@@ -153,8 +157,9 @@ public final class TestIdentityProvider {
   }
 
   /**
-   * Token of the service principal {@code subject}, with the scope claim {@code scopeClaim} and any
-   * {@code extraClaims}, such as a tenant claim that must carry no weight ({@code IAM-05}).
+   * Token do service principal {@code subject}, com a claim de scope {@code scopeClaim} e as {@code
+   * extraClaims} informadas, como uma claim de organização que não pode ter peso nenhum ({@code
+   * IAM-05}).
    */
   public String tokenForServicePrincipal(
       String subject, String scopeClaim, Map<String, Object> extraClaims) {
@@ -166,7 +171,7 @@ public final class TestIdentityProvider {
     return sign(trustedKey, claims.build());
   }
 
-  /** Like {@link #tokenWithScope(String)}, but already expired. */
+  /** Como {@link #tokenWithScope(String)}, mas já vencido. */
   public String expiredTokenWithScope(String scopeClaim) {
     return sign(
         trustedKey,
@@ -175,7 +180,7 @@ public final class TestIdentityProvider {
             .build());
   }
 
-  /** Token carrying the scope but issued for another audience, such as a user-facing client. */
+  /** Token com o scope, mas emitido para outra audience, como um cliente voltado a pessoas. */
   public String tokenWithScopeForAudience(String scopeClaim, String audience) {
     return sign(
         trustedKey,
@@ -196,12 +201,12 @@ public final class TestIdentityProvider {
     return sign(trustedKey, claims(ISSUER, audience, Instant.now().plusSeconds(300)));
   }
 
-  /** Well-formed token signed by a key the application has never been told to trust. */
+  /** Token bem formado, assinado por uma chave em que nunca se disse à aplicação para confiar. */
   public String tokenSignedByUntrustedKey() {
     return sign(untrustedKey, claims(ISSUER, AUDIENCE, Instant.now().plusSeconds(300)));
   }
 
-  /** Unsigned token ({@code alg=none}) carrying otherwise valid claims. */
+  /** Token sem assinatura ({@code alg=none}) com claims que, fora isso, são válidas. */
   public String unsignedToken() {
     return new PlainJWT(claims(ISSUER, AUDIENCE, Instant.now().plusSeconds(300))).serialize();
   }
@@ -230,9 +235,10 @@ public final class TestIdentityProvider {
   }
 
   /**
-   * Token endpoint: exchanges a code issued by {@link #issueAuthorizationCode} once, and only for
-   * the client it was issued to, with the same redirect URI and the PKCE verifier of its challenge.
-   * Anything else is {@code 400 invalid_grant} or {@code 401 invalid_client}, as RFC 6749 says.
+   * Endpoint de token: troca uma vez um código emitido por {@link #issueAuthorizationCode}, e só
+   * para o cliente a que foi emitido, com a mesma URI de redirecionamento e o verificador do PKCE
+   * do desafio dele. Qualquer outra coisa é {@code 400 invalid_grant} ou {@code 401
+   * invalid_client}, como diz a RFC 6749.
    */
   private void exchangeCode(HttpExchange exchange) throws IOException {
     Map<String, String> form =
@@ -280,7 +286,9 @@ public final class TestIdentityProvider {
     }
   }
 
-  /** Query or form parameters, decoded; a repeated name keeps its last value. */
+  /**
+   * Parâmetros da query ou do formulário, decodificados; um nome repetido mantém o último valor.
+   */
   public static Map<String, String> formParameters(String encoded) {
     Map<String, String> parameters = new HashMap<>();
     if (encoded == null || encoded.isEmpty()) {
@@ -297,7 +305,7 @@ public final class TestIdentityProvider {
     return parameters;
   }
 
-  /** The query parameters of a URI, decoded. */
+  /** Os parâmetros da query de uma URI, decodificados. */
   public static Map<String, String> queryParameters(URI uri) {
     return formParameters(uri.getRawQuery());
   }
@@ -321,8 +329,8 @@ public final class TestIdentityProvider {
   private static TestIdentityProvider start() {
     try {
       RSAKey trustedKey = new RSAKeyGenerator(2048).keyID("trusted-test-key").generate();
-      // Same key id on purpose: the application must reject the token because the SIGNATURE does
-      // not verify, not merely because the key id is unknown.
+      // O mesmo identificador de chave de propósito: a aplicação tem de recusar o token porque a
+      // ASSINATURA não confere, e não só porque o identificador da chave é desconhecido.
       RSAKey untrustedKey = new RSAKeyGenerator(2048).keyID("trusted-test-key").generate();
       byte[] jwks =
           new JWKSet(trustedKey.toPublicJWK()).toString().getBytes(StandardCharsets.UTF_8);
@@ -350,7 +358,10 @@ public final class TestIdentityProvider {
     }
   }
 
-  /** Initialization-on-demand holder: thread-safe lazy start without explicit locking. */
+  /**
+   * Classe que guarda a instância e só é carregada no primeiro uso: início tardio e seguro entre
+   * threads, sem lock explícito.
+   */
   private static final class Holder {
     private static final TestIdentityProvider INSTANCE = start();
   }

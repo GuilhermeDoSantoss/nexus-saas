@@ -16,17 +16,18 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Default {@link GetEntitlementSummaryUseCase}.
+ * O {@link GetEntitlementSummaryUseCase} padrão.
  *
- * <p>The matrix first ({@code PLAN_READ_USAGE}, every role), then one read-only tenant transaction
- * with one statement ({@link PlanUsageReader}). The plan in force and the over-limit state are
- * decided by the same domain rules the reservation uses ({@link EffectivePlan}, {@link
- * ProjectQuota}), so the screen can never disagree with what a creation would do at that instant.
- * The instant is the database's, read with the data; without the quota lock it is a snapshot that a
- * concurrent creation may make old a moment later, which is what a read answers.
+ * <p>Primeiro a matriz ({@code PLAN_READ_USAGE}, todos os papéis), depois uma transação de tenant
+ * só de leitura com um comando só ({@link PlanUsageReader}). O plano em vigor e a situação de estar
+ * acima do limite são decididos pelas mesmas regras de domínio que a reserva usa ({@link
+ * EffectivePlan}, {@link ProjectQuota}), então a tela nunca pode discordar do que uma criação faria
+ * naquele instante. O instante é o do banco, lido com os dados; sem o lock da quota, é uma
+ * fotografia que uma criação simultânea pode envelhecer um momento depois, que é o que uma leitura
+ * responde.
  *
- * <p>Fails closed: an organization without a usage counter or without its FREE baseline is an
- * internal error, never an answer without limits.
+ * <p>Recusa por segurança: uma organização sem contador de consumo ou sem o FREE de base é um erro
+ * interno, nunca uma resposta sem limites.
  */
 public final class DefaultGetEntitlementSummaryUseCase implements GetEntitlementSummaryUseCase {
 

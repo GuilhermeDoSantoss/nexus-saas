@@ -8,19 +8,19 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * One event of the trail as the query shows it (AUD-03). Nothing here is free text: the action, the
- * resource type and the resource identifier are the closed shapes the trail stores, and the roles
- * of a role change are two closed values.
+ * Um evento da trilha como a consulta o mostra (AUD-03). Nada aqui é texto livre: a ação, o tipo de
+ * recurso e o identificador do recurso são as formas fechadas que a trilha grava, e os papéis de
+ * uma mudança de papel são dois valores fechados.
  *
- * @param actorKind which kind of author did it (ORG-04: a platform operator is not an identity;
- *     PAY-04: the platform itself has no person behind it)
- * @param actor the author's identity; present exactly when {@code actorKind} is {@code IDENTITY} (a
- *     platform operator's identifier stays out of the organization's view)
- * @param actorCurrentName the author's display name <b>now</b>, if the author is still an active
- *     member with a name; empty otherwise (decision D5: a fallback, not an error). The trail keeps
- *     no name of its own, so no historical name exists to show
- * @param previousRole the role before a role change; empty for every other event
- * @param newRole the role after a role change; empty for every other event
+ * @param actorKind que tipo de autor fez (ORG-04: um operador da plataforma não é uma identidade;
+ *     PAY-04: a própria plataforma não tem ninguém por trás)
+ * @param actor a identidade do autor; presente exatamente quando {@code actorKind} é {@code
+ *     IDENTITY} (o identificador de um operador da plataforma não aparece para a organização)
+ * @param actorCurrentName o nome de exibição do autor <b>agora</b>, se ele ainda é membro ativo e
+ *     tem nome; vazio nos demais casos (decisão D5: é um caminho alternativo, não um erro). A
+ *     trilha não guarda nome nenhum, então não há nome histórico a mostrar
+ * @param previousRole o papel antes de uma mudança de papel; vazio em qualquer outro evento
+ * @param newRole o papel depois de uma mudança de papel; vazio em qualquer outro evento
  */
 public record AuditEntry(
     UUID id,
@@ -50,7 +50,7 @@ public record AuditEntry(
     Objects.requireNonNull(newRole, "newRole");
   }
 
-  /** The same event with the author's current name, once the batch of names is known. */
+  /** O mesmo evento com o nome atual do autor, depois que o lote de nomes é conhecido. */
   public AuditEntry withActorCurrentName(Optional<String> name) {
     return new AuditEntry(
         id,

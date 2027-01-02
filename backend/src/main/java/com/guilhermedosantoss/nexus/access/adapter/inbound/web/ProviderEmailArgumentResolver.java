@@ -13,14 +13,15 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
 /**
- * Supplies the {@link ProviderEmail} of the signed-in person ({@code GOV-30}, {@code ACC-04}).
+ * Fornece o {@link ProviderEmail} da pessoa que entrou ({@code GOV-30}, {@code ACC-04}).
  *
- * <p>Read from the ID token the identity provider signed at sign-in and the server keeps in the
- * session, and from nowhere else: never from a header, a body, a query parameter or a cookie. The
- * claims come from the dedicated client scope {@code nexus-verified-email}: {@code email} and
- * {@code email_verified}, in the ID token only. A missing {@code email_verified} counts as not
- * verified; a session opened before the scope existed carries neither claim. The same session rules
- * as {@link BrowserSessionIdentity} apply: a bearer token is refused, no session is a 401.
+ * <p>É lido do ID token que o provedor de identidade assinou na entrada e que o servidor mantém na
+ * sessão, e de nenhum outro lugar: nunca de um cabeçalho, um corpo, um parâmetro de consulta ou um
+ * cookie. As claims vêm do client scope dedicado {@code nexus-verified-email}: {@code email} e
+ * {@code email_verified}, só no ID token. Um {@code email_verified} ausente conta como não
+ * verificado; uma sessão aberta antes de o scope existir não leva nenhuma das duas. Valem as regras
+ * de sessão de {@link BrowserSessionIdentity}: um bearer token é recusado, e a falta de sessão é um
+ * 401.
  */
 final class ProviderEmailArgumentResolver implements HandlerMethodArgumentResolver {
 
@@ -36,7 +37,7 @@ final class ProviderEmailArgumentResolver implements HandlerMethodArgumentResolv
       NativeWebRequest webRequest,
       WebDataBinderFactory binderFactory) {
     Principal principal = webRequest.getUserPrincipal();
-    // Applies the session rules and refuses anything but a signed-in browser user.
+    // Aplica as regras de sessão e recusa o que não for uma pessoa autenticada pelo navegador.
     BrowserSessionIdentity.of(principal);
     OidcIdToken idToken =
         ((AuthenticatedBrowserUser) ((Authentication) principal).getPrincipal()).getIdToken();

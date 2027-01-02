@@ -42,16 +42,17 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Row-Level Security baseline of the migrated schema, checked in the catalog ({@code ISO-02}).
+ * A base de Row-Level Security do schema migrado, conferida no catálogo ({@code ISO-02}).
  *
- * <p>The application starts (which runs every Liquibase changeset as the migration role) before
- * these tests run, so the first test checks exactly what a deployment would contain. Any changeset
- * that creates a tenant-scoped table without the full baseline, or a global table nobody declared,
- * fails the build here, before any functional test has a chance to pass by accident.
+ * <p>O banco compartilhado já chega com todo changeset aplicado pelo código do job de migração,
+ * como a role de migrations, então o primeiro teste confere exatamente o que uma implantação
+ * conteria. Qualquer changeset que crie uma tabela restrita à organização sem a base completa, ou
+ * uma tabela global que ninguém declarou, reprova o build aqui, antes de qualquer teste funcional
+ * ter a chance de passar por acaso.
  *
- * <p>The second test is what makes the first one worth trusting: it builds one deliberately broken
- * relation per rule in a fixture schema and requires the check to report exactly that rule, and
- * nothing for the compliant relations.
+ * <p>O segundo teste é o que torna o primeiro digno de confiança: monta uma relação quebrada de
+ * propósito por regra num schema de teste e exige que a conferência aponte exatamente essa regra, e
+ * nada para as relações em conformidade.
  */
 @IntegrationTest
 class TenantIsolationCatalogIntegrationTest {
@@ -59,10 +60,10 @@ class TenantIsolationCatalogIntegrationTest {
   private static final String APPLICATION_SCHEMA = "public";
 
   /**
-   * Tables of the application schema without {@code tenant_id} that are global on purpose. Taken
-   * from {@link GlobalTableDeclaration#APPLICATION}, where each one carries its purpose and the
-   * exact access of the runtime role, enforced by {@code GlobalTableCatalogIntegrationTest}: a name
-   * cannot be accepted here without that declaration.
+   * As tabelas do schema da aplicação sem {@code tenant_id} que são globais de propósito. Vêm de
+   * {@link GlobalTableDeclaration#APPLICATION}, onde cada uma leva a finalidade dela e o acesso
+   * exato da role de runtime, imposto por {@code GlobalTableCatalogIntegrationTest}: um nome não
+   * pode ser aceito aqui sem essa declaração.
    */
   private static final Set<String> DECLARED_GLOBAL_TABLES =
       GlobalTableDeclaration.APPLICATION.keySet();
@@ -70,9 +71,9 @@ class TenantIsolationCatalogIntegrationTest {
   private static final String VIOLATIONS = "fixture_catalog_violations";
 
   /**
-   * Lookup reads approved for the fixture ({@code ISO-03}): {@code approved_lookup_read} is the
-   * compliant shape and must not be reported; the other two tables are declared but receive a
-   * policy for every command and an undeclared column, which must be.
+   * As leituras de consulta aprovadas para o exemplo ({@code ISO-03}): {@code approved_lookup_read}
+   * é a forma em conformidade e não pode ser apontada; as outras duas tabelas estão declaradas, mas
+   * recebem uma política para todo comando e uma coluna não declarada, que têm de ser.
    */
   private static final ApprovedLookupAccess LOOKUP_READS =
       new ApprovedLookupAccess(
@@ -98,9 +99,9 @@ class TenantIsolationCatalogIntegrationTest {
   }
 
   /**
-   * Relations outside the application schema would escape the check above. Only the fixture schemas
-   * this JVM created may hold relations; the lookup schema of {@code ISO-03} holds functions only,
-   * which {@code RestrictedLookupCatalogIntegrationTest} also enforces with a rule of its own.
+   * Relações fora do schema da aplicação escapariam da conferência acima. Só os schemas de teste
+   * que esta JVM criou podem ter relações; o schema de consulta de {@code ISO-03} só tem funções, o
+   * que {@code RestrictedLookupCatalogIntegrationTest} também impõe com uma regra própria.
    */
   @Test
   void noApplicationRelationLivesOutsideTheCheckedSchema() throws SQLException {
@@ -110,9 +111,9 @@ class TenantIsolationCatalogIntegrationTest {
   }
 
   /**
-   * The exclusion is the exact set of fixture schemas, never a naming pattern: a schema that only
-   * looks like a fixture, or any other new schema, is reported. Built inside a transaction that is
-   * rolled back, so nothing is left for the other tests.
+   * A exclusão é o conjunto exato dos schemas de teste, nunca um padrão de nomes: um schema que só
+   * parece de teste, ou qualquer outro schema novo, é apontado. É montado dentro de uma transação
+   * que é desfeita, então nada sobra para os outros testes.
    */
   @Test
   void aRelationInAnUnverifiedSchemaIsReportedWhateverTheSchemaIsCalled() throws SQLException {
@@ -134,10 +135,11 @@ class TenantIsolationCatalogIntegrationTest {
   }
 
   /**
-   * Tables, views, materialized views and foreign tables in any schema other than the application
-   * schema, the system schemas and the fixture schemas created through {@link
-   * PostgresTestDatabase#createFixtureSchema}. The fixture set is read after the catalog, and each
-   * name is recorded before its schema exists, so a fixture created concurrently is never reported.
+   * Tabelas, visões, visões materializadas e tabelas externas em qualquer schema que não seja o da
+   * aplicação, os do sistema e os de teste criados por {@link
+   * PostgresTestDatabase#createFixtureSchema}. O conjunto de teste é lido depois do catálogo, e
+   * cada nome é registrado antes de o schema dele existir, então um criado ao mesmo tempo nunca é
+   * apontado.
    */
   private static List<String> relationsOutsideTheCheckedSchema(Connection connection)
       throws SQLException {
@@ -165,9 +167,9 @@ class TenantIsolationCatalogIntegrationTest {
   }
 
   /**
-   * Each fixture breaks one rule (two where PostgreSQL makes one imply the other). The check must
-   * report exactly the expected rules per relation: a missing report is a blind spot, an extra one
-   * is noise that teaches people to ignore the check.
+   * Cada exemplo quebra uma regra (duas onde o PostgreSQL faz uma implicar a outra). A conferência
+   * tem de apontar exatamente as regras esperadas por relação: um aviso que falta é um ponto cego;
+   * um a mais é ruído que ensina as pessoas a ignorar a conferência.
    */
   @Test
   void theCheckReportsEveryKindOfViolationAndNothingForCompliantRelations() throws SQLException {
@@ -187,12 +189,12 @@ class TenantIsolationCatalogIntegrationTest {
                   Map.entry("rls_not_enabled", Set.of(RLS_NOT_ENABLED)),
                   Map.entry("rls_not_forced", Set.of(RLS_NOT_FORCED)),
                   Map.entry("owned_by_other_role", Set.of(OWNER_NOT_MIGRATION_ROLE)),
-                  // A primary key column is NOT NULL by definition: a nullable tenant can only
-                  // exist on a table whose key does not start with it.
+                  // Uma coluna de chave primária é NOT NULL por definição: um tenant que aceita
+                  // nulo só pode existir numa tabela cuja chave não começa com ele.
                   Map.entry(
                       "tenant_nullable",
                       Set.of(TENANT_ID_NULLABLE, PRIMARY_KEY_WITHOUT_LEADING_TENANT_ID)),
-                  // The canonical policy cannot even be created on a text column.
+                  // A política canônica nem pode ser criada sobre uma coluna de texto.
                   Map.entry(
                       "tenant_as_text", Set.of(TENANT_ID_NOT_UUID, NON_CANONICAL_TENANT_POLICY)),
                   Map.entry("key_without_tenant", Set.of(PRIMARY_KEY_WITHOUT_LEADING_TENANT_ID)),
@@ -206,7 +208,7 @@ class TenantIsolationCatalogIntegrationTest {
                   Map.entry("granted_to_public", Set.of(PRIVILEGE_GRANTED_TO_PUBLIC)),
                   Map.entry("granted_to_lookup", Set.of(PRIVILEGE_FOR_UNEXPECTED_ROLE)),
                   Map.entry("column_granted_to_lookup", Set.of(PRIVILEGE_FOR_UNEXPECTED_ROLE)),
-                  // Declared tables, but not the declared shape: still reported.
+                  // Tabelas declaradas, mas não na forma declarada: continuam apontadas.
                   Map.entry("lookup_policy_for_all", Set.of(POLICY_FOR_UNEXPECTED_ROLE)),
                   Map.entry("lookup_undeclared_column", Set.of(PRIVILEGE_FOR_UNEXPECTED_ROLE)),
                   Map.entry("restrictive_only", Set.of(MISSING_TENANT_POLICY)),
@@ -223,16 +225,16 @@ class TenantIsolationCatalogIntegrationTest {
   }
 
   /**
-   * Compliant relations ({@code compliant_parent}, {@code compliant_child}, {@code
+   * As relações em conformidade ({@code compliant_parent}, {@code compliant_child}, {@code
    * restrictive_extra}, {@code view_as_invoker}, {@code declared_global}, {@code
-   * approved_lookup_read}) are created next to the broken ones, so the expected map above also
-   * proves they are not reported.
+   * approved_lookup_read}) são criadas ao lado das quebradas, então o mapa esperado acima também
+   * prova que não são apontadas.
    */
   private static void createViolationFixtures(Connection connection) throws SQLException {
     String canonical = "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid";
     List<String> statements = new ArrayList<>();
     statements.add("set search_path = " + VIOLATIONS);
-    // Compliant baseline, reused by several broken variants below.
+    // A base em conformidade, reaproveitada por várias variantes quebradas abaixo.
     statements.addAll(compliantTable("compliant_parent", canonical, ", unique (id)"));
     statements.addAll(compliantTable("compliant_child", canonical, ", parent_id uuid not null"));
     statements.add(
@@ -252,9 +254,9 @@ class TenantIsolationCatalogIntegrationTest {
             "grant select, insert, update, delete on rls_not_enabled to nexus_app"));
     statements.addAll(compliantTable("rls_not_forced", canonical, ""));
     statements.add("alter table rls_not_forced no force row level security");
-    // The migration role may hand an object to nexus_lookup (membership with SET), but the new
-    // owner needs CREATE on the schema: granted and taken back around the transfer, as ADR-013
-    // prescribes for lookup functions.
+    // A role de migrations pode entregar um objeto a nexus_lookup (pertence a ela com SET), mas a
+    // nova dona precisa de CREATE no schema: concedido e retirado em volta da transferência, como a
+    // ADR-013 prescreve para as funções de consulta.
     statements.addAll(compliantTable("owned_by_other_role", canonical, ""));
     statements.add("grant create on schema " + VIOLATIONS + " to nexus_lookup");
     statements.add("alter table owned_by_other_role owner to nexus_lookup");
@@ -321,7 +323,7 @@ class TenantIsolationCatalogIntegrationTest {
     statements.add("grant select on granted_to_public to public");
     statements.addAll(compliantTable("granted_to_lookup", canonical, ""));
     statements.add("grant select on granted_to_lookup to nexus_lookup");
-    // Column privileges live in pg_attribute, not in the table ACL.
+    // Os privilégios de coluna ficam em pg_attribute, e não na ACL da tabela.
     statements.addAll(compliantTable("column_granted_to_lookup", canonical, ""));
     statements.add("grant select (id) on column_granted_to_lookup to nexus_lookup");
     statements.addAll(

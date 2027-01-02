@@ -5,36 +5,36 @@ import com.guilhermedosantoss.nexus.shared.application.dto.ServicePrincipal;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 
 /**
- * Decides whether a service principal may act in the organization an integration request names
- * ({@code IAM-05}). The machine counterpart of {@link TenantAccessResolver}.
+ * Decide se um service principal pode agir na organização que uma requisição de integração nomeia
+ * ({@code IAM-05}). É o equivalente de {@link TenantAccessResolver} para máquinas.
  *
- * <p>The organization of the route is only a request. It becomes an {@link IntegrationAccess} only
- * after the implementation has confirmed, in the database and at the moment of the call, that the
- * principal holds an active link to that organization and that the organization is active. A claim
- * of the token that names a tenant is never evidence and is never read.
+ * <p>A organização da rota é só um pedido. Ela só vira um {@link IntegrationAccess} depois de a
+ * implementação confirmar, no banco e no momento da chamada, que o principal tem um vínculo ativo
+ * com essa organização e que a organização está ativa. Uma claim do token que cite uma organização
+ * nunca é prova e nunca é lida.
  *
- * <p><strong>Outcomes</strong>
+ * <p><strong>Desfechos</strong>
  *
  * <ul>
- *   <li>active link to an active organization: the access;
- *   <li>no link, a revoked link, a link to another organization, or an organization that does not
- *       exist: {@link TenantNotFoundException}, one answer for all, so a principal cannot learn
- *       which organization it belongs to by probing;
- *   <li>active link to a suspended organization: {@link TenantSuspendedException};
- *   <li>the store does not answer: its failure propagates unchanged.
+ *   <li>vínculo ativo com uma organização ativa: o acesso;
+ *   <li>nenhum vínculo, um vínculo revogado, um vínculo com outra organização ou uma organização
+ *       que não existe: {@link TenantNotFoundException}, uma resposta só para todos, para um
+ *       principal não descobrir por tentativa a qual organização pertence;
+ *   <li>vínculo ativo com uma organização suspensa: {@link TenantSuspendedException};
+ *   <li>o banco não responde: a falha dele segue sem mudança.
  * </ul>
  *
- * <p>The contract lives in the shared kernel so that integration controllers of every module can
- * declare it; the only implementation is in {@code access}.
+ * <p>O contrato vive no núcleo compartilhado para os controllers de integração de todo módulo
+ * poderem declará-lo; a única implementação está em {@code access}.
  */
 public interface IntegrationAccessResolver {
 
   /**
-   * Resolves the organization {@code requestedTenant} for {@code principal}.
+   * Resolve a organização {@code requestedTenant} para {@code principal}.
    *
-   * @throws TenantNotFoundException if the principal has no active link to the organization
-   * @throws TenantSuspendedException if it has one but the organization is suspended
-   * @throws NullPointerException if an argument is null
+   * @throws TenantNotFoundException se o principal não tem vínculo ativo com a organização
+   * @throws TenantSuspendedException se tem, mas a organização está suspensa
+   * @throws NullPointerException se algum argumento for nulo
    */
   IntegrationAccess resolve(ServicePrincipal principal, TenantId requestedTenant);
 }

@@ -8,9 +8,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The external identity keeps what the provider sent, exactly, and refuses what no compliant
- * provider sends. Every normalization this test rules out would be a way to merge two different
- * people into one identity.
+ * A identidade externa guarda o que o provedor enviou, exatamente, e recusa o que nenhum provedor
+ * em conformidade envia. Toda normalização que este teste exclui seria um jeito de fundir duas
+ * pessoas diferentes numa identidade.
  */
 class ExternalIdentityTest {
 
@@ -24,7 +24,10 @@ class ExternalIdentityTest {
     assertThat(identity.subject()).isEqualTo("Mixed-Case.Subject_42");
   }
 
-  /** Same pair, same identity; any difference, including case or a trailing slash, is another. */
+  /**
+   * O mesmo par, a mesma identidade; qualquer diferença, inclusive maiúsculas ou uma barra no fim,
+   * é outra.
+   */
   @Test
   void equalityIsExactOnBothValues() {
     ExternalIdentity identity = new ExternalIdentity(ISSUER, "subject");
@@ -42,7 +45,10 @@ class ExternalIdentityTest {
     assertThat(new ExternalIdentity(ISSUER, longest).subject()).hasSize(255);
   }
 
-  /** Local development runs Keycloak on plain http; the token validation pins it anyway. */
+  /**
+   * O desenvolvimento local roda o Keycloak em http simples; a validação do token o fixa de
+   * qualquer modo.
+   */
   @Test
   void acceptsAnHttpIssuer() {
     assertThat(new ExternalIdentity("http://localhost:8081/realms/nexus", "s").issuer())
@@ -98,7 +104,7 @@ class ExternalIdentityTest {
         .isInstanceOf(NullPointerException.class);
   }
 
-  /** The subject identifies a person: it must not leak through logs or exception messages. */
+  /** O subject identifica uma pessoa: não pode vazar por logs ou mensagens de exceção. */
   @Test
   void neverPrintsTheSubject() {
     assertThat(new ExternalIdentity(ISSUER, "person-123").toString())

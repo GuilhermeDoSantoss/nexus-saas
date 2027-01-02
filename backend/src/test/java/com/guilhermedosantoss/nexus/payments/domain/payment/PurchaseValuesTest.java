@@ -13,11 +13,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * What identifies a purchase when it is repeated, and the code that pays a Pix ({@code PAY-02}).
+ * O que identifica uma compra quando ela é repetida, e o código que paga um Pix ({@code PAY-02}).
  */
 class PurchaseValuesTest {
 
-  /** Each method is another request: repeating a key with another method is a reused key. */
+  /** Cada meio é outra requisição: repetir uma chave com outro meio é uma chave reutilizada. */
   @Test
   void theFingerprintTellsEachMethodApart() {
     Set<RequestFingerprint> fingerprints =
@@ -29,9 +29,9 @@ class PurchaseValuesTest {
   }
 
   /**
-   * The hash of the requests already stored, computed outside this code ({@code sha256sum} of
-   * {@code payment.create:v1}, the plan and the method, one per line). A change here means that a
-   * client repeating an old request would be told that it reused its key.
+   * O hash das requisições já gravadas, calculado fora deste código ({@code sha256sum} de {@code
+   * payment.create:v1}, do plano e do meio, um por linha). Uma mudança aqui significa que um
+   * cliente que repete uma requisição antiga ouviria que reutilizou a chave dele.
    */
   @Test
   void theCanonicalFormOfTheStoredRequestsDoesNotChange() {
@@ -56,7 +56,10 @@ class PurchaseValuesTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  /** An identifier in a path is ours or nothing: one text for each payment, and of version 4. */
+  /**
+   * Um identificador num caminho é nosso ou não é nada: um texto só para cada pagamento, e da
+   * versão 4.
+   */
   @Test
   void onlyTheCanonicalFormOfAnIdentifierIsRead() {
     PaymentId id = PaymentId.generate();

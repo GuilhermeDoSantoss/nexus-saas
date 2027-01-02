@@ -6,11 +6,12 @@ import com.guilhermedosantoss.nexus.shared.application.dto.IntegrationAccess;
 import java.util.Objects;
 
 /**
- * One task of a project, asked by an integration ({@code API-07}).
+ * Uma tarefa de um projeto, pedida por uma integração ({@code API-07}).
  *
- * @param access the organization resolved for the service principal; never built from client input
- * @param projectId the project named by the route
- * @param taskId the task named by the route
+ * @param access a organização resolvida para o service principal; nunca montada com entrada do
+ *     cliente
+ * @param projectId o projeto que a rota nomeia
+ * @param taskId a tarefa que a rota nomeia
  */
 public record IntegrationTaskQuery(IntegrationAccess access, ProjectId projectId, TaskId taskId) {
 

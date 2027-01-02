@@ -27,23 +27,23 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
- * HTTP contract of an organization's invitations ({@code ACC-03}), on the browser session chain
- * (BFF cookie and CSRF for the changes).
+ * Contrato HTTP dos convites de uma organização ({@code ACC-03}), na cadeia da sessão do navegador
+ * (cookie do BFF, e CSRF nas mudanças).
  *
- * <p>The organization comes from the path and is resolved against the caller's active membership
- * before any of these methods runs ({@code ISO-06}); the permission is decided by the use case.
+ * <p>A organização vem do caminho e é resolvida contra a membership ativa de quem chama antes de
+ * qualquer destes métodos rodar ({@code ISO-06}); a permissão é decidida pelo caso de uso.
  *
  * <ul>
- *   <li>{@code POST}: OWNER, or ADMIN for any role but OWNER. {@code 201} with {@code Location},
- *       the token once and {@code Cache-Control: no-store}.
- *   <li>{@code GET}: OWNER and ADMIN ({@code GOV-29}); never the token or its hash; the status is
- *       the effective one at the time of the read.
- *   <li>{@code DELETE}: OWNER, or ADMIN for any invitation but an OWNER one. {@code 204}.
- *   <li>{@code POST /app/api/v1/invitations/accept} ({@code ACC-04}): the signed-in recipient,
- *       proved by the address the identity provider verified, with the token in the body. {@code
- *       200} with the organization and the role. Not tenant-scoped: the organization is the
- *       invitation's, never the caller's choice. Never a {@code GET}: opening a link, a preview or
- *       an automatic navigation consumes nothing.
+ *   <li>{@code POST}: OWNER, ou ADMIN para qualquer papel menos OWNER. {@code 201} com {@code
+ *       Location}, o token uma única vez e {@code Cache-Control: no-store}.
+ *   <li>{@code GET}: OWNER e ADMIN ({@code GOV-29}); nunca o token nem o hash dele; a situação é a
+ *       efetiva no momento da leitura.
+ *   <li>{@code DELETE}: OWNER, ou ADMIN para qualquer convite menos um de OWNER. {@code 204}.
+ *   <li>{@code POST /app/api/v1/invitations/accept} ({@code ACC-04}): o destinatário, já
+ *       autenticado e provado pelo endereço que o provedor de identidade verificou, com o token no
+ *       corpo. {@code 200} com a organização e o papel. Não é restrita a uma organização da rota: a
+ *       organização é a do convite, nunca uma escolha de quem chama. Nunca é um {@code GET}: abrir
+ *       um link, uma prévia ou uma navegação automática não consome nada.
  * </ul>
  */
 public interface InvitationAPI {

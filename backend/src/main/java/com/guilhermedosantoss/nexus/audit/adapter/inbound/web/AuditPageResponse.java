@@ -8,8 +8,8 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.List;
 
 /**
- * One page of the audit trail (AUD-03): {@code {"items": [...], "nextCursor": "..."}}; {@code
- * nextCursor} is {@code null} on the last page.
+ * Uma página da trilha de auditoria (AUD-03): {@code {"items": [...], "nextCursor": "..."}}; {@code
+ * nextCursor} é {@code null} na última página.
  */
 public record AuditPageResponse(List<AuditEventResponse> items, String nextCursor) {
 

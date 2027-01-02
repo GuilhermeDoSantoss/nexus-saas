@@ -55,11 +55,11 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Member administration use cases ({@code ACC-02}) against the real permission matrix of {@code
- * ACC-01}, with an in-memory store: every combination of the actor's role, the target's role and
- * the requested role, the last-OWNER rule, the re-validation of the actor under the lock, and what
- * is stored and audited. The database side (locks, RLS, concurrency) is proved with PostgreSQL in
- * {@code MemberAdministrationIntegrationTest}.
+ * Os casos de uso da administração de membros ({@code ACC-02}) com a matriz de permissões real de
+ * {@code ACC-01} e um armazenamento em memória: toda combinação do papel do autor, do papel do alvo
+ * e do papel pedido, a regra do último OWNER, a nova conferência do autor sob o lock, e o que é
+ * gravado e vai para a auditoria. O lado do banco (locks, RLS, concorrência) está provado no
+ * PostgreSQL em {@code MemberAdministrationIntegrationTest}.
  */
 class MemberAdministrationUseCaseTest {
 
@@ -84,7 +84,7 @@ class MemberAdministrationUseCaseTest {
   private final RecordingInvitationRepository invitations = new RecordingInvitationRepository();
   private final List<AuditRecords> invitationAudits = new ArrayList<>();
   private IssuedInvitationRevocation invitationRevocation;
-  // Departures handed to the shared contract that projects implements (GOV-05 Q6, PRJ-05).
+  // Saídas entregues ao contrato compartilhado que projects implementa (GOV-05 Q6, PRJ-05).
   private final List<IdentityId> departures = new ArrayList<>();
 
   @BeforeEach
@@ -108,14 +108,14 @@ class MemberAdministrationUseCaseTest {
         new DefaultListCollaboratorsUseCase(guard, runner, store, (tenant, people) -> Map.of());
   }
 
-  // ---------------------------------------------------------------- role changes, every
-  // combination
+  // ------------------------------------------------------------ mudanças de papel, toda combinação
 
   /**
-   * The expected outcome of every (actor, target, requested) combination, written from the
-   * decisions (GOV-16, GOV-25 C, access control matrix N2 and N3), not derived from the matrix:
-   * OWNER changes anyone to anything; ADMIN changes non-OWNERs to non-OWNER roles; nobody else
-   * changes roles. Each case has a second OWNER, so the last-OWNER rule never interferes here.
+   * O resultado esperado de toda combinação (autor, alvo, pedido), escrito a partir das decisões
+   * (GOV-16, GOV-25 C, matriz de controle de acesso N2 e N3), e não derivado da matriz: OWNER muda
+   * qualquer um para qualquer papel; ADMIN muda quem não é OWNER para papéis que não sejam OWNER;
+   * ninguém mais muda papéis. Cada caso tem um segundo OWNER, então a regra do último OWNER nunca
+   * interfere aqui.
    */
   static Stream<Arguments> everyRoleChange() {
     List<Arguments> cases = new ArrayList<>();
@@ -174,7 +174,7 @@ class MemberAdministrationUseCaseTest {
     }
   }
 
-  /** Roles that can never change a role are refused before any transaction or lock. */
+  /** Papéis que nunca podem mudar um papel são recusados antes de qualquer transação ou lock. */
   @ParameterizedTest
   @EnumSource(
       value = MembershipRole.class,
@@ -193,7 +193,7 @@ class MemberAdministrationUseCaseTest {
     assertThat(store.locks).isZero();
   }
 
-  /** A MEMBER cannot raise its own role, nor anyone else's. */
+  /** Um MEMBER não pode elevar o próprio papel nem o de mais ninguém. */
   @Test
   void aMemberCannotElevateItselfOrOthers() {
     IdentityId member = member(MembershipRole.MEMBER);
@@ -210,7 +210,7 @@ class MemberAdministrationUseCaseTest {
     assertThat(store.roleOf(member)).isEqualTo(MembershipRole.MEMBER);
   }
 
-  // ---------------------------------------------------------------- last OWNER
+  // ---------------------------------------------------------------------------------- último OWNER
 
   @ParameterizedTest
   @EnumSource(
@@ -257,7 +257,7 @@ class MemberAdministrationUseCaseTest {
         .isInstanceOf(LastOwnerException.class);
   }
 
-  // ---------------------------------------------------------------- removal by role
+  // ----------------------------------------------------------------------------- remoção por papel
 
   @ParameterizedTest
   @EnumSource(MembershipRole.class)
@@ -306,10 +306,9 @@ class MemberAdministrationUseCaseTest {
         .isInstanceOf(MemberNotFoundException.class);
   }
 
-  // ---------------------------------------------------------------- the actor, re-validated under
-  // the lock
+  // --------------------------------------------------------- o autor, conferido de novo sob o lock
 
-  /** The actor was removed after the request was resolved: it no longer has access (404). */
+  /** O autor foi removido depois de a requisição ser resolvida: não tem mais acesso (404). */
   @Test
   void anActorRemovedMeanwhileIsTreatedAsWithoutAccess() {
     IdentityId admin = member(MembershipRole.ADMIN);
@@ -325,7 +324,7 @@ class MemberAdministrationUseCaseTest {
     assertThat(store.roleOf(target)).isEqualTo(MembershipRole.MEMBER);
   }
 
-  /** The actor's role changed after the request was resolved: the old role is never used. */
+  /** O papel do autor mudou depois de a requisição ser resolvida: o papel antigo nunca é usado. */
   @Test
   void anActorWhoseRoleChangedMeanwhileIsAConflict() {
     IdentityId admin = member(MembershipRole.ADMIN);
@@ -340,8 +339,9 @@ class MemberAdministrationUseCaseTest {
   }
 
   /**
-   * An effective role change hands the previous and the new role to the task side once, after its
-   * audit event (TSK-03); a request for the role the member already has hands nothing.
+   * Uma mudança efetiva de papel entrega o papel anterior e o novo ao lado das tarefas uma vez,
+   * depois do evento de auditoria dela (TSK-03); pedir o papel que o membro já tem não entrega
+   * nada.
    */
   @Test
   void anEffectiveRoleChangeIsHandedToTheRoleChangedHandler() {
@@ -354,7 +354,7 @@ class MemberAdministrationUseCaseTest {
     assertThat(roleChangeLog).containsExactly(target + " MEMBER -> VIEWER after audit 1");
   }
 
-  /** If the audit cannot be recorded, nothing is stored either (the runner rolls back). */
+  /** Se a auditoria não pode ser registrada, também nada é gravado (o executor desfaz). */
   @Test
   void anAuditFailureFailsTheWholeChange() {
     IdentityId owner = member(MembershipRole.OWNER);
@@ -376,7 +376,7 @@ class MemberAdministrationUseCaseTest {
     assertThat(transactions).last().isEqualTo("rolled back");
   }
 
-  // ---------------------------------------------------------------- listing
+  // -------------------------------------------------------------------------------------- listagem
 
   @ParameterizedTest
   @EnumSource(MembershipRole.class)
@@ -411,8 +411,8 @@ class MemberAdministrationUseCaseTest {
   }
 
   /**
-   * The size of that view (WEB-05): the active members only, for the same roles. A VIEWER gets an
-   * empty answer, never a zero, and costs no transaction.
+   * O tamanho dessa visão (WEB-05): só os membros ativos, para os mesmos papéis. Um VIEWER recebe
+   * uma resposta vazia, nunca um zero, e não custa transação nenhuma.
    */
   @ParameterizedTest
   @EnumSource(MembershipRole.class)
@@ -467,7 +467,7 @@ class MemberAdministrationUseCaseTest {
     assertThat(collaborators.collaborators()).containsExactlyElementsOf(seen);
   }
 
-  // ---------------------------------------------------------------- helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private IdentityId member(MembershipRole role) {
     IdentityId identity = new IdentityId(UUID.randomUUID());
@@ -495,7 +495,7 @@ class MemberAdministrationUseCaseTest {
         access(reader, role), MembershipStatus.ACTIVE, new PageRequest<>(Optional.empty(), size));
   }
 
-  /** Runs the work, recording whether it committed or rolled back. */
+  /** Executa o trabalho e registra se ele foi confirmado ou desfeito. */
   private final class RecordingRunner implements TenantTransactionRunner {
     @Override
     public <T> T execute(TenantContext context, Supplier<T> work) {
@@ -518,7 +518,10 @@ class MemberAdministrationUseCaseTest {
     }
   }
 
-  /** Memberships of one organization, with copies on read so the use case cannot alias them. */
+  /**
+   * As memberships de uma organização, copiadas na leitura, para o caso de uso não poder apontar
+   * para elas.
+   */
   private static final class InMemoryMemberships implements MembershipRepository, MemberDirectory {
     private final Map<IdentityId, Membership> rows = new HashMap<>();
     private int locks;

@@ -14,23 +14,23 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Test-only table protected by the same Row-Level Security shape that business tables will use, and
- * the statements the tenant transaction tests run against it.
+ * Tabela só de teste, protegida com a mesma forma de Row-Level Security das tabelas de negócio, e
+ * os comandos que os testes da transação de tenant executam nela.
  *
- * <p>The application has no tenant-scoped table yet, so the transaction boundary would otherwise be
- * tested only through the value of a session setting. This table makes the tests observe what
- * actually matters: which rows the database lets a transaction see and write. It is created by the
- * migration role, exactly as a changeset would, with {@code ENABLE} and {@code FORCE} row security,
- * a policy restricted to the runtime role, and explicit grants.
+ * <p>Testada só pelo valor de uma configuração da sessão, a fronteira da transação provaria pouco;
+ * e uma tabela de negócio traria regras próprias para o meio do teste. Esta tabela faz os testes
+ * observarem o que de fato importa: que linhas o banco deixa uma transação ver e gravar. Ela é
+ * criada pela role de migrations, exatamente como faria um changeset, com {@code ENABLE} e {@code
+ * FORCE} na segurança de linha, uma política restrita à role de runtime e concessões explícitas.
  *
- * <p>It never ships: it exists only in the test database. Tests isolate themselves by using a new
- * tenant each time, never by deleting rows.
+ * <p>Ela nunca vai para produção: só existe no banco de teste. Os testes se isolam usando uma
+ * organização nova a cada vez, nunca apagando linhas.
  */
 final class TenantIsolationProbe {
 
   /**
-   * The unique constraint is deferred on purpose: a duplicate is only detected at commit, which
-   * lets a test make the commit itself fail.
+   * A constraint única é adiada de propósito: uma duplicata só é percebida na confirmação, o que
+   * deixa um teste fazer a própria confirmação falhar.
    */
   private static final List<String> SETUP_STATEMENTS =
       List.of(
@@ -57,7 +57,7 @@ final class TenantIsolationProbe {
 
   private TenantIsolationProbe() {}
 
-  /** Creates the table as the migration role. Safe to call from several test classes. */
+  /** Cria a tabela como a role de migrations. Pode ser chamado por várias classes de teste. */
   static void createTable() throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole();
         Statement statement = connection.createStatement()) {
@@ -68,11 +68,11 @@ final class TenantIsolationProbe {
   }
 
   /**
-   * Opens a pool that connects as the runtime role, like the application does.
+   * Abre um pool que se conecta como a role de runtime, como faz a aplicação.
    *
-   * <p>A pool of one connection forces every transaction of a test onto the same physical
-   * connection, which is what makes "nothing leaks through the pool" observable. It also makes any
-   * attempt to use a second connection fail fast instead of passing unnoticed.
+   * <p>Um pool de uma conexão só força toda transação de um teste para a mesma conexão física, que
+   * é o que torna "nada vaza pelo pool" observável. Também faz qualquer tentativa de usar uma
+   * segunda conexão falhar depressa, em vez de passar despercebida.
    */
   static HikariDataSource runtimePool(String name, int size) {
     PostgresTestDatabase database = PostgresTestDatabase.shared();
@@ -83,12 +83,13 @@ final class TenantIsolationProbe {
     config.setPassword(database.runtimePassword());
     config.setMaximumPoolSize(size);
     config.setMinimumIdle(size);
-    // Short on purpose: a test that needs a connection it cannot have must fail, not hang.
+    // Curto de propósito: um teste que precisa de uma conexão que não pode ter tem de falhar, não
+    // ficar pendurado.
     config.setConnectionTimeout(2_000);
     return new HikariDataSource(config);
   }
 
-  /** A tenant and an actor that no other test has used. */
+  /** Uma organização e um autor que nenhum outro teste usou. */
   static TenantContext newTenant() {
     return new TenantContext(new TenantId(UUID.randomUUID()), new IdentityId(UUID.randomUUID()));
   }
@@ -101,8 +102,8 @@ final class TenantIsolationProbe {
   }
 
   /**
-   * Notes the database lets the current transaction see. There is deliberately no tenant filter in
-   * the statement: the result shows what Row-Level Security alone lets through.
+   * As anotações que o banco deixa a transação atual ver. Não há filtro de organização no comando,
+   * de propósito: o resultado mostra o que a Row-Level Security sozinha deixa passar.
    */
   static List<String> visibleNotes(JdbcClient jdbc) {
     return jdbc.sql("select note from tenant_isolation_probe order by note")
@@ -110,7 +111,9 @@ final class TenantIsolationProbe {
         .list();
   }
 
-  /** Tenants owning the rows the current transaction can see, again without any filter. */
+  /**
+   * As organizações donas das linhas que a transação atual consegue ver, de novo sem filtro nenhum.
+   */
   static List<UUID> visibleTenants(JdbcClient jdbc) {
     return jdbc.sql("select distinct tenant_id from tenant_isolation_probe")
         .query(UUID.class)
@@ -118,8 +121,8 @@ final class TenantIsolationProbe {
   }
 
   /**
-   * The tenant the policy expression evaluates to on the current connection, or {@code null} when
-   * no tenant is bound. This is the value Row-Level Security compares rows with.
+   * A organização a que a expressão da política chega na conexão atual, ou {@code null} quando
+   * nenhuma está definida. É com este valor que a Row-Level Security compara as linhas.
    */
   static UUID policyTenant(JdbcClient jdbc) {
     return (UUID)
@@ -129,7 +132,7 @@ final class TenantIsolationProbe {
             .get("tenant");
   }
 
-  /** Identifier of the server process behind the current connection: one per physical session. */
+  /** Identificador do processo do servidor por trás da conexão atual: um por sessão física. */
   static int backendPid(JdbcClient jdbc) {
     return jdbc.sql("select pg_backend_pid()").query(Integer.class).single();
   }

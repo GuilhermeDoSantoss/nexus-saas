@@ -42,10 +42,10 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The task table and its store (TSK-01) on PostgreSQL, as the runtime role: a task is born TODO at
- * version 0, a change moves the version once and applies only to the version read, and the database
- * refuses whatever would break the integrity between organization, project, creator and assignee,
- * or reach another organization's tasks.
+ * A tabela de tarefas e o armazenamento dela (TSK-01) no PostgreSQL, como a role de runtime: uma
+ * tarefa nasce TODO na versão 0, uma mudança avança a versão uma vez e só se aplica à versão lida,
+ * e o banco recusa tudo o que quebraria a integridade entre organização, projeto, autor e
+ * responsável, ou alcançaria as tarefas de outra organização.
  */
 @IntegrationTest
 class TaskStoreIntegrationTest {
@@ -87,7 +87,9 @@ class TaskStoreIntegrationTest {
     projectOfB = ProjectFixture.project(b, ownerOfB, "De B", Instant.now());
   }
 
-  /** A new task: TODO, version 0, the database's time, every optional detail as written. */
+  /**
+   * Uma tarefa nova: TODO, versão 0, o horário do banco, cada detalhe opcional como foi escrito.
+   */
   @Test
   void aTaskIsBornTodoAtVersionZero() {
     LocalDate due = LocalDate.of(2027, 2, 28);
@@ -106,8 +108,8 @@ class TaskStoreIntegrationTest {
   }
 
   /**
-   * A change applies only to the version read and moves it by exactly one; a stale version writes
-   * nothing. The status written is the one the domain decided.
+   * Uma mudança só se aplica à versão lida e a avança em exatamente um; uma versão velha não grava
+   * nada. A situação gravada é a que o domínio decidiu.
    */
   @Test
   void aChangeAppliesOnlyToTheVersionReadAndMovesItOnce() {
@@ -126,8 +128,8 @@ class TaskStoreIntegrationTest {
   }
 
   /**
-   * The assignee must take part in this project: a member of the organization who is not a
-   * participant, and a participant of another organization's project, are refused by the database.
+   * O responsável tem de participar deste projeto: um membro da organização que não é participante,
+   * e um participante do projeto de outra organização, são recusados pelo banco.
    */
   @Test
   void onlyAParticipantOfTheProjectCanBeTheAssignee() {
@@ -143,8 +145,8 @@ class TaskStoreIntegrationTest {
   }
 
   /**
-   * Nothing crosses organizations: from A, a task naming B's project or B's member is refused; B's
-   * tasks are neither found nor changed from A.
+   * Nada atravessa organizações: a partir de A, uma tarefa que cite o projeto ou o membro de B é
+   * recusada; as tarefas de B não são encontradas nem mudadas a partir de A.
    */
   @Test
   void aReachesNoTaskOfBAndCannotPointIntoB() {
@@ -173,8 +175,8 @@ class TaskStoreIntegrationTest {
   }
 
   /**
-   * The runtime role writes only the five changeable columns: the project, the organization, the
-   * creator, the version and the timestamps are refused, and so is deleting a task.
+   * A role de runtime só grava as cinco colunas que podem mudar: o projeto, a organização, o autor,
+   * a versão e os instantes são recusados, e apagar uma tarefa também.
    */
   @Test
   void theRuntimeRoleCannotWriteWhatIsNotTheApplications() {
@@ -202,7 +204,7 @@ class TaskStoreIntegrationTest {
     }
   }
 
-  /** The constraints mirror the domain, even for a privileged writer. */
+  /** As constraints repetem o domínio, mesmo para quem grava com privilégios. */
   @Test
   void theConstraintsRefuseWhatTheDomainRefuses() throws SQLException {
     Task created = task(a, project, owner, Optional.empty(), Optional.empty(), "Válida");
@@ -222,9 +224,9 @@ class TaskStoreIntegrationTest {
   }
 
   /**
-   * A participation a task still points to cannot be removed (NO ACTION): the application must
-   * unassign the tasks first, with their audit events, instead of the database nulling them
-   * silently.
+   * Uma participação para a qual uma tarefa ainda aponta não pode ser removida (NO ACTION): a
+   * aplicação tem de deixar as tarefas sem responsável antes, com os eventos de auditoria delas, em
+   * vez de o banco anulá-las em silêncio.
    */
   @Test
   void aParticipationWithAssignedTasksCannotBeRemovedSilently() {
@@ -237,7 +239,7 @@ class TaskStoreIntegrationTest {
         .hasMessageContaining("tasks_assignee_fkey");
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private static Task task(
       TenantId tenant,

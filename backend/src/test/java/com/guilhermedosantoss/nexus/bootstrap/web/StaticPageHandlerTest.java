@@ -12,8 +12,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 /**
- * How one page is answered: the document, its type, and the caching rule that makes a browser ask
- * again after every deployment without downloading an unchanged page twice.
+ * Como uma página é respondida: o documento, o tipo dele e a regra de cache que faz um navegador
+ * perguntar de novo depois de toda implantação sem baixar duas vezes uma página que não mudou.
  */
 class StaticPageHandlerTest {
 
@@ -29,7 +29,7 @@ class StaticPageHandlerTest {
     assertThat(response.getContentType()).isEqualTo("text/html;charset=UTF-8");
     assertThat(response.getContentAsByteArray()).isEqualTo(bytes(DOCUMENT));
     assertThat(response.getContentLength()).isEqualTo(bytes(DOCUMENT).length);
-    // no-cache means "store, but ask before every use"; no-store would forbid the 304 below.
+    // no-cache significa "guarde, mas pergunte antes de cada uso"; no-store proibiria o 304 abaixo.
     assertThat(response.getHeader("Cache-Control")).isEqualTo("no-cache");
     assertThat(response.getHeader("ETag")).matches("\"[0-9a-f]{32}\"");
   }
@@ -71,8 +71,8 @@ class StaticPageHandlerTest {
   }
 
   /**
-   * The tag is a function of the content alone, so every instance of the application gives the same
-   * tag to the same build and a different one to any other build.
+   * A tag é função só do conteúdo, então toda instância da aplicação dá a mesma tag ao mesmo build
+   * e outra a qualquer build diferente.
    */
   @Test
   void theEntityTagDependsOnlyOnTheContent() throws Exception {
@@ -86,7 +86,7 @@ class StaticPageHandlerTest {
     assertThat(otherContent.getHeader("ETag")).isNotEqualTo(tag);
   }
 
-  /** The handler keeps its own copy: nobody holding the original array can change the page. */
+  /** Quem responde guarda a própria cópia: quem tem o array original não pode mudar a página. */
   @Test
   void laterChangesToTheCallersArrayDoNotReachVisitors() throws Exception {
     byte[] original = bytes(DOCUMENT);

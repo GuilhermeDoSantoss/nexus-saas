@@ -5,15 +5,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The {@code cursor} of a task list is not one the API issued for this project and these filters
- * (TSK-02, FR-API-04): malformed, edited, of another list, project, filter or organization.
- * Constant detail; the rejected value is never echoed.
+ * O {@code cursor} de uma lista de tarefas não é um que a API emitiu para este projeto e estes
+ * filtros (TSK-02, FR-API-04): malformado, alterado, ou de outra lista, projeto, filtro ou
+ * organização. O detalhe é constante; o valor recusado nunca é repetido.
  */
 final class InvalidTaskCursorException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   static final ErrorCode CODE = ErrorCode.of("task.invalid_cursor");
 
   InvalidTaskCursorException() {

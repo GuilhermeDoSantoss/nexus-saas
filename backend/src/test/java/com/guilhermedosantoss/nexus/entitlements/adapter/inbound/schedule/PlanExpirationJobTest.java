@@ -19,9 +19,9 @@ import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
 /**
- * One round of the record of the plans that ended (PAY-06): one organization never stops the
- * others, and a round that left something behind does not look like one that worked. That the
- * application really runs it is proven in {@code PlanExpirationJobIntegrationTest}.
+ * Uma rodada do registro dos planos que terminaram (PAY-06): uma organização nunca para as outras,
+ * e uma rodada que deixou algo para trás não parece uma que deu certo. Que a aplicação de fato a
+ * executa está provado em {@code PlanExpirationJobIntegrationTest}.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class PlanExpirationJobTest {
@@ -32,7 +32,7 @@ class PlanExpirationJobTest {
 
   private final List<TenantId> asked = new ArrayList<>();
 
-  /** What is packaged records by itself: nobody has to remember to turn it on. */
+  /** O que vem no pacote registra sozinho: ninguém precisa se lembrar de ligar. */
   @Test
   void thePackagedApplicationRecordsEveryMinute() throws IOException {
     List<PropertySource<?>> packaged =
@@ -47,7 +47,7 @@ class PlanExpirationJobTest {
         });
   }
 
-  /** Nobody has to read a line about each plan that ends: the trail says it. */
+  /** Ninguém precisa ler uma linha de log sobre cada plano que termina: a trilha o diz. */
   @Test
   void everyOrganizationFoundIsRecordedInSilence(CapturedOutput output) {
     assertThatCode(job(organization -> {})::round).doesNotThrowAnyException();
@@ -77,7 +77,7 @@ class PlanExpirationJobTest {
     assertThat(output).contains("synthetic failure");
   }
 
-  /** The framework reports it, and the round is measured as one that did not succeed. */
+  /** O framework o relata, e a rodada é medida como uma que não deu certo. */
   @Test
   void aRoundThatCannotFindTheOrganizationsFails() {
     IllegalStateException failure = new IllegalStateException("synthetic failure");
@@ -92,7 +92,7 @@ class PlanExpirationJobTest {
     assertThat(asked).isEmpty();
   }
 
-  /** The organization in hand is finished, and the others stay there for whoever comes next. */
+  /** A organização em mãos é terminada, e as outras continuam lá para quem vier depois. */
   @Test
   void anApplicationThatIsClosingBeginsNoOtherOrganization() {
     PlanExpirationJob[] job = new PlanExpirationJob[1];

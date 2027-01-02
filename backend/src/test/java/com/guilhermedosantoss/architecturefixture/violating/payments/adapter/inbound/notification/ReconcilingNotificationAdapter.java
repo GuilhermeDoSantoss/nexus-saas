@@ -3,8 +3,8 @@ package com.guilhermedosantoss.architecturefixture.violating.payments.adapter.in
 import com.guilhermedosantoss.architecturefixture.violating.payments.application.usecase.ReconcilePaymentUseCase;
 
 /**
- * Violation: it is the adapter of one routine and starts another. The provider would be asked while
- * the sender of the message waits, as many times as the message is sent.
+ * Violação: é o adaptador de uma rotina e inicia outra. O provedor seria consultado enquanto quem
+ * enviou a mensagem espera, tantas vezes quantas ela fosse enviada.
  */
 public final class ReconcilingNotificationAdapter {
 

@@ -13,8 +13,9 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
- * The problem counter the security alerts read (OBS-02, OBS-07): the platform's own errors are
- * counted from zero, so the first burst after a start is visible to Prometheus.
+ * O contador de problemas que os alertas de segurança leem (OBS-02, OBS-07): os erros da própria
+ * plataforma são contados a partir de zero, então a primeira rajada depois de um início é visível
+ * para o Prometheus.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class ProblemLoggerTest {
@@ -32,7 +33,7 @@ class ProblemLoggerTest {
     }
   }
 
-  /** The increment lands on the series registered at start-up, not on a second one. */
+  /** O incremento cai na série registrada no início, e não numa segunda. */
   @Test
   void aProblemIncrementsTheRegisteredSeries() {
     ProblemDetail problem = ProblemDetail.forStatus(401);
@@ -45,8 +46,8 @@ class ProblemLoggerTest {
   }
 
   /**
-   * A refusal rendered by the container is logged with the method the client used, not with the
-   * {@code GET} of the dispatch to the error page.
+   * Uma recusa montada pelo contêiner é registrada com o método que o cliente usou, e não com o
+   * {@code GET} do despacho para a página de erro.
    */
   @Test
   void theLogTellsTheMethodOfTheClient(CapturedOutput output) {

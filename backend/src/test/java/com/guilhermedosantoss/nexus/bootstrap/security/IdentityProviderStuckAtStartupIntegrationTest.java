@@ -19,20 +19,20 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Key retrieval when the provider accepts connections but never answers, and the application has
- * not loaded any key yet ({@code SEC-06}).
+ * A busca de chaves quando o provedor aceita conexões e nunca responde, e a aplicação ainda não
+ * carregou chave nenhuma ({@code SEC-06}).
  *
- * <p>No token can be verified in that state, so every authenticated request is a 503. What this
- * test protects is the cost of saying so: one bounded attempt against the provider, and an answer
- * to every caller within the configured connection and read timeouts. Without the bound, requests
- * queued one behind the other, each waiting 30 s for the provider.
+ * <p>Nesse estado nenhum token pode ser conferido, então toda requisição autenticada é um 503. O
+ * que este teste protege é o custo de dizer isso: uma tentativa limitada contra o provedor e uma
+ * resposta a quem chama dentro dos tempos configurados de conexão e leitura. Sem o limite, as
+ * requisições se enfileiravam, cada uma esperando 30 s pelo provedor.
  */
 @IntegrationTest
 class IdentityProviderStuckAtStartupIntegrationTest {
 
   private static final String ROUTE = "/api/v1/stuck-provider-probe";
 
-  /** Connection and read timeouts of the application plus generous scheduling slack. */
+  /** Os tempos de conexão e leitura da aplicação, mais uma folga generosa de agendamento. */
   private static final Duration BOUND = Duration.ofSeconds(8);
 
   private static final ScriptedIdentityProvider PROVIDER = startHanging();

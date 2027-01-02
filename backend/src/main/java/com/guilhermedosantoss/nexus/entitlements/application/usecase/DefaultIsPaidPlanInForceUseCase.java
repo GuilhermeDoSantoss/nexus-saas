@@ -7,8 +7,9 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import java.util.Objects;
 
 /**
- * Default {@link IsPaidPlanInForceUseCase}. Same reading and same rule as the plan page and the
- * project quota ({@link EffectivePlan}), so the three can never disagree about which plan applies.
+ * O {@link IsPaidPlanInForceUseCase} padrão. A leitura e a regra são as da página do plano e da
+ * quota de projetos ({@link EffectivePlan}), então os três nunca podem discordar sobre qual plano
+ * vale.
  */
 public final class DefaultIsPaidPlanInForceUseCase implements IsPaidPlanInForceUseCase {
 

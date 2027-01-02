@@ -8,48 +8,47 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.List;
 
 /**
- * The members assigned to projects ({@code project_members}, PRJ-05).
+ * Os membros que participam dos projetos ({@code project_members}, PRJ-05).
  *
- * <p>Every method runs inside a tenant transaction of {@code tenantId} and fails outside one; the
- * writes need the read-write one. <b>Locking contract:</b> a writer has locked the target's
- * membership (for share, or for update when it ends it) before writing, and, except for the end of
- * a membership, the project row first. The membership lock is what keeps an assignment from being
- * recorded for a membership that is being revoked, and the reverse.
+ * <p>Todo método roda dentro de uma transação de tenant de {@code tenantId} e falha fora de uma; as
+ * escritas precisam da de escrita. <b>Contrato de locks:</b> quem grava travou a membership do alvo
+ * (compartilhada, ou para atualização quando a termina) antes de gravar e, menos no fim de uma
+ * membership, travou primeiro a linha do projeto. É o lock da membership que impede uma
+ * participação de ser gravada para uma membership que está sendo revogada, e o contrário.
  */
 public interface ProjectAssignments {
 
   /**
-   * Records the assignment; nothing happens if it already exists.
+   * Grava a participação; nada acontece se ela já existe.
    *
-   * @return {@code true} if it was recorded now
+   * @return {@code true} se foi gravada agora
    */
   boolean assign(TenantId tenantId, ProjectId projectId, IdentityId member);
 
   /**
-   * Removes the assignment; nothing happens if there is none.
+   * Retira a participação; nada acontece se não há nenhuma.
    *
-   * @return {@code true} if one was removed
+   * @return {@code true} se uma foi retirada
    */
   boolean unassign(TenantId tenantId, ProjectId projectId, IdentityId member);
 
   /**
-   * Removes every assignment of {@code member} in the organization, archived projects included:
-   * what remains of a membership that ended.
+   * Retira todas as participações de {@code member} na organização, projetos arquivados incluídos:
+   * o que sobra de uma membership que terminou.
    *
-   * @return the projects it was assigned to, in identifier order
+   * @return os projetos de que ele participava, na ordem do identificador
    */
   List<ProjectId> unassignEverywhere(TenantId tenantId, IdentityId member);
 
   /**
-   * Whether {@code member} takes part in the project. Stable until commit when the caller holds the
-   * project's lock and the member's membership lock, as every writer of assignments takes them
-   * (ADR-006).
+   * Se {@code member} participa do projeto. Vale até a confirmação quando quem chama tem o lock do
+   * projeto e o da membership do membro, como todo mundo que grava participações os pega (ADR-006).
    */
   boolean isParticipant(TenantId tenantId, ProjectId projectId, IdentityId member);
 
   /**
-   * Up to {@link PageRequest#rowsToRead()} members of the project, in identity order, strictly
-   * after the page's position.
+   * Até {@link PageRequest#rowsToRead()} participantes do projeto, na ordem da identidade,
+   * estritamente depois da posição da página.
    */
   List<ProjectMember> members(TenantId tenantId, ProjectId projectId, PageRequest<IdentityId> page);
 }

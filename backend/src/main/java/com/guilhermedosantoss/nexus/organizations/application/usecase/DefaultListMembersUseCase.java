@@ -14,9 +14,9 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.util.Objects;
 
 /**
- * Default {@link ListMembersUseCase}: the permission matrix first, then one read-only tenant
- * transaction that reads one row more than the page holds, to know whether another page follows
- * without counting the whole list.
+ * O {@link ListMembersUseCase} padrão: antes a matriz de permissões, depois uma transação de tenant
+ * só de leitura, que lê uma linha a mais do que cabe na página, para saber se há outra página sem
+ * contar a lista inteira.
  */
 public final class DefaultListMembersUseCase implements ListMembersUseCase {
 
@@ -41,8 +41,8 @@ public final class DefaultListMembersUseCase implements ListMembersUseCase {
     Objects.requireNonNull(query, "query");
     TenantAccess access = query.access();
     guard.require(access, Permission.MEMBER_LIST, ResourceFacts.none());
-    // The page and the names of its people are read in the same transaction of the organization:
-    // one statement for the page, one for its names (GOV-27), never one per person.
+    // A página e os nomes das pessoas dela são lidos na mesma transação da organização: um comando
+    // para a página, um para os nomes (GOV-27), nunca um por pessoa.
     return transactions.read(
         access.context(),
         () -> {

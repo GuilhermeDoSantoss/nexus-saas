@@ -36,11 +36,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Archiving against the real permission matrix, with recording stand-ins for the quota, the store,
- * the membership lock and the audit trail: the lock order of ADR-006 (counter, project,
- * membership), what is refused before any transaction, the precondition after the authorization,
- * the no-op on an archived project, and that a slot is released only after the status was written.
- * The database behaviour is proven against PostgreSQL in {@code ProjectArchivingIntegrationTest}.
+ * O arquivamento com a matriz de permissões real e substitutos que registram no lugar da quota, do
+ * armazenamento, do lock da membership e da trilha de auditoria: a ordem de locks da ADR-006
+ * (contador, projeto, membership), o que é recusado antes de qualquer transação, a precondição
+ * depois da autorização, a operação sem efeito num projeto arquivado, e que uma vaga só é liberada
+ * depois de a situação ser gravada. O comportamento do banco está provado no PostgreSQL em {@code
+ * ProjectArchivingIntegrationTest}.
  */
 class DefaultArchiveProjectUseCaseTest {
 

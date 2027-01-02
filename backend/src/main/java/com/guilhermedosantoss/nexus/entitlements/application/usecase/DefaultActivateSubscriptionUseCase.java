@@ -16,13 +16,13 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Default {@link ActivateSubscriptionUseCase}.
+ * O {@link ActivateSubscriptionUseCase} padrão.
  *
- * <p>Whether a period is in force is the same rule of the quota and of the plan page ({@link
- * EffectivePlan}), at the instant of the confirmation: the three can never disagree about it.
+ * <p>Se um período está em vigor é a mesma regra da quota e da página do plano ({@link
+ * EffectivePlan}), no instante da confirmação: os três nunca podem discordar sobre isso.
  *
- * <p>The audit event names the period and not the payment: every OWNER and ADMIN reads it in the
- * general trail, where nothing financial appears.
+ * <p>O evento de auditoria nomeia o período, e não o pagamento: todo OWNER e ADMIN o lê na trilha
+ * geral, onde nada financeiro aparece.
  */
 public final class DefaultActivateSubscriptionUseCase implements ActivateSubscriptionUseCase {
 
@@ -55,8 +55,8 @@ public final class DefaultActivateSubscriptionUseCase implements ActivateSubscri
         PlanCode.PRO,
         command.paymentId(),
         startsAt,
-        // Days of 24 hours, and not calendar days: the period lasts the same wherever the
-        // organization is, and whatever its clocks do in the meantime.
+        // Dias de 24 horas, e não de calendário: o período dura o mesmo onde quer que a organização
+        // esteja, e seja o que for que os relógios dela façam nesse tempo.
         startsAt.plus(Duration.ofDays(command.periodDays())));
     audit.execute(
         AuditRecord.bySystem(

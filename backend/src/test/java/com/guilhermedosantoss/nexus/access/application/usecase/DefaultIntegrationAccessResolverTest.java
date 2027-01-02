@@ -17,8 +17,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * The integration access resolver ({@code IAM-05}) on a link store the test controls: only an
- * active link to the organization asked for, of an active organization, becomes access.
+ * O resolvedor de acesso da integração ({@code IAM-05}) sobre um armazenamento de vínculos que o
+ * teste controla: só um vínculo ativo com a organização pedida, de uma organização ativa, vira
+ * acesso.
  */
 class DefaultIntegrationAccessResolverTest {
 
@@ -52,7 +53,7 @@ class DefaultIntegrationAccessResolverTest {
         .isInstanceOf(TenantSuspendedException.class);
   }
 
-  /** A store that answers for another organization is a defect: an error, never access. */
+  /** Um armazenamento que responde por outra organização é um defeito: um erro, nunca acesso. */
   @Test
   void aLinkForAnotherOrganizationIsNeverAccess() {
     assertThatThrownBy(() ->

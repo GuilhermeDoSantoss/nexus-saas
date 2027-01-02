@@ -4,22 +4,22 @@ import com.guilhermedosantoss.nexus.audit.domain.event.AuditEvent;
 import java.util.List;
 
 /**
- * Append-only storage of audit events.
+ * Armazenamento dos eventos de auditoria, que só recebe acréscimos.
  *
- * <p>Contract: {@link #append} writes inside the tenant transaction that is already active for the
- * event's organization and refuses to run otherwise. It never opens a transaction of its own: an
- * event committed apart from the change it describes could say "provisioned" about something that
- * was rolled back.
+ * <p>Contrato: {@link #append} grava dentro da transação de tenant que já está ativa para a
+ * organização do evento, e se recusa a rodar fora dela. Nunca abre uma própria: um evento
+ * confirmado à parte da mudança que descreve poderia dizer "criada" sobre algo que foi desfeito.
  */
 public interface AuditTrail {
 
   void append(AuditEvent event);
 
   /**
-   * Appends the events of one operation with a single statement. They share the organization, the
-   * actor, the action and the resource type; only the identifiers and the resources differ.
+   * Acrescenta os eventos de uma operação com um comando só. Eles têm em comum a organização, o
+   * autor, a ação e o tipo de recurso; só os identificadores e os recursos diferem.
    *
-   * @throws IllegalArgumentException if the list is empty or the events do not share those values
+   * @throws IllegalArgumentException se a lista está vazia ou os eventos não têm esses valores em
+   *     comum
    */
   void appendAll(List<AuditEvent> events);
 }

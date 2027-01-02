@@ -1,2 +1,2 @@
-/** Inputs of the audit use cases, published to every module. */
+/** Entradas dos casos de uso de auditoria, publicadas para todos os módulos. */
 package com.guilhermedosantoss.nexus.audit.application.dto;

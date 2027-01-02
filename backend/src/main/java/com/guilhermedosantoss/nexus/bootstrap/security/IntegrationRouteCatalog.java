@@ -4,22 +4,22 @@ import java.util.List;
 import org.springframework.http.HttpMethod;
 
 /**
- * Every operation of the integration API that a service principal may call, with the scope each one
- * requires ({@code IAM-03}). Anything not listed is denied, even with a valid token.
+ * Toda operação da API de integração que um service principal pode chamar, com o scope que cada uma
+ * exige ({@code IAM-03}). O que não está na lista é negado, mesmo com um token válido.
  *
- * <p>Why a closed list instead of {@code authenticated()}: with {@code authenticated()}, the moment
- * a controller is added under {@code /api/v1} it is reachable by every valid token, whatever the
- * token was issued for. With the list, a new route is unreachable until someone declares which
- * capability opens it, and that declaration is reviewed with the route.
+ * <p>Por que uma lista fechada, e não {@code authenticated()}: com ele, no momento em que um
+ * controller fosse acrescentado sob {@code /api/v1}, todo token válido o alcançaria, para o que
+ * quer que tivesse sido emitido. Com a lista, uma rota nova fica inalcançável até alguém declarar
+ * qual capacidade a abre, e essa declaração é revisada junto com a rota.
  *
- * <p><b>A route is safe only with its organization from the link.</b> A scope says what a client
- * may do, not in which organization. The organization comes from the service principal's link
- * ({@code IAM-05}): every handler of a route listed here declares an {@code IntegrationAccess},
- * resolved against that link at each request. Production lists the four reads of projects and tasks
- * ({@code API-07}), all {@code GET}; {@code IntegrationRouteCatalogTest} pins the exact list, so a
- * new route, or a write, cannot appear without a reviewed change of that test.
+ * <p><b>Uma rota só é segura com a organização vinda do vínculo.</b> Um scope diz o que um cliente
+ * pode fazer, não em qual organização. A organização vem do vínculo do service principal ({@code
+ * IAM-05}): todo handler de uma rota listada aqui declara um {@code IntegrationAccess}, resolvido
+ * contra esse vínculo a cada requisição. A produção lista as quatro leituras de projetos e tarefas
+ * ({@code API-07}), todas {@code GET}; {@code IntegrationRouteCatalogTest} fixa a lista exata,
+ * então uma rota nova, ou uma escrita, não pode aparecer sem uma mudança revisada desse teste.
  *
- * @param routes the declared operations, in evaluation order
+ * @param routes as operações declaradas, na ordem de avaliação
  */
 public record IntegrationRouteCatalog(List<IntegrationRoute> routes) {
 
@@ -27,7 +27,7 @@ public record IntegrationRouteCatalog(List<IntegrationRoute> routes) {
     routes = List.copyOf(routes);
   }
 
-  /** The production catalog: the reads of projects and tasks, nothing else ({@code API-07}). */
+  /** O catálogo de produção: as leituras de projetos e tarefas, e nada mais ({@code API-07}). */
   public static IntegrationRouteCatalog production() {
     String projects = "/api/v1/organizations/{tenantId}/projects";
     String project = projects + "/{projectId}";

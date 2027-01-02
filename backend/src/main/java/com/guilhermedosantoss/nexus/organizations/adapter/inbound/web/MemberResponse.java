@@ -4,12 +4,12 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.MemberSummary;
 import java.time.Instant;
 
 /**
- * One member in the administrative list: identifier, display name, role, status, when the
- * membership started and, if removed, when it ended. No issuer, subject or contact data.
+ * Um membro na lista administrativa: identificador, nome de exibição, papel, situação, quando a
+ * membership começou e, se foi removido, quando terminou. Sem emissor, subject ou dados de contato.
  *
- * <p>{@code displayName} ({@code GOV-27}) is the name the identity provider gave at the person's
- * last sign-in, for display only; {@code null} when there is none, and for removed members, whose
- * name is no longer read.
+ * <p>{@code displayName} ({@code GOV-27}) é o nome que o provedor de identidade deu na última
+ * entrada da pessoa, só para mostrar; {@code null} quando não há, e para membros removidos, cujo
+ * nome não é mais lido.
  */
 public record MemberResponse(
     String identityId,

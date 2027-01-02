@@ -13,14 +13,15 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * The authorization matrix published for people ({@code docs/security/AUTHORIZATION_EVIDENCE.md})
- * says exactly what {@link AuthorizationBoundaryHttpIntegrationTest} proves ({@code ACC-05}).
+ * A matriz de autorização publicada para as pessoas ({@code
+ * docs/security/AUTHORIZATION_EVIDENCE.md}) diz exatamente o que {@link
+ * AuthorizationBoundaryHttpIntegrationTest} prova ({@code ACC-05}).
  *
- * <p>Both read {@link AuthorizationBoundaryExpectations}: the HTTP suite against the running
- * application, this test against the document. A cell changed in one place only fails here, so the
- * document cannot claim an answer that no test checks, and a decision cannot change in the code
- * without the published evidence changing with it. The document is a declared input of the task
- * ({@code readsRepositoryFiles}), so a cached result never outlives an edit of it.
+ * <p>Os dois leem {@link AuthorizationBoundaryExpectations}: a suíte HTTP contra a aplicação em
+ * execução, e este teste contra o documento. Uma célula mudada num lugar só falha aqui, então o
+ * documento não pode afirmar uma resposta que nenhum teste confere, e uma decisão não pode mudar no
+ * código sem a evidência publicada mudar junto. O documento é uma entrada declarada da tarefa
+ * ({@code readsRepositoryFiles}), então um resultado em cache nunca sobrevive a uma edição dele.
  */
 class AuthorizationEvidenceDocumentTest {
 
@@ -28,7 +29,7 @@ class AuthorizationEvidenceDocumentTest {
   private static final String START = "<!-- authorization-matrix:start -->";
   private static final String END = "<!-- authorization-matrix:end -->";
 
-  /** The column headings of the document, in the order of {@link Caller}. */
+  /** Os títulos das colunas do documento, na ordem de {@link Caller}. */
   private static final List<String> HEADINGS =
       List.of(
           "OWNER",
@@ -70,7 +71,7 @@ class AuthorizationEvidenceDocumentTest {
     }
   }
 
-  /** The rows of the marked table, each split into trimmed cells. */
+  /** As linhas da tabela marcada, cada uma dividida em células sem espaços nas pontas. */
   private static List<List<String>> table() {
     String document = RepositoryFiles.read(DOCUMENT);
     int start = document.indexOf(START);

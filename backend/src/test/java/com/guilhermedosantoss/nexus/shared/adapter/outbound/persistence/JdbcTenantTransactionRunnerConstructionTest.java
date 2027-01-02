@@ -13,12 +13,12 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 
 /**
- * The runner must refuse a wiring in which the tenant would be bound on one connection pool while
- * the transaction runs on another. No database is contacted: the check happens at construction.
+ * O executor tem de recusar uma montagem em que a organização seria definida num pool de conexões e
+ * a transação rodaria em outro. Nenhum banco é contatado: a conferência acontece na construção.
  */
 class JdbcTenantTransactionRunnerConstructionTest {
 
-  /** Never opens a connection in these tests; it only provides object identity. */
+  /** Nunca abre uma conexão nestes testes; só serve como identidade de objeto. */
   private static DataSource unusedDataSource() {
     return new DriverManagerDataSource("jdbc:postgresql://unused.invalid/unused");
   }
@@ -43,7 +43,10 @@ class JdbcTenantTransactionRunnerConstructionTest {
         .withMessageContaining("its own DataSource");
   }
 
-  /** A manager that exposes no resource cannot prove which connections its transactions use. */
+  /**
+   * Um gerenciador que não expõe recurso nenhum não tem como provar que conexões as transações dele
+   * usam.
+   */
   @Test
   void rejectsATransactionManagerThatDoesNotExposeItsDataSource() {
     PlatformTransactionManager opaque =

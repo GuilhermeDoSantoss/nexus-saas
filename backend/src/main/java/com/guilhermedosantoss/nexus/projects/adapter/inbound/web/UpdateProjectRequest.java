@@ -6,20 +6,21 @@ import jakarta.validation.constraints.AssertTrue;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The body of a project change (PRJ-03): any of {@code name} and {@code description}, as in a JSON
- * merge: a field left out keeps its value, a field sent replaces it, and {@code "description":
- * null} removes the description. {@code "name": null} is refused as an invalid name, because a
- * project always has one. Every other field ({@code id}, {@code status}, {@code version}, {@code
- * createdBy}, dates) is ignored: none of them is editable.
+ * O corpo de uma mudança de projeto (PRJ-03): {@code name}, {@code description} ou os dois, como
+ * numa mescla de JSON: um campo que não veio mantém o valor; um campo enviado o substitui; e {@code
+ * "description": null} retira a descrição. {@code "name": null} é recusado como nome inválido,
+ * porque um projeto sempre tem um. Todo outro campo ({@code id}, {@code status}, {@code version},
+ * {@code createdBy}, datas) é ignorado: nenhum deles é editável.
  *
- * <p>The fields are JSON nodes on purpose: the mapper turns an absent field and a {@code null}
- * field into the same empty value for any typed property, and those two must mean different things
- * here. A value of another JSON type (a number, an object, a list), or text longer than the bounds
- * the creation accepts before normalizing (600 and 8000 characters), fails validation ({@code 400
- * request.validation_failed}) before anything else runs; the domain then applies the real rules.
+ * <p>Os campos são nós de JSON de propósito: o conversor transforma um campo ausente e um campo
+ * {@code null} no mesmo valor vazio em qualquer propriedade tipada, e aqui os dois têm de
+ * significar coisas diferentes. Um valor de outro tipo de JSON (número, objeto, lista), ou um texto
+ * maior que os limites que a criação aceita antes de normalizar (600 e 8000 caracteres), falha na
+ * validação ({@code 400 request.validation_failed}) antes de qualquer outra coisa rodar; o domínio
+ * então aplica as regras de verdade.
  *
- * @param name the requested name, or {@code null} when not sent
- * @param description the requested description, or {@code null} when not sent
+ * @param name o nome pedido, ou {@code null} quando não enviado
+ * @param description a descrição pedida, ou {@code null} quando não enviada
  */
 public record UpdateProjectRequest(
     @Schema(
@@ -35,15 +36,16 @@ public record UpdateProjectRequest(
             example = "Nova versão do site institucional")
         JsonNode description) {
 
-  /** The raw bounds of {@link CreateProjectRequest}, so both routes accept the same input. */
+  /**
+   * Os limites brutos de {@link CreateProjectRequest}, para as duas rotas aceitarem a mesma
+   * entrada.
+   */
   static final int NAME_RAW_LIMIT = 600;
 
   static final int DESCRIPTION_RAW_LIMIT = 8000;
 
-  /**
-   * A name, when sent, is text or {@code null}; {@code null} reaches the name rule and fails it.
-   */
-  // A validation rule, not a field of the JSON body: kept out of the OpenAPI schema.
+  /** Um nome enviado é texto ou {@code null}; {@code null} chega à regra do nome e falha nela. */
+  // É uma regra de validação, e não um campo do corpo JSON: fica fora do esquema OpenAPI.
   @Schema(hidden = true)
   @AssertTrue(message = "name must be a string of at most 600 characters")
   public boolean isNameTextOrNull() {
@@ -52,8 +54,8 @@ public record UpdateProjectRequest(
         || (name.isString() && name.stringValue().length() <= NAME_RAW_LIMIT);
   }
 
-  /** A description, when sent, is text, or {@code null} to remove it. */
-  // A validation rule, not a field of the JSON body: kept out of the OpenAPI schema.
+  /** Uma descrição enviada é texto, ou {@code null} para retirá-la. */
+  // É uma regra de validação, e não um campo do corpo JSON: fica fora do esquema OpenAPI.
   @Schema(hidden = true)
   @AssertTrue(message = "description must be a string of at most 8000 characters, or null")
   public boolean isDescriptionTextOrNull() {

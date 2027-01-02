@@ -5,17 +5,17 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What the audit trail query narrows to (AUD-03, decision D6): an exact action, an exact resource
- * type, an exact resource identifier and a period {@code [from, to)}. Every filter is optional and
- * they combine with AND. Values are compared exactly, never as patterns, so a filter cannot be
- * turned into a scan of free text. The shapes are those the trail itself accepts ({@code
- * AuditEvent}); the HTTP edge refuses anything else before it reaches here.
+ * A que a consulta à trilha se restringe (AUD-03, decisão D6): uma ação exata, um tipo de recurso
+ * exato, um identificador de recurso exato e um período {@code [from, to)}. Todo filtro é opcional,
+ * e eles se combinam com E. Os valores são comparados exatamente, nunca como padrões, então um
+ * filtro não pode virar uma varredura de texto livre. As formas são as que a própria trilha aceita
+ * ({@code AuditEvent}); a borda HTTP recusa qualquer outra antes de chegar aqui.
  *
- * @param action e.g. {@code membership.role_changed}
- * @param resourceType e.g. {@code membership}
- * @param resourceId the identifier of one resource, as recorded
- * @param from the first instant included
- * @param to the first instant excluded; after {@code from} when both are present
+ * @param action por exemplo, {@code membership.role_changed}
+ * @param resourceType por exemplo, {@code membership}
+ * @param resourceId o identificador de um recurso, como foi registrado
+ * @param from o primeiro instante incluído
+ * @param to o primeiro instante excluído; depois de {@code from} quando os dois estão presentes
  */
 public record AuditFilter(
     Optional<String> action,
@@ -35,7 +35,7 @@ public record AuditFilter(
     }
   }
 
-  /** No filter: the whole trail of the organization. */
+  /** Nenhum filtro: a trilha inteira da organização. */
   public static AuditFilter none() {
     return new AuditFilter(
         Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());

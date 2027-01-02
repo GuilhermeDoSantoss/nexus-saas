@@ -4,14 +4,14 @@ import com.guilhermedosantoss.nexus.entitlements.application.dto.EntitlementSumm
 import java.time.Instant;
 
 /**
- * The plan in force and its validity as the browser API shows them ({@code GET …/subscription},
- * ENT-05). {@code period} is {@code null} on the FREE baseline, which never ends; for a PRO period
- * it holds when the period started and when it ends, ISO-8601 UTC. No price, payment or provider
- * reference (decision D3).
+ * O plano em vigor e a validade dele, como a API do navegador os mostra ({@code GET
+ * …/subscription}, ENT-05). {@code period} é {@code null} no FREE, que nunca termina; num período
+ * PRO, diz quando ele começou e quando termina, em ISO-8601 UTC. Sem preço, pagamento ou referência
+ * do provedor (decisão D3).
  */
 public record SubscriptionResponse(String plan, Period period, String asOf) {
 
-  /** The paid period in force. */
+  /** O período pago em vigor. */
   public record Period(String startsAt, String endsAt) {}
 
   static SubscriptionResponse of(EntitlementSummary summary) {

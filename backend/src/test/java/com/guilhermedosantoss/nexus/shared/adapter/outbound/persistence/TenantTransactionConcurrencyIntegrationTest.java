@@ -34,12 +34,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
- * Tenant transactions running at the same time on a shared connection pool, and the boundary
- * between threads.
+ * Transações de tenant rodando ao mesmo tempo num pool de conexões compartilhado, e a fronteira
+ * entre threads.
  *
- * <p>The pool is deliberately smaller than the number of worker threads. Connections are handed
- * from one tenant to another continuously, which is the situation in which a tenant left on a
- * connection would be read by someone else.
+ * <p>O pool é menor que o número de threads de propósito. As conexões passam de uma organização
+ * para outra o tempo todo, que é a situação em que uma organização deixada numa conexão seria lida
+ * por outra pessoa.
  */
 @IntegrationTest
 class TenantTransactionConcurrencyIntegrationTest {
@@ -67,10 +67,11 @@ class TenantTransactionConcurrencyIntegrationTest {
   }
 
   /**
-   * Twelve workers run interleaved transactions for three tenants over four connections. Every
-   * transaction writes a row and then reads the table without any tenant filter. No read may ever
-   * contain a row of another tenant, every connection must have served more than one tenant (the
-   * reuse the test is about), and each tenant must end with exactly the rows written for it.
+   * Doze threads rodam transações entrelaçadas de três organizações em quatro conexões. Toda
+   * transação grava uma linha e depois lê a tabela sem filtro de organização. Leitura nenhuma pode
+   * conter uma linha de outra organização, toda conexão tem de ter atendido mais de uma (o
+   * reaproveitamento de que o teste trata), e cada organização tem de terminar com exatamente as
+   * linhas gravadas para ela.
    */
   @Test
   void concurrentTransactionsOfDifferentTenantsNeverSeeEachOthersRows() throws Exception {
@@ -138,9 +139,10 @@ class TenantTransactionConcurrencyIntegrationTest {
   }
 
   /**
-   * The asynchronous boundary. A thread started from inside a tenant transaction inherits neither
-   * the transaction nor the tenant: the guard refuses it, the database shows it nothing, and it can
-   * only work by opening its own transaction with a tenant it was given explicitly.
+   * A fronteira assíncrona. Uma thread iniciada de dentro de uma transação de tenant não herda nem
+   * a transação nem a organização: a guarda a recusa, o banco não lhe mostra nada, e ela só
+   * consegue trabalhar abrindo a própria transação com uma organização que lhe foi dada
+   * explicitamente.
    */
   @Test
   void aThreadStartedInsideATransactionInheritsNeitherTheTransactionNorTheTenant()

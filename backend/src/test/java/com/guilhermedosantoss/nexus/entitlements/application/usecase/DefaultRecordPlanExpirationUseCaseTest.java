@@ -17,9 +17,9 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /**
- * The record of a plan that ended (PAY-06), with stand-ins: what the trail says, about which
- * organization, and inside which transaction. Which periods ended, and that each one is recorded
- * once, are proven against PostgreSQL in {@code PlanExpirationIntegrationTest}.
+ * O registro de um plano que terminou (PAY-06), com substitutos: o que a trilha diz, sobre qual
+ * organização e dentro de qual transação. Quais períodos terminaram, e que cada um é registrado uma
+ * vez, está provado no PostgreSQL em {@code PlanExpirationIntegrationTest}.
  */
 class DefaultRecordPlanExpirationUseCaseTest {
 
@@ -57,7 +57,7 @@ class DefaultRecordPlanExpirationUseCaseTest {
                 audited.add(event);
               }));
 
-  /** Everybody who reads the trail sees it, so it has the period, and nothing about money. */
+  /** Todo mundo que lê a trilha o vê, então ele leva o período e nada sobre dinheiro. */
   @Test
   void theTrailNamesThePlatformAndEachPeriodThatEnded() {
     ended = List.of(UUID.randomUUID(), UUID.randomUUID());
@@ -76,7 +76,7 @@ class DefaultRecordPlanExpirationUseCaseTest {
         });
   }
 
-  /** Another instance recorded it, or it was interrupted: there is nothing to say. */
+  /** Outra instância o registrou, ou ele foi interrompido: não há o que dizer. */
   @Test
   void anOrganizationWithoutAnythingToRecordIsLeftAsItIs() {
     recordPlanExpiration.execute(ORGANIZATION);
@@ -92,7 +92,7 @@ class DefaultRecordPlanExpirationUseCaseTest {
     assertThat(askedLimit).isEqualTo(100);
   }
 
-  /** Remembers which organization the open transaction belongs to. */
+  /** Lembra a qual organização pertence a transação aberta. */
   private static final class Transactions implements TenantTransactionRunner {
 
     private TenantId open;

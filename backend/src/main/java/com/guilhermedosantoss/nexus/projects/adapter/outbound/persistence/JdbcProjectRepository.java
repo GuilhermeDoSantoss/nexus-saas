@@ -18,31 +18,30 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link ProjectRepository} and {@link ProjectRevisions} over {@code projects} and {@code
+ * O {@link ProjectRepository} e o {@link ProjectRevisions} sobre {@code projects} e {@code
  * project_members}.
  *
- * <p>The insert names only the columns the runtime role may write: status, version and timestamps
- * are the column defaults, so a project is born ACTIVE at version 0 with the database's time, and
- * RETURNING reads them back (the role reads only those columns). Row-Level Security rejects a row
- * for another organization than the transaction's, and the composite foreign keys reject a creator
- * or a member who has no membership in it. Constraint violations propagate unchanged: they are
- * defects, never business outcomes.
+ * <p>A inserção só nomeia as colunas que a role de runtime pode gravar: situação, versão e datas
+ * são os valores padrão das colunas, então um projeto nasce ACTIVE na versão 0 com a hora do banco,
+ * e o RETURNING as lê de volta (a role só lê essas colunas). O Row-Level Security recusa uma linha
+ * de uma organização que não é a da transação, e as chaves estrangeiras compostas recusam quem cria
+ * ou participa sem ter membership nela. As violações de constraint seguem sem mudança: são
+ * defeitos, nunca resultados de negócio.
  *
- * <p><b>Revisions.</b> {@link #lockForChange} takes the project row {@code FOR UPDATE OF p} under a
- * transaction-local {@code lock_timeout} (a wait past it is transient, never a business refusal)
- * and reads the changer's assignment in the same statement. {@link #revise} writes only the name
- * and the description, the two columns the runtime role may update, and compares the version read:
- * the trigger {@code projects_stamp_revision} moves the version and the change time, so neither is
- * ever written by the application. {@link #archive} writes only the status, again comparing the
- * version; {@code projects_stamp_archive} stamps when, and refuses any way back.
+ * <p><b>Revisões.</b> {@link #lockForChange} pega a linha do projeto {@code FOR UPDATE OF p} com um
+ * {@code lock_timeout} local da transação (uma espera além dele é passageira, nunca uma recusa de
+ * negócio) e lê no mesmo comando a participação de quem muda. {@link #revise} só grava o nome e a
+ * descrição e compara a versão lida: o trigger {@code projects_stamp_revision} avança a versão e a
+ * data da mudança, então a aplicação nunca grava nenhuma das duas. {@link #archive} só grava a
+ * situação, também comparando a versão; {@code projects_stamp_archive} carimba quando e recusa
+ * qualquer volta.
  */
 @Component
 final class JdbcProjectRepository implements ProjectRepository, ProjectRevisions {
 
   static final String LOCK_TIMEOUT = "5s";
 
-  // SET LOCAL: the bound lasts until the end of this transaction and never leaks to the pooled
-  // connection.
+  // SET LOCAL: o limite dura até o fim desta transação e nunca vaza para a conexão do pool.
   private static final String BOUND_LOCK_WAIT = "set local lock_timeout = '" + LOCK_TIMEOUT + "'";
 
   private static final String LOCKED_PROJECT =
@@ -56,8 +55,8 @@ final class JdbcProjectRepository implements ProjectRepository, ProjectRevisions
 
   private static final String LOCK_FOR_CHANGE = LOCKED_PROJECT + " for update of p";
 
-  // FOR SHARE: other writers of the project's tasks pass; a change or an archive of the project,
-  // which lock it for update, wait, and this waits for one in progress (TSK-02).
+  // FOR SHARE: outros que gravam tarefas do projeto passam; uma mudança ou um arquivamento do
+  // projeto, que o travam para atualização, esperam, e este espera por um em andamento (TSK-02).
   private static final String LOCK_AGAINST_ARCHIVE = LOCKED_PROJECT + " for share of p";
 
   private static final String REVISE =
@@ -68,7 +67,7 @@ final class JdbcProjectRepository implements ProjectRepository, ProjectRevisions
       returning version, updated_at
       """;
 
-  // Only the status is written; archived_at, version and updated_at are the triggers'.
+  // Só a situação é gravada; archived_at, version e updated_at são dos triggers.
   private static final String ARCHIVE =
       """
       update public.projects

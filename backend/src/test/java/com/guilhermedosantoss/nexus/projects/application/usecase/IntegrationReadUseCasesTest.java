@@ -35,10 +35,10 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /**
- * The four reads of the integration API ({@code API-07}) without a database: every read runs in the
- * read-only integration transaction of the linked organization, reads the whole organization, and
- * answers "not found" exactly as the browser API does. The database side is proven by {@code
- * IntegrationProjectApiHttpIntegrationTest} and {@code IntegrationTransactionIntegrationTest}.
+ * As quatro leituras da API de integração ({@code API-07}) sem banco: cada leitura roda na
+ * transação de integração, só de leitura, da organização vinculada, lê a organização inteira e
+ * responde "não encontrado" exatamente como a API do navegador. O lado do banco está provado em
+ * {@code IntegrationProjectApiHttpIntegrationTest} e {@code IntegrationTransactionIntegrationTest}.
  */
 class IntegrationReadUseCasesTest {
 

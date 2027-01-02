@@ -4,12 +4,13 @@ import java.io.Serial;
 import org.springframework.security.core.AuthenticationException;
 
 /**
- * A browser session that existed but reached its idle or absolute limit ({@code IAM-06}).
+ * Uma sessão do navegador que existiu, mas chegou ao limite de inatividade ou ao absoluto ({@code
+ * IAM-06}).
  *
- * <p>Reported apart from a missing session ({@code auth.session_expired} instead of {@code
- * auth.authentication_required}) so the browser client can tell the person why they must sign in
- * again. It reveals nothing an attacker could use: the holder of an expired cookie learns only that
- * the cookie is no longer valid, which any request would show. The message is fixed.
+ * <p>É comunicada à parte da ausência de sessão ({@code auth.session_expired}, e não {@code
+ * auth.authentication_required}) para a interface poder dizer à pessoa por que precisa entrar de
+ * novo. Não revela nada que sirva a um atacante: quem tem um cookie vencido só descobre que ele não
+ * vale mais, o que qualquer requisição mostraria. A mensagem é fixa.
  */
 public final class BrowserSessionExpiredException extends AuthenticationException {
 

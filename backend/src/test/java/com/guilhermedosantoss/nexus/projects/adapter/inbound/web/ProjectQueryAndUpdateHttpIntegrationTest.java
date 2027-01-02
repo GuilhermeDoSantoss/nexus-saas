@@ -35,13 +35,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Listing, reading and changing projects over real HTTP (PRJ-02, PRJ-03): the browser login, the
- * session cookie, the CSRF token, the tenant resolver, the matrix, the cursor, the {@code ETag} and
- * {@code If-Match}, and the stored rows behind each answer, read back as the superuser.
+ * Listar, ler e mudar projetos por HTTP real (PRJ-02, PRJ-03): o login do navegador, o cookie de
+ * sessão, o token de CSRF, o resolvedor de acesso à organização, a matriz, o cursor, o {@code ETag}
+ * e o {@code If-Match}, e as linhas gravadas por trás de cada resposta, lidas de volta como o
+ * superusuário.
  *
- * <p>Organization A is on FREE with one member of each role and three projects created by Guilherme
- * (the OWNER) at known instants; Marcos (MANAGER) and Mirela (MEMBER) are assigned to the oldest
- * one by fixture, because assigning participants is PRJ-05. Organization B belongs to someone else.
+ * <p>A organização A está no FREE, com um membro de cada papel e três projetos criados por
+ * Guilherme (o OWNER) em instantes conhecidos; Marcos (MANAGER) e Mirela (MEMBER) participam do
+ * mais antigo, incluídos diretamente na preparação, porque incluir participantes é o assunto de
+ * {@code ProjectParticipantsHttpIntegrationTest}. A organização B é de outra pessoa.
  */
 @IntegrationTest
 class ProjectQueryAndUpdateHttpIntegrationTest {
@@ -92,12 +94,12 @@ class ProjectQueryAndUpdateHttpIntegrationTest {
     ofB = ProjectFixture.project(b, people.get("estranho"), "De B", BASE);
   }
 
-  // ------------------------------------------------------------------------------ list
+  // ----------------------------------------------------------------------------------------- lista
 
   /**
-   * The OWNER pages through all three projects, newest first, two at a time; the MANAGER and the
-   * MEMBER see only the project they are assigned to; the VIEWER, assigned to none, sees an empty
-   * page. No item shows B's project, and listing moves no counter.
+   * O OWNER percorre os três projetos, do mais novo para o mais antigo, dois por vez; o MANAGER e o
+   * MEMBER só veem o projeto de que participam; o VIEWER, que não participa de nenhum, vê uma
+   * página vazia. Nenhum item mostra o projeto de B, e listar não mexe em contador nenhum.
    */
   @Test
   void theListShowsEachCallerWhatItMayRead() throws SQLException {
@@ -122,9 +124,9 @@ class ProjectQueryAndUpdateHttpIntegrationTest {
   }
 
   /**
-   * Scenarios 18 to 21 and FR-API-04: a cursor that is not Base64, one of another list, one edited,
-   * and one issued while listing another organization all answer {@code 400
-   * project.invalid_cursor}; a limit of 0 or 101 answers {@code 400 request.validation_failed}.
+   * Cenários 18 a 21 e FR-API-04: um cursor que não é Base64, um de outra lista, um editado e um
+   * emitido ao listar outra organização respondem todos {@code 400 project.invalid_cursor}; um
+   * limite de 0 ou 101 responde {@code 400 request.validation_failed}.
    */
   @Test
   void invalidCursorsAndLimitsAreRefused() {
@@ -146,12 +148,12 @@ class ProjectQueryAndUpdateHttpIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ read
+  // --------------------------------------------------------------------------------------- leitura
 
   /**
-   * A readable project answers 200 with its strong {@code ETag} {@code "0"}; one the caller is not
-   * assigned to, one of another organization, an unknown one and a malformed identifier all answer
-   * {@code 404 project.not_found}.
+   * Um projeto que se pode ler responde 200 com o {@code ETag} forte dele, {@code "0"}; um de que
+   * quem chama não participa, um de outra organização, um desconhecido e um identificador
+   * malformado respondem todos {@code 404 project.not_found}.
    */
   @Test
   void readingAnswersTheProjectWithItsVersionOrNotFound() {
@@ -174,12 +176,12 @@ class ProjectQueryAndUpdateHttpIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ change
+  // --------------------------------------------------------------------------------------- mudança
 
   /**
-   * Scenarios 13 to 18: without {@code If-Match} 428, with a stale tag 412, with a malformed one
-   * 400; with the current tag 200, the stored change and a new {@code ETag} {@code "1"} that the
-   * next read repeats.
+   * Cenários 13 a 18: sem {@code If-Match}, 428; com uma tag velha, 412; com uma malformada, 400;
+   * com a atual, 200, a mudança gravada e um {@code ETag} novo, {@code "1"}, que a próxima leitura
+   * repete.
    */
   @Test
   void aChangeNeedsTheCurrentVersionAndAnswersTheNextOne() throws SQLException {
@@ -209,10 +211,10 @@ class ProjectQueryAndUpdateHttpIntegrationTest {
   }
 
   /**
-   * Scenarios 4 to 6, 10 to 12, 19: the matrix and the body rules over HTTP. An unassigned MANAGER
-   * gets 404; MEMBER and VIEWER get 403; a null name or an invalid description get their codes; a
-   * number for a name is a validation failure; fields that are not editable are ignored; no CSRF
-   * token is 403. Nothing is stored by any of them.
+   * Cenários 4 a 6, 10 a 12, 19: a matriz e as regras do corpo por HTTP. Um MANAGER que não
+   * participa recebe 404; MEMBER e VIEWER recebem 403; um nome null ou uma descrição inválida
+   * recebem os códigos deles; um número no lugar do nome é uma falha de validação; campos que não
+   * são editáveis são ignorados; sem token de CSRF é 403. Nenhum deles grava nada.
    */
   @Test
   void refusedChangesStoreNothing() throws SQLException {
@@ -256,9 +258,9 @@ class ProjectQueryAndUpdateHttpIntegrationTest {
   }
 
   /**
-   * The recovery a browser follows after a lost update: Clara changes the project; Guilherme, still
-   * holding the first version, gets 412; he reads the project again, receives the new {@code ETag}
-   * and the current name, and his repeated change from that version succeeds.
+   * A recuperação que um navegador segue depois de uma atualização perdida: Clara muda o projeto;
+   * Guilherme, ainda com a primeira versão, recebe 412; ele lê o projeto de novo, recebe o {@code
+   * ETag} novo e o nome atual, e a mudança dele, repetida a partir dessa versão, dá certo.
    */
   @Test
   void aConflictIsRecoveredByReadingAgain() throws SQLException {
@@ -282,7 +284,7 @@ class ProjectQueryAndUpdateHttpIntegrationTest {
     assertThat(ProjectFixture.audited(a, projects.get(1), "project.updated")).isEqualTo(2);
   }
 
-  /** Without a session, listing and reading answer 401. */
+  /** Sem uma sessão, listar e ler respondem 401. */
   @Test
   void aSessionIsRequired() {
     BrowserSession anonymous = new BrowserSession(port);
@@ -291,9 +293,9 @@ class ProjectQueryAndUpdateHttpIntegrationTest {
         anonymous.get(path(a) + "/" + projects.getFirst()), 401, "auth.authentication_required");
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
-  // B has a single project, so it issues no next cursor; a second B project yields one.
+  // B tem um projeto só, então não emite próximo cursor; um segundo projeto em B produz um.
   private String cursorOfOtherOrganization() {
     try {
       ProjectFixture.project(b, people.get("estranho"), "Outro de B", BASE.plusSeconds(1));

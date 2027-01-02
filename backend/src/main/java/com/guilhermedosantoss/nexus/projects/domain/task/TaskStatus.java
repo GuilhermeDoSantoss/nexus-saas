@@ -6,21 +6,21 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The status of a task and the transitions between statuses, decided on 2026-12-25 ({@code
- * GOV-05}). A task is born {@link #TODO}. The progress of a task is its status: no other progress
- * field exists in an approved requirement.
+ * A situação de uma tarefa e as transições entre situações, decididas em 2026-12-25 ({@code
+ * GOV-05}). Uma tarefa nasce {@link #TODO}. O progresso de uma tarefa é a situação dela: nenhum
+ * requisito aprovado tem outro campo de progresso.
  *
  * <pre>
  * TODO        → IN_PROGRESS, CANCELED
  * IN_PROGRESS → TODO, BLOCKED, DONE, CANCELED
  * BLOCKED     → IN_PROGRESS, DONE, CANCELED
- * DONE        → IN_PROGRESS            (reopening, the only way out of DONE)
- * CANCELED    → (terminal)
+ * DONE        → IN_PROGRESS            (reabertura, a única saída de DONE)
+ * CANCELED    → (final)
  * </pre>
  *
- * <p>The table is the single source of the rule; the database stores only the names (constraint
- * {@code tasks_status_valid}). Changing it changes what every role may do, so it is fixed by a test
- * of the 25 pairs.
+ * <p>A tabela é a única fonte da regra; o banco só guarda os nomes (constraint {@code
+ * tasks_status_valid}). Mudá-la muda o que todo papel pode fazer, então um teste dos 25 pares a
+ * fixa.
  */
 public enum TaskStatus {
   TODO,
@@ -40,23 +40,23 @@ public enum TaskStatus {
   }
 
   /**
-   * Whether a task in this status may move to {@code next}. Staying in the same status is not a
-   * transition and is never allowed here; callers treat it as no change.
+   * Se uma tarefa nesta situação pode passar a {@code next}. Ficar na mesma situação não é uma
+   * transição e nunca é permitido aqui; quem chama trata isso como mudança nenhuma.
    */
   public boolean allowsTransitionTo(TaskStatus next) {
     return NEXT.get(this).contains(next);
   }
 
   /**
-   * Whether work on a task in this status is still open: {@link #TODO}, {@link #IN_PROGRESS} and
-   * {@link #BLOCKED}. A member who can no longer hold tasks is unassigned from open tasks only; a
-   * finished or canceled task keeps who did it (TSK-03).
+   * Se o trabalho numa tarefa nesta situação ainda está aberto: {@link #TODO}, {@link #IN_PROGRESS}
+   * e {@link #BLOCKED}. Um membro que não pode mais ser responsável por tarefas só deixa as
+   * abertas; uma tarefa concluída ou cancelada mantém quem a fez (TSK-03).
    */
   public boolean isOpen() {
     return this == TODO || this == IN_PROGRESS || this == BLOCKED;
   }
 
-  /** Whether no transition leaves this status. */
+  /** Se nenhuma transição sai desta situação. */
   public boolean isTerminal() {
     return NEXT.get(this).isEmpty();
   }

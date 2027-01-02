@@ -9,9 +9,9 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * Default {@link GetTaskForIntegrationUseCase}: in one read-only transaction, the project's
- * existence in the organization, then the task only if it belongs to that project ({@code 404
- * task.not_found} otherwise, including a task of another project of the same organization).
+ * O {@link GetTaskForIntegrationUseCase} padrão: numa transação só de leitura, a existência do
+ * projeto na organização e depois a tarefa, só se ela é desse projeto (senão, {@code 404
+ * task.not_found}, inclusive para uma tarefa de outro projeto da mesma organização).
  */
 public final class DefaultGetTaskForIntegrationUseCase implements GetTaskForIntegrationUseCase {
 

@@ -11,14 +11,15 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Whether a member may grant a role by invitation, asked to the permission matrix with the same
- * permission and facts the creation of an invitation uses ({@code INVITATION_CREATE}, the invited
- * role). One rule for the three moments it matters: creating an invitation (through {@link
- * PermissionGuard#require}), accepting it ({@code ACC-04}, ADR-017) and revoking those the issuer
- * may no longer grant ({@code GOV-33}).
+ * Se um membro pode conceder um papel por convite, perguntado à matriz de permissões com a mesma
+ * permissão e os mesmos fatos da criação de um convite ({@code INVITATION_CREATE}, o papel do
+ * convite). É uma regra só para os três momentos em que ela importa: criar um convite (por {@link
+ * PermissionGuard#require}), aceitá-lo ({@code ACC-04}, ADR-017) e revogar os que quem emitiu não
+ * pode mais conceder ({@code GOV-33}).
  *
- * <p>No role hierarchy, ordinal or comparison is used here: "may an ADMIN grant MEMBER" is a cell
- * of the matrix, so a future change of the matrix changes the three moments together.
+ * <p>Nenhuma hierarquia de papéis, ordem do enum ou comparação é usada aqui: "um ADMIN pode
+ * conceder MEMBER?" é uma célula da matriz, então uma mudança futura dela muda os três momentos
+ * juntos.
  */
 final class InvitationAuthority {
 
@@ -28,19 +29,22 @@ final class InvitationAuthority {
     this.guard = Objects.requireNonNull(guard, "guard");
   }
 
-  /** A member grants {@code role} only while active and while the matrix allows its role to. */
+  /**
+   * Um membro só concede {@code role} enquanto está ativo e enquanto a matriz permite isso ao papel
+   * dele.
+   */
   boolean mayGrant(Membership issuer, MembershipRole role) {
     return issuer.grantsAccess() && roleMayGrant(issuer.role(), role);
   }
 
-  /** Every role the member may grant now; empty for a revoked membership. */
+  /** Todos os papéis que o membro pode conceder agora; vazio para uma membership revogada. */
   Set<MembershipRole> grantableBy(Membership issuer) {
     return issuer.grantsAccess()
         ? grantableByRole(issuer.role())
         : EnumSet.noneOf(MembershipRole.class);
   }
 
-  /** Every role an active member holding {@code holder} may grant. */
+  /** Todos os papéis que um membro ativo com o papel {@code holder} pode conceder. */
   Set<MembershipRole> grantableByRole(MembershipRole holder) {
     Set<MembershipRole> grantable = EnumSet.noneOf(MembershipRole.class);
     for (MembershipRole role : MembershipRole.values()) {

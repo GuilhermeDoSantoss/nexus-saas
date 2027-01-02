@@ -1,14 +1,14 @@
 package com.guilhermedosantoss.nexus.entitlements.domain.quota;
 
 /**
- * Active projects of an organization against the limit of its plan in force.
+ * Os projetos ativos de uma organização diante do limite do plano em vigor.
  *
- * <p>The rule is "fewer than the limit leaves room for one more": with a limit of 5, the sixth
- * creation is refused. An organization above its limit (a PRO period that ended with more active
- * projects than FREE allows) is refused the same way; nothing it has is touched (FR-ENT-07).
+ * <p>A regra é "menos que o limite deixa lugar para mais um": com limite de 5, a sexta criação é
+ * recusada. Uma organização acima do limite (um período PRO que terminou com mais projetos ativos
+ * do que o FREE permite) é recusada do mesmo jeito; nada do que ela tem é tocado (FR-ENT-07).
  *
- * @param activeProjects active projects now, as read under the reservation lock
- * @param limit the active project limit of the plan in force
+ * @param activeProjects projetos ativos agora, como lidos sob o lock da reserva
+ * @param limit o limite de projetos ativos do plano em vigor
  */
 public record ProjectQuota(int activeProjects, int limit) {
 
@@ -22,24 +22,24 @@ public record ProjectQuota(int activeProjects, int limit) {
   }
 
   /**
-   * Whether the organization holds more active projects than its plan allows (ADR-012): what a PRO
-   * period that ended leaves behind. Nothing is archived or removed because of it; it only means
-   * creation stays refused until archiving brings the count below the limit, or a new period raises
-   * it. At the limit exactly is full, not over.
+   * Se a organização tem mais projetos ativos do que o plano permite (ADR-012): é o que um período
+   * PRO que terminou deixa para trás. Nada é arquivado ou removido por isso; só significa que a
+   * criação continua recusada até um arquivamento trazer a contagem para baixo do limite, ou um
+   * novo período elevá-lo. Estar exatamente no limite é estar cheio, não acima.
    */
   public boolean isOverLimit() {
     return activeProjects > limit;
   }
 
-  /** How many more projects fit before the limit; zero when full or over. */
+  /** Quantos projetos ainda cabem antes do limite; zero quando está cheio ou acima. */
   public int slotsLeft() {
     return Math.max(0, limit - activeProjects);
   }
 
   /**
-   * Proceeds only if one more active project fits.
+   * Só prossegue se mais um projeto ativo couber.
    *
-   * @throws ProjectQuotaExceededException if the organization is at or above its limit
+   * @throws ProjectQuotaExceededException se a organização está no limite ou acima dele
    */
   public void requireRoomForOneMore() {
     if (activeProjects >= limit) {

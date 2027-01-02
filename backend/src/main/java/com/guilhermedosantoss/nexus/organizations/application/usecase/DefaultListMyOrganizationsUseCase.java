@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Default {@link ListMyOrganizationsUseCase}: one call to the restricted lookup with the issuer and
- * subject the login validated. No tenant transaction, because no tenant is chosen yet; no
- * permission matrix, because no organization is acted upon: the lookup itself returns only this
- * principal's memberships.
+ * O {@link ListMyOrganizationsUseCase} padrão: uma chamada à consulta restrita com o emissor e o
+ * subject que a entrada validou. Não há transação de tenant, porque nenhuma organização foi
+ * escolhida ainda; não há matriz de permissões, porque não se age sobre nenhuma organização: a
+ * própria consulta só devolve as memberships deste principal.
  */
 public final class DefaultListMyOrganizationsUseCase implements ListMyOrganizationsUseCase {
 

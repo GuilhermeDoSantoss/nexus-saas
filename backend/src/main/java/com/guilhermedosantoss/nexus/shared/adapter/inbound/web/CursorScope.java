@@ -6,15 +6,17 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * What a cursor was issued for, in a form short enough to travel inside it ({@code API-02}): the
- * organization, and the project and the filters where the list has them.
+ * Para que um cursor foi emitido, numa forma curta o bastante para viajar dentro dele ({@code
+ * API-02}): a organização e, onde a lista os tem, o projeto e os filtros.
  *
- * <p>FR-API-04 asks that a cursor of another organization be refused with {@code 400}. Row-Level
- * Security already keeps the other organization's rows out, so this isolates nothing: it makes a
- * cursor reused in another list fail loudly instead of silently positioning a different one.
+ * <p>O FR-API-04 pede que um cursor de outra organização seja recusado com {@code 400}. O Row-Level
+ * Security já mantém fora as linhas da outra organização, então isto não isola nada: faz um cursor
+ * reaproveitado em outra lista falhar às claras, em vez de posicionar em silêncio uma lista
+ * diferente.
  *
- * <p>The fingerprint is the first 64 bits of a SHA-256. It is not a secret, grants nothing and is
- * not a signature: anybody can compute it, and a forged one only positions the caller's own list.
+ * <p>A impressão são os primeiros 64 bits de um SHA-256. Ela não é segredo, não concede nada e não
+ * é uma assinatura: qualquer um pode calculá-la, e uma forjada só posiciona a lista de quem a
+ * enviou.
  */
 public final class CursorScope {
 
@@ -23,8 +25,8 @@ public final class CursorScope {
   private CursorScope() {}
 
   /**
-   * The fingerprint of {@code parts}, in that order. The parts must be of closed shapes without
-   * {@code /}, which separates them; otherwise two different scopes could read the same.
+   * A impressão de {@code parts}, nessa ordem. As partes têm de ter formatos fechados, sem {@code
+   * /}, que as separa; do contrário, dois escopos diferentes poderiam dar o mesmo texto.
    */
   public static String fingerprint(String... parts) {
     try {
@@ -33,7 +35,8 @@ public final class CursorScope {
               .digest(String.join("/", parts).getBytes(StandardCharsets.UTF_8));
       return HexFormat.of().formatHex(digest, 0, FINGERPRINT_BYTES);
     } catch (NoSuchAlgorithmException unavailable) {
-      // Every Java platform must provide SHA-256; its absence is a broken runtime.
+      // Toda plataforma Java tem de oferecer SHA-256; a falta dele é um ambiente de execução
+      // quebrado.
       throw new IllegalStateException("SHA-256 is unavailable", unavailable);
     }
   }

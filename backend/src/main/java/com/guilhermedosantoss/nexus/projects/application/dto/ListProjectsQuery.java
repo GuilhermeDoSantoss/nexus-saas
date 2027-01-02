@@ -5,10 +5,10 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
 
 /**
- * A request for one page of the projects the caller may read (PRJ-02).
+ * Pedido de uma página dos projetos que quem chama pode ler (PRJ-02).
  *
- * @param access the caller's resolved access; never built from client input
- * @param page where to continue and how many projects to return
+ * @param access o acesso já resolvido de quem chama; nunca montado com entrada do cliente
+ * @param page de onde continuar e quantos projetos devolver
  */
 public record ListProjectsQuery(TenantAccess access, PageRequest<ProjectCursor> page) {
 

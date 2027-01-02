@@ -6,15 +6,15 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
 
 /**
- * One organization as its members read it ({@code ORG-03}): the same projection as the list, plus
- * the version that a change must name (optimistic concurrency).
+ * Uma organização como os membros a leem ({@code ORG-03}): a mesma projeção da lista, mais a versão
+ * que uma mudança tem de nomear (concorrência otimista).
  *
- * @param id the organization's identifier
- * @param name the display name
- * @param slug the unique, immutable handle
- * @param status the organization's status (always active when read through a resolved access)
- * @param version the stored version, the concurrency token of the next change
- * @param role the caller's role in the organization, as resolved for this request
+ * @param id o identificador da organização
+ * @param name o nome de exibição
+ * @param slug o endereço único e imutável
+ * @param status a situação da organização (sempre ativa quando lida por um acesso resolvido)
+ * @param version a versão gravada, que a próxima mudança apresenta
+ * @param role o papel de quem chama na organização, como resolvido para esta requisição
  */
 public record OrganizationDetails(
     TenantId id,
@@ -24,7 +24,7 @@ public record OrganizationDetails(
     long version,
     TenantRole role) {
 
-  /** Rejects an incomplete result. */
+  /** Recusa um resultado incompleto. */
   public OrganizationDetails {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(name, "name");

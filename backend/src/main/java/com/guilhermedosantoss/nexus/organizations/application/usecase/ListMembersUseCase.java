@@ -5,12 +5,12 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.MemberPage;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Lists the members of the organization with role and status: the administrative view ({@code
- * ACC-02}, {@code UC-ACC-02}, {@code GOV-25} A).
+ * Lista os membros da organização com papel e situação: a visão administrativa ({@code ACC-02},
+ * {@code UC-ACC-02}, {@code GOV-25} A).
  *
- * <p>Allowed by {@code MEMBER_LIST} (OWNER, ADMIN and MANAGER); any other role is refused with
- * {@code 403} before the database is read. Listing grants nothing else: a MANAGER sees the list and
- * still cannot change anybody. Active memberships by default; the revoked ones are the removal
- * history, on request.
+ * <p>É permitida por {@code MEMBER_LIST} (OWNER, ADMIN e MANAGER); qualquer outro papel é recusado
+ * com {@code 403} antes de o banco ser lido. Listar não concede mais nada: um MANAGER vê a lista e
+ * continua sem poder mudar ninguém. Por padrão, as memberships ativas; as revogadas são o histórico
+ * de remoções, quando pedido.
  */
 public interface ListMembersUseCase extends UseCase<ListMembersQuery, MemberPage> {}

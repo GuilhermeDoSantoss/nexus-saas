@@ -5,10 +5,11 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * One page of the projects a member may read, newest first, and where the next page starts.
+ * Uma página dos projetos que um membro pode ler, do mais recente ao mais antigo, e onde a próxima
+ * começa.
  *
- * @param projects the page, at most the requested size
- * @param continueAfter the position after the last project shown; empty on the last page
+ * @param projects a página, com no máximo o tamanho pedido
+ * @param continueAfter a posição depois do último projeto mostrado; vazia na última página
  */
 public record ProjectPage(List<ProjectDetails> projects, Optional<ProjectCursor> continueAfter) {
 

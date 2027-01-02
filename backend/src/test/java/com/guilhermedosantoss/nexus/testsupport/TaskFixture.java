@@ -14,15 +14,15 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Tasks in a chosen status, written as the superuser in tests only: through the product a task is
- * born {@code TODO} and walks the state machine, which a test that only counts tasks does not need
- * to repeat. Not reachable by the runtime role.
+ * Tarefas numa situação escolhida, gravadas como o superusuário só em testes: pelo produto, uma
+ * tarefa nasce {@code TODO} e percorre a máquina de estados, o que um teste que só conta tarefas
+ * não precisa repetir. Fora do alcance da role de runtime.
  */
 public final class TaskFixture {
 
   private TaskFixture() {}
 
-  /** A task of {@code project} in {@code status}; {@code dueDate} may be {@code null}. */
+  /** Uma tarefa de {@code project} em {@code status}; {@code dueDate} pode ser {@code null}. */
   public static TaskId task(
       TenantId tenant, ProjectId project, IdentityId creator, TaskStatus status, LocalDate dueDate)
       throws SQLException {

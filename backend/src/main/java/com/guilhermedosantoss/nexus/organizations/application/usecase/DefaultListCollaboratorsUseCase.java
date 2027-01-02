@@ -14,9 +14,9 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * Default {@link ListCollaboratorsUseCase}: the permission matrix first, then one read-only tenant
- * transaction over the identities of the active members only. The directory method it calls returns
- * identifiers and nothing else, so no administrative fact can reach this view.
+ * O {@link ListCollaboratorsUseCase} padrão: antes a matriz de permissões, depois uma transação de
+ * tenant só de leitura sobre as identidades dos membros ativos. O método do diretório que ele chama
+ * devolve identificadores e mais nada, então nenhum fato administrativo pode chegar a esta visão.
  */
 public final class DefaultListCollaboratorsUseCase implements ListCollaboratorsUseCase {
 
@@ -41,8 +41,8 @@ public final class DefaultListCollaboratorsUseCase implements ListCollaboratorsU
     Objects.requireNonNull(query, "query");
     TenantAccess access = query.access();
     guard.require(access, Permission.MEMBER_LIST_COLLABORATORS, ResourceFacts.none());
-    // The page and the names of its people are read in the same transaction of the organization:
-    // one statement for the page, one for its names (GOV-27), never one per person.
+    // A página e os nomes das pessoas dela são lidos na mesma transação da organização: um comando
+    // para a página, um para os nomes (GOV-27), nunca um por pessoa.
     return transactions.read(
         access.context(),
         () -> {

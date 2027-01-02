@@ -19,19 +19,20 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
- * Supplies an {@link IntegrationAccess} to any integration controller method that declares one
- * ({@code IAM-05}), after resolving the organization of the route for the service principal of the
- * request.
+ * Fornece um {@link IntegrationAccess} a todo método de controller de integração que declare um
+ * ({@code IAM-05}), depois de resolver a organização da rota para o service principal da
+ * requisição.
  *
- * <p><b>Where each input comes from, and nothing else.</b> The principal: the issuer and subject of
- * the access token the resource server has already validated (signature, expiry, issuer, audience)
- * and whose scope the security chain has already checked for this operation. The organization: the
- * {@code tenantId} variable of the matched route ({@code 400 tenant.invalid_identifier} unless it
- * is a canonical UUID version 4). No other claim of the token is read, so a {@code tenant_id} or
- * similar claim carries no weight at all; headers, query parameters and bodies are never read.
+ * <p><b>De onde vem cada entrada, e de nenhum outro lugar.</b> O principal: o emissor e o subject
+ * do access token que o resource server já validou (assinatura, vencimento, emissor, audiência) e
+ * cujo scope a cadeia de segurança já conferiu para esta operação. A organização: a variável {@code
+ * tenantId} da rota ({@code 400 tenant.invalid_identifier}, se não for um UUID versão 4 canônico).
+ * Nenhuma outra claim do token é lida, então uma {@code tenant_id} ou parecida não tem peso nenhum;
+ * cabeçalhos, parâmetros de consulta e corpos nunca são lidos.
  *
- * <p>A browser session never reaches this resolver: it requires a bearer token and treats anything
- * else as unauthenticated. The value is computed per invocation and kept nowhere.
+ * <p>Uma sessão do navegador nunca chega a este resolvedor: ele exige um bearer token e trata
+ * qualquer outra coisa como falta de autenticação. O valor é calculado a cada chamada e não é
+ * guardado em lugar nenhum.
  */
 final class IntegrationAccessArgumentResolver implements HandlerMethodArgumentResolver {
 

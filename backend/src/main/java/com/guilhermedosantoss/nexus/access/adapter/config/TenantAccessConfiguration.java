@@ -21,15 +21,15 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the decisions of this module behind the contracts of the shared kernel: the tenant access
- * resolver ({@code ISO-06}), on the membership lookup published by {@code organizations}, its
- * integration counterpart ({@code IAM-05}), on the service principal links of the same module, and
- * the permission guard ({@code ACC-01}), on the standard permission matrix.
+ * Monta as decisões deste módulo por trás dos contratos do núcleo compartilhado: o resolvedor de
+ * acesso à organização ({@code ISO-06}), sobre a consulta de membership que {@code organizations}
+ * publica; o equivalente dele para integrações ({@code IAM-05}), sobre os vínculos de service
+ * principal do mesmo módulo; e a guarda de permissões ({@code ACC-01}), sobre a matriz padrão.
  *
- * <p>Other modules depend only on the shared contracts wired here ({@link TenantAccessResolver},
- * {@link IntegrationAccessResolver}, {@link PermissionGuard}, {@link TenantProvisioning}, {@link
- * TenantJoining} and {@link SystemTenantAccess}); none of them imports this module. The HTTP edge
- * of the resolver is registered by {@code TenantAccessWebConfiguration}.
+ * <p>Os outros módulos só dependem dos contratos compartilhados montados aqui ({@link
+ * TenantAccessResolver}, {@link IntegrationAccessResolver}, {@link PermissionGuard}, {@link
+ * TenantProvisioning}, {@link TenantJoining} e {@link SystemTenantAccess}); nenhum deles importa
+ * este módulo. A borda HTTP do resolvedor é registrada por {@code TenantAccessWebConfiguration}.
  */
 @Configuration(proxyBeanMethods = false)
 class TenantAccessConfiguration {
@@ -39,15 +39,18 @@ class TenantAccessConfiguration {
     return new DefaultTenantAccessResolver(findActiveMembership);
   }
 
-  /** The machine counterpart: integration requests resolved through service principal links. */
+  /**
+   * O equivalente para máquinas: requisições de integração resolvidas pelos vínculos de service
+   * principal.
+   */
   @Bean
   IntegrationAccessResolver integrationAccessResolver(FindServicePrincipalLinkUseCase findLink) {
     return new DefaultIntegrationAccessResolver(findLink);
   }
 
   /**
-   * The only producer of a tenant context without a membership: one transaction for a newly
-   * generated organization, used by provisioning (ORG-02).
+   * O único produtor de um contexto de tenant sem membership: uma transação para uma organização
+   * recém-gerada, usada na criação de organizações (ORG-02).
    */
   @Bean
   TenantProvisioning tenantProvisioning(TenantTransactionRunner transactions) {
@@ -55,8 +58,8 @@ class TenantAccessConfiguration {
   }
 
   /**
-   * The only producer of a tenant context for someone not yet a member: one transaction in the
-   * organization of the invitation whose token hash is given (ACC-04).
+   * O único produtor de um contexto de tenant para quem ainda não é membro: uma transação na
+   * organização do convite cujo hash de token é dado (ACC-04).
    */
   @Bean
   TenantJoining tenantJoining(
@@ -64,7 +67,7 @@ class TenantAccessConfiguration {
     return new DefaultTenantJoining(findInvitation, transactions);
   }
 
-  /** The context of the platform's own routines, with nobody behind it (PAY-06). */
+  /** O contexto das rotinas da própria plataforma, sem ninguém por trás (PAY-06). */
   @Bean
   SystemTenantAccess systemTenantAccess() {
     return new DefaultSystemTenantAccess();

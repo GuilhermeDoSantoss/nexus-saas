@@ -10,20 +10,20 @@ import org.springframework.security.oauth2.client.web.HttpSessionOAuth2Authoriza
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 
 /**
- * Keeps the authorization request of a browser sign-in in the session, like the framework's
- * default, and bounds how long a session that only holds a pending sign-in may live (SEC-02).
+ * Guarda na sessão o pedido de autorização de uma entrada pelo navegador, como o padrão do
+ * framework, e limita quanto pode viver uma sessão que só tem uma entrada pendente (SEC-02).
  *
- * <p>Why: starting a sign-in creates a server session before anyone has authenticated. Without
- * this, that session lives for the container timeout, which is the absolute limit of a signed-in
- * session (8 h) because the idle limit is enforced by {@link BrowserSessionLifetimeFilter} only for
- * signed-in sessions. Every abandoned or scripted sign-in start would hold memory for eight hours.
- * With this, a session that never completes a sign-in expires after the idle limit (30 min), the
- * same patience a signed-in session gets; the sign-in success handler restores the container
- * timeout once the session is signed in. The rate limit on sign-in starts bounds how many such
- * sessions one address can create in the meantime.
+ * <p>Por quê: iniciar uma entrada cria uma sessão no servidor antes de alguém se autenticar. Sem
+ * isto, essa sessão viveria o tempo do contêiner, que é o limite absoluto de uma sessão autenticada
+ * (8 h), porque o de inatividade só é imposto por {@link BrowserSessionLifetimeFilter} às sessões
+ * autenticadas. Toda entrada abandonada, ou iniciada por script, ocuparia memória por oito horas.
+ * Com isto, uma sessão que nunca conclui a entrada vence no limite de inatividade (30 min), a mesma
+ * tolerância de uma sessão autenticada; o tratador de sucesso da entrada restaura o tempo do
+ * contêiner quando a sessão passa a ser autenticada. O limite de frequência dos inícios de entrada
+ * restringe quantas sessões assim um endereço consegue criar nesse meio-tempo.
  *
- * <p>A session that is already signed in (a person starting a new sign-in from an open session)
- * keeps its timeout: its limits are the lifetime filter's business.
+ * <p>Uma sessão já autenticada (alguém que inicia outra entrada com a sessão aberta) mantém o tempo
+ * dela: os limites dela cabem ao filtro de duração.
  */
 final class PendingLoginRequestRepository
     implements AuthorizationRequestRepository<OAuth2AuthorizationRequest> {
@@ -33,9 +33,9 @@ final class PendingLoginRequestRepository
   private final int pendingSeconds;
 
   /**
-   * Creates the repository.
+   * Cria o repositório.
    *
-   * @param pendingLimit how long a session holding only a pending sign-in may stay idle
+   * @param pendingLimit quanto tempo uma sessão que só tem uma entrada pendente pode ficar inativa
    */
   PendingLoginRequestRepository(Duration pendingLimit) {
     Objects.requireNonNull(pendingLimit, "pendingLimit");

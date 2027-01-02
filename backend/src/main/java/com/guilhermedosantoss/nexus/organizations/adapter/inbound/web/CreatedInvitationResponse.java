@@ -5,9 +5,9 @@ import com.guilhermedosantoss.nexus.organizations.domain.invitation.Invitation;
 import java.time.Instant;
 
 /**
- * The creation response of an invitation: the only response that ever carries the token. Sent with
- * {@code Cache-Control: no-store}; the token is not stored and cannot be read again, so the client
- * must pass it to the recipient now. {@link #toString()} never prints the token.
+ * A resposta da criação de um convite: a única que leva o token. É enviada com {@code
+ * Cache-Control: no-store}; o token não é gravado e não pode ser lido de novo, então o cliente tem
+ * de passá-lo ao destinatário agora. O {@link #toString()} nunca imprime o token.
  */
 public record CreatedInvitationResponse(
     String id,

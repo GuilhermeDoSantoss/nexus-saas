@@ -3,18 +3,19 @@ package com.guilhermedosantoss.nexus.shared.domain.idempotency;
 import java.util.regex.Pattern;
 
 /**
- * The {@code Idempotency-Key} a client sends with a creation: an opaque token, typically a UUID.
+ * A {@code Idempotency-Key} que um cliente envia com uma criação: um token opaco, tipicamente um
+ * UUID.
  *
- * <p>It only identifies an attempt, within the scope that each module gives it (the authenticated
- * identity for an organization, ADR-014; the organization for a payment, ADR-007); it never
- * authorizes anything. The format is narrow on purpose (16 to 128 letters, digits, {@code -} or
- * {@code _}): long enough to be unguessable, and unable to carry free text such as an e-mail into
- * the database or the logs. The database checks the same format in every table that stores a key.
- * Its {@link #toString()} never reveals the value.
+ * <p>Ela só identifica uma tentativa, dentro do escopo que cada módulo lhe dá (a identidade
+ * autenticada, para uma organização, ADR-014; a organização, para um pagamento, ADR-007); nunca
+ * autoriza nada. O formato é estreito de propósito (de 16 a 128 letras, dígitos, {@code -} ou
+ * {@code _}): longo o bastante para não ser adivinhado e incapaz de levar texto livre, como um
+ * e-mail, para o banco ou os logs. O banco confere o mesmo formato em toda tabela que guarda uma
+ * chave. O {@link #toString()} dela nunca revela o valor.
  */
 public record IdempotencyKey(String value) {
 
-  /** Accepted shape of the key (a UUID fits); published by the API for the header. */
+  /** Forma aceita da chave (um UUID cabe); é publicada pela API no cabeçalho. */
   public static final String FORMAT_PATTERN = "[A-Za-z0-9_-]{16,128}";
 
   private static final Pattern FORMAT = Pattern.compile(FORMAT_PATTERN);

@@ -18,52 +18,53 @@ import liquibase.database.jvm.JdbcConnection;
 import liquibase.resource.ClassLoaderResourceAccessor;
 
 /**
- * Applies the Liquibase changelog with the migration role, outside the application process ({@code
- * GOV-36}: migrations run as a separate job, before the application starts).
+ * Aplica o changelog do Liquibase com a role de migração, fora do processo da aplicação ({@code
+ * GOV-36}: as migrações rodam num job à parte, antes de a aplicação subir).
  *
- * <p>Why a separate process: the migration role owns every schema object and could lift Row-Level
- * Security or disable the audit triggers. A long-running application holding that credential would
- * turn any compromise of the application into a compromise of the schema. Only this short-lived job
- * receives it; the application receives the runtime credential alone.
+ * <p>Por que um processo à parte: a role de migração é dona de todos os objetos do schema e poderia
+ * desligar o Row-Level Security ou os triggers de auditoria. Uma aplicação de longa duração com
+ * essa credencial transformaria qualquer comprometimento dela num comprometimento do schema. Só
+ * este job, de vida curta, a recebe; a aplicação recebe apenas a credencial de execução.
  *
- * <p>Concurrency and re-execution: the job first takes a session-level PostgreSQL advisory lock on
- * its own connection, so jobs started at the same time run one after another and the later ones
- * find nothing left to apply. Liquibase's own lock row ({@code databasechangeloglock}) is not
- * enough on its own: on an empty database the lock table does not exist yet, and two jobs would
- * race to create it and the history table (observed in the concurrency test: "relation
- * databasechangelog already exists"). The advisory lock exists before any table and is released
- * when the job ends, even if it dies, because it belongs to the session. Each changeset runs in its
- * own transaction and is recorded in {@code databasechangelog} in that transaction: a failed
- * changeset leaves no trace and no record, the lock is released, and the next run starts again from
- * it. A run with nothing pending applies nothing. Applied changesets are never changed
- * (forward-only); a checksum mismatch stops the run.
+ * <p>Concorrência e repetição: o job toma primeiro um advisory lock do PostgreSQL, no nível da
+ * sessão e na própria conexão, então jobs iniciados ao mesmo tempo rodam um depois do outro, e os
+ * seguintes não encontram nada a aplicar. A linha de trava do próprio Liquibase ({@code
+ * databasechangeloglock}) não basta sozinha: num banco vazio, a tabela de trava ainda não existe, e
+ * dois jobs disputariam a criação dela e a da tabela de histórico (observado no teste de
+ * concorrência: "relation databasechangelog already exists"). O advisory lock existe antes de
+ * qualquer tabela e é liberado quando o job termina, mesmo que ele morra, porque pertence à sessão.
+ * Cada changeset roda em transação própria e é registrado em {@code databasechangelog} nessa mesma
+ * transação: um que falha não deixa vestígio nem registro, a trava é liberada, e a execução
+ * seguinte recomeça dele. Uma execução sem nada pendente não aplica nada. Changesets aplicados
+ * nunca mudam (só se avança); um checksum diferente interrompe a execução.
  */
 public final class DatabaseMigrations {
 
-  /** The changelog of the application, read from the classpath. */
+  /** O changelog da aplicação, lido do classpath. */
   public static final String CHANGELOG = "db/changelog/db.changelog-master.yaml";
 
-  // One key for every migration job of this application, in PostgreSQL's advisory lock space.
+  // Uma chave só para todo job de migração desta aplicação, no espaço de advisory locks do
+  // PostgreSQL.
   static final long ADVISORY_LOCK_KEY = 0x4e45585553L;
 
-  // Liquibase would otherwise send usage analytics to its vendor: an external call nobody asked
-  // for.
+  // Sem isto, o Liquibase enviaria dados de uso ao fabricante: uma chamada externa que ninguém
+  // pediu.
   private static final String ANALYTICS_ENABLED = "liquibase.analytics.enabled";
 
   private DatabaseMigrations() {}
 
   /**
-   * What one run did.
+   * O que uma execução fez.
    *
-   * @param applied changesets this run applied
-   * @param recorded changesets recorded in the database after the run
+   * @param applied changesets que esta execução aplicou
+   * @param recorded changesets registrados no banco depois dela
    */
   public record Outcome(int applied, int recorded) {}
 
   /**
-   * Applies every pending changeset of {@code changelog} as {@code user}.
+   * Aplica todo changeset pendente de {@code changelog} como {@code user}.
    *
-   * @throws MigrationFailedException if any changeset fails; nothing of that changeset remains
+   * @throws MigrationFailedException se algum changeset falhar; nada desse changeset permanece
    */
   public static Outcome apply(String url, String user, String password, String changelog) {
     Objects.requireNonNull(url, "url");
@@ -71,7 +72,7 @@ public final class DatabaseMigrations {
     Objects.requireNonNull(password, "password");
     Objects.requireNonNull(changelog, "changelog");
     try (Connection connection = DriverManager.getConnection(url, user, password)) {
-      // Waits for any other migration job; held until the connection closes.
+      // Espera qualquer outro job de migração; fica retido até a conexão fechar.
       try (PreparedStatement lock = connection.prepareStatement("select pg_advisory_lock(?)")) {
         lock.setLong(1, ADVISORY_LOCK_KEY);
         lock.execute();
@@ -98,7 +99,7 @@ public final class DatabaseMigrations {
     }
   }
 
-  // Before the first run the history table does not exist yet: nothing is recorded.
+  // Antes da primeira execução, a tabela de histórico ainda não existe: nada está registrado.
   private static int recorded(Connection connection) throws SQLException {
     try (Statement statement = connection.createStatement();
         ResultSet row =
@@ -119,8 +120,8 @@ public final class DatabaseMigrations {
   }
 
   /**
-   * A migration run that did not complete. The message names the failure without any credential;
-   * the cause keeps the database's own error for the operator.
+   * Uma execução de migração que não terminou. A mensagem nomeia a falha sem nenhuma credencial; a
+   * causa guarda o erro do próprio banco, para quem opera.
    */
   public static final class MigrationFailedException extends RuntimeException {
 

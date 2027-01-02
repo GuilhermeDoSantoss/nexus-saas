@@ -4,15 +4,18 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory;
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
-/** A task description that breaks the rule of {@link TaskDescription}; answered as {@code 400}. */
+/**
+ * Uma descrição de tarefa que viola a regra de {@link TaskDescription}; é respondida como {@code
+ * 400}.
+ */
 public final class InvalidTaskDescriptionException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("task.invalid_description");
 
-  /** Only {@link TaskDescription} decides this. */
+  /** Só {@link TaskDescription} decide isto. */
   InvalidTaskDescriptionException() {
     super(
         CODE,

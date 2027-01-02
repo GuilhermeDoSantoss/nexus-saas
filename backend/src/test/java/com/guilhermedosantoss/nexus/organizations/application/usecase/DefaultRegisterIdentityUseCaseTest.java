@@ -17,10 +17,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The use case decides only two things before touching the registry: the values can come from a
- * compliant provider, and the provider is trusted. Everything about uniqueness and concurrency is
- * the registry's contract and is tested against PostgreSQL ({@code
- * IdentityRegistrationIntegrationTest}).
+ * O caso de uso só decide duas coisas antes de tocar o registro: se os valores podem vir de um
+ * provedor em conformidade e se o provedor é de confiança. Tudo sobre unicidade e concorrência é o
+ * contrato do registro e é testado no PostgreSQL ({@code IdentityRegistrationIntegrationTest}).
  */
 class DefaultRegisterIdentityUseCaseTest {
 
@@ -40,8 +39,8 @@ class DefaultRegisterIdentityUseCaseTest {
   }
 
   /**
-   * The answer carries the name exactly as it was stored: cleaned, never the claim as received. The
-   * session shows this value to the person, so it must be what colleagues see ({@code GOV-27}).
+   * A resposta leva o nome exatamente como foi gravado: limpo, nunca a claim como recebida. A
+   * sessão mostra este valor à pessoa, então ele tem de ser o que os colegas veem ({@code GOV-27}).
    */
   @Test
   void answersTheIdentityWithTheNameItRecorded() {
@@ -57,8 +56,8 @@ class DefaultRegisterIdentityUseCaseTest {
   }
 
   /**
-   * The name claim is cleaned and recorded after the registration; a claim with nothing usable
-   * records the absence, so a name removed at the provider stops being shown ({@code GOV-27}).
+   * A claim do nome é limpa e gravada depois do registro; uma claim sem nada aproveitável registra
+   * a ausência, então um nome removido no provedor deixa de ser mostrado ({@code GOV-27}).
    */
   @Test
   void recordsTheCleanedNameOfEverySignInIncludingItsAbsence() {
@@ -71,7 +70,7 @@ class DefaultRegisterIdentityUseCaseTest {
             Optional.of(new DisplayName("Ana Maria")), Optional.empty(), Optional.empty());
   }
 
-  /** Nothing reaches the database for an issuer nobody configured, not even a failed insert. */
+  /** Nada chega ao banco para um emissor que ninguém configurou, nem uma inserção que falha. */
   @Test
   void refusesAnUntrustedIssuerWithoutTouchingTheRegistry() {
     assertThatThrownBy(
@@ -82,7 +81,7 @@ class DefaultRegisterIdentityUseCaseTest {
     assertThat(registry.received).isEmpty();
   }
 
-  /** Issuers are compared as exact strings, as OpenID Connect does. */
+  /** Os emissores são comparados como textos exatos, como faz o OpenID Connect. */
   @Test
   void aTrailingSlashMakesAnotherIssuer() {
     assertThatThrownBy(() -> useCase.execute(new RegisterIdentityInput(TRUSTED + "/", "subject")))
@@ -100,7 +99,7 @@ class DefaultRegisterIdentityUseCaseTest {
     assertThat(registry.received).isEmpty();
   }
 
-  /** Records what it was asked and answers a fixed identity. */
+  /** Registra o que lhe foi pedido e responde uma identidade fixa. */
   private static final class RecordingRegistry implements IdentityRegistry {
 
     private final List<ExternalIdentity> received = new ArrayList<>();

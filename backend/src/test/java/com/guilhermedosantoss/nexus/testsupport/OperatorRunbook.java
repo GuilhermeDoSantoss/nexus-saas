@@ -13,16 +13,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The SQL of an operator runbook, read from the runbook itself and executed the way the runbook
- * tells the operator to run it ({@code IAM-05}, {@code ORG-04}, {@code GOV-35}).
+ * O SQL de um roteiro operacional, lido do próprio roteiro e executado do modo como ele manda o
+ * operador executar ({@code IAM-05}, {@code ORG-04}, {@code GOV-35}).
  *
- * <p>Each block follows a {@code <!-- runbook:name -->} marker. Its {@code psql} variables ({@code
- * :'name'}) become bound parameters, so a value is never pasted into a statement. A block may hold
- * several statements; they run in one transaction, as {@code psql --single-transaction} runs them,
- * and a failure in any of them undoes all. A block runs either as the database administrator or as
- * a given login (an operator's own role), because who runs it is part of what the runbook promises.
- * A change to the runbook is therefore a change to what the tests execute; every runbook read here
- * is a declared input of the integration test task.
+ * <p>Cada bloco vem depois de um marcador {@code <!-- runbook:name -->}. As variáveis {@code psql}
+ * dele ({@code :'name'}) viram parâmetros ligados, então um valor nunca é colado num comando. Um
+ * bloco pode ter vários comandos; eles rodam numa transação só, como {@code psql
+ * --single-transaction} os roda, e uma falha em qualquer um desfaz todos. Um bloco roda como o
+ * administrador do banco ou com um login informado (a role do próprio operador), porque quem o
+ * executa faz parte do que o roteiro promete. Uma mudança no roteiro é, portanto, uma mudança no
+ * que os testes executam; todo roteiro lido aqui é uma entrada declarada da tarefa de testes de
+ * integração.
  */
 public final class OperatorRunbook {
 
@@ -31,13 +32,13 @@ public final class OperatorRunbook {
   private final String path;
 
   /**
-   * @param path the runbook, relative to the repository root
+   * @param path o roteiro, relativo à raiz do repositório
    */
   public OperatorRunbook(String path) {
     this.path = Objects.requireNonNull(path, "path");
   }
 
-  /** The SQL of the block named {@code name}, as written in the runbook. */
+  /** O SQL do bloco chamado {@code name}, como está escrito no roteiro. */
   public String block(String name) {
     String runbook = RepositoryFiles.read(path);
     String marker = "<!-- runbook:" + name + " -->";
@@ -50,7 +51,10 @@ public final class OperatorRunbook {
     return runbook.substring(start, end).strip();
   }
 
-  /** Runs a changing block as the administrator; returns the rows its last statement changed. */
+  /**
+   * Roda um bloco que muda dados como o administrador; devolve quantas linhas o último comando dele
+   * mudou.
+   */
   public int run(String name, Map<String, Object> variables) throws SQLException {
     try (Connection administrator = PostgresTestDatabase.shared().connectAsSuperuser()) {
       return (Integer) execute(administrator, block(name), variables, false);
@@ -58,8 +62,8 @@ public final class OperatorRunbook {
   }
 
   /**
-   * Runs a query block as the administrator; returns each row of its last statement as the text of
-   * its columns joined by a space.
+   * Roda um bloco de consulta como o administrador; devolve cada linha do último comando dele como
+   * o texto das colunas, unidas por um espaço.
    */
   public List<String> query(String name, Map<String, Object> variables) throws SQLException {
     try (Connection administrator = PostgresTestDatabase.shared().connectAsSuperuser()) {
@@ -67,7 +71,10 @@ public final class OperatorRunbook {
     }
   }
 
-  /** Runs a query block with the given login, the way an operator runs it with their own role. */
+  /**
+   * Roda um bloco de consulta com o login informado, do modo como um operador o roda com a própria
+   * role.
+   */
   public List<String> queryAs(
       String login, String password, String name, Map<String, Object> variables)
       throws SQLException {
@@ -82,8 +89,8 @@ public final class OperatorRunbook {
     return (List<String>) result;
   }
 
-  // Every statement in one transaction; the result of the last one is returned: its rows for a
-  // query block, its update count for a changing block.
+  // Todos os comandos numa transação; é devolvido o resultado do último: as linhas dele num bloco
+  // de consulta, a contagem de mudanças num bloco que muda dados.
   private static Object execute(
       Connection connection, String block, Map<String, Object> variables, boolean query)
       throws SQLException {
@@ -127,8 +134,8 @@ public final class OperatorRunbook {
   }
 
   /**
-   * The statements of a block: split at a semicolon that ends a line, except inside a dollar-quoted
-   * body ({@code $$ ... $$}), whose semicolons belong to the body.
+   * Os comandos de um bloco: separados num ponto e vírgula que termina uma linha, menos dentro de
+   * um corpo entre cifrões duplos, cujos pontos e vírgulas pertencem ao corpo.
    */
   static List<String> statements(String block) {
     List<String> statements = new ArrayList<>();

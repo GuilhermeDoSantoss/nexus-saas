@@ -9,8 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Thin controller of {@link OrganizationSummaryAPI}: converts, delegates, translates. What each
- * role may count is the use case's decision; nothing here looks at the role.
+ * Controller fino de {@link OrganizationSummaryAPI}: converte, delega e traduz. O que cada papel
+ * pode contar é decisão do caso de uso; nada aqui olha para o papel.
  */
 @RestController
 class OrganizationSummaryController implements OrganizationSummaryAPI {

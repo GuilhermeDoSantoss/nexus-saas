@@ -3,7 +3,9 @@ package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationPage;
 import java.util.List;
 
-/** One page of invitations, newest first, and the cursor of the next page or {@code null}. */
+/**
+ * Uma página de convites, do mais recente ao mais antigo, e o cursor da próxima ou {@code null}.
+ */
 public record InvitationPageResponse(List<InvitationResponse> items, String nextCursor) {
 
   static InvitationPageResponse of(InvitationPage page) {

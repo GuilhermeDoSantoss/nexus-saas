@@ -9,8 +9,8 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The location of the built interface is refused at startup when it could silently point at
- * nothing: unset, without an explicit scheme, or not a directory.
+ * A localização da interface construída é recusada no início quando poderia apontar em silêncio
+ * para nada: não definida, sem um esquema explícito, ou que não é um diretório.
  */
 class WebFrontendSettingsTest {
 
@@ -29,7 +29,7 @@ class WebFrontendSettingsTest {
         .withMessageContaining("nexus.web.root must be set");
   }
 
-  /** Without a scheme the value would be looked up in the servlet context and find nothing. */
+  /** Sem um esquema, o valor seria procurado no contexto do servlet e não encontraria nada. */
   @ParameterizedTest
   @ValueSource(strings = {"/application/web/", "web/", "https://cdn.example/web/"})
   void refusesALocationThatIsNeitherAFileNorAClasspathLocation(String root) {
@@ -38,7 +38,7 @@ class WebFrontendSettingsTest {
         .withMessageContaining("file: or classpath:");
   }
 
-  /** "file:/application/web" + "index.html" would resolve next to the directory, not inside it. */
+  /** "file:/application/web" + "index.html" resolveria ao lado do diretório, e não dentro dele. */
   @Test
   void refusesALocationThatDoesNotEndWithASlash() {
     assertThatIllegalArgumentException()

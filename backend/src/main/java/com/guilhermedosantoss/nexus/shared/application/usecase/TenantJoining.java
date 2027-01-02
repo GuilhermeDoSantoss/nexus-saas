@@ -7,30 +7,30 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 
 /**
- * Runs the acceptance of an invitation in a tenant transaction of the invitation's organization
- * ({@code ACC-04}), for a person who is not a member of it yet.
+ * Roda a aceitação de um convite numa transação de tenant da organização do convite ({@code
+ * ACC-04}), para uma pessoa que ainda não é membro dela.
  *
- * <p>The problem it solves: every tenant transaction needs a {@link TenantContext}, and only the
- * {@code access} module creates one, normally after proving an active membership ({@link
- * TenantAccessResolver}). Someone accepting an invitation has no membership: it is written in that
- * very transaction. Like {@link TenantProvisioning}, this is a narrow, named exception.
+ * <p>O problema que resolve: toda transação de tenant precisa de um {@link TenantContext}, e só o
+ * módulo {@code access} cria um, normalmente depois de provar uma membership ativa ({@link
+ * TenantAccessResolver}). Quem aceita um convite não tem membership: ela é escrita nessa mesma
+ * transação. Como {@link TenantProvisioning}, esta é uma exceção estreita e nomeada.
  *
- * <p>Why it cannot be used to enter an arbitrary organization: it takes <b>no tenant
- * identifier</b>, only the SHA-256 of an invitation token. The organization is the one of the
- * single invitation that carries that hash, found by a restricted lookup; without the secret token
- * there is no way in. The context is handed to {@code work} for one transaction and is never
- * returned: it carries no role, and after the commit the organization is reached like any other,
- * through the tenant access resolver and the membership just created.
+ * <p>Por que não serve para entrar numa organização qualquer: ela <b>não recebe identificador de
+ * organização</b>, só o SHA-256 do token de um convite. A organização é a do único convite que tem
+ * esse hash, encontrado por uma consulta restrita; sem o token secreto, não há por onde entrar. O
+ * contexto é entregue a {@code work} para uma transação e nunca é devolvido: ele não leva papel, e
+ * depois do commit se chega à organização como a qualquer outra, pelo resolvedor de acesso e pela
+ * membership recém-criada.
  */
 public interface TenantJoining {
 
   /**
-   * Finds the invitation carrying {@code tokenHash} and, if there is one, opens one tenant
-   * transaction bound to its organization, with {@code acceptor} as the identity of the context,
-   * and runs {@code work} with that context and the invitation identifier. Commits if {@code work}
-   * returns, rolls back if it throws.
+   * Encontra o convite que tem {@code tokenHash} e, se houver um, abre uma transação de tenant
+   * ligada à organização dele, com {@code acceptor} como identidade do contexto, e roda {@code
+   * work} com esse contexto e o identificador do convite. Confirma se {@code work} retornar e
+   * desfaz se ele lançar.
    *
-   * @return the result of {@code work}, or empty when no invitation carries the hash
+   * @return o resultado de {@code work}, ou vazio quando nenhum convite tem o hash
    */
   <T> Optional<T> inInvitedTenant(
       AuthenticatedIdentity acceptor, byte[] tokenHash, BiFunction<TenantContext, UUID, T> work);

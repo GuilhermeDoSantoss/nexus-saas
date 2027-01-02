@@ -10,10 +10,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * What every form of {@code If-Match} means ({@code API-04}), checked against RFC 9110 sections
- * 13.1.1 (wildcard, lists, strong comparison), 5.3 (repeated lines are a list), 5.6.1.2 (empty
- * elements, a reasonable number) and 8.8.3 (entity-tag syntax). The adapter never refuses: it only
- * builds the condition that the use case evaluates.
+ * O que cada forma de {@code If-Match} quer dizer ({@code API-04}), conferido com a RFC 9110,
+ * seções 13.1.1 (curinga, listas, comparação forte), 5.3 (linhas repetidas são uma lista), 5.6.1.2
+ * (elementos vazios, uma quantidade razoável) e 8.8.3 (sintaxe da entity-tag). O adaptador nunca
+ * recusa: ele só monta a condição que o caso de uso avalia.
  */
 class VersionPreconditionTest {
 
@@ -38,23 +38,23 @@ class VersionPreconditionTest {
         .isEqualTo(VersionCondition.wildcard());
   }
 
-  /** A list is valid HTTP: every strong tag of this variant is an accepted version. */
+  /** Uma lista é HTTP válido: toda tag forte desta variante é uma versão aceita. */
   @Test
   void aListAcceptsEachVersionItNames() {
     assertThat(VersionPrecondition.condition("\"3.owner\", \"5.owner\"", "owner"))
         .isEqualTo(VersionCondition.anyOf(Set.of(3L, 5L)));
-    // Repeated header lines arrive joined by a comma, with or without space.
+    // Linhas repetidas do cabeçalho chegam unidas por vírgula, com ou sem espaço.
     assertThat(VersionPrecondition.condition("\"3.owner\",\"5.owner\"", "owner"))
         .isEqualTo(VersionCondition.anyOf(Set.of(3L, 5L)));
-    // Empty elements are ignored (RFC 9110 section 5.6.1.2).
+    // Elementos vazios são ignorados (RFC 9110, seção 5.6.1.2).
     assertThat(VersionPrecondition.condition(" , \"3.owner\" ,, ", "owner"))
         .isEqualTo(VersionCondition.anyOf(Set.of(3L)));
   }
 
   /**
-   * Valid tags that can never match contribute nothing: weak tags (strong comparison), tags of
-   * another variant (another role's representation), tags without the variant (issued before it
-   * existed), and strong tags whose value is not a version this API issues.
+   * Tags válidas que nunca podem corresponder não contribuem com nada: as fracas (comparação
+   * forte), as de outra variante (a representação de outro papel), as sem a variante (emitidas
+   * antes de ela existir) e as fortes cujo valor não é uma versão que esta API emite.
    */
   @Test
   void tagsThatCannotMatchAcceptNothing() {
@@ -64,18 +64,18 @@ class VersionPreconditionTest {
                     + " \"1234567890123456789.owner\", \"a,b\"",
                 "owner"))
         .isEqualTo(VersionCondition.anyOf(Set.of()));
-    // An empty value, or only empty elements, is an empty list (RFC 9110 section 5.6.1.2): valid,
-    // and it matches nothing.
+    // Um valor vazio, ou só com elementos vazios, é uma lista vazia (RFC 9110, seção 5.6.1.2):
+    // válida, e não corresponde a nada.
     assertThat(VersionPrecondition.condition("", "owner"))
         .isEqualTo(VersionCondition.anyOf(Set.of()));
     assertThat(VersionPrecondition.condition(" , , ", "owner"))
         .isEqualTo(VersionCondition.anyOf(Set.of()));
-    // Mixed with one that matches, only that one counts.
+    // Misturada com uma que corresponde, só essa conta.
     assertThat(VersionPrecondition.condition("W/\"3.owner\", \"4.owner\"", "owner"))
         .isEqualTo(VersionCondition.anyOf(Set.of(4L)));
   }
 
-  /** Not {@code *} and not a list of entity tags, or {@code *} inside a list. */
+  /** Nem {@code *} nem uma lista de entity-tags, ou {@code *} dentro de uma lista. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -96,7 +96,7 @@ class VersionPreconditionTest {
         .isEqualTo(VersionCondition.invalid());
   }
 
-  /** A comma inside quotes belongs to the tag, not to the list. */
+  /** Uma vírgula entre aspas pertence à tag, não à lista. */
   @Test
   void aCommaInsideATagDoesNotSplitIt() {
     assertThat(VersionPrecondition.condition("\"3,owner\"", "owner"))

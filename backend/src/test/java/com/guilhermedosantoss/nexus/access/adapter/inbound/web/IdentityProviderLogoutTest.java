@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
 
-/** The provider logout address names the client and the return address, never a token. */
+/** O endereço de saída do provedor nomeia o cliente e o endereço de retorno, nunca um token. */
 class IdentityProviderLogoutTest {
 
   @Test

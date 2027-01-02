@@ -31,22 +31,24 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
- * Row-Level Security of the migrated {@code memberships} table ({@code ORG-06}, ISO-02 baseline).
+ * Row-Level Security da tabela migrada {@code memberships} ({@code ORG-06}, regras de base da
+ * ISO-02).
  *
- * <p>What runs: the production transaction runner and a pool of one connection as the runtime role,
- * against the table exactly as Liquibase created it. Statements carry no tenant filter on purpose,
- * so each result shows what the policy alone lets through.
+ * <p>O que roda: o executor de transações de produção e um pool de uma conexão como a role de
+ * runtime, contra a tabela exatamente como o Liquibase a criou. Os comandos não levam filtro de
+ * organização de propósito, então cada resultado mostra o que a política sozinha deixa passar.
  *
- * <p>Setting: organizations A and B, two people. Person 1 is a member of both, person 2 of A only.
- * The organizations and identities are created by the superuser (setup, not under test); every
- * membership is written by the runtime role inside its organization's transaction, so the write
- * path is the one under test too.
+ * <p>Cenário: organizações A e B, duas pessoas. A pessoa 1 é membro das duas; a pessoa 2, só de A.
+ * As organizações e as identidades são criadas pelo superusuário (preparação, não é o que se
+ * testa); toda membership é gravada pela role de runtime dentro da transação da organização dela,
+ * então o caminho de escrita também é o que se testa.
  *
- * <p>What it proves: each organization sees exactly its own memberships (positive control: both are
- * stored); without a tenant, or with a malformed one, nothing is visible; a membership can only be
- * written for the bound organization; the runtime role cannot change, remove or choose the status
- * of a membership; the identity foreign key holds; a reused session and concurrent transactions
- * never carry a tenant over.
+ * <p>O que prova: cada organização vê exatamente as próprias memberships (controle positivo: as
+ * duas estão gravadas); sem uma organização, ou com uma malformada, nada é visível; uma membership
+ * só pode ser gravada para a organização definida na transação; a role de runtime muda só o papel e
+ * a situação, e não escolhe com que situação uma membership nasce, não a move nem a apaga; a
+ * foreign key da identidade vale; uma sessão reaproveitada e transações concorrentes nunca levam
+ * uma organização adiante.
  */
 @IntegrationTest
 class MembershipRowLevelSecurityIntegrationTest {
@@ -67,8 +69,9 @@ class MembershipRowLevelSecurityIntegrationTest {
   private static UUID person2;
 
   /**
-   * The parameter starts the application context first, so Liquibase has created the tables before
-   * this setup reaches them, whichever test class runs first.
+   * O parâmetro inicia o contexto da aplicação antes da preparação. As tabelas não dependem dele: o
+   * banco compartilhado já chega migrado pelo código do job de migração (GOV-36), seja qual for a
+   * classe de teste que rode primeiro.
    */
   @BeforeAll
   static void createTwoOrganizationsAndTheirMembers(
@@ -117,7 +120,8 @@ class MembershipRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * Positive control: all three rows exist, so the reads above are filtered, not empty by chance.
+   * Controle positivo: as três linhas existem, então as leituras acima são filtradas, e não vazias
+   * por acaso.
    */
   @Test
   void allThreeMembershipsAreStored() throws SQLException {
@@ -154,7 +158,7 @@ class MembershipRowLevelSecurityIntegrationTest {
     }
   }
 
-  /** WITH CHECK: inside A, a membership of B cannot be written, for any person. */
+  /** WITH CHECK: dentro de A, uma membership de B não pode ser gravada, para pessoa nenhuma. */
   @Test
   void aMembershipCanOnlyBeWrittenForTheBoundOrganization() {
     Throwable intoB =
@@ -168,9 +172,9 @@ class MembershipRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * UPDATE only on (role, status), no DELETE or TRUNCATE, and INSERT only on (tenant_id,
-   * identity_id, role): a membership never moves to another organization or person, its creation
-   * and revocation times are the database's, and it is never deleted ({@code ACC-02}).
+   * UPDATE só em (role, status), nada de DELETE ou TRUNCATE, e INSERT só em (tenant_id,
+   * identity_id, role): uma membership nunca passa para outra organização ou pessoa, os horários de
+   * criação e de revogação são os do banco, e ela nunca é apagada ({@code ACC-02}).
    */
   @Test
   void theRuntimeRoleCannotMoveRemoveOrChooseTheTimesOfAMembership() {
@@ -205,15 +209,15 @@ class MembershipRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * The role and status of a member of the transaction's organization can change ({@code ACC-02});
-   * the database stamps the revocation time from the status, and the same statement aimed at
-   * another organization changes nothing.
+   * O papel e a situação de um membro da organização da transação podem mudar ({@code ACC-02}); o
+   * banco grava o horário da revogação a partir da situação, e o mesmo comando apontado para outra
+   * organização não muda nada.
    */
   @Test
   void theRuntimeRoleChangesRoleAndStatusOnlyInItsOrganizationAndTheDatabaseStampsTheEnd()
       throws SQLException {
-    // An organization of its own, so the change cannot affect what the other tests of the class
-    // expect from A and B.
+    // Uma organização só dela, para a mudança não afetar o que os outros testes da classe esperam
+    // de A e B.
     TenantContext organizationC = newTenant();
     UUID member = UUID.randomUUID();
     asSuperuser(
@@ -267,7 +271,10 @@ class MembershipRowLevelSecurityIntegrationTest {
         .doesNotContain("VIEWER");
   }
 
-  /** A membership must point at an identity that exists, even when written in the right tenant. */
+  /**
+   * Uma membership tem de apontar para uma identidade que existe, mesmo gravada na organização
+   * certa.
+   */
   @Test
   void aMembershipOfAnUnknownIdentityIsRefused() {
     Throwable unknown =
@@ -279,7 +286,7 @@ class MembershipRowLevelSecurityIntegrationTest {
     assertThat(sqlState(unknown)).isEqualTo(FOREIGN_KEY_VIOLATION);
   }
 
-  /** One physical session serves A, B and A again: nothing of a tenant stays on it. */
+  /** Uma sessão física atende A, B e A de novo: nada de uma organização fica nela. */
   @Test
   void aReusedSessionNeverCarriesATenantOver() {
     List<Integer> sessions = new ArrayList<>();
@@ -302,8 +309,8 @@ class MembershipRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * A and B read at the same time, forced to interleave inside their transactions by a barrier,
-   * twenty rounds each: every read contains only the reader's memberships.
+   * A e B leem ao mesmo tempo, forçadas a se entrelaçar dentro das transações por uma barreira,
+   * vinte rodadas cada: toda leitura contém só as memberships de quem lê.
    */
   @Test
   void concurrentReadsNeverSeeTheOtherOrganization() throws Exception {

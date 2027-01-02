@@ -3,7 +3,9 @@ package com.guilhermedosantoss.architecturefixture.compliant.access.application.
 import com.guilhermedosantoss.architecturefixture.compliant.shared.application.dto.TenantContext;
 import java.util.function.Function;
 
-/** The access module is the only one allowed to create a tenant context, by call or reference. */
+/**
+ * O módulo de acesso é o único que pode criar um contexto de tenant, por chamada ou por referência.
+ */
 public final class TenantAccessResolver {
 
   public TenantContext resolve(String tenantIdOfTheRoute) {

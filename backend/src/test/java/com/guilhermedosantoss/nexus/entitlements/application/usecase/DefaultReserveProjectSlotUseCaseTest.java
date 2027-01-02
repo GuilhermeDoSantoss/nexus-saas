@@ -19,9 +19,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The reservation of ENT-02 over a recording store: lock first, decide with the plan in force at
- * the database's time of the transaction, advance only when there is room, and fail closed on a
- * broken provisioning. The lock itself is proven against PostgreSQL in the integration tests.
+ * A reserva de ENT-02 sobre um armazenamento que registra o que recebe: primeiro o lock, depois a
+ * decisão com o plano em vigor no instante lido do banco, o avanço só quando há lugar, e a recusa
+ * por segurança com uma criação quebrada. O próprio lock está provado no PostgreSQL, nos testes de
+ * integração.
  */
 class DefaultReserveProjectSlotUseCaseTest {
 
@@ -74,7 +75,7 @@ class DefaultReserveProjectSlotUseCaseTest {
     assertThat(events).contains("add one");
   }
 
-  /** The plan is decided at the database's time, not the application's clock. */
+  /** O plano é decidido pela hora do banco, e não pelo relógio da aplicação. */
   @Test
   void aPaidPeriodThatEndedBeforeTheTransactionLeavesFree() {
     counter = Optional.of(5);

@@ -10,19 +10,19 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A task as the API shows it (TSK-02), with the version its {@code ETag} names.
+ * Uma tarefa como a API a mostra (TSK-02), com a versão que o {@code ETag} dela nomeia.
  *
- * @param id the task
- * @param projectId the project it belongs to
- * @param title the title
- * @param description the description, if any
- * @param status the status; its progress (GOV-05)
- * @param assignee the participant responsible for it, if any
- * @param dueDate the due date, if any (GOV-13)
- * @param createdBy who created it
- * @param createdAt when, at the database's time
- * @param updatedAt when it last changed, at the database's time
- * @param version the version a change must name
+ * @param id a tarefa
+ * @param projectId o projeto a que ela pertence
+ * @param title o título
+ * @param description a descrição, se houver
+ * @param status a situação; é o progresso dela (GOV-05)
+ * @param assignee o participante responsável por ela, se houver
+ * @param dueDate o prazo, se houver (GOV-13)
+ * @param createdBy quem a criou
+ * @param createdAt quando, pela hora do banco
+ * @param updatedAt quando mudou pela última vez, pela hora do banco
+ * @param version a versão que uma mudança tem de nomear
  */
 public record TaskDetails(
     TaskId id,

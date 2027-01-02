@@ -3,7 +3,7 @@ package com.guilhermedosantoss.architecturefixture.violating.entitlements.applic
 import com.guilhermedosantoss.architecturefixture.violating.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.architecturefixture.violating.shared.application.usecase.SystemTenantAccess;
 
-/** Violation: it stands beside the routine of its module, and answers a request. */
+/** Violação: fica ao lado da rotina do módulo e responde a uma requisição. */
 public final class ExpirationRequestUseCase {
 
   private final SystemTenantAccess access;

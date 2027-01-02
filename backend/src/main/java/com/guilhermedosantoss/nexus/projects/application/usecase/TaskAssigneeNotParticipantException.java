@@ -5,15 +5,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The identity named as assignee does not take part in the project with an active membership
- * (FR-TSK-03): not a participant, revoked, unknown or malformed. Answered as {@code 422}; the
- * detail is constant.
+ * A identidade indicada como responsável não participa do projeto com uma membership ativa
+ * (FR-TSK-03): não é participante, foi revogada, é desconhecida ou está malformada. É respondida
+ * como {@code 422}; o detalhe é constante.
  */
 public final class TaskAssigneeNotParticipantException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("task.assignee_not_participant");
 
   public TaskAssigneeNotParticipantException() {

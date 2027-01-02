@@ -7,26 +7,27 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.time.LocalDate;
 
 /**
- * Counts projects and tasks for the summary of an organization ({@code WEB-05}).
+ * Conta projetos e tarefas para o resumo de uma organização ({@code WEB-05}).
  *
- * <p>Runs inside the tenant transaction of the organization. Which projects count is the
- * application's decision ({@link ProjectReadScope}), the same one the project list receives; this
- * port only translates it, so the numbers can never include a project the list would hide.
+ * <p>Roda dentro da transação de tenant da organização. Quais projetos contam é decisão da
+ * aplicação ({@link ProjectReadScope}), a mesma que a lista de projetos recebe; esta porta só a
+ * traduz, então os números nunca podem incluir um projeto que a lista esconderia.
  */
 public interface WorkIndicatorQueries {
 
   /**
-   * The indicators of the projects of {@code scope}, counted by the database in one statement: no
-   * project or task is loaded, whatever the size of the organization, and every number describes
-   * the same instant.
+   * Os indicadores dos projetos de {@code scope}, contados pelo banco num comando só: nenhum
+   * projeto ou tarefa é carregado, seja qual for o tamanho da organização, e todos os números
+   * descrevem o mesmo instante.
    *
-   * @param tenantId the organization; the transaction must be bound to it
-   * @param reader the member reading; only {@link ProjectReadScope#ASSIGNED} looks at it
-   * @param scope which projects the reader may read
-   * @param today the reader's day: an open task is overdue when its due date is before it
+   * @param tenantId a organização; a transação tem de estar ligada a ela
+   * @param reader o membro que lê; só {@link ProjectReadScope#ASSIGNED} olha para ele
+   * @param scope quais projetos quem lê pode ler
+   * @param today o dia de quem lê: uma tarefa aberta está atrasada quando o prazo dela é anterior a
+   *     ele
    * @throws
-   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
-   *     no tenant transaction for {@code tenantId} is active
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException se
+   *     não há uma transação de tenant ativa para {@code tenantId}
    */
   WorkIndicators indicators(
       TenantId tenantId, IdentityId reader, ProjectReadScope scope, LocalDate today);

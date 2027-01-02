@@ -12,31 +12,32 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
- * Writes the log entry that corresponds to an error response.
+ * Escreve o registro de log que corresponde a uma resposta de erro.
  *
- * <p>The response carries only what is safe to publish; the log entry carries the rest (the
- * exception and its stack trace for server errors). Both share the correlation id, which is already
- * in the logging context, so an operator goes from the id a customer quotes to the cause.
+ * <p>A resposta leva só o que é seguro publicar; o registro leva o resto (a exceção e, em erro do
+ * servidor, a pilha de chamadas). Os dois têm o mesmo identificador de correlação, que já está no
+ * contexto do log, então quem opera vai do identificador que o cliente informa até a causa.
  *
- * <p>Levels follow who has to act: {@code ERROR} for server errors (someone must look), {@code
- * WARN} for a denied operation (may be an attack or a misconfigured role), {@code INFO} for other
- * client errors and {@code DEBUG} for unauthenticated requests, which arrive in bulk from scanners
- * and would bury the useful entries.
+ * <p>O nível segue quem precisa agir: {@code ERROR} para erro do servidor (alguém tem de olhar),
+ * {@code WARN} para operação negada (pode ser um ataque ou um papel mal configurado), {@code INFO}
+ * para os demais erros de quem chama e {@code DEBUG} para requisições sem autenticação, que chegam
+ * em massa de varredores e enterrariam os registros úteis.
  *
- * <p>The raw request path is never logged: paths can embed secrets such as invitation tokens. The
- * route pattern is logged instead when a handler was matched.
+ * <p>O caminho da requisição nunca é registrado como veio: caminhos podem trazer segredos, como
+ * tokens de convite. Quando um handler foi encontrado, registra-se o padrão da rota no lugar.
  *
- * <p>Every problem is also counted ({@code nexus_http_problems_total}, OBS-02) by status and code.
- * Both are closed sets fixed by the code (the error catalogue), so the counter's cardinality is
- * bounded whatever the traffic; no route, tenant or identity is a label. This is what the security
- * dashboard and the alerts read: authentication and authorization refusals by reason, quota
- * rejections, rate-limit refusals and server errors, all from one place.
+ * <p>Todo problema também é contado ({@code nexus_http_problems_total}, OBS-02) por status e
+ * código. Os dois são conjuntos fechados, fixados pelo código (o catálogo de erros), então a
+ * cardinalidade do contador é limitada seja qual for o tráfego; rota, organização e identidade não
+ * são rótulos. É daqui que o painel e os alertas de segurança leem: recusas de autenticação e de
+ * autorização por motivo, recusas de quota, recusas por limite de frequência e erros do servidor,
+ * tudo num lugar só.
  *
- * <p>The counters of the platform's own errors exist from start-up, at zero. A counter born with
- * its first increment gives Prometheus nothing to compare with, so {@code rate} and {@code
- * increase} read the first burst after a start as no change, and an attack on a freshly started
- * application would raise no alert (OBS-07). Business codes are declared by each module and no
- * alert reads them, so they keep appearing with their first occurrence.
+ * <p>Os contadores dos erros da própria plataforma existem desde a subida, em zero. Um contador que
+ * nasce no primeiro incremento não dá ao Prometheus com o que comparar: {@code rate} e {@code
+ * increase} leriam a primeira rajada depois de uma subida como ausência de mudança, e um ataque a
+ * uma aplicação recém-iniciada não acenderia alerta (OBS-07). Os códigos de negócio são declarados
+ * por cada módulo e nenhum alerta os lê, então continuam aparecendo na primeira ocorrência.
  */
 @Component
 class ProblemLogger {
@@ -56,10 +57,10 @@ class ProblemLogger {
   }
 
   /**
-   * Records the problem.
+   * Registra o problema.
    *
-   * @param cause exception that produced the problem, or {@code null} when only a status is known;
-   *     its stack trace is written for server errors only
+   * @param cause exceção que produziu o problema, ou {@code null} quando só o status é conhecido; a
+   *     pilha de chamadas só é escrita em erro do servidor
    */
   void record(ProblemDetail problem, HttpServletRequest request, Throwable cause) {
     int status = problem.getStatus();
@@ -79,14 +80,14 @@ class ProblemLogger {
     }
   }
 
-  // The one definition of the counter's name and labels: registration and increment must agree, or
-  // the zero registered at start-up would belong to another series.
+  // A única definição do nome e dos rótulos do contador: o registro e o incremento precisam
+  // concordar, ou o zero registrado na subida pertenceria a outra série.
   private Counter problems(int status, String code) {
     return meters.counter(PROBLEMS_METER, "status", Integer.toString(status), "code", code);
   }
 
   private static String routeOf(HttpServletRequest request) {
-    // On the ERROR dispatch the matched pattern is the error page itself, which says nothing.
+    // No dispatch de ERROR, o padrão encontrado é o da própria página de erro, que não diz nada.
     if (request.getDispatcherType() != DispatcherType.REQUEST) {
       return UNMATCHED_ROUTE;
     }

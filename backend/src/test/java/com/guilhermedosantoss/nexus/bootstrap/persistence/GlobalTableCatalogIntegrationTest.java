@@ -33,30 +33,31 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * The global tables of the migrated schema, held to their declarations ({@code ISO-04}).
+ * As tabelas globais do schema migrado, conferidas com as declarações delas ({@code ISO-04}).
  *
- * <p>The first test checks exactly what a deployment contains: the application starts (running
- * every changeset as the migration role) before it runs. A changeset that gives the runtime role a
- * read of {@code identities}, a write it does not need, a policy nobody reviewed, or anything to
- * PUBLIC fails the build here, even though no tenant policy could ever apply to that table.
+ * <p>O primeiro teste confere exatamente o que uma implantação contém: o banco compartilhado já
+ * chega com todo changeset aplicado pelo código do job de migração, como a role de migrations. Um
+ * changeset que dê à role de runtime uma leitura de {@code identities}, uma escrita de que ela não
+ * precisa, uma política que ninguém revisou, ou qualquer coisa a PUBLIC reprova o build aqui,
+ * embora nenhuma política por organização pudesse valer para essa tabela.
  *
- * <p>The second test makes the first one worth trusting: one deliberately broken table per rule,
- * next to compliant ones, and the check must report exactly the expected rules and nothing for the
- * compliant tables.
+ * <p>O segundo teste torna o primeiro digno de confiança: uma tabela quebrada de propósito por
+ * regra, ao lado de outras em conformidade, e a conferência tem de apontar exatamente as regras
+ * esperadas e nada para as que estão em conformidade.
  */
 @IntegrationTest
 class GlobalTableCatalogIntegrationTest {
 
   private static final String VIOLATIONS = "fixture_global_table_violations";
 
-  /** The shape of {@code identities}: register-only for the runtime role. */
+  /** A forma de {@code identities}: só de registro para a role de runtime. */
   private static final GlobalTableDeclaration REGISTER_ONLY =
       new GlobalTableDeclaration(
           "fixture",
           Set.of("INSERT(id)", "INSERT(issuer)", "INSERT(subject)"),
           List.of(new RuntimePolicy("a", null, "true")));
 
-  /** The shape of {@code plans}: the catalog columns readable, nothing writable. */
+  /** A forma de {@code plans}: as colunas do catálogo podem ser lidas, e nada pode ser gravado. */
   private static final GlobalTableDeclaration CATALOG_READ =
       new GlobalTableDeclaration(
           "fixture", Set.of("SELECT(id)"), List.of(new RuntimePolicy("r", "true", null)));
@@ -92,7 +93,7 @@ class GlobalTableCatalogIntegrationTest {
             "declared_policy_missing",
             "missing");
     tables.forEach(table -> declared.put(table, REGISTER_ONLY));
-    // The plans shape, faithfully declared and in place, under another name: refused anyway.
+    // A forma de plans, declarada fielmente e no lugar, com outro nome: recusada do mesmo jeito.
     declared.put("catalog_shaped", CATALOG_READ);
 
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
@@ -129,8 +130,8 @@ class GlobalTableCatalogIntegrationTest {
   }
 
   /**
-   * Every table starts from the compliant register-only shape and departs from it in the one way
-   * its name states. {@code missing} is declared and never created.
+   * Toda tabela parte da forma em conformidade, só de registro, e se afasta dela do único jeito que
+   * o nome dela diz. {@code missing} é declarada e nunca criada.
    */
   private static void createViolationFixtures(Connection connection) throws SQLException {
     List<String> statements = new ArrayList<>();

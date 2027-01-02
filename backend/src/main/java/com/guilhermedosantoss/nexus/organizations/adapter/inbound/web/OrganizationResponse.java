@@ -3,8 +3,8 @@ package com.guilhermedosantoss.nexus.organizations.adapter.inbound.web;
 import com.guilhermedosantoss.nexus.organizations.application.dto.CreatedOrganization;
 
 /**
- * An organization as the browser sees it after creating it: identifier, normalized name and slug.
- * The same body answers the first request and every replay of it.
+ * Uma organização como o navegador a vê depois de criá-la: identificador, nome normalizado e slug.
+ * O mesmo corpo responde à primeira requisição e a toda repetição dela.
  */
 public record OrganizationResponse(String id, String name, String slug) {
 

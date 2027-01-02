@@ -6,11 +6,11 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The optional filters of a project's task list (TSK-02): one status, one assignee, or both. Empty
- * filters list every task of the project.
+ * Os filtros opcionais da lista de tarefas de um projeto (TSK-02): uma situação, um responsável, ou
+ * os dois. Filtros vazios listam todas as tarefas do projeto.
  *
- * @param status only tasks in this status
- * @param assignee only tasks assigned to this participant
+ * @param status só as tarefas nesta situação
+ * @param assignee só as tarefas deste responsável
  */
 public record TaskFilter(Optional<TaskStatus> status, Optional<IdentityId> assignee) {
 
@@ -19,7 +19,7 @@ public record TaskFilter(Optional<TaskStatus> status, Optional<IdentityId> assig
     Objects.requireNonNull(assignee, "assignee");
   }
 
-  /** No filter: every task of the project. */
+  /** Filtro nenhum: todas as tarefas do projeto. */
   public static TaskFilter none() {
     return new TaskFilter(Optional.empty(), Optional.empty());
   }

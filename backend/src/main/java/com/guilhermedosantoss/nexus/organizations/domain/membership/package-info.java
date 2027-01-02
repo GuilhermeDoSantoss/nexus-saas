@@ -1,12 +1,12 @@
 /**
- * Membership: the link between one global identity and one organization, with the role the person
- * holds there and whether the link is still in force ({@code ORG-06}).
+ * Membership: o vínculo entre uma identidade global e uma organização, com o papel que a pessoa tem
+ * ali e se o vínculo ainda está em vigor ({@code ORG-06}).
  *
- * <p>Four concepts are kept apart on purpose. Authentication establishes who the person is (the
- * identity, global). The membership establishes that this person belongs to this organization, and
- * with which role. Authorization (the permission matrix, {@code ACC-01}) decides what that role may
- * do. The tenant context decides which organization a transaction works on, and PostgreSQL
- * Row-Level Security enforces it. A membership grants nothing by itself outside its own
- * organization, and a revoked membership grants nothing at all.
+ * <p>Quatro conceitos são mantidos separados de propósito. A autenticação estabelece quem a pessoa
+ * é (a identidade, global). A membership estabelece que essa pessoa pertence a esta organização, e
+ * com qual papel. A autorização (a matriz de permissões, {@code ACC-01}) decide o que esse papel
+ * pode fazer. O contexto de tenant decide em qual organização uma transação trabalha, e o Row-Level
+ * Security do PostgreSQL o impõe. Sozinha, uma membership não concede nada fora da própria
+ * organização, e uma revogada não concede nada em lugar nenhum.
  */
 package com.guilhermedosantoss.nexus.organizations.domain.membership;

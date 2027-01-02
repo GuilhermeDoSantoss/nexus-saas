@@ -28,9 +28,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code POST /app/api/v1/organizations} over real HTTP, with the real BFF login, the session
- * cookie and the CSRF token ({@code ORG-02}): the contract the browser will use, status by status,
- * and the stored rows behind each answer.
+ * {@code POST /app/api/v1/organizations} por HTTP real, com o login real do BFF, o cookie de sessão
+ * e o token de CSRF ({@code ORG-02}): o contrato que o navegador usa, status a status, e as linhas
+ * gravadas por trás de cada resposta.
  */
 @IntegrationTest
 class OrganizationProvisioningHttpIntegrationTest {
@@ -83,7 +83,9 @@ class OrganizationProvisioningHttpIntegrationTest {
         .isEqualTo(1);
   }
 
-  /** The browser repeats the request after a timeout: same answer, nothing new. */
+  /**
+   * O navegador repete a requisição depois de um tempo esgotado: a mesma resposta, nada de novo.
+   */
   @Test
   void aRepeatedRequestGetsTheSameAnswerAndCreatesNothing() throws SQLException {
     String key = key();
@@ -142,7 +144,7 @@ class OrganizationProvisioningHttpIntegrationTest {
     assertProblem(create(alice, key(), "{not json"), 400, "request.malformed_body");
   }
 
-  /** The identifier, the owner and the plan are never the client's: extra fields change nothing. */
+  /** O identificador, o dono e o plano nunca são do cliente: campos a mais não mudam nada. */
   @Test
   void aClientCannotChooseTheIdentifierTheOwnerOrThePlan() throws SQLException {
     String chosenId = UUID.randomUUID().toString();
@@ -183,8 +185,8 @@ class OrganizationProvisioningHttpIntegrationTest {
   @Test
   void withoutASessionOrWithoutTheCsrfTokenNothingIsCreated() throws SQLException {
     String slug = slug();
-    // CSRF is checked before authentication: an anonymous request without a token is a 403, and
-    // with the token the anonymous browser obtained it is a 401.
+    // O CSRF é conferido antes da autenticação: uma requisição anônima sem token é 403, e com o
+    // token que o navegador anônimo obteve é 401.
     BrowserSession anonymous = new BrowserSession(port);
     assertProblem(
         anonymous.send("POST", PATH, Map.of("Idempotency-Key", key()), body("Empresa A", slug)),

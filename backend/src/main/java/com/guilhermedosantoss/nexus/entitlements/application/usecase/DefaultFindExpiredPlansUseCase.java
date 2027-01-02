@@ -5,12 +5,12 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.List;
 import java.util.Objects;
 
-/** Default {@link FindExpiredPlansUseCase}, on the restricted lookup of the expirations. */
+/** O {@link FindExpiredPlansUseCase} padrão, sobre a consulta restrita dos vencimentos. */
 public final class DefaultFindExpiredPlansUseCase implements FindExpiredPlansUseCase {
 
   /**
-   * How many ends one round records. Each one is a short transaction, and whatever is left is still
-   * there in the next round.
+   * Quantos fins uma rodada registra. Cada um é uma transação curta, e o que sobrar continua lá na
+   * rodada seguinte.
    */
   static final int ROUND = 100;
 

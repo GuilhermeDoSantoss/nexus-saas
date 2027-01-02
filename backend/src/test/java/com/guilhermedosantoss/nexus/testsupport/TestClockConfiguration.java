@@ -5,8 +5,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
 /**
- * Replaces the application clock with a {@link MutableClock} in integration tests, so time limits
- * can be tested end to end without waiting. Until a test moves it, it tells the real time.
+ * Substitui o relógio da aplicação por um {@link MutableClock} nos testes de integração, para os
+ * limites de tempo serem testados de ponta a ponta sem espera. Até um teste movê-lo, ele diz a hora
+ * real.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestClockConfiguration {

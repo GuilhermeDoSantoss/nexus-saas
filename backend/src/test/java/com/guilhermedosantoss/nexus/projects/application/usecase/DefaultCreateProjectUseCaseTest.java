@@ -38,10 +38,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Project creation against the real permission matrix, with recording stand-ins for the other
- * modules and the store: the order of the steps, what is refused before any transaction, and what a
- * failure inside the transaction leaves behind. The database behaviour itself is proven against
- * PostgreSQL in {@code ProjectCreationIntegrationTest}.
+ * A criação de projetos com a matriz de permissões real e substitutos que registram no lugar dos
+ * outros módulos e do armazenamento: a ordem dos passos, o que é recusado antes de qualquer
+ * transação e o que uma falha dentro dela deixa para trás. O próprio comportamento do banco está
+ * provado no PostgreSQL em {@code ProjectCreationIntegrationTest}.
  */
 class DefaultCreateProjectUseCaseTest {
 
@@ -103,7 +103,7 @@ class DefaultCreateProjectUseCaseTest {
     assertThat(created.status()).isEqualTo(ProjectStatus.ACTIVE);
     assertThat(created.version()).isZero();
     assertThat(created.createdAt()).isEqualTo(CREATED_AT);
-    // The organization and the creator are the context's, never the command's.
+    // A organização e o autor são os do contexto, nunca os do comando.
     assertThat(inserted.tenantId()).isEqualTo(TENANT);
     assertThat(inserted.createdBy()).isEqualTo(CALLER);
     assertThat(created.id()).isEqualTo(inserted.id());
@@ -137,7 +137,7 @@ class DefaultCreateProjectUseCaseTest {
     assertThat(events).containsExactly("begin", "reserve slot", "rolled back");
   }
 
-  /** The membership was revoked after the request was resolved: nothing is created. */
+  /** A membership foi revogada depois de a requisição ser resolvida: nada é criado. */
   @Test
   void aMembershipRevokedDuringTheRequestCreatesNothing() {
     roleAtCommit = Optional.empty();
@@ -147,7 +147,10 @@ class DefaultCreateProjectUseCaseTest {
     assertThat(events).containsExactly("begin", "reserve slot", "lock membership", "rolled back");
   }
 
-  /** A MANAGER demoted to MEMBER after the request was resolved: the role held now decides. */
+  /**
+   * Um MANAGER rebaixado para MEMBER depois de a requisição ser resolvida: decide o papel que ele
+   * tem agora.
+   */
   @Test
   void aRoleLostDuringTheRequestCreatesNothing() {
     roleAtCommit = Optional.of(TenantRole.MEMBER);
@@ -212,7 +215,7 @@ class DefaultCreateProjectUseCaseTest {
     }
   }
 
-  /** A business refusal raised by the quota, as the real one is. */
+  /** Uma recusa de negócio levantada pela quota, como é a de verdade. */
   private static final class Refusal extends NexusException {
     private static final long serialVersionUID = 1L;
 

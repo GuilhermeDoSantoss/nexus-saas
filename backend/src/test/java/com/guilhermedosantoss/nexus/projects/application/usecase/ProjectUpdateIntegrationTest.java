@@ -60,14 +60,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.CannotAcquireLockException;
 
 /**
- * Changing a project's name and description (PRJ-03, FR-PRJ-05) on PostgreSQL, as the runtime role,
- * through the real resolver, permission matrix, project lock, membership lock and audit trail.
- * Every assertion about the outcome reads the tables back as the superuser: name, description,
- * version, status, audit events, assignments and the usage counter.
+ * Mudar o nome e a descrição de um projeto (PRJ-03, FR-PRJ-05) no PostgreSQL, como a role de
+ * runtime, pelo resolvedor, pela matriz de permissões, pelo lock do projeto, pelo lock da
+ * membership e pela trilha de auditoria reais. Toda conferência do resultado lê as tabelas de volta
+ * como o superusuário: nome, descrição, versão, situação, eventos de auditoria, participações e o
+ * contador de uso.
  *
- * <p>Organization A has one member of each role and a project created by its OWNER through the real
- * creation (version 0, counter 1, the OWNER assigned). Assignments of other members are fixtures
- * ({@link ProjectFixture}), because administering participants is PRJ-05.
+ * <p>A organização A tem um membro de cada papel e um projeto criado pelo OWNER dela pela criação
+ * real (versão 0, contador 1, o OWNER participante). As participações dos outros membros são
+ * preparadas diretamente ({@link ProjectFixture}), porque administrar participantes é o assunto de
+ * {@code ProjectParticipantsIntegrationTest}.
  */
 @IntegrationTest
 class ProjectUpdateIntegrationTest {
@@ -117,12 +119,12 @@ class ProjectUpdateIntegrationTest {
             .id();
   }
 
-  // ------------------------------------------------------------------------------ who changes
+  // ------------------------------------------------------------------------------------- quem muda
 
   /**
-   * Scenarios 1 to 3: OWNER and ADMIN change a project they are not assigned to (ADMIN) or are
-   * (OWNER); an assigned MANAGER changes it too. Each change moves the version by exactly one,
-   * stores the values and leaves one {@code project.updated} event with the changer as actor.
+   * Cenários 1 a 3: OWNER e ADMIN mudam um projeto de que participam (OWNER) ou não (ADMIN); um
+   * MANAGER participante também o muda. Cada mudança avança a versão em exatamente um, grava os
+   * valores e deixa um evento {@code project.updated} com quem mudou como autor.
    */
   @Test
   void ownerAdminAndAnAssignedManagerChangeTheProject() throws SQLException {
@@ -154,8 +156,9 @@ class ProjectUpdateIntegrationTest {
   }
 
   /**
-   * Scenarios 4 to 6: a MANAGER not assigned to the project cannot see it, so the change answers as
-   * if it did not exist; MEMBER and VIEWER may change no project at all, assigned or not.
+   * Cenários 4 a 6: um MANAGER que não participa do projeto não pode vê-lo, então a mudança
+   * responde como se ele não existisse; MEMBER e VIEWER não podem mudar projeto nenhum,
+   * participando ou não.
    */
   @Test
   void anUnassignedManagerAMemberAndAViewerChangeNothing() throws SQLException {
@@ -171,7 +174,7 @@ class ProjectUpdateIntegrationTest {
     assertQuotaAndAssignmentsUntouched(3);
   }
 
-  /** Scenario 22: a project of another organization cannot be reached through A, nor A's from B. */
+  /** Cenário 22: um projeto de outra organização não pode ser alcançado por A, nem o de A por B. */
   @Test
   void aProjectOfAnotherOrganizationIsNotFound() throws SQLException {
     ProjectId ofB = ProjectFixture.project(b, ownerOfB.identityId(), "De B", Instant.now());
@@ -193,11 +196,11 @@ class ProjectUpdateIntegrationTest {
     assertUnchanged();
   }
 
-  // ------------------------------------------------------------------------------ the fields
+  // ------------------------------------------------------------------------------------- os campos
 
   /**
-   * Scenarios 7 to 9: only the name, then only the description, then removing the description;
-   * every field left out keeps its stored value.
+   * Cenários 7 a 9: só o nome, depois só a descrição, depois a remoção da descrição; todo campo
+   * deixado de fora mantém o valor gravado.
    */
   @Test
   void eachFieldChangesAloneAndOmittedFieldsAreKept() throws SQLException {
@@ -212,7 +215,7 @@ class ProjectUpdateIntegrationTest {
     assertThat(ProjectFixture.audited(a, project, UPDATED)).isEqualTo(3);
   }
 
-  /** Scenarios 10 and 11: an invalid or removed name, or an invalid description, change nothing. */
+  /** Cenários 10 e 11: um nome inválido ou removido, ou uma descrição inválida, não muda nada. */
   @Test
   void invalidFieldsAreRefusedBeforeAnyWrite() throws SQLException {
     assertThatThrownBy(() -> update.execute(command(owner, FieldChange.to("   "), keep(), 0)))
@@ -226,8 +229,8 @@ class ProjectUpdateIntegrationTest {
   }
 
   /**
-   * An edit that changes nothing (the same name after normalization, the same description) is not a
-   * revision: it answers the current project and moves no version and records no event.
+   * Uma edição que não muda nada (o mesmo nome depois da normalização, a mesma descrição) não é uma
+   * revisão: responde o projeto atual, não avança versão nenhuma e não registra evento.
    */
   @Test
   void anEditThatChangesNothingMovesNoVersion() throws SQLException {
@@ -240,12 +243,12 @@ class ProjectUpdateIntegrationTest {
     assertUnchanged();
   }
 
-  // ------------------------------------------------------------------------------ versions
+  // --------------------------------------------------------------------------------------- versões
 
   /**
-   * Scenarios 13 to 18, 26: without a precondition, {@code 428}; with a stale one, {@code 412};
-   * nothing moves in either case. With the current version the change is stored and the next read
-   * shows the new version, the one the answer named.
+   * Cenários 13 a 18, 26: sem uma precondição, {@code 428}; com uma velha, {@code 412}; nada se
+   * mexe em nenhum dos dois casos. Com a versão atual, a mudança é gravada, e a leitura seguinte
+   * mostra a versão nova, a que a resposta citou.
    */
   @Test
   void theVersionGuardsEveryChange() throws SQLException {
@@ -269,8 +272,9 @@ class ProjectUpdateIntegrationTest {
   }
 
   /**
-   * The database owns the version: whatever an update writes into it (here, a privileged writer
-   * setting 99), the trigger stores the previous version plus one and a new change time.
+   * O banco é dono da versão: seja o que for que uma atualização grave nela (aqui, alguém com
+   * privilégios que define 99), o trigger grava a versão anterior mais um e um novo instante de
+   * mudança.
    */
   @Test
   void theDatabaseMovesTheVersionWhateverAWriterSets() throws SQLException {
@@ -287,9 +291,10 @@ class ProjectUpdateIntegrationTest {
   }
 
   /**
-   * The store's own guarantee, apart from the row lock the use case also takes: an update from a
-   * version that is no longer stored writes nothing and reports it. Together with the lock, this is
-   * what keeps a change from silently overwriting another (either alone would; both are kept).
+   * A garantia do próprio armazenamento, à parte do lock de linha que o caso de uso também obtém:
+   * uma atualização a partir de uma versão que não está mais gravada não grava nada e relata isso.
+   * Junto com o lock, é o que impede uma mudança de sobrescrever outra em silêncio (qualquer um dos
+   * dois bastaria; os dois são mantidos).
    */
   @Test
   void theStoreComparesTheVersionInTheUpdateItself() throws SQLException {
@@ -309,12 +314,13 @@ class ProjectUpdateIntegrationTest {
         .hasValueSatisfying(revision -> assertThat(revision.version()).isEqualTo(1));
   }
 
-  // ------------------------------------------------------------------------------ re-checks
+  // ---------------------------------------------------------------------------- novas conferências
 
   /**
-   * Scenarios 20 and 21: the role is read again, locked, inside the transaction. A MANAGER revoked
-   * after its request was resolved gets {@code 404 tenant.not_found}; one demoted to MEMBER gets
-   * {@code 403}; an OWNER demoted to an unassigned MANAGER no longer sees the project.
+   * Cenários 20 e 21: o papel é lido de novo, travado, dentro da transação. Um MANAGER revogado
+   * depois de a requisição dele ser resolvida recebe {@code 404 tenant.not_found}; um rebaixado
+   * para MEMBER recebe {@code 403}; um OWNER rebaixado para um MANAGER que não participa não vê
+   * mais o projeto.
    */
   @Test
   void aRoleLostAfterResolutionIsCaughtInTheTransaction() throws SQLException {
@@ -339,7 +345,7 @@ class ProjectUpdateIntegrationTest {
     assertUnchanged();
   }
 
-  /** An archived project refuses any change (FR-PRJ-08), with any version. */
+  /** Um projeto arquivado recusa qualquer mudança (FR-PRJ-08), com qualquer versão. */
   @Test
   void anArchivedProjectRefusesChanges() throws SQLException {
     ProjectFixture.archive(a, project);
@@ -353,12 +359,12 @@ class ProjectUpdateIntegrationTest {
     assertThat(ProjectFixture.audited(a, project, UPDATED)).isZero();
   }
 
-  // ------------------------------------------------------------------------------ atomicity
+  // ----------------------------------------------------------------------------------- atomicidade
 
   /**
-   * Scenarios 23 and 26: the audit trail fails after the update was written. The transaction rolls
-   * back as a whole: name, description and version are the previous ones, no event exists, and the
-   * next change from the same version succeeds.
+   * Cenários 23 e 26: a trilha de auditoria falha depois de a atualização ser gravada. A transação
+   * é desfeita inteira: nome, descrição e versão são os anteriores, não existe evento, e a próxima
+   * mudança a partir da mesma versão dá certo.
    */
   @Test
   void aFailingAuditUndoesTheChange() throws SQLException {
@@ -383,8 +389,8 @@ class ProjectUpdateIntegrationTest {
   }
 
   /**
-   * Scenario 24: an organization at its plan's limit keeps changing its projects: a change is not a
-   * creation and the counter does not move.
+   * Cenário 24: uma organização no limite do plano continua mudando os projetos dela: uma mudança
+   * não é uma criação, e o contador não se mexe.
    */
   @Test
   void anOrganizationAtItsLimitStillChangesItsProjects() throws SQLException {
@@ -397,8 +403,8 @@ class ProjectUpdateIntegrationTest {
   }
 
   /**
-   * A change whose project stays locked by another transaction past the bound is a transient
-   * failure, never a business answer; nothing is written.
+   * Uma mudança cujo projeto continua travado por outra transação além do limite de espera é uma
+   * falha passageira, nunca uma resposta de negócio; nada é gravado.
    */
   @Test
   void aLockWaitPastTheBoundIsTransient() throws Exception {
@@ -416,7 +422,7 @@ class ProjectUpdateIntegrationTest {
     assertUnchanged();
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private UpdateProjectCommand command(
       AuthenticatedIdentity changer,
@@ -442,13 +448,13 @@ class ProjectUpdateIntegrationTest {
     return FieldChange.keep();
   }
 
-  // The project as created, never revised, and nothing recorded for it.
+  // O projeto como foi criado, nunca revisado, e nada registrado para ele.
   private void assertUnchanged() throws SQLException {
     assertThat(ProjectFixture.stored(a, project)).isEqualTo("Original|Descricao|0|ACTIVE");
     assertThat(ProjectFixture.audited(a, project, UPDATED)).isZero();
   }
 
-  // The creation's slot and the OWNER's assignment, plus the fixtures of the test: nothing else.
+  // A vaga da criação e a participação do OWNER, mais o que o teste preparou: nada além disso.
   private void assertQuotaAndAssignmentsUntouched(int expectedAssignments) throws SQLException {
     assertThat(counter(a)).as("usage").isEqualTo(1);
     assertThat(assignments(a)).as("assignments").isEqualTo(expectedAssignments);

@@ -7,10 +7,15 @@ import com.guilhermedosantoss.nexus.organizations.domain.organization.Organizati
 import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint;
 import org.junit.jupiter.api.Test;
 
-/** The fingerprint identifies the organization a request would create, whatever its spelling. */
+/**
+ * A impressão digital identifica a organização que um pedido criaria, seja qual for a grafia dele.
+ */
 class ProvisioningFingerprintTest {
 
-  /** Two requests that create the same organization share a fingerprint; any change breaks it. */
+  /**
+   * Dois pedidos que criam a mesma organização têm a mesma impressão digital; qualquer mudança a
+   * quebra.
+   */
   @Test
   void theFingerprintIsTheNormalizedCommand() {
     RequestFingerprint original = fingerprint("Acme  Ltda", "acme");
@@ -20,16 +25,18 @@ class ProvisioningFingerprintTest {
     assertThat(fingerprint("Acme Ltda", "acme-br")).isNotEqualTo(original);
   }
 
-  /** The line separator keeps name and slug apart: shifting text between them changes the hash. */
+  /**
+   * O separador de linha mantém nome e slug apartados: passar texto de um para o outro muda o hash.
+   */
   @Test
   void movingTextBetweenSlugAndNameChangesTheFingerprint() {
     assertThat(fingerprint("b c", "aaa")).isNotEqualTo(fingerprint("c", "aaa-b"));
   }
 
   /**
-   * The hash of the requests already stored, computed outside this code ({@code sha256sum} of
-   * {@code organization.create:v1}, the slug and the name, one per line). A change here means that
-   * a client repeating an old request would be told that it reused its key.
+   * O hash dos pedidos já gravados, calculado fora deste código ({@code sha256sum} de {@code
+   * organization.create:v1}, do slug e do nome, um por linha). Uma mudança aqui significa que se
+   * diria a um cliente que repete um pedido antigo que ele reutilizou a chave dele.
    */
   @Test
   void theCanonicalFormOfTheStoredRequestsDoesNotChange() {

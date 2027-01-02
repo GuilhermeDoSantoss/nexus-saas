@@ -24,17 +24,18 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link TaskQueries} over {@code tasks} (TSK-02), as the runtime role.
+ * O {@link TaskQueries} sobre {@code tasks} (TSK-02), com a role de runtime.
  *
- * <p><b>The page.</b> Newest first, ties by identifier: {@code order by created_at desc, id desc},
- * the columns of {@code tasks_listing (tenant_id, project_id, created_at desc, id desc)}, so the
- * index is read in order and stops after {@code limit + 1} rows. The keyset predicate {@code
- * (created_at, id) < (:createdAt, :id)} continues strictly after the last task shown, stable under
- * concurrent inserts. The optional filters are fixed predicates of the same statement with bound
- * values; nothing from the request is ever spliced into the SQL text.
+ * <p><b>A página.</b> Da mais recente à mais antiga, com desempate pelo identificador: {@code order
+ * by created_at desc, id desc}, as colunas de {@code tasks_listing (tenant_id, project_id,
+ * created_at desc, id desc)}, então o índice é lido em ordem e para depois de {@code limit + 1}
+ * linhas. O predicado de continuação {@code (created_at, id) < (:createdAt, :id)} segue
+ * estritamente depois da última tarefa mostrada, estável com inserções simultâneas. Os filtros
+ * opcionais são predicados fixos do mesmo comando, com valores ligados; nada da requisição é
+ * emendado no texto do SQL.
  *
- * <p>Every statement names the organization and the project and runs under {@code
- * tasks_tenant_isolation}: a task of another organization or project is never returned.
+ * <p>Todo comando nomeia a organização e o projeto e roda sob {@code tasks_tenant_isolation}: uma
+ * tarefa de outra organização ou projeto nunca é devolvida.
  */
 @Component
 final class JdbcTaskQueries implements TaskQueries {
@@ -124,7 +125,7 @@ final class JdbcTaskQueries implements TaskQueries {
         row.getLong("version"));
   }
 
-  // The stored names are the enum names, constrained by tasks_status_valid; anything else fails.
+  // Os nomes gravados são os do enum, limitados por tasks_status_valid; qualquer outra coisa falha.
   private static String status(String stored) {
     return switch (stored) {
       case "TODO", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELED" -> stored;

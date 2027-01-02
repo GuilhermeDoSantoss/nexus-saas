@@ -10,8 +10,9 @@ import java.util.Objects;
 import java.util.OptionalLong;
 
 /**
- * Default {@link CountCollaboratorsUseCase}: the permission matrix first, so a role that may not
- * see the collaborators costs no statement, then one count in a read-only tenant transaction.
+ * O {@link CountCollaboratorsUseCase} padrão: antes a matriz de permissões, para um papel que não
+ * pode ver os colaboradores não custar comando nenhum; depois uma contagem, numa transação de
+ * tenant só de leitura.
  */
 public final class DefaultCountCollaboratorsUseCase implements CountCollaboratorsUseCase {
 

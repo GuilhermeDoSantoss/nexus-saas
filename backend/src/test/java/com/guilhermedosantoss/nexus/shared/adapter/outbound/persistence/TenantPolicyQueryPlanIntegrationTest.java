@@ -23,18 +23,19 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
- * How the tenant policy interacts with the query planner ({@code ISO-02}).
+ * Como a política da organização interage com o planejador de consultas ({@code ISO-02}).
  *
- * <p>The policy adds {@code tenant_id = nullif(current_setting(...), '')::uuid} to every statement.
- * {@code current_setting} is a stable function, so the planner can use that predicate as an index
- * condition, but only if the index starts with {@code tenant_id}. This test fixes that property
- * with enough data (50 organisations, 400 rows each, statistics collected) for the planner to
- * prefer an index over a sequential scan: if a future change made the predicate unusable for
- * indexes (for example a volatile function in the policy, or an index without the tenant first),
- * every tenant query would read every tenant's rows and this test would fail.
+ * <p>A política acrescenta {@code tenant_id = nullif(current_setting(...), '')::uuid} a todo
+ * comando. {@code current_setting} é uma função estável, então o planejador pode usar esse
+ * predicado como condição de índice, mas só se o índice começar por {@code tenant_id}. Este teste
+ * fixa essa propriedade com dados suficientes (50 organizações, 400 linhas cada, estatísticas
+ * coletadas) para o planejador preferir um índice a percorrer a tabela: se uma mudança futura
+ * tornasse o predicado inútil para índices (por exemplo, uma função volátil na política, ou um
+ * índice sem a organização primeiro), toda consulta de uma organização leria as linhas de todas, e
+ * este teste falharia.
  *
- * <p>The plans and execution times are written to the log for the record; they are laboratory
- * measurements on a test container, not production figures, and nothing asserts on timings.
+ * <p>Os planos e os tempos de execução vão para o log como registro; são medições de laboratório
+ * num contêiner de teste, não números de produção, e nada faz asserção sobre tempo.
  */
 @IntegrationTest
 class TenantPolicyQueryPlanIntegrationTest {
@@ -90,7 +91,7 @@ class TenantPolicyQueryPlanIntegrationTest {
       UUID parent = UUID.randomUUID();
       tenants.add(tenant);
       parentOfTenant.add(parent);
-      // Ten parents per tenant: the first one gets a tenth of the rows.
+      // Dez pais por organização: o primeiro fica com um décimo das linhas.
       runner.run(
           tenant,
           () ->
@@ -106,7 +107,8 @@ class TenantPolicyQueryPlanIntegrationTest {
                   .param(ROWS_PER_TENANT)
                   .update());
     }
-    // Statistics are collected by the owner; ANALYZE reads every row whatever the policies say.
+    // As estatísticas são coletadas pelo dono; o ANALYZE lê todas as linhas, digam o que disserem
+    // as políticas.
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole();
         Statement statement = connection.createStatement()) {
       statement.execute("analyze " + SCHEMA + ".item");
@@ -118,7 +120,7 @@ class TenantPolicyQueryPlanIntegrationTest {
     pool.close();
   }
 
-  /** Counting a tenant's rows reads that tenant's slice of the primary key, not the table. */
+  /** Contar as linhas de uma organização lê a fatia dela na chave primária, não a tabela. */
   @Test
   void aWholeTableQueryOfOneTenantUsesTheTenantLeadingIndex() {
     String plan = plan(tenants.get(7), "select count(*) from " + SCHEMA + ".item");
@@ -126,9 +128,7 @@ class TenantPolicyQueryPlanIntegrationTest {
     assertThat(plan).doesNotContain("Seq Scan").contains("Index Cond: (tenant_id = ");
   }
 
-  /**
-   * A lookup by parent, without tenant filter in the SQL, uses the (tenant_id, parent_id) index.
-   */
+  /** Uma busca pelo pai, sem filtro de organização no SQL, usa o índice (tenant_id, parent_id). */
   @Test
   void aLookupWithoutTenantFilterUsesTheCompositeIndex() {
     String plan =
@@ -148,8 +148,8 @@ class TenantPolicyQueryPlanIntegrationTest {
   }
 
   /**
-   * Text plan with actual times, collected inside a tenant transaction as the runtime role. The
-   * result is logged so the measurement is part of the test report.
+   * Plano em texto com os tempos medidos, coletado dentro de uma transação de tenant como a role de
+   * runtime. O resultado vai para o log, para a medição fazer parte do relatório do teste.
    */
   private static String plan(TenantContext tenant, String query) {
     String plan =

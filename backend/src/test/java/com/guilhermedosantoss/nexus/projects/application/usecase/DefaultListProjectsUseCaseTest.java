@@ -33,10 +33,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Listing and reading projects against the real permission matrix, with a recording stand-in for
- * the queries: which scope each role gets (asked from the matrix, never written per role), one
- * query per page in one transaction, the page cut from {@code size + 1} rows, and a hidden project
- * answered as absent. The SQL is proven against PostgreSQL in {@code
+ * Listar e ler projetos com a matriz de permissões real e um substituto que registra no lugar das
+ * consultas: que alcance cada papel recebe (perguntado à matriz, nunca escrito por papel), uma
+ * consulta por página numa transação só, a página cortada de {@code size + 1} linhas, e um projeto
+ * oculto respondido como ausente. O SQL está provado no PostgreSQL em {@code
  * ProjectListingIntegrationTest}.
  */
 class DefaultListProjectsUseCaseTest {
@@ -86,8 +86,8 @@ class DefaultListProjectsUseCaseTest {
 
   private final TenantTransactionRunner runner =
       new TenantTransactionRunner() {
-        // A read never opens a read-write transaction: the database itself enforces that the
-        // listing writes nothing.
+        // Uma leitura nunca abre uma transação de escrita: é o próprio banco que garante que a
+        // listagem não grava nada.
         @Override
         public <T> T execute(TenantContext context, Supplier<T> work) {
           throw new AssertionError("a listing must run in a read-only transaction");

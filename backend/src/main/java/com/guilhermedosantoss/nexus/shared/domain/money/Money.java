@@ -4,28 +4,27 @@ import java.util.Currency;
 import java.util.Objects;
 
 /**
- * A positive amount of money, in whole cents of one currency.
+ * Um valor positivo em dinheiro, em centavos inteiros de uma moeda.
  *
- * <p><b>Why an integer number of cents.</b> A binary fraction cannot hold 49.90 exactly, and an
- * amount that is almost the price is not the price: what was charged and what was received are
- * compared for equality, never with a tolerance. No constructor takes a {@code float}, a {@code
- * double} or a text to be parsed.
+ * <p><b>Por que um número inteiro de centavos.</b> Uma fração binária não consegue guardar 49,90
+ * exatamente, e um valor que é quase o preço não é o preço: o que foi cobrado e o que foi recebido
+ * são comparados por igualdade, nunca com tolerância. Nenhum construtor recebe um {@code float}, um
+ * {@code double} ou um texto a interpretar.
  *
- * <p><b>Why never zero.</b> Nothing in the product charges, pays or returns nothing. A plan that
- * costs nothing has no price, instead of a price of zero, so a charge of zero cannot be built by
- * accident.
+ * <p><b>Por que nunca zero.</b> Nada no produto cobra, paga ou devolve nada. Um plano que não custa
+ * nada não tem preço, em vez de ter preço zero, então uma cobrança de zero não pode ser montada por
+ * acidente.
  *
- * <p><b>Why the currency is part of the value.</b> The product only charges in Brazilian real
- * ({@link #brl}), but the amount that a provider reports is its word, not ours. Holding its
- * currency makes 4990 cents of anything else a different amount, which the comparison refuses,
- * instead of an amount that looks right.
+ * <p><b>Por que a moeda faz parte do valor.</b> O produto só cobra em reais ({@link #brl}), mas o
+ * valor que um provedor comunica é palavra dele, não nossa. Guardar a moeda torna 4990 centavos de
+ * qualquer outra um valor diferente, que a comparação recusa, em vez de um valor que parece certo.
  *
- * @param cents how many cents, always positive
- * @param currency the currency they are cents of
+ * @param cents quantos centavos, sempre positivo
+ * @param currency a moeda desses centavos
  */
 public record Money(long cents, Currency currency) {
 
-  /** The only currency the product charges in. */
+  /** A única moeda em que o produto cobra. */
   public static final Currency BRL = Currency.getInstance("BRL");
 
   public Money {
@@ -35,7 +34,7 @@ public record Money(long cents, Currency currency) {
     }
   }
 
-  /** So many cents of Brazilian real. */
+  /** Tantos centavos de real. */
   public static Money brl(long cents) {
     return new Money(cents, BRL);
   }

@@ -17,15 +17,16 @@ import org.testcontainers.utility.DockerImageName;
 import org.yaml.snakeyaml.Yaml;
 
 /**
- * The observability configuration, checked by the tools that read it in operation (OBS-07): the
- * same images {@code compose.yaml} pins, so a rule is proved with the Prometheus that evaluates it.
+ * A configuração de observabilidade, conferida pelas ferramentas que a leem em operação (OBS-07):
+ * as mesmas imagens que {@code compose.yaml} fixa, então uma regra é provada com o Prometheus que a
+ * avalia.
  *
- * <p>An alert that never fires looks exactly like a healthy system. These rules once had that
- * defect: refusals counted from the first burst raised nothing. The scenarios are in {@code
- * alerts.test.yml}: each rule fires on its symptom at the expected moment, stays silent in healthy
- * operation and clears after recovery. What synthetic series cannot prove, that the names in the
- * rules are the ones the components really expose, is measured on the running stack
- * (scripts/observability-alerts-demo.sh).
+ * <p>Um alerta que nunca dispara parece exatamente um sistema saudável. Estas regras já tiveram
+ * esse defeito: recusas contadas a partir da primeira rajada não disparavam nada. Os cenários estão
+ * em {@code alerts.test.yml}: cada regra dispara com o sintoma dela no momento esperado, fica
+ * calada em operação saudável e se resolve depois da recuperação. O que séries sintéticas não
+ * provam, que os nomes das regras são os que os componentes de fato expõem, é medido no ambiente em
+ * execução (scripts/observability-alerts-demo.sh).
  */
 @Tag("integration")
 class AlertRulesIntegrationTest {
@@ -49,7 +50,7 @@ class AlertRulesIntegrationTest {
     assertThat(output).contains("SUCCESS").doesNotContain("FAILED");
   }
 
-  /** A rule added without a scenario would be an alert nobody has seen fire. */
+  /** Uma regra acrescentada sem um cenário seria um alerta que ninguém viu disparar. */
   @Test
   @SuppressWarnings("unchecked")
   void everyRuleHasAScenarioWhereItFiresAndOneWhereItDoesNot() {
@@ -92,14 +93,17 @@ class AlertRulesIntegrationTest {
                     "/etc/prometheus/" + RULES,
                     RepositoryFiles.read(DIRECTORY + RULES))))
         .contains("SUCCESS");
-    // Exits with 0 and prints nothing when the file is valid; run() fails on any other status.
+    // Termina com 0 e não imprime nada quando o arquivo é válido; run() falha com qualquer outro
+    // status.
     run(
         "otel/opentelemetry-collector-contrib",
         List.of("/otelcol-contrib", "validate", "--config=/etc/otelcol/config.yaml"),
         Map.of("/etc/otelcol/config.yaml", RepositoryFiles.read(COLLECTOR_CONFIGURATION)));
   }
 
-  /** Runs one command of a pinned image to its end and returns its output; fails if it failed. */
+  /**
+   * Executa um comando de uma imagem fixada até o fim e devolve a saída dele; falha se ele falhou.
+   */
   private static String run(String repository, List<String> command, Map<String, String> files) {
     try (GenericContainer<?> tool = new GenericContainer<>(pinnedImage(repository))) {
       files.forEach(
@@ -125,9 +129,9 @@ class AlertRulesIntegrationTest {
   }
 
   /**
-   * Waits for the command to end, whatever its exit status. The library's one-shot strategy turns a
-   * non-zero status into a start-up error without the output, which is where promtool says which
-   * scenario failed and how.
+   * Espera o comando terminar, seja qual for o status de saída. A estratégia de execução única da
+   * biblioteca transforma um status diferente de zero num erro de início sem a saída, e é nela que
+   * o promtool diz qual cenário falhou e como.
    */
   private static final class RunsToItsEnd extends StartupCheckStrategy {
 

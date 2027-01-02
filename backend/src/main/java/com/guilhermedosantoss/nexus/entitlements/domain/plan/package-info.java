@@ -1,10 +1,10 @@
 /**
- * The product's plans ({@code ENT-01}, {@code PAY-01}): which plans exist, what each one allows and
- * what the paid one costs.
+ * Os planos do produto ({@code ENT-01}, {@code PAY-01}): quais existem, o que cada um permite e
+ * quanto custa o pago.
  *
- * <p>The domain knows the plan codes and the rules about them; it never holds a limit, a price or a
- * period. The numbers live in one place, the {@code plans} catalog in the database, and are read
- * from there, so a change of any of them is a reviewed migration and not a constant hidden in a
- * class.
+ * <p>O domínio conhece os códigos dos planos e as regras sobre eles; nunca guarda um limite, um
+ * preço ou um período. Os números ficam num lugar só, o catálogo {@code plans} no banco, e são
+ * lidos de lá, então mudar qualquer um é uma migration revisada, e não uma constante escondida numa
+ * classe.
  */
 package com.guilhermedosantoss.nexus.entitlements.domain.plan;

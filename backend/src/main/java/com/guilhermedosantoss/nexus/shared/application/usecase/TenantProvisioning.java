@@ -5,33 +5,34 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import java.util.function.Function;
 
 /**
- * Runs the creation of a new organization in a tenant transaction of its own ({@code ORG-02}).
+ * Roda a criação de uma organização nova numa transação de tenant própria ({@code ORG-02}).
  *
- * <p>The problem it solves: every tenant transaction needs a {@link TenantContext}, and only the
- * {@code access} module creates one, after proving an active membership. When an organization is
- * created there is no membership yet: the OWNER is written in that very transaction.
+ * <p>O problema que resolve: toda transação de tenant precisa de um {@link TenantContext}, e só o
+ * módulo {@code access} cria um, depois de provar uma membership ativa. Quando uma organização é
+ * criada, ainda não há membership: o OWNER é escrito nessa mesma transação.
  *
- * <p>Why it cannot be used to enter an existing organization: it takes <b>no tenant identifier</b>.
- * The implementation generates a new random identifier on the server and binds the transaction to
- * it, so the only rows the work can see or write are those of an organization that does not exist
- * yet; Row-Level Security refuses anything else. The context is handed to {@code work} for that one
- * transaction and is not returned: after the commit, the organization is reached like any other,
- * through the {@link TenantAccessResolver} and the OWNER membership just created.
+ * <p>Por que não serve para entrar numa organização que já existe: ela <b>não recebe identificador
+ * de organização</b>. A implementação gera no servidor um identificador aleatório novo e liga a
+ * transação a ele, então as únicas linhas que o trabalho pode ver ou escrever são as de uma
+ * organização que ainda não existe; o Row-Level Security recusa qualquer outra coisa. O contexto é
+ * entregue a {@code work} para essa única transação e não é devolvido: depois do commit, chega-se à
+ * organização como a qualquer outra, pelo {@link TenantAccessResolver} e pela membership de OWNER
+ * recém-criada.
  *
- * <p>The creator is the {@link AuthenticatedIdentity} of the session, which only {@code access} can
- * build: nobody can provision in the name of another person.
+ * <p>Quem cria é a {@link AuthenticatedIdentity} da sessão, que só {@code access} pode construir:
+ * ninguém consegue criar em nome de outra pessoa.
  */
 public interface TenantProvisioning {
 
   /**
-   * Opens one tenant transaction bound to a newly generated organization identifier, with {@code
-   * creator} as the identity of the context, and runs {@code work} in it. Commits if {@code work}
-   * returns, rolls back if it throws.
+   * Abre uma transação de tenant ligada a um identificador de organização recém-gerado, com {@code
+   * creator} como identidade do contexto, e roda {@code work} nela. Confirma se {@code work}
+   * retornar e desfaz se ele lançar.
    *
    * @throws
-   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
-   *     called inside another tenant transaction: a new organization is never created as part of
-   *     another organization's work
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException se
+   *     for chamada dentro de outra transação de tenant: uma organização nova nunca é criada como
+   *     parte do trabalho de outra
    */
   <T> T inNewTenant(AuthenticatedIdentity creator, Function<TenantContext, T> work);
 }

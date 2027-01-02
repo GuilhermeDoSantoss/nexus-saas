@@ -8,8 +8,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Default {@link LockMembershipRoleUseCase}: a revoked membership, or none, is empty; an active one
- * is its role. The mapping of roles is the one member administration uses.
+ * O {@link LockMembershipRoleUseCase} padrão: uma membership revogada, ou nenhuma, é vazio; uma
+ * ativa é o papel dela. A conversão de papéis é a que a administração de membros usa.
  */
 public final class DefaultLockMembershipRoleUseCase implements LockMembershipRoleUseCase {
 

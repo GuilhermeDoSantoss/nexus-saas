@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.violating.payments.adapter.in
 
 import com.guilhermedosantoss.architecturefixture.violating.payments.application.usecase.ReceivePaymentNotificationUseCase;
 
-/** Violation: a request of anybody would pass for a message of the payment provider. */
+/** Violação: uma requisição de qualquer um passaria por uma mensagem do provedor de pagamento. */
 public final class NotificationForgingController {
 
   private final ReceivePaymentNotificationUseCase receiveNotification;

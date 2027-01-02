@@ -5,9 +5,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Body of an acceptance: the token from the invitation link, and nothing else ({@code ACC-04}).
- * Organization, role and identity are never accepted from the client. The size bound refuses
- * oversized input before anything is hashed; {@link #toString()} never prints the token.
+ * Corpo de uma aceitação: o token do link do convite, e mais nada ({@code ACC-04}). Organização,
+ * papel e identidade nunca são aceitos do cliente. O limite de tamanho recusa uma entrada grande
+ * demais antes de qualquer cálculo de hash; o {@link #toString()} nunca imprime o token.
  */
 public record AcceptInvitationRequest(
     @Schema(example = "exemplo-de-token-de-uso-unico") @NotNull @Size(max = 128) String token) {

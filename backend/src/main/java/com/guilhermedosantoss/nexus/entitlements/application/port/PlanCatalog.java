@@ -5,14 +5,14 @@ import com.guilhermedosantoss.nexus.entitlements.domain.plan.PlanCode;
 import java.util.Optional;
 
 /**
- * Read access to the product's plan catalog.
+ * Acesso de leitura ao catálogo de planos do produto.
  *
- * <p>The catalog is global and public product information: the implementation reads it under the
- * named exception of ADR-014 (the runtime role may select the catalog columns of {@code plans} and
- * nothing else of any global table). It never writes: the catalog changes only by migration.
+ * <p>O catálogo é global e é informação pública do produto: a implementação o lê sob a exceção
+ * nomeada da ADR-014 (a role de runtime pode selecionar as colunas do catálogo em {@code plans}, e
+ * nada mais dessa tabela). Nunca grava: o catálogo só muda por migration.
  */
 public interface PlanCatalog {
 
-  /** The plan with this code, or empty if the catalog does not have it. */
+  /** O plano com este código, ou vazio se o catálogo não o tem. */
   Optional<Plan> find(PlanCode code);
 }

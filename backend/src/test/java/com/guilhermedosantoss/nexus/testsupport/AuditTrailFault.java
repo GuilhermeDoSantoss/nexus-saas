@@ -7,23 +7,23 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * An audit trail that refuses every event of one organization while a test runs its body: what
- * proves that an operator procedure writes everything or nothing. The other organizations of the
- * shared database are not affected.
+ * Uma trilha de auditoria que recusa todo evento de uma organização enquanto um teste roda o corpo
+ * dele: é o que prova que um procedimento do operador grava tudo ou nada. As outras organizações do
+ * banco compartilhado não são afetadas.
  *
- * <p>The trigger and its function are fixed text. The organization is named in a control table and
- * bound as a parameter, so no statement is built from a value. The function is {@code SECURITY
- * DEFINER} because the insert runs as the owner of the procedure, which must not need any privilege
- * on this test table.
+ * <p>O trigger e a função dele são texto fixo. A organização é citada numa tabela de controle e
+ * ligada como parâmetro, então comando nenhum é montado a partir de um valor. A função é {@code
+ * SECURITY DEFINER} porque a inserção roda como a role dona do procedimento, que não deve precisar
+ * de privilégio nenhum nesta tabela de teste.
  */
 public final class AuditTrailFault {
 
-  /** What the refused insert says. */
+  /** O que a inserção recusada diz. */
   public static final String MESSAGE = "audit unavailable";
 
   private AuditTrailFault() {}
 
-  /** What a test does, and asserts, while the trail refuses. */
+  /** O que um teste faz, e confere, enquanto a trilha recusa. */
   @FunctionalInterface
   public interface Body {
     void run() throws SQLException;

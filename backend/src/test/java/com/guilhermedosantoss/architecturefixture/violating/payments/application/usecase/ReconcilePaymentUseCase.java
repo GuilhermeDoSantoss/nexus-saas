@@ -1,6 +1,9 @@
 package com.guilhermedosantoss.architecturefixture.violating.payments.application.usecase;
 
-/** Stand-in for a routine of the platform, so the rule about who may start it can be tested. */
+/**
+ * Faz as vezes de uma rotina da plataforma, para a regra sobre quem pode iniciá-la poder ser
+ * testada.
+ */
 public interface ReconcilePaymentUseCase {
 
   void execute(String tenantId);

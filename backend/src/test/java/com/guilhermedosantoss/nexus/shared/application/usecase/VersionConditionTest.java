@@ -10,10 +10,10 @@ import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** How a precondition evaluates against the current version ({@code API-04}). */
+/** Como uma precondição é avaliada contra a versão atual ({@code API-04}). */
 class VersionConditionTest {
 
-  /** Stands in for a resource's own failed-precondition error. */
+  /** Faz as vezes do erro de precondição falhada do próprio recurso. */
   private static final class Stale extends NexusException {
     private static final long serialVersionUID = 1L;
 
@@ -48,7 +48,9 @@ class VersionConditionTest {
             });
   }
 
-  /** The wildcard is valid HTTP but names no version: the same code, its own guidance. */
+  /**
+   * O curinga é HTTP válido, mas não cita versão nenhuma: o mesmo código, com orientação própria.
+   */
   @Test
   void theWildcardIsAMissingVersionWithItsOwnGuidance() {
     assertThatThrownBy(() -> VersionCondition.wildcard().requireMatch(0, Stale::new))

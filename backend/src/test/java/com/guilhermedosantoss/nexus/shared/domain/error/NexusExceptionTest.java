@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import org.junit.jupiter.api.Test;
 
-/** Pins the contract every module relies on when it declares a failure. */
+/** Fixa o contrato em que todo módulo se apoia quando declara uma falha. */
 class NexusExceptionTest {
 
   private static final ErrorCode CODE = ErrorCode.of("probes.sample_failure");
 
-  /** Minimal concrete failure; production failures are declared by the modules that raise them. */
+  /** Falha concreta mínima; as de produção são declaradas pelos módulos que as levantam. */
   private static final class SampleFailure extends NexusException {
     private static final long serialVersionUID = 1L;
 
@@ -32,7 +32,10 @@ class NexusExceptionTest {
     assertThat(failure).hasMessage("The sample is in conflict.").hasCause(cause);
   }
 
-  /** A failure without code, category or detail could not be rendered, so it cannot be built. */
+  /**
+   * Uma falha sem código, categoria ou detalhe não teria como ser apresentada, então não pode ser
+   * montada.
+   */
   @Test
   void requiresCodeCategoryAndDetail() {
     assertThatNullPointerException()

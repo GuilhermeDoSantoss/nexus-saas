@@ -1,9 +1,8 @@
 /**
- * The permission matrix of the platform ({@code ACC-01}): which role may perform which action, and
- * under which condition on the resource.
+ * A matriz de permissões da plataforma ({@code ACC-01}): qual papel pode fazer qual ação, e sob
+ * qual condição do recurso.
  *
- * <p>Plain Java, fixed in code and reviewed like code. It is not stored in the database and not
- * configurable at runtime: a change of the matrix is a change of the product's security, made
- * through a pull request with its tests.
+ * <p>Java puro, fixa no código e revisada como código. Não fica no banco nem é configurável em
+ * execução: mudar a matriz é mudar a segurança do produto, por um pull request com os testes dele.
  */
 package com.guilhermedosantoss.nexus.access.domain.authorization;

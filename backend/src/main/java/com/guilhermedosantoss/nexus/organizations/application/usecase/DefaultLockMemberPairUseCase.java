@@ -12,8 +12,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Default {@link LockMemberPairUseCase}: only an active membership yields a role, with the mapping
- * member administration uses.
+ * O {@link LockMemberPairUseCase} padrão: só uma membership ativa dá um papel, com a conversão que
+ * a administração de membros usa.
  */
 public final class DefaultLockMemberPairUseCase implements LockMemberPairUseCase {
 
@@ -27,7 +27,8 @@ public final class DefaultLockMemberPairUseCase implements LockMemberPairUseCase
   public LockedMemberPair execute(MemberPairQuery query) {
     Objects.requireNonNull(query, "query");
     IdentityId caller = query.context().identityId();
-    // Set.copyOf, not Set.of: the caller may act on itself, and the pair is then one identity.
+    // Set.copyOf, e não Set.of: quem chama pode agir sobre si mesmo, e o par é então uma identidade
+    // só.
     List<Membership> locked =
         memberships.lockAllAgainstChange(
             query.context().tenantId(), Set.copyOf(List.of(caller, query.other())));

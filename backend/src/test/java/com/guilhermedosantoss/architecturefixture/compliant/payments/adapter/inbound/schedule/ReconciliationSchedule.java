@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.compliant.payments.adapter.in
 
 import com.guilhermedosantoss.architecturefixture.compliant.payments.application.usecase.ReconcilePaymentUseCase;
 
-/** What starts the routine: a clock, and never a request. */
+/** O que inicia a rotina: um relógio, e nunca uma requisição. */
 public final class ReconciliationSchedule {
 
   private final ReconcilePaymentUseCase reconcilePayment;

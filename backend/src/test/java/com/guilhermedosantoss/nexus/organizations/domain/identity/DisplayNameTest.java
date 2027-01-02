@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** Cleaning of the display name taken from the identity provider ({@code GOV-27}). */
+/** A limpeza do nome de exibição tomado do provedor de identidade ({@code GOV-27}). */
 class DisplayNameTest {
 
   @ParameterizedTest(name = "[{index}] {2}")
@@ -39,7 +39,9 @@ class DisplayNameTest {
     assertThat(DisplayName.fromClaim("\u202e\u2066\u0007")).isEmpty();
   }
 
-  /** Counted in code points; a name over the limit is dropped, never cut into another name. */
+  /**
+   * Contado em pontos de código; um nome acima do limite é descartado, nunca cortado em outro nome.
+   */
   @Test
   void theLimitIs150CodePointsAndLongerNamesAreDroppedNotCut() {
     String limit = "😀".repeat(150);

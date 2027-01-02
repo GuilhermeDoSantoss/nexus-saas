@@ -32,37 +32,38 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Accepts an invitation as its verified recipient ({@code ACC-04}, FR-ACC-05, FR-ACC-06).
+ * Aceita um convite como o destinatário verificado dele ({@code ACC-04}, FR-ACC-05, FR-ACC-06).
  *
- * <p><b>Before any database access.</b> The signed-in person must have an address the identity
- * provider verified ({@code GOV-30}); otherwise {@code 403 invitation.recipient_unverified},
- * whatever the token. A value that is not shaped like a token is answered as an unknown token.
+ * <p><b>Antes de qualquer acesso ao banco.</b> A pessoa que entrou tem de ter um endereço que o
+ * provedor de identidade verificou ({@code GOV-30}); sem isso, {@code 403
+ * invitation.recipient_unverified}, seja qual for o token. Um valor que não tem o formato de um
+ * token é respondido como um token desconhecido.
  *
- * <p><b>Entering the organization.</b> {@link TenantJoining} finds the one invitation carrying the
- * SHA-256 of the token and opens one transaction in its organization; no token, no organization.
- * Inside it, in this order:
+ * <p><b>A entrada na organização.</b> {@link TenantJoining} encontra o único convite que tem o
+ * SHA-256 do token e abre uma transação na organização dele; sem token, não há organização. Dentro
+ * dela, nesta ordem:
  *
  * <ol>
- *   <li>The invitation is read to learn its recipient and its inviter. A recipient different from
- *       the signed-in person's verified address is {@code 404 invitation.not_found}, the same
- *       answer as an unknown token: holding someone else's link reveals nothing.
- *   <li>Locks, in the approved global order: the inviter's and the acceptor's memberships (with the
- *       organization's active OWNERs, by the member administration statement of {@code ACC-02},
- *       ordered by identity), then the invitation ({@code FOR UPDATE}), then the organization's
- *       status ({@code FOR SHARE}). A concurrent acceptance, revocation, re-invitation, role change
- *       or suspension either finished before, and is seen, or waits for this one.
- *   <li>On the locked rows: the invitation must be pending and unexpired at the application clock;
- *       the organization active; the inviter still an active member whose role may grant the
- *       invited role (denied by default otherwise: an invitation carries its inviter's authority);
- *       the acceptor not already an active member.
- *   <li>The membership is created with the invited role, or a revoked one is brought back with it
- *       (one row per person and organization, relational model point 3); the invitation becomes
- *       ACCEPTED with its acceptor; {@code invitation.accepted} is audited. All in the same
- *       transaction: any failure, the audit included, leaves nothing.
+ *   <li>O convite é lido para se saber o destinatário e quem convidou. Um destinatário diferente do
+ *       endereço verificado de quem entrou é {@code 404 invitation.not_found}, a mesma resposta de
+ *       um token desconhecido: ter o link de outra pessoa não revela nada.
+ *   <li>Os locks, na ordem global aprovada: as memberships de quem convidou e de quem aceita (com
+ *       os OWNERs ativos da organização, pelo comando da administração de membros de {@code
+ *       ACC-02}, na ordem da identidade), depois o convite ({@code FOR UPDATE}), depois a situação
+ *       da organização ({@code FOR SHARE}). Uma aceitação, revogação, novo convite, mudança de
+ *       papel ou suspensão simultânea terminou antes, e é vista, ou espera por esta.
+ *   <li>Sobre as linhas travadas: o convite tem de estar pendente e dentro da validade pelo relógio
+ *       da aplicação; a organização, ativa; quem convidou ainda tem de ser um membro ativo cujo
+ *       papel pode conceder o papel do convite (a recusa é o padrão: um convite leva a autoridade
+ *       de quem convidou); e quem aceita não pode já ser um membro ativo.
+ *   <li>A membership é criada com o papel do convite, ou uma revogada volta com ele (uma linha por
+ *       pessoa e organização, modelo relacional, ponto 3); o convite passa a ACCEPTED com quem
+ *       aceitou; {@code invitation.accepted} é auditado. Tudo na mesma transação: qualquer falha, a
+ *       da auditoria incluída, não deixa nada.
  * </ol>
  *
- * <p>The role is always the invitation's. After the commit the organization is reached like any
- * other, through the tenant access resolver and the membership just written.
+ * <p>O papel é sempre o do convite. Depois da confirmação, a organização é alcançada como qualquer
+ * outra, pelo resolvedor de acesso e pela membership recém-gravada.
  */
 public final class DefaultAcceptInvitationUseCase implements AcceptInvitationUseCase {
 
@@ -148,10 +149,11 @@ public final class DefaultAcceptInvitationUseCase implements AcceptInvitationUse
   }
 
   /**
-   * The inviter must still be an active member whose role may grant the invited role, read on the
-   * locked row ({@link InvitationAuthority}). Removing or demoting the inviter through member
-   * administration already revoked such an invitation ({@code GOV-33}), so it fails earlier as not
-   * pending; this check stays as the defense for a change that bypassed those use cases.
+   * Quem convidou ainda tem de ser um membro ativo cujo papel pode conceder o papel do convite,
+   * lido na linha travada ({@link InvitationAuthority}). Remover ou rebaixar quem convidou pela
+   * administração de membros já revogou um convite assim ({@code GOV-33}), e ele falha antes, por
+   * não estar pendente; esta conferência fica como defesa contra uma mudança que não tenha passado
+   * por aqueles casos de uso.
    */
   private void requireInviterMayStillGrant(LockedMemberships rows, Invitation invitation) {
     Membership inviter = rows.actor().orElseThrow(InvitationInviterNotAuthorizedException::new);

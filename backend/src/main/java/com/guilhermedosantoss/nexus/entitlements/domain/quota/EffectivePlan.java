@@ -7,25 +7,25 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The plan in force for an organization at an instant (GOV-15, decided 2026-12-20): a paid period
- * that is not suspended and covers the instant, otherwise the FREE baseline. When paid periods
- * overlap, the one that started last wins.
+ * O plano em vigor de uma organização num instante (GOV-15, decidida em 2026-12-20): um período
+ * pago que não esteja suspenso e cubra o instante; senão, o FREE de base. Quando períodos pagos se
+ * sobrepõem, vale o que começou por último.
  *
- * <p>Fails closed: an organization without its FREE baseline is a broken provisioning, never "no
- * limit". Only the decision of the plan in force lives here (ENT-02, ENT-04). Renewal and expiry
- * notices are not implemented: a PRO period comes only from a confirmed payment, which the {@code
- * payments} module records, and ends at its own date without renewal (GOV-14).
+ * <p>Recusa por segurança: uma organização sem o FREE de base é uma criação defeituosa, nunca "sem
+ * limite". Só a decisão do plano em vigor mora aqui (ENT-02, ENT-04). Renovação e avisos de
+ * vencimento não existem: um período PRO só vem de um pagamento confirmado, que o módulo {@code
+ * payments} registra, e termina na própria data, sem renovação (GOV-14).
  */
 public final class EffectivePlan {
 
   private EffectivePlan() {}
 
   /**
-   * The period whose plan applies at {@code instant}.
+   * O período cujo plano vale em {@code instant}.
    *
-   * @param periods every period of the organization, in any order
-   * @param instant the instant of the decision, from the database clock of the transaction
-   * @throws IllegalStateException if the organization has no FREE baseline
+   * @param periods todos os períodos da organização, em qualquer ordem
+   * @param instant o instante da decisão, do relógio do banco na transação
+   * @throws IllegalStateException se a organização não tem o FREE de base
    */
   public static PlanPeriod at(List<PlanPeriod> periods, Instant instant) {
     Objects.requireNonNull(periods, "periods");

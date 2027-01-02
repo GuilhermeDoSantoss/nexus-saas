@@ -21,13 +21,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Plans of the member administration statements at a representative volume ({@code ACC-02}): 20
- * organizations of 500 members each. The plans are taken as the runtime role, inside a transaction
- * bound to one organization, so Row-Level Security is part of them, and logged for the record.
+ * Os planos dos comandos da administração de membros num volume representativo ({@code ACC-02}): 20
+ * organizações de 500 membros cada. Os planos são obtidos como a role de runtime, dentro de uma
+ * transação ligada a uma organização, então o Row-Level Security faz parte deles, e são registrados
+ * no log como evidência.
  *
- * <p>What is fixed here: a page of members and the lock reach {@code memberships} through its
- * primary key {@code (tenant_id, identity_id)}, never by scanning the table, and a page reads at
- * most the rows it returns plus one. The page statements are the adapter's own text.
+ * <p>O que se fixa aqui: uma página de membros e o lock chegam a {@code memberships} pela chave
+ * primária {@code (tenant_id, identity_id)}, nunca varrendo a tabela, e uma página lê no máximo as
+ * linhas que devolve mais uma. Os comandos da página são o próprio texto do adaptador.
  */
 @IntegrationTest
 class MemberAdministrationQueryPlanIntegrationTest {
@@ -38,14 +39,14 @@ class MemberAdministrationQueryPlanIntegrationTest {
   private static final int MEMBERS_PER_ORGANIZATION = 500;
   private static final String ISSUER = "https://plan.test.invalid/realms/members";
 
-  /** Every statement is planned and executed, with timings left out so the plan text is stable. */
+  /** Todo comando é planejado e executado, sem os tempos, para o texto do plano ser estável. */
   private static final String EXPLAIN = "explain (analyze, costs off, timing off, summary on) ";
 
   private static UUID organization;
   private static UUID ownerOfIt;
   private static UUID memberOfIt;
 
-  /** Seeded by the superuser; statistics collected by the owner of the table. */
+  /** Carregadas pelo superusuário; as estatísticas são coletadas pela dona da tabela. */
   @BeforeAll
   static void seedRepresentativeVolumes(@Autowired DataSource migratedApplicationDatabase)
       throws SQLException {
@@ -136,9 +137,9 @@ class MemberAdministrationQueryPlanIntegrationTest {
   }
 
   /**
-   * {@code EXPLAIN ANALYZE} as the runtime role in a transaction bound to the organization, rolled
-   * back afterwards (the lock statement locks rows). The statement text is a constant of this class
-   * and every value is a bound parameter, as in the adapters.
+   * {@code EXPLAIN ANALYZE} como a role de runtime numa transação ligada à organização, desfeita
+   * depois (o comando de lock trava linhas). O texto do comando é uma constante desta classe, e
+   * todo valor é um parâmetro ligado, como nos adaptadores.
    */
   private static String planAsRuntime(String explainStatement, Object... parameters)
       throws SQLException {

@@ -6,11 +6,11 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.VersionCondition;
 import java.util.Objects;
 
 /**
- * A request to archive one project (PRJ-04): {@code DELETE} on the project, which never deletes it.
+ * Pedido para arquivar um projeto (PRJ-04): {@code DELETE} no projeto, que nunca o apaga.
  *
- * @param access the caller's resolved access; never built from client input
- * @param projectId the project named by the route
- * @param condition what the {@code If-Match} header accepts, evaluated after the authorization
+ * @param access o acesso já resolvido de quem chama; nunca montado com entrada do cliente
+ * @param projectId o projeto que a rota nomeia
+ * @param condition o que o cabeçalho {@code If-Match} aceita, avaliado depois da autorização
  */
 public record ArchiveProjectCommand(
     TenantAccess access, ProjectId projectId, VersionCondition condition) {

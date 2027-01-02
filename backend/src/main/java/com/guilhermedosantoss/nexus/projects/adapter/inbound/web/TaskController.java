@@ -31,11 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Thin controller of {@link TaskAPI}: converts the route and the body, delegates, translates.
- * Authorization, locks and audit are the use cases'. The {@code ETag} is the task's version alone:
- * the representation is the same for every member allowed to read it. Route identifiers that are
- * not canonical UUIDs v4 name nothing: a project answers {@code 404 project.not_found}, a task
- * {@code 404 task.not_found}, an assignee {@code 422 task.assignee_not_participant}.
+ * Controller fino de {@link TaskAPI}: converte a rota e o corpo, delega e traduz. Autorização,
+ * locks e auditoria são dos casos de uso. O {@code ETag} é só a versão da tarefa: a representação é
+ * a mesma para todo membro que pode lê-la. Identificadores de rota que não são UUIDs v4 canônicos
+ * não nomeiam nada: um projeto responde {@code 404 project.not_found}; uma tarefa, {@code 404
+ * task.not_found}; um responsável, {@code 422 task.assignee_not_participant}.
  */
 @RestController
 class TaskController implements TaskAPI {
@@ -135,7 +135,7 @@ class TaskController implements TaskAPI {
         .body(TaskResponse.of(task));
   }
 
-  // Absent stays "keep"; null and text become a requested value (null allowed).
+  // Ausente continua sendo "manter"; null e texto viram um valor pedido (null é permitido).
   private static FieldChange<String> text(JsonNode node) {
     if (node == null) {
       return FieldChange.keep();
@@ -143,7 +143,8 @@ class TaskController implements TaskAPI {
     return FieldChange.to(node.isNull() ? null : node.stringValue());
   }
 
-  // A status sent as null or as anything but an exact state name is refused.
+  // Uma situação enviada como null, ou como qualquer coisa que não o nome exato de um estado, é
+  // recusada.
   private static TaskStatus requestedStatus(JsonNode node) {
     if (node.isNull()) {
       throw new InvalidTaskStatusException();
@@ -166,7 +167,7 @@ class TaskController implements TaskAPI {
     }
   }
 
-  // An ordinary calendar date only (GOV-13); what that excludes is explained in CalendarDay.
+  // Só uma data comum do calendário (GOV-13); o que isso exclui está explicado em CalendarDay.
   private static LocalDate dueDate(String text) {
     return CalendarDay.parse(text).orElseThrow(InvalidTaskDueDateException::new);
   }

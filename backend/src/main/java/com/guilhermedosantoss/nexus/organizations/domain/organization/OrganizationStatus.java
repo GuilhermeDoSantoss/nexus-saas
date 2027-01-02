@@ -1,26 +1,26 @@
 package com.guilhermedosantoss.nexus.organizations.domain.organization;
 
 /**
- * Whether an organization may operate on the platform.
+ * Se uma organização pode operar na plataforma.
  *
- * <p>This is the organization's own state and nothing else (decision GOV-15). It is deliberately
- * independent of the other states that can stop someone from working:
+ * <p>Este é o estado da própria organização, e mais nada (decisão GOV-15). É independente, de
+ * propósito, dos outros estados que podem impedir alguém de trabalhar:
  *
  * <ul>
- *   <li>a <b>subscription</b> that is past due, suspended or expired (module {@code entitlements})
- *       limits what the organization may consume, not whether it exists;
- *   <li>a <b>membership</b> that is suspended or revoked stops one person in one organization;
- *   <li>an <b>identity</b> disabled at the identity provider stops one person everywhere.
+ *   <li>uma <b>assinatura</b> suspensa ou vencida (módulo {@code entitlements}) limita o que a
+ *       organização pode consumir, e não se ela existe;
+ *   <li>uma <b>membership</b> revogada para uma pessoa em uma organização;
+ *   <li>uma <b>identidade</b> desativada no provedor de identidade para uma pessoa em todo lugar.
  * </ul>
  *
- * <p>Folding them into one status would make one change (an unpaid invoice, for instance) silently
- * imply another (members locked out), which the Blueprint keeps as separate decisions. Who may
- * suspend or reactivate an organization, and what suspension blocks, is decided with the
- * organization administration capability (GOV-21); this type only names the states.
+ * <p>Juntá-los numa situação só faria uma mudança (o fim de um período pago, por exemplo) implicar
+ * outra em silêncio (membros sem acesso), e o Blueprint as mantém como decisões separadas. Quem
+ * suspende e reativa uma organização é um operador autorizado da plataforma, pela rotina do banco
+ * (GOV-21, GOV-35, ORG-04); este tipo só nomeia os estados.
  */
 public enum OrganizationStatus {
-  /** The organization operates normally. Every organization is created in this state. */
+  /** A organização opera normalmente. Toda organização é criada neste estado. */
   ACTIVE,
-  /** The organization is stopped as a whole; its data is kept. */
+  /** A organização está parada como um todo; os dados dela são mantidos. */
   SUSPENDED
 }

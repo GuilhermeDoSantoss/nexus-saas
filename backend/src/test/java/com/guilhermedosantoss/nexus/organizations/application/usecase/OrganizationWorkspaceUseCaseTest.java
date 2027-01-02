@@ -49,10 +49,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * The person's organizations ({@code ORG-03}) against the real permission matrix, with in-memory
- * stores: who may read and rename, the version check, the no-op, the re-validation of the caller
- * and what is audited. Locks, Row-Level Security and concurrency are proved with PostgreSQL in
- * {@code OrganizationWorkspaceIntegrationTest}.
+ * As organizações da pessoa ({@code ORG-03}) com a matriz de permissões real e armazenamentos em
+ * memória: quem pode ler e renomear, a conferência da versão, a operação sem efeito, a nova
+ * conferência de quem chama e o que vai para a auditoria. Locks, Row-Level Security e concorrência
+ * estão provados no PostgreSQL em {@code OrganizationWorkspaceIntegrationTest}.
  */
 class OrganizationWorkspaceUseCaseTest {
 
@@ -97,7 +97,7 @@ class OrganizationWorkspaceUseCaseTest {
     assertThat(details.role()).isEqualTo(TenantRole.valueOf(role.name()));
   }
 
-  /** Scenarios 10 to 13: only the OWNER renames; the others are refused before any transaction. */
+  /** Cenários 10 a 13: só o OWNER renomeia; os outros são recusados antes de qualquer transação. */
   @ParameterizedTest
   @EnumSource(MembershipRole.class)
   void onlyTheOwnerRenamesAndTheOthersNeverReachTheDatabase(MembershipRole role) {
@@ -137,8 +137,8 @@ class OrganizationWorkspaceUseCaseTest {
   }
 
   /**
-   * {@code API-04}: a precondition listing several tags passes when any of them is the current
-   * version, and the write is bound to the version read, not to another listed one.
+   * {@code API-04}: uma precondição com várias tags passa quando qualquer uma delas é a versão
+   * atual, e a escrita fica amarrada à versão lida, e não a outra da lista.
    */
   @Test
   void aListContainingTheCurrentVersionRenamesFromTheVersionRead() {
@@ -154,8 +154,8 @@ class OrganizationWorkspaceUseCaseTest {
   }
 
   /**
-   * {@code API-04}: absent, wildcard and invalid preconditions are evaluated after the membership
-   * lock, and each stops the change before anything is written or audited.
+   * {@code API-04}: precondições ausentes, curinga e inválidas são avaliadas depois do lock da
+   * membership, e cada uma interrompe a mudança antes de algo ser gravado ou ir para a auditoria.
    */
   @Test
   void aMissingWildcardOrInvalidPreconditionWritesNothing() {
@@ -179,9 +179,9 @@ class OrganizationWorkspaceUseCaseTest {
   }
 
   /**
-   * RFC 9110 section 13.2.1: a request the permission matrix refuses is refused the same way with
-   * or without a precondition. A member without the permission and without {@code If-Match} gets
-   * the denial, not {@code 428}, and never reaches the database.
+   * RFC 9110, seção 13.2.1: uma requisição que a matriz de permissões recusa é recusada do mesmo
+   * jeito com ou sem precondição. Um membro sem a permissão e sem {@code If-Match} recebe a
+   * negação, e não {@code 428}, e nunca chega ao banco.
    */
   @Test
   void aRefusedPermissionWinsOverAMissingPrecondition() {
@@ -194,7 +194,10 @@ class OrganizationWorkspaceUseCaseTest {
     assertThat(transactions).isEmpty();
   }
 
-  /** The store's atomic check is the guarantee: a change committed after the read still wins. */
+  /**
+   * A conferência atômica do armazenamento é a garantia: uma mudança confirmada depois da leitura
+   * ainda vence.
+   */
   @Test
   void aChangeCommittedAfterTheReadMakesTheStoreRefuseTheWrite() {
     IdentityId owner = memberships.member(MembershipRole.OWNER);
@@ -219,8 +222,8 @@ class OrganizationWorkspaceUseCaseTest {
   }
 
   /**
-   * A stale precondition is reported even when the name would not change: the caller decided on an
-   * outdated organization and must read it again, instead of being told "done".
+   * Uma precondição velha é relatada mesmo quando o nome não mudaria: quem chama decidiu sobre uma
+   * organização desatualizada e tem de lê-la de novo, em vez de ouvir "feito".
    */
   @Test
   void aStaleVersionIsReportedEvenForTheCurrentName() {
@@ -232,7 +235,10 @@ class OrganizationWorkspaceUseCaseTest {
     assertThat(audit).isEmpty();
   }
 
-  /** The read asks the permission matrix; a matrix that refused would stop it before any read. */
+  /**
+   * A leitura pergunta à matriz de permissões; uma matriz que recusasse a interromperia antes de
+   * ler.
+   */
   @Test
   void theReadIsDecidedByThePermissionGuard() {
     IdentityId owner = memberships.member(MembershipRole.OWNER);
@@ -253,7 +259,7 @@ class OrganizationWorkspaceUseCaseTest {
     assertThat(transactions).isEmpty();
   }
 
-  /** Scenario 24: the OWNER lost the role after the request was resolved. */
+  /** Cenário 24: o OWNER perdeu o papel depois de a requisição ser resolvida. */
   @Test
   void anOwnerDemotedOrRemovedMeanwhileCannotRename() {
     IdentityId demoted = memberships.member(MembershipRole.OWNER);
@@ -269,7 +275,7 @@ class OrganizationWorkspaceUseCaseTest {
     assertThat(organizations.renames).isZero();
   }
 
-  /** Scenario 15: an audit failure fails the whole change; the runner rolls it back. */
+  /** Cenário 15: uma falha de auditoria derruba a mudança inteira; o executor a desfaz. */
   @Test
   void anAuditFailureFailsTheChange() {
     IdentityId owner = memberships.member(MembershipRole.OWNER);
@@ -289,7 +295,7 @@ class OrganizationWorkspaceUseCaseTest {
     assertThat(organizations.current().name().value()).isEqualTo("Agência Lume");
   }
 
-  /** The list is the lookup's answer for the session's issuer and subject, nothing else. */
+  /** A lista é a resposta da consulta para o emissor e o subject da sessão, e mais nada. */
   @Test
   void theListComesFromTheLookupForThePersonOfTheSession() {
     List<String> asked = new ArrayList<>();
@@ -330,7 +336,10 @@ class OrganizationWorkspaceUseCaseTest {
     return new UpdateOrganizationSettingsCommand(access(caller, role), name, condition);
   }
 
-  /** Runs the work and restores the stores when it fails, as a rolled-back transaction would. */
+  /**
+   * Executa o trabalho e restaura os armazenamentos quando ele falha, como faria uma transação
+   * desfeita.
+   */
   private final class RecordingRunner implements TenantTransactionRunner {
     @Override
     public <T> T execute(TenantContext context, Supplier<T> work) {
@@ -353,7 +362,7 @@ class OrganizationWorkspaceUseCaseTest {
     }
   }
 
-  /** One organization; rename compares the version like the SQL statement does. */
+  /** Uma organização; a renomeação compara a versão como o comando SQL faz. */
   private static final class InMemoryOrganizations implements OrganizationRepository {
     private Organization stored;
     private int renames;
@@ -398,7 +407,7 @@ class OrganizationWorkspaceUseCaseTest {
     }
   }
 
-  /** Memberships of the organization, locked the way the real repository returns them. */
+  /** As memberships da organização, travadas do jeito que o repositório real as devolve. */
   private static final class InMemoryMemberships implements MembershipRepository {
     private final Map<IdentityId, Membership> rows = new HashMap<>();
     private int locks;
@@ -446,7 +455,10 @@ class OrganizationWorkspaceUseCaseTest {
     }
   }
 
-  /** A guard that refuses every decision, to prove the read asks it before anything else. */
+  /**
+   * Uma guarda que recusa toda decisão, para provar que a leitura lhe pergunta antes de qualquer
+   * outra coisa.
+   */
   private static final class RefusingGuard implements PermissionGuard {
 
     @Override

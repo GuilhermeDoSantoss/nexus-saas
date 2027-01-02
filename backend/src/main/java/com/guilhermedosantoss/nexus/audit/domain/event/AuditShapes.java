@@ -3,14 +3,15 @@ package com.guilhermedosantoss.nexus.audit.domain.event;
 import java.util.regex.Pattern;
 
 /**
- * The closed shapes of the audit trail's words (AUD-01, AUD-03, AUD-04): an action is lower-case
- * words joined by dots ({@code membership.role_changed}), a resource type one such word, a resource
- * identifier a canonical lower-case UUID or two of them joined by a colon (a pair such as project
- * and participant). One source for the event that is written ({@link AuditEvent}) and for the
- * filters a query accepts, and the same shapes the database constraints enforce ({@code
- * audit_events_resource_id_identifier}): a filter of another shape is refused rather than sent to
- * the database to match nothing. The shapes are what keeps free text, and with it personal data,
- * out of the trail: an e-mail address, for one, cannot be a resource identifier.
+ * As formas fechadas das palavras da trilha de auditoria (AUD-01, AUD-03, AUD-04): uma ação são
+ * palavras minúsculas ligadas por pontos ({@code membership.role_changed}); um tipo de recurso, uma
+ * dessas palavras; um identificador de recurso, um UUID canônico em minúsculas ou dois deles
+ * ligados por dois-pontos (um par, como projeto e participante). É uma fonte só para o evento que é
+ * gravado ({@link AuditEvent}) e para os filtros que uma consulta aceita, e são as mesmas formas
+ * que as constraints do banco impõem ({@code audit_events_resource_id_identifier}): um filtro com
+ * outra forma é recusado, em vez de ir ao banco para não encontrar nada. São elas que mantêm texto
+ * livre, e com ele dados pessoais, fora da trilha: um endereço de e-mail, por exemplo, não pode ser
+ * um identificador de recurso.
  */
 public final class AuditShapes {
 

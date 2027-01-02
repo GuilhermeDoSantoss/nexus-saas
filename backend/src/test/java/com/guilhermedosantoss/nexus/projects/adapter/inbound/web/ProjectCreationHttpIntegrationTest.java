@@ -37,12 +37,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Project creation over real HTTP (PRJ-01, ENT-02): the browser login, the session cookie, the CSRF
- * token, the tenant resolver, the permission matrix, the quota and the stored rows behind each
- * answer. Every assertion about the outcome reads the tables back as the superuser.
+ * A criação de projetos por HTTP real (PRJ-01, ENT-02): o login do navegador, o cookie de sessão, o
+ * token de CSRF, o resolvedor de acesso à organização, a matriz de permissões, a quota e as linhas
+ * gravadas por trás de cada resposta. Toda conferência do resultado lê as tabelas de volta como o
+ * superusuário.
  *
- * <p>Organization A is on FREE with one member of each role; organization B belongs to someone
- * else; organization S is suspended and Guilherme is OWNER of it.
+ * <p>A organização A está no FREE, com um membro de cada papel; a B é de outra pessoa; a S está
+ * suspensa, e Guilherme é OWNER dela.
  */
 @IntegrationTest
 class ProjectCreationHttpIntegrationTest {
@@ -86,8 +87,8 @@ class ProjectCreationHttpIntegrationTest {
   }
 
   /**
-   * Scenarios 1, 16 to 18: 201 with the project, a Location naming it, a strong ETag of version 0,
-   * and the row, the counter and the event stored. The identifier is the server's.
+   * Cenários 1, 16 a 18: 201 com o projeto, um Location que o nomeia, um ETag forte da versão 0, e
+   * a linha, o contador e o evento gravados. O identificador é do servidor.
    */
   @Test
   void theOwnerCreatesAProjectAndGetsItsAddressAndVersion() throws SQLException {
@@ -110,7 +111,7 @@ class ProjectCreationHttpIntegrationTest {
     assertThat(counter(a)).isEqualTo(1);
   }
 
-  /** Scenarios 2 to 5: ADMIN and MANAGER create; MEMBER and VIEWER get 403 and change nothing. */
+  /** Cenários 2 a 5: ADMIN e MANAGER criam; MEMBER e VIEWER recebem 403 e não mudam nada. */
   @Test
   void theMatrixDecidesWhoCreates() throws SQLException {
     assertThat(create("clara", a, "{\"name\":\"Do ADMIN\"}").statusCode()).isEqualTo(201);
@@ -124,9 +125,9 @@ class ProjectCreationHttpIntegrationTest {
   }
 
   /**
-   * Scenarios 6 to 8: without a session, without the CSRF token, or with a forged one. For an
-   * unsafe method the CSRF check runs before authentication: an anonymous POST without a token is
-   * 403, and with a token it obtained without signing in it is 401. Both create nothing.
+   * Cenários 6 a 8: sem uma sessão, sem o token de CSRF ou com um forjado. Para um método que muda
+   * estado, a conferência de CSRF roda antes da autenticação: um POST anônimo sem token é 403, e
+   * com um token que obteve sem entrar é 401. Nenhum dos dois cria nada.
    */
   @Test
   void sessionAndCsrfAreRequired() throws SQLException {
@@ -157,8 +158,8 @@ class ProjectCreationHttpIntegrationTest {
   }
 
   /**
-   * Scenarios 9 to 11 and 14: an organization that does not exist, someone else's, a suspended one,
-   * and one whose membership was revoked. The organization is the route's, never chosen elsewhere.
+   * Cenários 9 a 11 e 14: uma organização que não existe, a de outra pessoa, uma suspensa e uma
+   * cuja membership foi revogada. A organização é a da rota, nunca escolhida em outro lugar.
    */
   @Test
   void theOrganizationIsTheRoutesAndMustBeOpenToTheCaller() throws SQLException {
@@ -175,7 +176,8 @@ class ProjectCreationHttpIntegrationTest {
   }
 
   /**
-   * Scenarios 12, 13 and 15: invalid input is refused; fields the client may not set are ignored.
+   * Cenários 12, 13 e 15: a entrada inválida é recusada; campos que o cliente não pode definir são
+   * ignorados.
    */
   @Test
   void inputIsValidatedAndServerFieldsCannotBeChosen() throws SQLException {
@@ -206,8 +208,8 @@ class ProjectCreationHttpIntegrationTest {
   }
 
   /**
-   * Scenario 20: at the FREE limit the answer is 409 entitlements.quota_exceeded, a problem
-   * document with a correlation identifier and no plan or price, and nothing is created.
+   * Cenário 20: no limite do FREE a resposta é 409 entitlements.quota_exceeded, um documento de
+   * problema com um identificador de correlação e sem plano nem preço, e nada é criado.
    */
   @Test
   void atTheLimitTheAnswerIsAQuotaConflictAndNothingIsCreated() throws SQLException {
@@ -222,8 +224,8 @@ class ProjectCreationHttpIntegrationTest {
   }
 
   /**
-   * Scenario 24: an integration token creates nothing, neither on the browser route nor on the
-   * integration API, which reads projects and writes none ({@code API-07}).
+   * Cenário 24: um token de integração não cria nada, nem na rota do navegador nem na API de
+   * integração, que lê projetos e não grava nenhum ({@code API-07}).
    */
   @Test
   void anIntegrationTokenCreatesNothing() throws Exception {
@@ -244,7 +246,7 @@ class ProjectCreationHttpIntegrationTest {
     assertThat(activeProjects(a)).isZero();
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private HttpResponse<String> create(String person, TenantId tenant, String body) {
     BrowserSession browser = browsers.get(person);

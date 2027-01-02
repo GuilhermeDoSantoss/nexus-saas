@@ -5,10 +5,11 @@ import com.guilhermedosantoss.nexus.projects.application.dto.ProjectPage;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * A page of every project of the organization, newest first, for an integration ({@code API-07}).
- * The integration acts for the organization, so it reads what OWNER and ADMIN read: all projects,
- * active and archived. What it may call was decided by the scope ({@code projects:read}) and which
- * organization by the link, both before this use case runs.
+ * Uma página de todos os projetos da organização, do mais recente ao mais antigo, para uma
+ * integração ({@code API-07}). A integração age pela organização, então lê o que OWNER e ADMIN
+ * leem: todos os projetos, ativos e arquivados. O que ela pode chamar foi decidido pelo scope
+ * ({@code projects:read}), e em qual organização, pelo vínculo, os dois antes de este caso de uso
+ * rodar.
  */
 public interface ListProjectsForIntegrationUseCase
     extends UseCase<IntegrationProjectsQuery, ProjectPage> {}

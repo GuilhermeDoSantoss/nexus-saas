@@ -12,29 +12,29 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * An error response parsed and checked against the public error contract (RFC 9457 plus the
- * extensions {@code code}, {@code correlationId} and {@code details}).
+ * Uma resposta de erro interpretada e conferida com o contrato público de erros (RFC 9457 mais as
+ * extensões {@code code}, {@code correlationId} e {@code details}).
  *
- * <p>Every test that receives an error goes through {@link #of(HttpResponse)}, so the contract is
- * asserted on each error the suites produce and not only in a dedicated test. The checks are
- * deliberately structural: they would fail if a new member leaked into the body (a stack trace, an
- * exception class, a timestamp), which is how internal information usually escapes.
+ * <p>Todo teste que recebe um erro passa por {@link #of(HttpResponse)}, então o contrato é
+ * conferido em cada erro que as suítes produzem, e não só num teste dedicado. As conferências são
+ * estruturais de propósito: falhariam se um membro novo vazasse para o corpo (uma stack trace, a
+ * classe de uma exceção, um horário), que é como informação interna costuma escapar.
  */
 public final class ProblemDocument {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  /** The only members an error body may contain. */
+  /** Os únicos membros que o corpo de um erro pode ter. */
   private static final Set<String> ALLOWED_MEMBERS =
       Set.of("type", "title", "status", "detail", "instance", "code", "correlationId", "details");
 
-  /** Members present on every error, whatever its origin. */
+  /** Membros presentes em todo erro, seja qual for a origem. */
   private static final Set<String> REQUIRED_MEMBERS =
       Set.of("type", "title", "status", "detail", "instance", "code", "correlationId");
 
   /**
-   * Fragments that only appear when internals leak: Java stack frames and class names, SQL, JDBC
-   * URLs and the names of the database roles.
+   * Trechos que só aparecem quando algo interno vaza: quadros de stack e nomes de classes Java,
+   * SQL, URLs JDBC e os nomes das roles do banco.
    */
   private static final List<String> INTERNAL_FRAGMENTS =
       List.of(
@@ -59,9 +59,9 @@ public final class ProblemDocument {
   }
 
   /**
-   * Parses the response and asserts the whole contract.
+   * Interpreta a resposta e confere o contrato inteiro.
    *
-   * @throws AssertionError if the response is not a valid problem document
+   * @throws AssertionError se a resposta não é um documento de problema válido
    */
   public static ProblemDocument of(HttpResponse<String> response) {
     assertThat(response.headers().firstValue("Content-Type"))
@@ -117,7 +117,7 @@ public final class ProblemDocument {
     return body.get("correlationId").stringValue();
   }
 
-  /** Entries of the {@code details} extension; empty when the member is absent. */
+  /** Os itens da extensão {@code details}; vazio quando o membro não está presente. */
   public List<Map<String, String>> details() {
     List<Map<String, String>> entries = new ArrayList<>();
     JsonNode details = body.get("details");
@@ -131,7 +131,7 @@ public final class ProblemDocument {
     return entries;
   }
 
-  /** Raw JSON, for assertions about what must never appear in it. */
+  /** O JSON cru, para conferências sobre o que nunca pode aparecer nele. */
   public String rawBody() {
     return rawBody;
   }

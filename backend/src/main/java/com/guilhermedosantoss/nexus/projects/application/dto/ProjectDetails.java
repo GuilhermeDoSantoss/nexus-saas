@@ -7,20 +7,20 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A project as every member allowed to read it sees it (PRJ-02, PRJ-03). Nothing here depends on
- * who reads it, which is what lets its version alone be a strong validator ({@code API-04}); a
- * field that varies by reader (the caller's permissions, for example) would have to join the tag.
+ * Um projeto como todo membro que pode lê-lo o vê (PRJ-02, PRJ-03). Nada aqui depende de quem lê, e
+ * é isso que permite que só a versão seja um validador forte ({@code API-04}); um campo que mudasse
+ * conforme quem lê (as permissões dele, por exemplo) teria de entrar na tag.
  *
- * <p>Deliberately absent: the creator and the assignments (participants are PRJ-05), and any count
- * or progress of tasks: tasks are read through their own routes (TSK-02).
+ * <p>Ficam de fora, de propósito: quem criou e quem participa (os participantes são PRJ-05) e
+ * qualquer contagem ou progresso de tarefas, que são lidas pelas próprias rotas (TSK-02).
  *
- * @param id the project's identifier
- * @param name the normalized name
- * @param description the normalized description, if any
- * @param status active or archived
- * @param version the stored version, published only as the {@code ETag}
- * @param createdAt the database's time of the creation
- * @param updatedAt the database's time of the last revision; equal to {@code createdAt} until then
+ * @param id o identificador do projeto
+ * @param name o nome normalizado
+ * @param description a descrição normalizada, se houver
+ * @param status ativo ou arquivado
+ * @param version a versão gravada, publicada só como o {@code ETag}
+ * @param createdAt a hora do banco na criação
+ * @param updatedAt a hora do banco na última revisão; igual a {@code createdAt} até ela acontecer
  */
 public record ProjectDetails(
     ProjectId id,

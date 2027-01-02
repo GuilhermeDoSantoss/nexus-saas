@@ -5,44 +5,48 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Security headers of every answer of this application that is not a page: JSON documents,
- * redirects and errors. The pages of the interface and the files they load have a policy of their
- * own ({@link PageResponseHeaders}).
+ * Cabeçalhos de segurança de toda resposta desta aplicação que não é uma página: documentos JSON,
+ * redirecionamentos e erros. As páginas da interface e os arquivos que elas carregam têm política
+ * própria ({@link PageResponseHeaders}).
  *
- * <p>The security chains write them on every response they handle ({@code
- * HttpSecurityConfiguration} declares the policies below through the framework's header writers,
- * which also add {@code X-Content-Type-Options}, {@code X-Frame-Options} and {@code
- * Cache-Control}). Three refusals happen before any chain runs and get the complete set from {@link
- * #outsideTheSecurityChains()}: a request the servlet container refuses while reading it, one whose
- * body is declared above the limit, and one the HTTP firewall refuses before a chain is chosen. So
- * no answer of the application leaves without them; integration tests compare the sets on real
- * responses.
+ * <p>As cadeias de segurança os escrevem em toda resposta que tratam ({@code
+ * HttpSecurityConfiguration} declara as políticas abaixo pelos escritores de cabeçalho do
+ * framework, que também acrescentam {@code X-Content-Type-Options}, {@code X-Frame-Options} e
+ * {@code Cache-Control}). Três recusas acontecem antes de qualquer cadeia e recebem o conjunto
+ * completo de {@link #outsideTheSecurityChains()}: a requisição que o contêiner de servlets recusa
+ * enquanto lê, a que declara um corpo acima do limite e a que o firewall HTTP recusa antes de uma
+ * cadeia ser escolhida. Assim, nenhuma resposta da aplicação sai sem eles; testes de integração
+ * comparam os conjuntos em respostas reais.
  */
 public final class ApiResponseHeaders {
 
   /**
-   * Nothing may load, run, frame or submit from these responses, so one a browser is tricked into
-   * rendering as HTML still executes nothing.
+   * Nada pode ser carregado, executado, emoldurado ou enviado a partir destas respostas: se um
+   * navegador for levado a mostrar uma delas como HTML, ela ainda não executa nada.
    */
   public static final String CONTENT_SECURITY_POLICY =
       "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
-  /** No address of this application, which can carry an organization id, leaks to another site. */
+  /**
+   * Nenhum endereço desta aplicação, que pode trazer o identificador de uma organização, vaza para
+   * outro site.
+   */
   public static final String REFERRER_POLICY = "no-referrer";
 
-  /** Another site cannot load these documents as a resource of its own page. */
+  /** Outro site não consegue carregar estes documentos como recurso da página dele. */
   public static final String CROSS_ORIGIN_RESOURCE_POLICY = "same-origin";
 
   private ApiResponseHeaders() {}
 
   /**
-   * Gives an error answer the headers no chain wrote. What a chain did write is kept: the request
-   * failed inside it, under its own policy.
+   * Dá a uma resposta de erro os cabeçalhos que nenhuma cadeia escreveu. O que uma cadeia escreveu
+   * é mantido: a requisição falhou dentro dela, sob a política dela.
    *
-   * <p>Called where the error rendering begins, on the two ways into it, and not in each filter
-   * that may refuse a request: a filter added tomorrow is covered without knowing about this.
+   * <p>É chamado onde começa a montagem do erro, nos dois caminhos que levam a ela, e não em cada
+   * filtro que pode recusar uma requisição: um filtro acrescentado amanhã fica coberto sem saber
+   * disto.
    *
-   * @param response the answer, not yet committed
+   * @param response a resposta, ainda não enviada
    */
   public static void addMissingTo(HttpServletResponse response) {
     outsideTheSecurityChains()
@@ -54,10 +58,11 @@ public final class ApiResponseHeaders {
   }
 
   /**
-   * The headers a response written outside the security chains must carry: the three policies above
-   * plus the values the framework's default header writers put on every chain's response.
+   * Os cabeçalhos que uma resposta escrita fora das cadeias de segurança tem de levar: as três
+   * políticas acima e os valores que os escritores padrão do framework põem na resposta de toda
+   * cadeia.
    *
-   * @return header name to value, in a stable order
+   * @return do nome do cabeçalho ao valor, em ordem estável
    */
   public static Map<String, String> outsideTheSecurityChains() {
     Map<String, String> headers = new LinkedHashMap<>();

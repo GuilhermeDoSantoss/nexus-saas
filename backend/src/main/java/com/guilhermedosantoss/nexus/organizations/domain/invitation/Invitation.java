@@ -10,20 +10,20 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * An invitation to join an organization with a role ({@code ACC-03}).
+ * Um convite para entrar numa organização com um papel ({@code ACC-03}).
  *
- * <p>Invariants: it belongs to one organization and one intended recipient; its validity is {@link
- * #VALIDITY} from creation (GOV-28); it is expired from the exact instant {@code expiresAt} on,
- * whatever its stored status says ({@link #effectiveStatus(Instant)}); only a pending, unexpired
- * invitation can be revoked (and later accepted). An invitation grants nothing: acceptance ({@code
- * ACC-04}) is what creates a membership.
+ * <p>Invariantes: pertence a uma organização e a um destinatário; a validade é de {@link #VALIDITY}
+ * a partir da criação (GOV-28); está vencido a partir do instante exato {@code expiresAt}, diga o
+ * que disser a situação gravada ({@link #effectiveStatus(Instant)}); só um convite pendente e
+ * dentro da validade pode ser revogado ou aceito. Um convite não concede nada: é a aceitação
+ * ({@code ACC-04}) que cria uma membership.
  *
- * <p>Time comes from the caller's clock, never from the machine's: the same rule is evaluated the
- * same way in production and in tests, and in no time zone.
+ * <p>A hora vem do relógio de quem chama, nunca do da máquina: a mesma regra é avaliada do mesmo
+ * jeito em produção e nos testes, e sem fuso horário.
  */
 public final class Invitation {
 
-  /** How long an invitation stays valid (GOV-28, decided on 2026-12-23). */
+  /** Por quanto tempo um convite vale (GOV-28, decidida em 2026-12-23). */
   public static final Duration VALIDITY = Duration.ofDays(7);
 
   private final TenantId tenantId;
@@ -55,9 +55,9 @@ public final class Invitation {
   }
 
   /**
-   * A new pending invitation created at {@code now}, valid for {@link #VALIDITY}. The instant is
-   * truncated to microseconds, the precision the database stores, so the invitation returned equals
-   * the one read back.
+   * Um convite novo e pendente criado em {@code now}, válido por {@link #VALIDITY}. O instante é
+   * truncado em microssegundos, a precisão que o banco grava, para o convite devolvido ser igual ao
+   * lido depois.
    */
   public static Invitation issue(
       TenantId tenantId,
@@ -77,7 +77,7 @@ public final class Invitation {
         InvitationStatus.PENDING);
   }
 
-  /** An invitation as stored. */
+  /** Um convite como gravado. */
   public static Invitation restore(
       TenantId tenantId,
       UUID id,
@@ -90,12 +90,15 @@ public final class Invitation {
     return new Invitation(tenantId, id, email, role, invitedBy, createdAt, expiresAt, status);
   }
 
-  /** Whether it is past its expiry at {@code now}: from the exact instant {@code expiresAt} on. */
+  /** Se ele já passou da validade em {@code now}: a partir do instante exato {@code expiresAt}. */
   public boolean isExpiredAt(Instant now) {
     return !now.isBefore(expiresAt);
   }
 
-  /** The state a reader should see at {@code now}: a pending invitation past expiry is expired. */
+  /**
+   * A situação que quem lê deve ver em {@code now}: um convite pendente depois da validade está
+   * vencido.
+   */
   public InvitationStatus effectiveStatus(Instant now) {
     return status == InvitationStatus.PENDING && isExpiredAt(now)
         ? InvitationStatus.EXPIRED
@@ -103,9 +106,9 @@ public final class Invitation {
   }
 
   /**
-   * Checks that it can be revoked at {@code now}: pending and not expired.
+   * Confere que ele pode ser revogado em {@code now}: pendente e não vencido.
    *
-   * @throws InvitationNotPendingException otherwise
+   * @throws InvitationNotPendingException em qualquer outro caso
    */
   public void requireRevocableAt(Instant now) {
     if (effectiveStatus(now) != InvitationStatus.PENDING) {
@@ -114,10 +117,10 @@ public final class Invitation {
   }
 
   /**
-   * Checks that it can be accepted at {@code now}: pending and not expired ({@code ACC-04}); the
-   * same condition as revocation, from the exact instant of expiry on.
+   * Confere que ele pode ser aceito em {@code now}: pendente e não vencido ({@code ACC-04}); a
+   * mesma condição da revogação, que deixa de valer a partir do instante exato do vencimento.
    *
-   * @throws InvitationNotPendingException otherwise
+   * @throws InvitationNotPendingException em qualquer outro caso
    */
   public void requireAcceptableAt(Instant now) {
     requireRevocableAt(now);

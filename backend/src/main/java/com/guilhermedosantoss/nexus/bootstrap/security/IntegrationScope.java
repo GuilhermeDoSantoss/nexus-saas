@@ -1,31 +1,31 @@
 package com.guilhermedosantoss.nexus.bootstrap.security;
 
 /**
- * Capabilities a service principal can be granted on the integration API ({@code IAM-01}, {@code
+ * As capacidades que um service principal pode receber na API de integração ({@code IAM-01}, {@code
  * IAM-03}).
  *
- * <p>Each constant is an OAuth2 scope declared in the identity provider (realm file {@code
- * infra/keycloak/realm/nexus-realm.json}) and requested by the client in the client credentials
- * grant. A scope names <em>what</em> the client may do; it never says <em>in which
- * organization</em>. The organization comes from the route and must be checked against the service
- * principal's persisted binding ({@code IAM-05}), so a token carrying {@code projects:read} can
- * never read the projects of every organization by itself.
+ * <p>Cada constante é um scope OAuth2 declarado no provedor de identidade (arquivo do realm {@code
+ * infra/keycloak/realm/nexus-realm.json}) e pedido pelo cliente na concessão client credentials. Um
+ * scope nomeia <em>o que</em> o cliente pode fazer; nunca diz <em>em qual organização</em>. A
+ * organização vem da rota e tem de ser conferida contra o vínculo gravado do service principal
+ * ({@code IAM-05}), então um token com {@code projects:read} nunca lê, por si só, os projetos de
+ * todas as organizações.
  *
- * <p>Only read capabilities exist. They are the minimum the first enterprise integration needs (the
- * partner system reads projects and tasks). Write scopes are added only with an approved functional
- * need and the route that uses them; adding one here without that review would let the identity
- * provider issue a capability nobody authorized.
+ * <p>Só existem capacidades de leitura. São o mínimo de que a primeira integração empresarial
+ * precisa (o sistema parceiro lê projetos e tarefas). Scopes de escrita só entram com uma
+ * necessidade funcional aprovada e com a rota que os usa; acrescentar um aqui sem essa revisão
+ * permitiria ao provedor de identidade emitir uma capacidade que ninguém autorizou.
  *
- * <p>The value is compared exactly: {@code projects:read} does not imply {@code projects:read:all},
- * {@code projects:write} or anything else, and there is no hierarchy between scopes.
+ * <p>O valor é comparado exatamente: {@code projects:read} não implica {@code projects:read:all},
+ * {@code projects:write} nem nada mais, e não há hierarquia entre scopes.
  */
 public enum IntegrationScope {
-  /** Read the projects of an organization the service principal is bound to. */
+  /** Ler os projetos de uma organização a que o service principal está vinculado. */
   PROJECTS_READ("projects:read"),
-  /** Read the tasks of an organization the service principal is bound to. */
+  /** Ler as tarefas de uma organização a que o service principal está vinculado. */
   TASKS_READ("tasks:read");
 
-  /** Spring Security turns each value of the {@code scope} claim into this kind of authority. */
+  /** O Spring Security transforma cada valor da claim {@code scope} neste tipo de autoridade. */
   private static final String AUTHORITY_PREFIX = "SCOPE_";
 
   private final String value;
@@ -34,12 +34,12 @@ public enum IntegrationScope {
     this.value = value;
   }
 
-  /** The scope exactly as the identity provider issues it in the {@code scope} claim. */
+  /** O scope exatamente como o provedor de identidade o emite na claim {@code scope}. */
   public String value() {
     return value;
   }
 
-  /** The granted authority the resource server derives from the scope. */
+  /** A autoridade concedida que o resource server deriva do scope. */
   public String authority() {
     return AUTHORITY_PREFIX + value;
   }

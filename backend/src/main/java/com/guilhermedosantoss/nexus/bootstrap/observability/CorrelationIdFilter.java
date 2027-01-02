@@ -12,28 +12,28 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Gives every request a correlation id, exposes it to the logging context and returns it to the
- * caller.
+ * Dá a toda requisição um identificador de correlação, o expõe ao contexto de log e o devolve a
+ * quem chama.
  *
- * <p>Ordering matters: the filter runs before the security filter chain, so a request rejected by
- * authentication is logged and answered with an id too. Moving it after security would leave
- * exactly the rejected requests, the ones most often investigated, without correlation.
+ * <p>A ordem importa: o filtro roda antes da cadeia de segurança, então uma requisição recusada na
+ * autenticação também é registrada e respondida com identificador. Movê-lo para depois da segurança
+ * deixaria sem correlação justamente as requisições recusadas, as que mais se investigam.
  *
- * <p>The logging context is thread-bound and request threads are pooled. The id is therefore
- * removed in a {@code finally} block: without it, a thread would carry the id of the previous
- * request into whatever it logs next.
+ * <p>O contexto de log pertence à thread, e as threads de requisição são reaproveitadas. Por isso o
+ * identificador é retirado num bloco {@code finally}: sem ele, uma thread levaria o da requisição
+ * anterior para o que registrasse em seguida.
  *
- * <p>The filter also runs on the container's ERROR dispatch (a second pass over the same request,
- * made after the first one finished and cleared the context). The id is recovered from a request
- * attribute so that the error response and its log entry keep the id of the original request.
- * Asynchronous dispatches are not covered: the application does not use them, and code that hands
- * work to another thread must pass the id explicitly.
+ * <p>O filtro também roda no dispatch de ERROR do contêiner (uma segunda passada sobre a mesma
+ * requisição, depois de a primeira terminar e limpar o contexto). O identificador é recuperado de
+ * um atributo da requisição, para a resposta de erro e o registro dela manterem o da original.
+ * Dispatches assíncronos não são cobertos: a aplicação não os usa, e o código que entrega trabalho
+ * a outra thread precisa passar o identificador explicitamente.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class CorrelationIdFilter extends OncePerRequestFilter {
 
-  /** The ERROR dispatch must be filtered: it is where container-level errors are rendered. */
+  /** O dispatch de ERROR precisa ser filtrado: é onde os erros do contêiner são respondidos. */
   @Override
   protected boolean shouldNotFilterErrorDispatch() {
     return false;
@@ -48,7 +48,8 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
       correlationId = CorrelationId.acceptOrGenerate(request.getHeader(CorrelationId.HEADER));
       request.setAttribute(CorrelationId.REQUEST_ATTRIBUTE, correlationId);
     }
-    // Set before the chain runs: a response committed early by a later filter still carries it.
+    // É escrito antes de a cadeia rodar: uma resposta enviada cedo por um filtro posterior ainda o
+    // leva.
     response.setHeader(CorrelationId.HEADER, correlationId);
 
     MDC.put(CorrelationId.MDC_KEY, correlationId);

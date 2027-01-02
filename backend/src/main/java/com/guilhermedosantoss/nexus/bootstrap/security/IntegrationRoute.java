@@ -4,16 +4,16 @@ import java.util.Objects;
 import org.springframework.http.HttpMethod;
 
 /**
- * One operation of the integration API and the single scope it requires.
+ * Uma operação da API de integração e o único scope que ela exige.
  *
- * <p>The method is part of the rule on purpose: a read scope must never open a write on the same
- * path. The pattern must live under {@code /api/v1/}, the only surface whose chain evaluates these
- * rules; a pattern elsewhere would silently protect nothing.
+ * <p>O método faz parte da regra de propósito: um scope de leitura nunca pode abrir uma escrita no
+ * mesmo caminho. O padrão tem de ficar sob {@code /api/v1/}, a única superfície cuja cadeia avalia
+ * estas regras; um padrão em outro lugar não protegeria nada, em silêncio.
  *
- * @param method the HTTP method of the operation
- * @param pathPattern a Spring {@code PathPattern} (the syntax Spring Security 7 request matchers
- *     use, such as {@code /api/v1/organizations/{tenantId}/projects}) under {@code /api/v1/}
- * @param requiredScope the capability the token must carry
+ * @param method o método HTTP da operação
+ * @param pathPattern um {@code PathPattern} do Spring (a sintaxe que o Spring Security 7 usa, como
+ *     {@code /api/v1/organizations/{tenantId}/projects}) sob {@code /api/v1/}
+ * @param requiredScope a capacidade que o token precisa levar
  */
 public record IntegrationRoute(
     HttpMethod method, String pathPattern, IntegrationScope requiredScope) {
@@ -21,10 +21,10 @@ public record IntegrationRoute(
   static final String API_PREFIX = "/api/v1/";
 
   /**
-   * Validates the rule.
+   * Valida a regra.
    *
-   * @throws NullPointerException if any component is null
-   * @throws IllegalArgumentException if the pattern is outside the integration API
+   * @throws NullPointerException se algum componente for nulo
+   * @throws IllegalArgumentException se o padrão estiver fora da API de integração
    */
   public IntegrationRoute {
     Objects.requireNonNull(method, "method");

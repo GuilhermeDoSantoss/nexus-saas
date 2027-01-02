@@ -5,20 +5,20 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * An organization name supplied from outside is empty after normalization, too long, or contains
- * characters that are never part of a name.
+ * Um nome de organização vindo de fora fica vazio depois da normalização, é longo demais ou tem
+ * caracteres que nunca fazem parte de um nome.
  *
- * <p>The detail is constant: it states the rule and never repeats the rejected value, which is
- * customer input and may carry anything.
+ * <p>O detalhe é constante: diz a regra e nunca repete o valor recusado, que é entrada do cliente e
+ * pode trazer qualquer coisa.
  */
 public final class InvalidOrganizationNameException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("organization.invalid_name");
 
-  /** Only {@link OrganizationName} decides this. */
+  /** Só {@link OrganizationName} decide isto. */
   InvalidOrganizationNameException() {
     super(
         CODE,

@@ -22,14 +22,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The owner of each group of operator functions holds exactly what {@link ApprovedOperatorAccess}
- * declares, in both directions ({@code GOV-35}, {@code GOV-39}).
+ * A dona de cada grupo de funções do operador tem exatamente o que {@link ApprovedOperatorAccess}
+ * declara, nos dois sentidos ({@code GOV-35}, {@code GOV-39}).
  *
- * <p>The catalog verifiers accept the declared entries for these roles and report anything else;
- * this test adds the other direction (a declared privilege or policy the migration no longer
- * creates) and the facts around the functions that make the design hold: the roles cannot log in or
- * bypass Row-Level Security, the functions are SECURITY DEFINER with a fixed {@code search_path},
- * each group belongs to its owner, and only its own operators may execute it.
+ * <p>Os verificadores do catálogo aceitam as entradas declaradas para estas roles e apontam
+ * qualquer outra coisa; este teste acrescenta o outro sentido (um privilégio ou uma política
+ * declarados que a migration não cria mais) e os fatos em volta das funções que sustentam o
+ * desenho: as roles não podem abrir sessão nem contornar o Row-Level Security, as funções são
+ * SECURITY DEFINER com um {@code search_path} fixo, cada grupo é da dona dele, e só os próprios
+ * operadores podem executá-lo.
  */
 @IntegrationTest
 class OperatorAccessCatalogIntegrationTest {
@@ -123,9 +124,9 @@ class OperatorAccessCatalogIntegrationTest {
   }
 
   /**
-   * Each function of an owner in the data schema: declared, pinned, and executable by the operators
-   * of its own group and by nobody else. That an operator of organizations cannot treat a payment,
-   * and the other way round, is what having two groups is for.
+   * Cada função de uma dona no schema de dados: declarada, com o caminho fixado, e executável pelos
+   * operadores do próprio grupo e por mais ninguém. Que um operador de organizações não trate um
+   * pagamento, e o contrário, é para isso que há dois grupos.
    */
   @ParameterizedTest
   @MethodSource("groupsOfFunctions")

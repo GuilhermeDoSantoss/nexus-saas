@@ -28,9 +28,9 @@ import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 /**
- * The order and the branches of provisioning without a database: registration first, then the
- * organization, the OWNER, the plan and the audit event last; a replay writes nothing; a conflict
- * writes nothing; invalid input never opens a transaction.
+ * A ordem e os ramos da criação de uma organização, sem banco: primeiro o registro, depois a
+ * organização, o OWNER, o plano e, por último, o evento de auditoria; uma repetição não grava nada;
+ * um conflito não grava nada; uma entrada inválida nunca abre uma transação.
  */
 class DefaultCreateOrganizationUseCaseTest {
 

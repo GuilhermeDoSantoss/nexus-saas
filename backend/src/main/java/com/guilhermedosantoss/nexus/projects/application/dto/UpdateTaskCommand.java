@@ -11,18 +11,18 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A partial change of one task (TSK-03). Each field is kept unless sent; the organization, project,
- * identifier, creator, version and dates are never taken from the client.
+ * Uma mudança parcial de uma tarefa (TSK-03). Cada campo é mantido se não for enviado; a
+ * organização, o projeto, o identificador, quem criou, a versão e as datas nunca vêm do cliente.
  *
- * @param access the caller's resolved access; never built from client input
- * @param projectId the project named by the route
- * @param taskId the task named by the route
- * @param title the new title, or keep; sending it as {@code null} is invalid
- * @param description the new description, or keep; {@code null} or blank removes it
- * @param status the status to move to, if sent
- * @param assignee the new assignee, or keep; {@code null} removes the assignee
- * @param dueDate the new due date, or keep; {@code null} removes it (GOV-13)
- * @param condition what the {@code If-Match} header accepts, evaluated after the authorization
+ * @param access o acesso já resolvido de quem chama; nunca montado com entrada do cliente
+ * @param projectId o projeto que a rota nomeia
+ * @param taskId a tarefa que a rota nomeia
+ * @param title o novo título, ou manter; enviá-lo como {@code null} é inválido
+ * @param description a nova descrição, ou manter; {@code null} ou em branco a retira
+ * @param status a situação para a qual passar, se enviada
+ * @param assignee o novo responsável, ou manter; {@code null} retira o responsável
+ * @param dueDate o novo prazo, ou manter; {@code null} o retira (GOV-13)
+ * @param condition o que o cabeçalho {@code If-Match} aceita, avaliado depois da autorização
  */
 public record UpdateTaskCommand(
     TenantAccess access,
@@ -47,7 +47,7 @@ public record UpdateTaskCommand(
     Objects.requireNonNull(condition, "condition");
   }
 
-  /** Whether the title, the description or the due date was sent. */
+  /** Se o título, a descrição ou o prazo foi enviado. */
   public boolean changesDetails() {
     return title.requested() || description.requested() || dueDate.requested();
   }

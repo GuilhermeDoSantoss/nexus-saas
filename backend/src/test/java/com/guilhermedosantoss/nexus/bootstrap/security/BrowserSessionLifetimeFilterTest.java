@@ -23,8 +23,8 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.ModelAndView;
 
 /**
- * What the browser chain does with a session at each moment of its life ({@code IAM-06}), with a
- * fixed clock: no test waits.
+ * O que a cadeia do navegador faz com uma sessão em cada momento da vida dela ({@code IAM-06}), com
+ * um relógio fixo: nenhum teste espera.
  */
 class BrowserSessionLifetimeFilterTest {
 
@@ -45,7 +45,10 @@ class BrowserSessionLifetimeFilterTest {
     SecurityContextHolder.clearContext();
   }
 
-  /** A request inside both limits goes on and renews the idle limit, never the sign-in instant. */
+  /**
+   * Uma requisição dentro dos dois limites segue e renova o limite de inatividade, nunca o instante
+   * do login.
+   */
   @Test
   void anActiveSessionGoesOnAndRenewsItsIdleLimit() throws Exception {
     MockHttpSession session = signedIn();
@@ -60,8 +63,8 @@ class BrowserSessionLifetimeFilterTest {
   }
 
   /**
-   * At the idle limit the session is over: invalidated, the security context of the request
-   * cleared, the cookie dropped, and the request answered without reaching anything else.
+   * No limite de inatividade a sessão acaba: invalidada, com o contexto de segurança da requisição
+   * limpo, o cookie descartado e a requisição respondida sem chegar a mais nada.
    */
   @Test
   void anIdleSessionEndsAtItsLimitWithoutReachingTheApplication() throws Exception {
@@ -82,7 +85,7 @@ class BrowserSessionLifetimeFilterTest {
         .contains("Max-Age=0", "Path=/", "HttpOnly", "Secure", "SameSite=Lax");
   }
 
-  /** Regular activity cannot carry a session past the absolute limit. */
+  /** A atividade regular não leva uma sessão além do limite absoluto. */
   @Test
   void anActiveSessionStillEndsAtTheAbsoluteLimit() throws Exception {
     MockHttpSession session = signedIn();
@@ -99,9 +102,7 @@ class BrowserSessionLifetimeFilterTest {
     assertThat(session.isInvalid()).isTrue();
   }
 
-  /**
-   * Requests without a session, or with a session still in the middle of a login, are untouched.
-   */
+  /** Requisições sem sessão, ou com uma ainda no meio de um login, não são tocadas. */
   @Test
   void requestsWithoutASignedInSessionPassUntouched() throws Exception {
     MockHttpServletRequest anonymous = new MockHttpServletRequest("GET", "/app/api/v1/session");

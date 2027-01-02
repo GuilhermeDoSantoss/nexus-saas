@@ -55,12 +55,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Accepting an invitation ({@code ACC-04}) through the use case, against real PostgreSQL with
- * row-level security, the production matrix and the application clock replaced by one the test
- * moves. Every outcome is read back from the tables as the superuser.
+ * O aceite de um convite ({@code ACC-04}) pelo caso de uso, num PostgreSQL real com Row-Level
+ * Security, a matriz de produção e o relógio da aplicação trocado por um que o teste move. Todo
+ * resultado é lido de volta das tabelas como o superusuário.
  *
- * <p>Ana (OWNER) and Carla (ADMIN) run organization A; Gabriel runs B. Each test invites a fresh
- * recipient whose verified provider address is the invitation's.
+ * <p>Ana (OWNER) e Carla (ADMIN) cuidam da organização A; Gabriel cuida de B. Cada teste convida
+ * uma pessoa nova, cujo endereço verificado no provedor é o do convite.
  */
 @IntegrationTest
 class InvitationAcceptanceIntegrationTest {
@@ -105,9 +105,9 @@ class InvitationAcceptanceIntegrationTest {
     clock.reset();
   }
 
-  // -------------------------------------------------------------------------- the happy path
+  // ------------------------------------------------------------------------------- o caminho feliz
 
-  /** Scenarios 1, 30, 31: the recipient joins with the invited role and reaches A as usual. */
+  /** Cenários 1, 30, 31: a pessoa entra com o papel do convite e chega a A como de costume. */
   @Test
   void theVerifiedRecipientJoinsWithTheInvitedRoleAndReachesTheOrganizationAsUsual()
       throws SQLException {
@@ -127,7 +127,7 @@ class InvitationAcceptanceIntegrationTest {
         .isInstanceOf(TenantNotFoundException.class);
   }
 
-  /** Scenario 32: joining a second organization keeps the first one untouched. */
+  /** Cenário 32: entrar numa segunda organização mantém a primeira intacta. */
   @Test
   void joiningASecondOrganizationKeepsTheFirst() throws SQLException {
     Recipient bruno = recipient("bruno");
@@ -138,9 +138,9 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(resolver.resolve(bruno.identity, b).role()).isEqualTo(TenantRole.ADMIN);
   }
 
-  // ---------------------------------------------------------------- the recipient's identity
+  // ------------------------------------------------------------------- a identidade de quem aceita
 
-  /** Scenarios 3, 4, 5: no verified address, nothing happens, not even a lookup of the token. */
+  /** Cenários 3, 4, 5: sem um endereço verificado nada acontece, nem uma consulta do token. */
   @Test
   void withoutAVerifiedAddressNothingIsAccepted() throws SQLException {
     Recipient bruno = recipient("bruno");
@@ -161,8 +161,8 @@ class InvitationAcceptanceIntegrationTest {
   }
 
   /**
-   * Scenario 6: someone else's link, even with a verified address of their own, is not found: the
-   * same answer as an unknown token. The address is compared after normalization.
+   * Cenário 6: o link de outra pessoa, mesmo com um endereço próprio verificado, não é encontrado:
+   * a mesma resposta de um token desconhecido. O endereço é comparado depois de normalizado.
    */
   @Test
   void anotherPersonsLinkIsNotFoundAndTheAddressIsComparedNormalized() throws SQLException {
@@ -182,9 +182,9 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(accept.execute(shouting).organizationId()).isEqualTo(a);
   }
 
-  // -------------------------------------------------------------------------------- the token
+  // --------------------------------------------------------------------------------------- o token
 
-  /** Scenarios 7, 8: a malformed, unknown or truncated token is not found. */
+  /** Cenários 7, 8: um token malformado, desconhecido ou cortado não é encontrado. */
   @Test
   void anUnknownOrMalformedTokenIsNotFound() throws SQLException {
     Recipient bruno = recipient("bruno");
@@ -200,9 +200,9 @@ class InvitationAcceptanceIntegrationTest {
                 .token()
                 .replace(issued.token().charAt(0), issued.token().charAt(0) == 'A' ? 'B' : 'A'),
             "x".repeat(43),
-            // Always outside the token alphabet, whatever the token drawn.
+            // Sempre fora do alfabeto do token, seja qual for o token sorteado.
             issued.token().substring(0, 42) + "+",
-            // Well formed, but carried by no invitation.
+            // Bem formado, mas que nenhum convite leva.
             com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationToken.generate()
                 .value())) {
       assertThatThrownBy(() -> accept.execute(bruno.command(token)))
@@ -212,9 +212,9 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(invitationState(issued)).isEqualTo("PENDING null");
   }
 
-  // ---------------------------------------------------------------------------- the invitation
+  // ------------------------------------------------------------------------------------- o convite
 
-  /** Scenarios 9, 10: one microsecond before expiry is accepted; at expiry it is not. */
+  /** Cenários 9, 10: um microssegundo antes do vencimento é aceito; no vencimento, não. */
   @Test
   void anInvitationExpiresAtItsExactInstant() throws SQLException {
     Recipient early = recipient("cedo");
@@ -232,7 +232,7 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(membership(a, late)).isEqualTo("none");
   }
 
-  /** Scenarios 11, 12, 13: a revoked or already accepted invitation cannot be accepted. */
+  /** Cenários 11, 12, 13: um convite revogado ou já aceito não pode ser aceito. */
   @Test
   void aRevokedOrConsumedInvitationIsNotPending() throws SQLException {
     Recipient bruno = recipient("bruno");
@@ -251,9 +251,9 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(auditRows(a, "invitation.accepted")).hasSize(1);
   }
 
-  // ----------------------------------------------------------------------- the person's state
+  // ---------------------------------------------------------------------------- o estado da pessoa
 
-  /** Scenario 15: an active member is refused; the invitation stays pending, the role unchanged. */
+  /** Cenário 15: um membro ativo é recusado; o convite continua pendente, e o papel não muda. */
   @Test
   void anActiveMemberCannotAcceptAgain() throws SQLException {
     Recipient bruno = recipient("bruno");
@@ -267,8 +267,8 @@ class InvitationAcceptanceIntegrationTest {
   }
 
   /**
-   * Scenario 16: a former member comes back through a new invitation, with its role, on the same
-   * row (relational model, point 3); the end of the previous membership is cleared.
+   * Cenário 16: um ex-membro volta por um convite novo, com o papel dele, na mesma linha (modelo
+   * relacional, item 3); o fim da membership anterior é limpo.
    */
   @Test
   void aFormerMemberComesBackWithTheInvitedRole() throws SQLException {
@@ -290,9 +290,9 @@ class InvitationAcceptanceIntegrationTest {
   }
 
   /**
-   * A consumed invitation never restores access: after its member is removed, presenting the same
-   * token again is refused as not pending and the membership stays revoked, with its old role
-   * unused. Only a new valid invitation brings the person back (previous test).
+   * Um convite consumido nunca devolve o acesso: depois de o membro ser removido, apresentar o
+   * mesmo token de novo é recusado por não estar pendente, e a membership continua revogada, com o
+   * papel antigo sem uso. Só um convite novo e válido traz a pessoa de volta (teste anterior).
    */
   @Test
   void aConsumedInvitationDoesNotRestoreAccessAfterRemoval() throws SQLException {
@@ -308,7 +308,7 @@ class InvitationAcceptanceIntegrationTest {
         .isInstanceOf(TenantNotFoundException.class);
   }
 
-  /** Scenario 17: a suspended organization admits nobody, and nothing changes. */
+  /** Cenário 17: uma organização suspensa não admite ninguém, e nada muda. */
   @Test
   void aSuspendedOrganizationAdmitsNobody() throws SQLException {
     Recipient bruno = recipient("bruno");
@@ -321,12 +321,12 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(membership(a, bruno)).isEqualTo("none");
   }
 
-  // ----------------------------------------------------------------------- the inviter's state
+  // --------------------------------------------------------------------- o estado de quem convidou
 
   /**
-   * The invitation carries its inviter's authority, checked again when it is used: a demoted or
-   * removed inviter's invitations can no longer be accepted; an OWNER invitation needs an inviter
-   * who is still OWNER.
+   * O convite leva a autoridade de quem convidou, conferida de novo quando ele é usado: os convites
+   * de quem foi rebaixado ou removido não podem mais ser aceitos; um convite de OWNER precisa que
+   * quem convidou ainda seja OWNER.
    */
   @Test
   void aDemotedOrRemovedInviterInvalidatesTheirInvitations() throws SQLException {
@@ -359,9 +359,9 @@ class InvitationAcceptanceIntegrationTest {
   }
 
   /**
-   * Authority is judged by the matrix at acceptance, not by the inviter's role at creation
-   * (ADR-017, approved): an OWNER who became ADMIN may still grant MEMBER, so that invitation stays
-   * valid.
+   * A autoridade é julgada pela matriz no aceite, e não pelo papel de quem convidou na criação
+   * (ADR-017, aprovada): um OWNER que virou ADMIN ainda pode conceder MEMBER, então esse convite
+   * continua válido.
    */
   @Test
   void anInviterWhoChangedRoleButMayStillGrantKeepsTheirInvitationValid() throws SQLException {
@@ -377,7 +377,7 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(invitationState(byBia)).startsWith("ACCEPTED ");
   }
 
-  /** An OWNER invitation from an OWNER who still is one makes the recipient an OWNER. */
+  /** Um convite de OWNER, feito por um OWNER que ainda o é, torna a pessoa um OWNER. */
   @Test
   void anOwnerInvitationFromACurrentOwnerMakesAnOwner() throws SQLException {
     Recipient bruno = recipient("bruno");
@@ -387,11 +387,11 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(membership(a, bruno)).isEqualTo("OWNER ACTIVE");
   }
 
-  // -------------------------------------------------------------------- atomicity and rollback
+  // -------------------------------------------------------------- atomicidade e transação desfeita
 
   /**
-   * Scenarios 24, 25, 26 and the retry: if the audit fails, neither the membership nor the
-   * consumption remains; the same invitation is then accepted normally.
+   * Cenários 24, 25, 26 e a repetição: se a auditoria falha, não fica nem a membership nem o
+   * consumo; o mesmo convite é então aceito normalmente.
    */
   @Test
   void aFailingAuditLeavesNothingAndTheInvitationCanStillBeAccepted() throws SQLException {
@@ -417,7 +417,7 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(auditRows(a, "invitation.accepted")).hasSize(1);
   }
 
-  /** Scenario 27: accepting in B writes nothing in A and A's audit sees nothing of B. */
+  /** Cenário 27: aceitar em B não grava nada em A, e a auditoria de A não vê nada de B. */
   @Test
   void anAcceptanceInOneOrganizationTouchesNoOther() throws SQLException {
     Recipient bruno = recipient("bruno");
@@ -431,9 +431,9 @@ class InvitationAcceptanceIntegrationTest {
     assertThat(auditRows(b, "invitation.accepted")).hasSize(1);
   }
 
-  // ---------------------------------------------------------------------------------- helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
-  /** A person to be invited, with the verified address the provider would assert. */
+  /** Uma pessoa a convidar, com o endereço verificado que o provedor afirmaria. */
   private record Recipient(AuthenticatedIdentity identity, String email) {
 
     AcceptInvitationCommand command(String token) {

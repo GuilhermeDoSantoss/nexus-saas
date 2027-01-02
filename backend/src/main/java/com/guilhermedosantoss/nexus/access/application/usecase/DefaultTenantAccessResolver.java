@@ -13,31 +13,32 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * The tenant access resolver ({@code ISO-06}): the only place that turns a requested organization
- * into a {@link TenantContext}.
+ * O resolvedor de acesso à organização ({@code ISO-06}): o único lugar que transforma uma
+ * organização pedida num {@link TenantContext}.
  *
- * <p>Order of the checks, each of which must pass:
+ * <p>A ordem das conferências, em que cada uma tem de passar:
  *
  * <ol>
- *   <li>The membership store is asked, at this moment, for an active membership of the principal in
- *       the requested organization. None: {@link TenantNotFoundException}, whatever the reason.
- *   <li>The membership must belong to the identity of the session. Issuer and subject resolve to
- *       one identity, and that identity is immutable, so a difference means the session and the
- *       store disagree (for example a session older than a restored database). No access is
- *       granted; the failure is reported as an unexpected error, because hiding it as "not found"
- *       would also hide the inconsistency.
- *   <li>The organization must be active. Suspended: {@link TenantSuspendedException}.
+ *   <li>Pergunta-se ao repositório de memberships, neste momento, por uma membership ativa do
+ *       principal na organização pedida. Nenhuma: {@link TenantNotFoundException}, seja qual for o
+ *       motivo.
+ *   <li>A membership tem de ser da identidade da sessão. O emissor e o subject levam a uma
+ *       identidade só, e ela é imutável, então uma diferença significa que a sessão e o banco
+ *       discordam (por exemplo, uma sessão mais antiga do que um banco restaurado). Nenhum acesso é
+ *       concedido; a falha é comunicada como erro inesperado, porque escondê-la como "não
+ *       encontrada" esconderia também a inconsistência.
+ *   <li>A organização tem de estar ativa. Suspensa: {@link TenantSuspendedException}.
  * </ol>
  *
- * <p>Only then is the context built: the requested tenant, the identity of the session, and the
- * role stored on the membership. A failure of the store propagates unchanged and never produces a
- * context.
+ * <p>Só então o contexto é construído: a organização pedida, a identidade da sessão e o papel
+ * gravado na membership. Uma falha do banco segue sem mudança e nunca produz um contexto.
  *
- * <p>Why it reads membership through the {@code organizations} use case and not through a port of
- * its own: that use case already is the published, mockable boundary of the module that owns the
- * data. A port in this module would only forward to it.
+ * <p>Por que ele lê a membership pelo caso de uso de {@code organizations}, e não por uma porta
+ * própria: esse caso de uso já é a fronteira publicada, e substituível em teste, do módulo dono dos
+ * dados. Uma porta neste módulo só repassaria a chamada.
  *
- * <p>Stateless and thread-safe. It keeps nothing between calls: no cache, no thread-bound value.
+ * <p>Não guarda estado e pode ser usado por várias threads. Nada fica entre chamadas: nem cache,
+ * nem valor preso à thread.
  */
 public final class DefaultTenantAccessResolver implements TenantAccessResolver {
 
@@ -49,8 +50,8 @@ public final class DefaultTenantAccessResolver implements TenantAccessResolver {
   }
 
   /**
-   * @throws IllegalStateException if the stored identity of the principal differs from the identity
-   *     of the session
+   * @throws IllegalStateException se a identidade gravada do principal for diferente da identidade
+   *     da sessão
    */
   @Override
   public TenantAccess resolve(AuthenticatedIdentity identity, TenantId requestedTenant) {

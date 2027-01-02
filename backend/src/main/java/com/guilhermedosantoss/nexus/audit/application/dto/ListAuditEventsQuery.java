@@ -5,11 +5,11 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
 
 /**
- * A page of the organization's audit trail (AUD-03).
+ * Uma página da trilha de auditoria da organização (AUD-03).
  *
- * @param access the caller's resolved access; never built from client input
- * @param filter what to narrow to
- * @param page the position and size, already bound to this organization and filter by the edge
+ * @param access o acesso já resolvido de quem chama; nunca é montado com dados do cliente
+ * @param filter a que se restringir
+ * @param page a posição e o tamanho, que a borda já ligou a esta organização e a este filtro
  */
 public record ListAuditEventsQuery(
     TenantAccess access, AuditFilter filter, PageRequest<AuditCursor> page) {

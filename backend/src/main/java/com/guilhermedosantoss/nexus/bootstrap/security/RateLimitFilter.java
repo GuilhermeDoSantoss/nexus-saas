@@ -16,17 +16,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * Refuses a request with {@code 429 request.rate_limited} and a {@code Retry-After} header when one
- * of the limits it is charged against is exhausted (SEC-02, ADR-019).
+ * Recusa uma requisição com {@code 429 request.rate_limited} e um cabeçalho {@code Retry-After}
+ * quando um dos limites em que ela é contada se esgota (SEC-02, ADR-019).
  *
- * <p>Placed inside each security filter chain, after the header writer, so the refusal carries the
- * same security headers as any other answer, and at the position its stage needs: the
- * before-authentication stage ahead of token validation, the after-authentication stage once the
- * caller is known (see {@link HttpSecurityConfiguration}). The refusal is rendered by the MVC
- * exception resolver, like every other error, so its format is defined in one place.
+ * <p>Fica dentro de cada cadeia de segurança, depois de quem escreve os cabeçalhos, para a recusa
+ * levar os mesmos cabeçalhos de segurança de qualquer outra resposta, e na posição de que a etapa
+ * precisa: a anterior à autenticação vem antes da validação do token, e a posterior, quando já se
+ * sabe quem chama (ver {@link HttpSecurityConfiguration}). A recusa é escrita pelo resolvedor de
+ * exceções do MVC, como todo outro erro, então o formato dela é definido num lugar só.
  *
- * <p>A refused request goes no further: nothing reaches the database, and no business code runs.
- * Container ERROR dispatches are not charged again ({@link OncePerRequestFilter} skips them).
+ * <p>Uma requisição recusada não segue adiante: nada chega ao banco, e nenhum código de negócio
+ * roda. Os dispatches de ERROR do contêiner não são contados de novo ({@link OncePerRequestFilter}
+ * os pula).
  */
 final class RateLimitFilter extends OncePerRequestFilter {
 
@@ -35,11 +36,11 @@ final class RateLimitFilter extends OncePerRequestFilter {
   private final HandlerExceptionResolver exceptionResolver;
 
   /**
-   * Creates the filter.
+   * Cria o filtro.
    *
-   * @param policy decides the charges
-   * @param stages stages evaluated by this instance, in order
-   * @param exceptionResolver renders the refusal as the application's error document
+   * @param policy decide em quais limites a requisição é contada
+   * @param stages as etapas que esta instância avalia, em ordem
+   * @param exceptionResolver escreve a recusa como o documento de erro da aplicação
    */
   RateLimitFilter(
       RateLimitPolicy policy, List<Stage> stages, HandlerExceptionResolver exceptionResolver) {
@@ -49,9 +50,9 @@ final class RateLimitFilter extends OncePerRequestFilter {
   }
 
   /**
-   * One marker per stage set. The integration chain holds two instances of this class (one per
-   * stage); with the default marker, named after the class, the second instance would see the first
-   * one's marker and skip the request without charging anything.
+   * Uma marca por conjunto de etapas. A cadeia de integração tem duas instâncias desta classe (uma
+   * por etapa); com a marca padrão, que leva o nome da classe, a segunda veria a marca da primeira
+   * e pularia a requisição sem contar nada.
    */
   @Override
   protected String getAlreadyFilteredAttributeName() {
@@ -79,7 +80,7 @@ final class RateLimitFilter extends OncePerRequestFilter {
     if (exceptionResolver.resolveException(
             request, response, null, new RequestRateLimitedException(wait))
         == null) {
-      // Fail closed: if no handler wrote a body, the request is still refused.
+      // Falha fechada: se nenhum tratador escreveu um corpo, a requisição continua recusada.
       response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
     }
   }

@@ -50,10 +50,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Creating, listing and reading tasks (TSK-02) on PostgreSQL, as the runtime role, through the real
- * resolver, matrix, project share lock, membership pair lock and audit trail. Organization A has a
- * member of each role; the project is assigned to its MANAGER, MEMBER and VIEWER; another project
- * of A is assigned to nobody; organization B has its own.
+ * Criar, listar e ler tarefas (TSK-02) no PostgreSQL, como a role de runtime, pelo resolvedor, pela
+ * matriz, pelo lock compartilhado do projeto, pelo lock do par de memberships e pela trilha de
+ * auditoria reais. A organização A tem um membro de cada papel; do projeto participam o MANAGER, o
+ * MEMBER e o VIEWER; de outro projeto de A ninguém participa; a organização B tem o próprio.
  */
 @IntegrationTest
 class TaskCreationAndReadingIntegrationTest {
@@ -103,11 +103,11 @@ class TaskCreationAndReadingIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ creating
+  // --------------------------------------------------------------------------------------- criação
 
   /**
-   * OWNER, ADMIN and the assigned MANAGER create: TODO, version 0, the caller as creator, the
-   * assignee and due date as asked, one {@code task.created} event with the creator as actor.
+   * OWNER, ADMIN e o MANAGER participante criam: TODO, versão 0, quem chama como autor, o
+   * responsável e o prazo como pedidos, um evento {@code task.created} com quem criou como autor.
    */
   @Test
   void managersCreateTasksBornTodo() throws SQLException {
@@ -134,9 +134,8 @@ class TaskCreationAndReadingIntegrationTest {
   }
 
   /**
-   * MEMBER and VIEWER create no task, even in their project (403); a MANAGER not assigned to the
-   * project does not see it (404); an unknown project and one of another organization are not
-   * found.
+   * MEMBER e VIEWER não criam tarefa, nem no projeto deles (403); um MANAGER que não participa do
+   * projeto não o vê (404); um projeto desconhecido e um de outra organização não são encontrados.
    */
   @Test
   void callersWhoMayNotCreateTasksCreateNothing() throws SQLException {
@@ -153,7 +152,7 @@ class TaskCreationAndReadingIntegrationTest {
     assertThat(tasksOf(project) + tasksOf(hidden)).isZero();
   }
 
-  /** An archived project takes no new task (409). */
+  /** Um projeto arquivado não recebe tarefa nova (409). */
   @Test
   void anArchivedProjectTakesNoTask() throws SQLException {
     ProjectFixture.archive(a, project);
@@ -164,9 +163,9 @@ class TaskCreationAndReadingIntegrationTest {
   }
 
   /**
-   * FR-TSK-03: the assignee must take part in the project with an active membership. A member of
-   * the organization outside the project, a revoked participant, an unknown identity and B's owner
-   * are refused (422); nothing is written.
+   * FR-TSK-03: o responsável tem de participar do projeto com uma membership ativa. Um membro da
+   * organização fora do projeto, um participante revogado, uma identidade desconhecida e o OWNER de
+   * B são recusados (422); nada é gravado.
    */
   @Test
   void onlyAnActiveParticipantCanBeTheAssignee() throws SQLException {
@@ -186,7 +185,8 @@ class TaskCreationAndReadingIntegrationTest {
   }
 
   /**
-   * The role is read again, locked: a MANAGER demoted after resolution gets 403, a revoked one 404.
+   * O papel é lido de novo, travado: um MANAGER rebaixado depois da resolução recebe 403, um
+   * revogado, 404.
    */
   @Test
   void aRoleLostAfterResolutionIsCaughtInTheTransaction() throws SQLException {
@@ -202,12 +202,12 @@ class TaskCreationAndReadingIntegrationTest {
     assertThat(tasksOf(project)).isZero();
   }
 
-  // ------------------------------------------------------------------------------ reading
+  // --------------------------------------------------------------------------------------- leitura
 
   /**
-   * Whoever reads the project lists and reads its tasks: OWNER and ADMIN always, MANAGER, MEMBER
-   * and VIEWER when assigned. A hidden project answers 404 for both; a task of another project of
-   * the same organization is not found through this project's route.
+   * Quem lê o projeto lista e lê as tarefas dele: OWNER e ADMIN sempre, MANAGER, MEMBER e VIEWER
+   * quando participam. Um projeto oculto responde 404 nos dois casos; uma tarefa de outro projeto
+   * da mesma organização não é encontrada pela rota deste.
    */
   @Test
   void readersOfTheProjectListAndReadItsTasks() {
@@ -238,8 +238,9 @@ class TaskCreationAndReadingIntegrationTest {
   }
 
   /**
-   * Pages follow the newest first, ties by identifier, with no gap or repetition; the filters are
-   * part of the same query, so a filtered page is full even when other tasks are interleaved.
+   * As páginas vão da mais nova para a mais antiga, com empates pelo identificador, sem falha nem
+   * repetição; os filtros são parte da mesma consulta, então uma página filtrada fica cheia mesmo
+   * com outras tarefas no meio.
    */
   @Test
   void pagesAreCompleteAndFiltersApplyInsideTheQuery() throws SQLException {
@@ -298,7 +299,7 @@ class TaskCreationAndReadingIntegrationTest {
         .hasSize(14);
   }
 
-  /** An archived project keeps listing and reading its tasks. */
+  /** Um projeto arquivado continua listando e lendo as tarefas dele. */
   @Test
   void anArchivedProjectStillListsItsTasks() throws SQLException {
     TaskDetails created = create.execute(command(owner, project, "Antes do arquivo"));
@@ -309,7 +310,7 @@ class TaskCreationAndReadingIntegrationTest {
         .containsExactly(created.id());
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private CreateTaskCommand command(AuthenticatedIdentity caller, ProjectId target, String title) {
     return command(caller, target, title, Optional.empty(), Optional.empty());
@@ -336,7 +337,7 @@ class TaskCreationAndReadingIntegrationTest {
     return list.execute(new ListTasksQuery(resolver.resolve(reader, a), target, filter, request));
   }
 
-  // Forces equal creation times so the order must fall back to the identifier.
+  // Força instantes de criação iguais, para a ordem ter de recorrer ao identificador.
   private void sameCreationTime(ProjectId target) throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement =

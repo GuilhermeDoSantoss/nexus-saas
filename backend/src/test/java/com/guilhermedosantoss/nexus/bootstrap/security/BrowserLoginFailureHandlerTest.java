@@ -10,8 +10,8 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.web.client.ResourceAccessException;
 
 /**
- * A failed login is a refusal (401) unless the identity provider could not be reached (503): the
- * person did nothing wrong and may retry ({@code IAM-02}).
+ * Um login que falhou é uma recusa (401), a menos que o provedor de identidade não tenha podido ser
+ * alcançado (503): a pessoa não fez nada de errado e pode repetir ({@code IAM-02}).
  */
 class BrowserLoginFailureHandlerTest {
 

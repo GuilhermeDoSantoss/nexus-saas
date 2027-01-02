@@ -8,28 +8,29 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Reads, without any lock, what the plan and usage query needs (ENT-05): the usage counter, every
- * plan period with its catalog limit, and the database instant, all from one statement so they
- * belong to one snapshot. A read never takes the quota lock: answering "how much is used" must not
- * queue behind or ahead of creations and archives (ADR-006 orders writers only).
+ * Lê, sem lock nenhum, o que a consulta de plano e consumo precisa (ENT-05): o contador de consumo,
+ * todos os períodos de plano com o limite do catálogo e o instante do banco, tudo num comando só,
+ * para pertencerem à mesma fotografia. Uma leitura nunca pega o lock da quota: responder quanto
+ * está em uso não pode entrar na fila de criações e arquivamentos (a ADR-006 só ordena quem
+ * escreve).
  *
- * <p>Runs inside the read-only tenant transaction of {@code tenantId}; called outside it, it fails
- * before touching the database.
+ * <p>Roda dentro da transação de tenant só de leitura de {@code tenantId}; chamado fora dela, falha
+ * antes de tocar no banco.
  */
 public interface PlanUsageReader {
 
   /**
-   * @return the reading, or empty when the organization has no usage counter (a broken
-   *     provisioning, which the caller fails closed on)
+   * @return a leitura, ou vazio quando a organização não tem contador de consumo (uma criação
+   *     defeituosa, que quem chama recusa por segurança)
    */
   Optional<Reading> read(TenantId tenantId);
 
   /**
-   * One consistent reading of an organization's plan state.
+   * Uma leitura consistente do estado do plano de uma organização.
    *
-   * @param activeProjects the usage counter
-   * @param periods every plan period, the FREE baseline included
-   * @param readAt the database instant of the statement that read them
+   * @param activeProjects o contador de consumo
+   * @param periods todos os períodos de plano, inclusive o FREE de base
+   * @param readAt o instante do banco no comando que os leu
    */
   record Reading(int activeProjects, List<PlanPeriod> periods, Instant readAt) {
 

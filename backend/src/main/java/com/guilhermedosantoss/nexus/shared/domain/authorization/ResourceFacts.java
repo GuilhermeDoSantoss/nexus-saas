@@ -5,18 +5,17 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What a use case verified about the resource an action targets, for the conditional cells of the
- * permission matrix ({@code ACC-01}).
+ * O que um caso de uso conferiu sobre o recurso a que uma ação se dirige, para as células
+ * condicionais da matriz de permissões ({@code ACC-01}).
  *
- * <p>The use case states facts, never conclusions: "this member is assigned to the project", "the
- * target's current role is ADMIN". The matrix turns them into a decision, so the rule ("a MANAGER
- * may update only projects it is assigned to", "an ADMIN never acts on an OWNER") lives in one
- * place. Each fact must come from the database, read in the tenant transaction of the operation;
- * never from the request.
+ * <p>O caso de uso informa fatos, nunca conclusões: "este membro participa do projeto", "o papel
+ * atual do alvo é ADMIN". A matriz os transforma numa decisão, então a regra ("um MANAGER só altera
+ * os projetos de que participa", "um ADMIN nunca age sobre um OWNER") vive num lugar só. Cada fato
+ * tem de vir do banco, lido na transação de tenant da operação; nunca da requisição.
  *
- * <p>An unknown fact is absent, and an absent fact never satisfies a condition: asking for a
- * conditional permission with {@link #none()} is denied. That is what keeps a conditional grant
- * from ever becoming an unconditional one by omission.
+ * <p>Um fato desconhecido está ausente, e um fato ausente nunca atende a uma condição: pedir uma
+ * permissão condicional com {@link #none()} é negado. É isso que impede uma concessão condicional
+ * de virar incondicional por omissão.
  */
 public final class ResourceFacts {
 
@@ -38,30 +37,27 @@ public final class ResourceFacts {
     this.grantedRole = grantedRole;
   }
 
-  /** No fact about the resource: enough only for actions that no role receives conditionally. */
+  /** Nenhum fato sobre o recurso: só basta para ações que nenhum papel recebe sob condição. */
   public static ResourceFacts none() {
     return NONE;
   }
 
-  /** A project, and whether the acting member is assigned to it. */
+  /** Um projeto, e se o membro que age participa dele. */
   public static ResourceFacts project(boolean assignedToProject) {
     return new ResourceFacts(assignedToProject, null, null, null);
   }
 
-  /**
-   * A task, whether the acting member is assigned to its project, and whether the member is the
-   * person responsible for it.
-   */
+  /** Uma tarefa, se o membro que age participa do projeto dela e se ele é o responsável por ela. */
   public static ResourceFacts task(boolean assignedToProject, boolean responsibleForTask) {
     return new ResourceFacts(assignedToProject, responsibleForTask, null, null);
   }
 
-  /** A member acted upon, by its current role. */
+  /** Um membro sobre quem se age, pelo papel atual dele. */
   public static ResourceFacts member(TenantRole targetRole) {
     return new ResourceFacts(null, null, Objects.requireNonNull(targetRole, "targetRole"), null);
   }
 
-  /** A role change: the member's current role and the role it would receive. */
+  /** Uma troca de papel: o papel atual do membro e o que ele receberia. */
   public static ResourceFacts roleChange(TenantRole targetRole, TenantRole grantedRole) {
     return new ResourceFacts(
         null,
@@ -70,7 +66,7 @@ public final class ResourceFacts {
         Objects.requireNonNull(grantedRole, "grantedRole"));
   }
 
-  /** An invitation, by the role it grants. */
+  /** Um convite, pelo papel que ele concede. */
   public static ResourceFacts invitation(TenantRole grantedRole) {
     return new ResourceFacts(null, null, null, Objects.requireNonNull(grantedRole, "grantedRole"));
   }

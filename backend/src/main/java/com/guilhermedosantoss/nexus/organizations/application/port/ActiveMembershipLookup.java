@@ -5,18 +5,18 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.ActiveMembersh
 import java.util.Optional;
 
 /**
- * Reads the active membership of one principal in one organization through the restricted lookup of
- * ADR-013, outside any tenant transaction.
+ * Lê a membership ativa de um principal numa organização pela consulta restrita da ADR-013, fora de
+ * qualquer transação de tenant.
  *
- * <p>Implementations must answer from the database at every call (no cache: a revocation takes
- * effect on the next call), read the identity and the membership in one consistent statement, and
- * let any failure of the store propagate.
+ * <p>As implementações têm de responder do banco a cada chamada (sem cache: uma revogação vale já
+ * na próxima), ler a identidade e a membership num comando consistente e deixar seguir qualquer
+ * falha do banco.
  */
 public interface ActiveMembershipLookup {
 
   /**
-   * @param query principal and organization
-   * @return the active membership, or empty if there is none
+   * @param query principal e organização
+   * @return a membership ativa, ou vazio se não há nenhuma
    */
   Optional<ActiveMembership> find(ActiveMembershipQuery query);
 }

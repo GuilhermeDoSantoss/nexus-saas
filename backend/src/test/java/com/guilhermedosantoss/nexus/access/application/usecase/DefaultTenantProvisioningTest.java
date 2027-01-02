@@ -16,8 +16,8 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /**
- * The provisioning context: a fresh server-generated organization for the session's identity, one
- * transaction, and the same context the transaction is bound to.
+ * O contexto da criação: uma organização nova, gerada pelo servidor, para a identidade da sessão,
+ * uma transação, e o mesmo contexto a que a transação está ligada.
  */
 class DefaultTenantProvisioningTest {
 

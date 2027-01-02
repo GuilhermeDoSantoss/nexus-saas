@@ -11,9 +11,9 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * Answers an authenticated request that the HTTP edge refuses with the application's error
- * document. Counterpart of {@link ProblemAuthenticationEntryPoint} for authorization, with the same
- * two ordered steps: challenge header first, body second.
+ * Responde com o documento de erro da aplicação a uma requisição autenticada que a borda HTTP
+ * recusa. É o equivalente de {@link ProblemAuthenticationEntryPoint} para a autorização, com os
+ * mesmos dois passos, nesta ordem: primeiro o cabeçalho de desafio, depois o corpo.
  */
 final class ProblemAccessDeniedHandler implements AccessDeniedHandler {
 
@@ -26,18 +26,18 @@ final class ProblemAccessDeniedHandler implements AccessDeniedHandler {
   }
 
   /**
-   * Handler of a surface that authenticates with bearer tokens: the refusal carries the RFC 6750
-   * {@code insufficient_scope} challenge.
+   * Tratador de uma superfície que autentica com bearer tokens: a recusa leva o desafio {@code
+   * insufficient_scope} da RFC 6750.
    *
-   * @param exceptionResolver the MVC resolver that reaches the global exception handler
+   * @param exceptionResolver o resolvedor do MVC que alcança o tratador global de exceções
    */
   static ProblemAccessDeniedHandler bearer(HandlerExceptionResolver exceptionResolver) {
     return new ProblemAccessDeniedHandler(BearerChallenge.INSUFFICIENT_SCOPE, exceptionResolver);
   }
 
   /**
-   * Handler of a surface without an authentication challenge (the browser session): the refusal
-   * carries no {@code WWW-Authenticate} header, only the error document.
+   * Tratador de uma superfície sem desafio de autenticação (a sessão do navegador): a recusa não
+   * leva o cabeçalho {@code WWW-Authenticate}, só o documento de erro.
    */
   static ProblemAccessDeniedHandler withoutChallenge(HandlerExceptionResolver exceptionResolver) {
     return new ProblemAccessDeniedHandler(null, exceptionResolver);
@@ -51,7 +51,7 @@ final class ProblemAccessDeniedHandler implements AccessDeniedHandler {
       response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
     }
     if (exceptionResolver.resolveException(request, response, null, failure) == null) {
-      // Fail closed: if no handler wrote a body, the request is still refused.
+      // Falha fechada: se nenhum tratador escreveu um corpo, a requisição continua recusada.
       response.setStatus(HttpStatus.FORBIDDEN.value());
     }
   }

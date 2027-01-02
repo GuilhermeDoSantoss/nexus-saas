@@ -14,9 +14,10 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Supply-chain guard for container images: every image the project runs or builds from must be
- * referenced by an immutable tag AND a content digest, and the places that must agree on a version
- * are kept in sync by the build instead of by convention.
+ * Proteção da cadeia de suprimentos para as imagens de contêiner: toda imagem que o projeto executa
+ * ou de que parte numa construção tem de ser citada por uma tag imutável E pelo digest do conteúdo,
+ * e os lugares que precisam concordar sobre uma versão são mantidos iguais pelo build, e não por
+ * costume.
  */
 class InfrastructureImagePinningTest {
 
@@ -60,7 +61,7 @@ class InfrastructureImagePinningTest {
     Set<String> baseImages = new HashSet<>();
     Matcher from = DOCKERFILE_FROM.matcher(dockerfile);
     while (from.find()) {
-      // A FROM that names an earlier build alias is not an external image.
+      // Um FROM que nomeia um estágio anterior da construção não é uma imagem externa.
       if (!buildAliases.contains(from.group(1))) {
         baseImages.add(from.group(1));
       }
@@ -81,7 +82,7 @@ class InfrastructureImagePinningTest {
     assertThat(images).allSatisfy(InfrastructureImagePinningTest::assertPinned);
   }
 
-  /** The load generator of the performance measurement (VAL-02) is pinned like the rest. */
+  /** O gerador de carga da medição de desempenho (VAL-02) tem a versão fixada como os demais. */
   @Test
   void theLoadGeneratorImageIsPinnedByTagAndDigest() {
     List<String> images = LOAD_TEST_IMAGE.matcher(loadTest).results().map(m -> m.group(1)).toList();
@@ -90,7 +91,9 @@ class InfrastructureImagePinningTest {
     assertThat(images).allSatisfy(InfrastructureImagePinningTest::assertPinned);
   }
 
-  /** A version tag of an action can be moved to different code; a commit SHA cannot. */
+  /**
+   * A tag de versão de uma action pode passar a apontar para outro código; o SHA de um commit, não.
+   */
   @Test
   void everyThirdPartyActionIsPinnedByCommit() {
     List<String> actions =
@@ -104,9 +107,9 @@ class InfrastructureImagePinningTest {
   }
 
   /**
-   * versions.lock is documentation, and documentation that nothing checks goes stale. The images it
-   * lists must be exactly the ones the Dockerfile, Compose file, pipeline and load-test script
-   * reference.
+   * versions.lock é documentação, e documentação que nada confere fica velha. As imagens que ele
+   * lista têm de ser exatamente as citadas pelo Dockerfile, pelo arquivo do Compose, pelo pipeline
+   * e pelo script do teste de carga.
    */
   @Test
   void versionBaselineListsExactlyTheImagesInUse() {

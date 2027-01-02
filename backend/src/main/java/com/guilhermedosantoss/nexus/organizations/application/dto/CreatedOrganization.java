@@ -4,17 +4,18 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * The result of a creation, identical for the first execution and for every replay of it.
+ * O resultado de uma criação, idêntico na primeira execução e em toda repetição dela.
  *
- * <p>It is built from the organization identifier and the normalized name and slug of the request,
- * never by reading the organization back: a replay must not open the organization outside the
- * tenant resolver, and the fingerprint already proves the replay asked for the same name and slug.
+ * <p>É montado do identificador da organização e do nome e do slug normalizados da requisição,
+ * nunca por uma nova leitura da organização: uma repetição não pode abri-la fora do resolvedor de
+ * acesso, e a impressão digital da requisição já prova que a repetição pediu o mesmo nome e o mesmo
+ * slug.
  *
- * @param id the organization's identifier
- * @param name normalized name
- * @param slug normalized slug
- * @param replayed whether this is the answer to a repeated request (for logs only; the HTTP
- *     response is the same)
+ * @param id o identificador da organização
+ * @param name o nome normalizado
+ * @param slug o slug normalizado
+ * @param replayed se esta é a resposta a uma requisição repetida (só para os logs; a resposta HTTP
+ *     é a mesma)
  */
 public record CreatedOrganization(TenantId id, String name, String slug, boolean replayed) {
 

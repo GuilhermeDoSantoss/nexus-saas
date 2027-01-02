@@ -10,11 +10,11 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.util.Objects;
 
 /**
- * Who may read a project's tasks (TSK-02): whoever reads the project (FR-TSK-02, matrix 3.4, {@code
- * TASK_READ}): OWNER and ADMIN in every project, MANAGER, MEMBER and VIEWER in the projects they
- * take part in. A project the caller may not read answers {@code 404 project.not_found}, the same
- * as reading the project itself, so a task route confirms nothing about a hidden project. Must run
- * inside the read transaction that then reads the tasks.
+ * Quem pode ler as tarefas de um projeto (TSK-02): quem lê o projeto (FR-TSK-02, matriz 3.4, {@code
+ * TASK_READ}): OWNER e ADMIN em todo projeto; MANAGER, MEMBER e VIEWER nos projetos de que
+ * participam. Um projeto que quem chama não pode ler responde {@code 404 project.not_found}, como a
+ * leitura do próprio projeto, então uma rota de tarefas não confirma nada sobre um projeto
+ * escondido. Tem de rodar dentro da transação de leitura que depois lê as tarefas.
  */
 final class TaskReading {
 

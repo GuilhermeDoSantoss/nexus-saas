@@ -3,14 +3,14 @@ package com.guilhermedosantoss.nexus.bootstrap.error;
 import java.io.Serial;
 
 /**
- * The request body is larger than the API accepts (SEC-02). Answered {@code 413
+ * O corpo da requisição é maior do que a API aceita (SEC-02). Responde-se {@code 413
  * request.body_too_large}.
  *
- * <p>Unchecked on purpose. It is thrown either before the request reaches the application (a
- * declared {@code Content-Length} above the limit) or from inside the body stream while a converter
- * reads it (a body without a declared length that grows past the limit). An {@code IOException}
- * would be read as "the client went away" by the error filter and by the converters, and the caller
- * would receive {@code 400} or nothing instead of {@code 413}. The message is fixed.
+ * <p>Não é checada, de propósito. É lançada antes de a requisição chegar à aplicação (um {@code
+ * Content-Length} declarado acima do limite) ou de dentro do fluxo do corpo, enquanto um conversor
+ * o lê (um corpo sem tamanho declarado que passa do limite). Uma {@code IOException} seria
+ * entendida como "o cliente foi embora" pelo filtro de erros e pelos conversores, e quem chama
+ * receberia {@code 400}, ou nada, em vez de {@code 413}. A mensagem é fixa.
  */
 public final class RequestBodyTooLargeException extends RuntimeException {
 

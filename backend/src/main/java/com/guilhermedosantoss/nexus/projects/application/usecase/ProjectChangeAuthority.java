@@ -12,19 +12,19 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The re-check every change of an existing project makes inside its transaction (PRJ-03, PRJ-04):
- * the caller's membership is locked and read again ({@code FOR SHARE}, through {@code
- * organizations}), and the permission matrix decides with the role it has now and the assignment
- * read under the project's lock.
+ * A nova conferência que toda mudança de um projeto existente faz dentro da transação dela (PRJ-03,
+ * PRJ-04): a membership de quem chama é travada e lida de novo ({@code FOR SHARE}, por {@code
+ * organizations}), e a matriz de permissões decide com o papel que ela tem agora e a participação
+ * lida sob o lock do projeto.
  *
- * <p><b>Reading first.</b> A project the caller may not read answers as absent ({@code 404
- * project.not_found}), even to a role that could change it if it were assigned: the answer never
- * confirms that a hidden project exists. Only a caller who reads it learns that it may not change
- * it ({@code 403}). A membership revoked during the request answers {@code 404 tenant.not_found}.
- * Until the transaction ends, neither the role nor the assignment can change.
+ * <p><b>A leitura vem primeiro.</b> Um projeto que quem chama não pode ler responde como ausente
+ * ({@code 404 project.not_found}), mesmo para um papel que poderia mudá-lo se participasse: a
+ * resposta nunca confirma que um projeto escondido existe. Só quem o lê fica sabendo que não pode
+ * mudá-lo ({@code 403}). Uma membership revogada durante a requisição responde {@code 404
+ * tenant.not_found}. Até a transação terminar, nem o papel nem a participação podem mudar.
  *
- * <p>Called after the project row is locked, so the lock order of ADR-006 ({@code projects} before
- * {@code memberships}) holds.
+ * <p>É chamada depois de a linha do projeto ser travada, então a ordem de locks da ADR-006 ({@code
+ * projects} antes de {@code memberships}) se mantém.
  */
 final class ProjectChangeAuthority {
 
@@ -37,19 +37,20 @@ final class ProjectChangeAuthority {
   }
 
   /**
-   * Proceeds only if the caller still reads the project and may still perform {@code change} on it.
+   * Só segue se quem chama ainda lê o projeto e ainda pode exercer {@code change} sobre ele.
    *
-   * @param assigned whether the caller takes part in the project, read under the project's lock
+   * @param assigned se quem chama participa do projeto, lido sob o lock do projeto
    */
   void requireStillAllowed(TenantContext context, boolean assigned, Permission change) {
     requireAllowed(membershipRole.execute(context), assigned, change);
   }
 
   /**
-   * The same decision with a role the caller already locked, for a change that locks more than the
-   * caller's membership in one statement (PRJ-05).
+   * A mesma decisão com um papel que quem chama já travou, para uma mudança que trava mais do que a
+   * membership dele num comando só (PRJ-05).
    *
-   * @param role the caller's role as locked; empty when its membership is revoked or gone
+   * @param lockedRole o papel de quem chama, como travado; vazio quando a membership dele foi
+   *     revogada ou não existe mais
    */
   void requireAllowed(Optional<TenantRole> lockedRole, boolean assigned, Permission change) {
     TenantRole role = lockedRole.orElseThrow(TenantNotFoundException::new);

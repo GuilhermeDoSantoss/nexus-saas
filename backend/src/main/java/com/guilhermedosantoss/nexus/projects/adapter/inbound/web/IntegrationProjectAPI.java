@@ -17,25 +17,25 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Projects and tasks of an organization, integration API ({@code API-07}, Blueprint: partner M2M
- * {@code /api/v1} with JWT, same use cases). Read only: there is no write on this surface, and the
- * transactions behind it are read-only in the database.
+ * Projetos e tarefas de uma organização, na API de integração ({@code API-07}; Blueprint: {@code
+ * /api/v1} para parceiros, entre máquinas, com JWT e os mesmos casos de uso). Só leitura: não há
+ * escrita nesta superfície, e as transações por trás dela são só de leitura no banco.
  *
- * <p><b>Who reaches it.</b> A bearer token from the identity provider's Client Credentials flow,
- * validated by the resource server (signature, expiry, issuer, audience). Each route requires
- * exactly one scope, from a closed catalog ({@code IntegrationRouteCatalog}): {@code projects:read}
- * for the two project routes, {@code tasks:read} for the two task routes; any other route or method
- * under {@code /api/v1} is denied ({@code 403 auth.access_denied}, {@code insufficient_scope}). The
- * organization of the route must be the one the service principal is linked to, checked at every
- * request against PostgreSQL: no link, a revoked link or another organization answer {@code 404
- * tenant.not_found}; a suspended organization {@code 403 tenant.suspended}. No claim of the token
- * names the organization.
+ * <p><b>Quem chega até ela.</b> Um bearer token do fluxo Client Credentials do provedor de
+ * identidade, validado pelo resource server (assinatura, vencimento, emissor, audiência). Cada rota
+ * exige exatamente um scope, de um catálogo fechado ({@code IntegrationRouteCatalog}): {@code
+ * projects:read} nas duas rotas de projeto, {@code tasks:read} nas duas de tarefa; qualquer outra
+ * rota ou método sob {@code /api/v1} é negado ({@code 403 auth.access_denied}, {@code
+ * insufficient_scope}). A organização da rota tem de ser a que o service principal está vinculado,
+ * conferida no PostgreSQL em toda requisição: sem vínculo, com um vínculo revogado ou com outra
+ * organização, a resposta é {@code 404 tenant.not_found}; com uma organização suspensa, {@code 403
+ * tenant.suspended}. Nenhuma claim do token nomeia a organização.
  *
- * <p><b>What it reads.</b> The whole organization, as OWNER and ADMIN do: an integration acts for
- * the organization and has no assignments. The bodies, cursors, filters and limits are those of the
- * browser API: newest first, ties by identifier, {@code limit} 1 to 100 (default 50), a cursor not
- * issued for this organization (or project and filter) answers {@code 400}. No {@code ETag}: there
- * is nothing to change here.
+ * <p><b>O que lê.</b> A organização inteira, como OWNER e ADMIN: uma integração age pela
+ * organização e não participa de projetos. Os corpos, cursores, filtros e limites são os da API do
+ * navegador: do mais recente ao mais antigo, com desempate pelo identificador, {@code limit} de 1 a
+ * 100 (50 por padrão), e um cursor que não foi emitido para esta organização (ou projeto e filtro)
+ * responde {@code 400}. Não há {@code ETag}: aqui não há o que mudar.
  */
 public interface IntegrationProjectAPI {
 

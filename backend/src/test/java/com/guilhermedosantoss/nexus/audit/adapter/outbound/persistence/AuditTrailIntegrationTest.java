@@ -35,15 +35,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The audit trail on the real database ({@code AUD-01}): an event exists exactly when the change it
- * describes was committed, belongs to one organization, and can never be changed or removed, not
- * even by the table's owner. Stored rows are read as the container superuser, outside Row-Level
- * Security.
+ * A trilha de auditoria no banco real ({@code AUD-01}): um evento existe exatamente quando a
+ * mudança que descreve foi confirmada, pertence a uma organização e nunca pode ser mudado ou
+ * apagado, nem pela dona da tabela. As linhas gravadas são lidas como o superusuário do contêiner,
+ * fora do Row-Level Security.
  */
 @IntegrationTest
 class AuditTrailIntegrationTest {
 
-  // Resource identifiers of the shape the catalog demands (AUD-04): generated UUIDs.
+  // Identificadores de recurso com a forma que o catálogo exige (AUD-04): UUIDs gerados.
   private static final String R1 = "00000000-0000-4000-8000-000000000001";
   private static final String R2 = "00000000-0000-4000-8000-000000000002";
   private static final String R3 = "00000000-0000-4000-8000-000000000003";
@@ -95,7 +95,9 @@ class AuditTrailIntegrationTest {
     assertThat(events(organizationB.tenantId())).isEmpty();
   }
 
-  /** The point of recording inside the business transaction: a rollback leaves no success event. */
+  /**
+   * O motivo de registrar dentro da transação de negócio: um rollback não deixa evento de sucesso.
+   */
   @Test
   void aRolledBackChangeLeavesNoEvent() throws SQLException {
     Throwable failure =
@@ -112,7 +114,7 @@ class AuditTrailIntegrationTest {
     assertThat(events(organizationA.tenantId())).isEmpty();
   }
 
-  /** The trail never opens a transaction of its own, so an event cannot be committed alone. */
+  /** A trilha nunca abre uma transação própria, então um evento não pode ser confirmado sozinho. */
   @Test
   void recordingOutsideTheOrganizationsTransactionIsRefused() throws SQLException {
     assertThatThrownBy(() ->
@@ -169,8 +171,8 @@ class AuditTrailIntegrationTest {
   }
 
   /**
-   * Nobody did it: the event has no identity, and the kind of its author is written by the
-   * database, because the runtime role may not write it (PAY-04).
+   * Ninguém o fez: o evento não tem identidade, e o tipo do autor dele é gravado pelo banco, porque
+   * a role de runtime não pode gravá-lo (PAY-04).
    */
   @Test
   void anEventOfThePlatformHasNoIdentityAndIsMarkedByTheDatabase() throws SQLException {
@@ -192,8 +194,9 @@ class AuditTrailIntegrationTest {
   }
 
   /**
-   * For whoever may write the kind, as the operator procedure does ({@code ORG-04}): the platform
-   * is never an identity, and an operator without one is refused, not recorded as the platform.
+   * Para quem pode gravar o tipo, como o procedimento do operador faz ({@code ORG-04}): a
+   * plataforma nunca é uma identidade, e um operador sem uma é recusado, e não registrado como a
+   * plataforma.
    */
   @Test
   void theKindOfTheAuthorAndTheIdentityAlwaysAgree() throws SQLException {
@@ -216,7 +219,7 @@ class AuditTrailIntegrationTest {
     assertThat(events(organizationA.tenantId())).isEmpty();
   }
 
-  /** Defense in depth: the owner holds every privilege, and the trigger still refuses. */
+  /** Defesa em profundidade: a dona tem todos os privilégios, e o trigger ainda recusa. */
   @Test
   void eventsCannotBeChangedOrRemovedEvenByTheTableOwner() throws SQLException {
     transactions.run(
@@ -242,7 +245,7 @@ class AuditTrailIntegrationTest {
     assertThat(events(organizationA.tenantId())).hasSize(1);
   }
 
-  /** The database is the last barrier for the vocabulary, whatever the application sends. */
+  /** O banco é a última barreira do vocabulário, seja o que for que a aplicação envie. */
   @Test
   void freeTextIsRefusedByTheDatabaseToo() {
     Throwable failure =
@@ -264,7 +267,10 @@ class AuditTrailIntegrationTest {
     assertThat(sqlState(failure)).isEqualTo(CHECK_VIOLATION);
   }
 
-  /** A logging context value of another shape is not stored: the column only takes real ids. */
+  /**
+   * Um valor do contexto de log com outra forma não é gravado: a coluna só recebe identificadores
+   * de verdade.
+   */
   @Test
   void aMalformedCorrelationIdIsNotStored() throws SQLException {
     MDC.put(JdbcAuditTrail.CORRELATION_ID_LOGGING_KEY, "not a valid id; drop table");
@@ -284,8 +290,8 @@ class AuditTrailIntegrationTest {
   }
 
   /**
-   * A batch ({@code GOV-33}) is one row per resource, each with the actor, the action, the
-   * correlation identifier and the time of the transaction, written by one statement.
+   * Um lote ({@code GOV-33}) é uma linha por recurso, cada uma com o autor, a ação, o identificador
+   * de correlação e a hora da transação, gravadas por um comando só.
    */
   @Test
   void aBatchIsOneStampedEventPerResource() throws SQLException {
@@ -317,7 +323,7 @@ class AuditTrailIntegrationTest {
     assertThat(events(organizationB.tenantId())).isEmpty();
   }
 
-  /** A batch outside the organization's transaction is refused before anything is written. */
+  /** Um lote fora da transação da organização é recusado antes de qualquer coisa ser gravada. */
   @Test
   void aBatchOutsideTheOrganizationsTransactionIsRefused() throws SQLException {
     AuditRecords batch =

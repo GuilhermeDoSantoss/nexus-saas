@@ -23,35 +23,36 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Default {@link UpdateProjectUseCase}.
+ * O {@link UpdateProjectUseCase} padrão.
  *
- * <p><b>Order, and why.</b>
+ * <p><b>A ordem, e o motivo dela.</b>
  *
  * <ol>
- *   <li>Before any connection: the permission matrix with the most favourable fact ({@code
- *       PROJECT_UPDATE} on an assigned project). A role that may change no project at all (MEMBER,
- *       VIEWER) is refused here with {@code 403}, the same answer for any identifier, so it reveals
- *       nothing. The fields sent are validated by the domain's value objects.
- *   <li>In one read-write tenant transaction, in the global lock order of ADR-006: the project row
- *       is locked, together with the caller's assignment fact; then the caller's membership is
- *       locked ({@link LockMembershipRoleUseCase}) and the matrix decides again with the role it
- *       has now. Revoked during the request: {@code 404 tenant.not_found}. Not allowed to read the
- *       project (a MANAGER not assigned to it): {@code 404 project.not_found}, as if it did not
- *       exist. Allowed to read but not to change: {@code 403}. Neither the role nor the assignment
- *       can change until this transaction ends.
- *   <li>An archived project refuses any change ({@code 409 project.archived}).
- *   <li>The precondition, only now, after the permission and the membership (RFC 9110 section
- *       13.2.1): absent or {@code *}: {@code 428}; invalid: {@code 400}; a version it does not
- *       accept: {@code 412}. An edit that changes nothing ends here: no version, no event.
- *   <li>The update compares the version just read and accepted ({@code where version = :read}); the
- *       database moves the version and the change time. This statement, not the read before it, is
- *       what guarantees no change is silently lost.
- *   <li>The audit event {@code project.updated}, last; it names the project, never the old or the
- *       new name or description. Any failure rolls the whole transaction back, the revision
- *       included.
+ *   <li>Antes de qualquer conexão: a matriz de permissões com o fato mais favorável ({@code
+ *       PROJECT_UPDATE} num projeto de que se participa). Um papel que não pode mudar projeto
+ *       nenhum (MEMBER, VIEWER) é recusado aqui com {@code 403}, a mesma resposta para qualquer
+ *       identificador, então ela não revela nada. Os campos enviados são validados pelos objetos de
+ *       valor do domínio.
+ *   <li>Numa transação de tenant de escrita, na ordem global de locks da ADR-006: a linha do
+ *       projeto é travada, junto com o fato da participação de quem chama; depois a membership de
+ *       quem chama é travada ({@link LockMembershipRoleUseCase}), e a matriz decide de novo com o
+ *       papel que ela tem agora. Revogada durante a requisição: {@code 404 tenant.not_found}. Sem
+ *       permissão para ler o projeto (um MANAGER que não participa dele): {@code 404
+ *       project.not_found}, como se ele não existisse. Pode ler e não pode mudar: {@code 403}. Nem
+ *       o papel nem a participação podem mudar até esta transação terminar.
+ *   <li>Um projeto arquivado recusa qualquer mudança ({@code 409 project.archived}).
+ *   <li>A precondição, só agora, depois da permissão e da membership (RFC 9110, seção 13.2.1):
+ *       ausente ou {@code *}: {@code 428}; inválida: {@code 400}; uma versão que ela não aceita:
+ *       {@code 412}. Uma edição que não muda nada termina aqui: sem versão e sem evento.
+ *   <li>A atualização compara a versão recém-lida e aceita ({@code where version = :read}); o banco
+ *       avança a versão e a data da mudança. É este comando, e não a leitura antes dele, que
+ *       garante que nenhuma mudança se perde em silêncio.
+ *   <li>O evento de auditoria {@code project.updated}, por último; ele nomeia o projeto, nunca o
+ *       nome ou a descrição, antigos ou novos. Qualquer falha desfaz a transação inteira, a revisão
+ *       incluída.
  * </ol>
  *
- * <p>The plan's quota is never involved: revising a project does not change how many are active.
+ * <p>A quota do plano nunca entra nisto: rever um projeto não muda quantos estão ativos.
  */
 public final class DefaultUpdateProjectUseCase implements UpdateProjectUseCase {
 
@@ -119,13 +120,14 @@ public final class DefaultUpdateProjectUseCase implements UpdateProjectUseCase {
         });
   }
 
-  // A name sent must be a valid name: null, blank or invalid all answer project.invalid_name.
+  // Um nome enviado tem de ser válido: null, em branco ou inválido, todos respondem
+  // project.invalid_name.
   private static Optional<ProjectName> requestedName(FieldChange<String> change) {
     return change.requested() ? Optional.of(ProjectName.of(change.value())) : Optional.empty();
   }
 
-  // A description sent replaces the stored one; null or blank removes it (a requested null), as at
-  // creation, where a blank description is no description.
+  // Uma descrição enviada substitui a gravada; null ou em branco a retira (um null pedido), como na
+  // criação, em que uma descrição em branco é descrição nenhuma.
   private static FieldChange<ProjectDescription> requestedDescription(FieldChange<String> change) {
     return change.requested()
         ? FieldChange.to(ProjectDescription.of(change.value()).orElse(null))

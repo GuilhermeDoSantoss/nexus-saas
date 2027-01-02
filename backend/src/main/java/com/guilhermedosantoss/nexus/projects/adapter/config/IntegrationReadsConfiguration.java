@@ -15,8 +15,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the reads of the integration API ({@code API-07}). They receive only the read-only
- * integration transaction port, never the read-write tenant runner, so none of them can write.
+ * Monta as leituras da API de integração ({@code API-07}). Elas só recebem a porta de transação de
+ * integração, que é só de leitura, nunca a transação de tenant de escrita, então nenhuma delas pode
+ * gravar.
  */
 @Configuration(proxyBeanMethods = false)
 class IntegrationReadsConfiguration {

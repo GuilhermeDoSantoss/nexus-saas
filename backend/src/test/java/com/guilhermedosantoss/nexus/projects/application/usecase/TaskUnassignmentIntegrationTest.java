@@ -51,10 +51,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The tasks a participant leaves behind (GOV-05, TSK-01) on PostgreSQL: removing a participant from
- * a project, or a member from the organization, unassigns every one of its tasks in the same
- * transaction, each audited as {@code task.unassigned}, archived projects included for a departure;
- * the task, its status and its history stay. A failure rolls everything back.
+ * As tarefas que um participante deixa para trás (GOV-05, TSK-01) no PostgreSQL: remover um
+ * participante de um projeto, ou um membro da organização, deixa todas as tarefas dele sem
+ * responsável na mesma transação, cada uma com um evento {@code task.unassigned}, inclusive as de
+ * projetos arquivados no caso de uma saída; a tarefa, a situação e o histórico dela ficam. Uma
+ * falha desfaz tudo.
  */
 @IntegrationTest
 class TaskUnassignmentIntegrationTest {
@@ -101,9 +102,9 @@ class TaskUnassignmentIntegrationTest {
   }
 
   /**
-   * Removing a participant from one project unassigns its tasks there, each with an event naming
-   * the administrator; its tasks in another project and a colleague's tasks stay as they were. The
-   * unassigned task keeps its status and title, and its version moves once.
+   * Remover um participante de um projeto deixa as tarefas dele ali sem responsável, cada uma com
+   * um evento que cita o administrador; as dele em outro projeto e as de um colega ficam como
+   * estavam. A tarefa sem responsável mantém a situação e o título, e a versão dela avança uma vez.
    */
   @Test
   void removingAParticipantUnassignsItsTasksInThatProjectOnly() throws SQLException {
@@ -126,8 +127,9 @@ class TaskUnassignmentIntegrationTest {
   }
 
   /**
-   * A member who leaves the organization loses every task assignment, archived projects included:
-   * integrity and the audit trail hold even where business changes are refused.
+   * Um membro que sai da organização perde a responsabilidade por toda tarefa, inclusive as de
+   * projetos arquivados: a integridade e a trilha de auditoria valem mesmo onde as mudanças de
+   * negócio são recusadas.
    */
   @Test
   void aDepartureUnassignsEveryTaskIncludingArchivedProjects() throws SQLException {
@@ -145,8 +147,8 @@ class TaskUnassignmentIntegrationTest {
   }
 
   /**
-   * In an archived project, removing a participant is a business change and is refused (409): the
-   * participation and its task assignments stay, and nothing is audited.
+   * Num projeto arquivado, remover um participante é uma mudança de negócio e é recusada (409): a
+   * participação e as tarefas dele ficam, e nada vai para a auditoria.
    */
   @Test
   void anArchivedProjectRefusesRemovingAParticipantWithTasks() throws SQLException {
@@ -163,7 +165,10 @@ class TaskUnassignmentIntegrationTest {
     assertThat(participations(member)).isEqualTo(2);
   }
 
-  /** The audit trail fails while unassigning: the tasks and the participation are rolled back. */
+  /**
+   * A trilha de auditoria falha ao deixar as tarefas sem responsável: as tarefas e a participação
+   * são desfeitas.
+   */
   @Test
   void aFailingAuditUndoesTheUnassignment() throws SQLException {
     TaskId assigned = task(project, member, "Com auditoria");
@@ -191,7 +196,7 @@ class TaskUnassignmentIntegrationTest {
     assertThat(actorsOfUnassignment(assigned)).isEmpty();
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private TaskId task(ProjectId target, AuthenticatedIdentity assignee, String title) {
     Task created =
@@ -218,7 +223,7 @@ class TaskUnassignmentIntegrationTest {
         });
   }
 
-  // title|status|assignee or -|version, read as the superuser.
+  // título|situação|responsável ou -|versão, lidos como o superusuário.
   private String stored(TaskId id) throws SQLException {
     return text(
             "select title || '|' || status || '|' || coalesce(assignee_identity_id::text, '-')"

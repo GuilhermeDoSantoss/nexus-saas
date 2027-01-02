@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.compliant.payments.applicatio
 
 import com.guilhermedosantoss.architecturefixture.compliant.shared.application.usecase.SystemTenantAccess;
 
-/** The only kind of code that works in an organization for nobody. */
+/** O único tipo de código que trabalha numa organização sem ser por ninguém. */
 public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUseCase {
 
   private final SystemTenantAccess access;

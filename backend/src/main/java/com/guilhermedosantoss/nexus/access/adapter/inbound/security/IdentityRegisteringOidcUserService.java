@@ -13,47 +13,51 @@ import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
- * Turns a validated OpenID Connect login into a principal with a platform identity ({@code IAM-02}
- * calling {@code IAM-04}).
+ * Transforma uma entrada OpenID Connect validada num principal com identidade na plataforma ({@code
+ * IAM-02} chamando {@code IAM-04}).
  *
- * <p>Runs inside the login callback, after Spring Security exchanged the code (with the PKCE
- * verifier) and validated the ID token: signature, issuer, audience, expiry and nonce. Only then
- * are {@code iss} and {@code sub} trustworthy, and only those two values, read from that token,
- * reach {@link RegisterIdentityUseCase}.
+ * <p>Roda dentro do callback da entrada, depois de o Spring Security trocar o código (com o
+ * verifier do PKCE) e validar o ID token: assinatura, emissor, audiência, vencimento e nonce. Só
+ * então {@code iss} e {@code sub} são confiáveis, e só esses dois valores, lidos desse token,
+ * chegam a {@link RegisterIdentityUseCase} como identificação.
  *
- * <p>Order matters and is the point of this class: the identity is registered <em>before</em> the
- * principal exists. If registration fails, this method throws, the framework does not store any
- * authentication, and the browser keeps no authenticated session. There is no state in which a
- * session is signed in without an identity.
+ * <p>A ordem importa e é a razão desta classe: a identidade é registrada <em>antes</em> de o
+ * principal existir. Se o registro falhar, este método lança, o framework não guarda autenticação
+ * nenhuma, e o navegador fica sem sessão autenticada. Não há estado em que uma sessão esteja
+ * autenticada sem uma identidade.
  *
- * <p>Failures:
+ * <p>Falhas:
  *
  * <ul>
- *   <li>issuer not trusted, or values no compliant provider would send: the login is refused as an
- *       authentication failure ({@code invalid_identity});
- *   <li>anything else (database unavailable, defect): propagated unchanged, so the error handling
- *       answers 503 or 500 as for any other request, and still no session is signed in.
+ *   <li>emissor não confiável, ou valores que nenhum provedor em conformidade enviaria: a entrada é
+ *       recusada como falha de autenticação ({@code invalid_identity});
+ *   <li>qualquer outra coisa (banco indisponível, defeito): segue sem mudança, então o tratamento
+ *       de erros responde 503 ou 500 como em qualquer requisição, e ainda assim nenhuma sessão é
+ *       autenticada.
  * </ul>
  *
- * <p>What it never does: grant an organization, a membership, a role or a plan. The principal
- * carries no authority beyond being signed in.
+ * <p>O que nunca faz: conceder organização, membership, papel ou plano. O principal não leva
+ * autoridade nenhuma além de ter entrado.
  *
- * <p>The {@code name} claim of the same validated token goes along as the display name ({@code
- * GOV-27}): shown to colleagues, never used to decide anything. The principal keeps the name as the
- * use case recorded it, cleaned, and not the claim as received.
+ * <p>A claim {@code name} do mesmo token validado vai junto, como nome de exibição ({@code
+ * GOV-27}): é mostrada aos colegas e nunca usada para decidir nada. O principal guarda o nome como
+ * o caso de uso o registrou, limpo, e não a claim como chegou.
  */
 public final class IdentityRegisteringOidcUserService
     implements OAuth2UserService<OidcUserRequest, OidcUser> {
 
-  /** Error code of a refused identity; logged by the framework, never shown to the browser. */
+  /**
+   * Código de erro de uma identidade recusada; é registrado pelo framework e nunca mostrado ao
+   * navegador.
+   */
   static final String INVALID_IDENTITY = "invalid_identity";
 
   private final OAuth2UserService<OidcUserRequest, OidcUser> delegate;
   private final RegisterIdentityUseCase registerIdentity;
 
   /**
-   * @param delegate builds the OIDC user from the validated ID token (the framework's service)
-   * @param registerIdentity registers or resolves the identity of the principal
+   * @param delegate monta o usuário OIDC a partir do ID token validado (o serviço do framework)
+   * @param registerIdentity registra ou encontra a identidade do principal
    */
   public IdentityRegisteringOidcUserService(
       OAuth2UserService<OidcUserRequest, OidcUser> delegate,

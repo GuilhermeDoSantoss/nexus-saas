@@ -18,24 +18,26 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * Ends a signed-in browser session that reached its idle or absolute limit ({@code IAM-06}).
+ * Encerra uma sessão autenticada do navegador que chegou ao limite de inatividade ou ao absoluto
+ * ({@code IAM-06}).
  *
- * <p>Runs in the browser chain after the security context is loaded from the session and the
- * security headers are in place, and before CSRF, logout and authorization: an expired session
- * therefore answers {@code 401 auth.session_expired} even for a state-changing request with a valid
- * CSRF token, and no controller ever runs on it. Expiry invalidates the session (the tokens stored
- * in it die with it), clears the security context of the request and tells the browser to drop the
+ * <p>Roda na cadeia do navegador depois de o contexto de segurança ser carregado da sessão e de os
+ * cabeçalhos de segurança estarem postos, e antes de CSRF, saída e autorização. Assim, uma sessão
+ * vencida responde {@code 401 auth.session_expired} até a uma requisição de escrita com token CSRF
+ * válido, e nenhum controller roda sobre ela. O vencimento invalida a sessão (os tokens guardados
+ * nela morrem junto), limpa o contexto de segurança da requisição e manda o navegador descartar o
  * cookie.
  *
- * <p>Only sessions marked by {@link BrowserSessionStart} at sign-in are checked; a session in the
- * middle of a login (holding only the authorization request) passes untouched. The container's own
- * timeout ({@code server.servlet.session.timeout}) is only a memory backstop, set to the absolute
- * limit so that the container never drops a session before this filter can expire it ({@link
- * BrowserSessionLifetime#requireContainerTimeoutCovers}); this filter makes both limits exact and
- * testable with an injected clock.
+ * <p>Só são conferidas as sessões que {@link BrowserSessionStart} marcou na entrada; uma sessão no
+ * meio de uma entrada (que só guarda o pedido de autorização) passa intocada. O tempo do próprio
+ * contêiner ({@code server.servlet.session.timeout}) é apenas uma rede de proteção da memória,
+ * igual ao limite absoluto para o contêiner nunca descartar uma sessão antes de este filtro poder
+ * vencê-la ({@link BrowserSessionLifetime#requireContainerTimeoutCovers}); este filtro torna os
+ * dois limites exatos e testáveis com um relógio injetado.
  *
- * <p>Not a Spring bean on purpose: a bean of this type would also be registered by Spring Boot as a
- * servlet filter for every route. It is constructed and placed in the browser chain only.
+ * <p>Não é um bean do Spring, de propósito: um bean deste tipo também seria registrado pelo Spring
+ * Boot como filtro de servlet para todas as rotas. Ele é construído e posto só na cadeia do
+ * navegador.
  */
 final class BrowserSessionLifetimeFilter extends OncePerRequestFilter {
 
@@ -91,7 +93,7 @@ final class BrowserSessionLifetimeFilter extends OncePerRequestFilter {
     if (exceptionResolver.resolveException(
             request, response, null, new BrowserSessionExpiredException())
         == null) {
-      // Fail closed: if no handler wrote a body, the request is still refused.
+      // Falha fechada: se nenhum tratador escreveu um corpo, a requisição continua recusada.
       response.setStatus(HttpStatus.UNAUTHORIZED.value());
     }
   }

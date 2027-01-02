@@ -4,39 +4,39 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * Aggregate root of an organization: the customer company and the unit of data isolation.
+ * A raiz do aggregate de uma organização: a empresa cliente e a unidade de isolamento dos dados.
  *
- * <p><b>Identity.</b> The organization is identified by its {@link TenantId}. Every tenant-scoped
- * row of the platform carries that value, and Row-Level Security compares it with the tenant bound
- * to the transaction, so the organization's identifier and the tenant identifier must be the same
- * value: a separate identifier would need a mapping that could be wrong.
+ * <p><b>Identidade.</b> A organização é identificada pelo {@link TenantId} dela. Toda linha da
+ * plataforma restrita a uma organização leva esse valor, e o Row-Level Security o compara com a
+ * organização ligada à transação, então o identificador da organização e o do tenant têm de ser o
+ * mesmo valor: um identificador à parte precisaria de uma correspondência que poderia estar errada.
  *
- * <p><b>Invariants.</b>
+ * <p><b>Invariantes.</b>
  *
  * <ul>
- *   <li>Name and slug are always valid (their types cannot hold anything else).
- *   <li>A new organization is {@link OrganizationStatus#ACTIVE} at version 0.
- *   <li>The status changes only through {@link #suspend()} and {@link #reactivate()}, and only
- *       between different states: suspending a suspended organization is a conflict, not a no-op,
- *       so a duplicated command is visible instead of silently succeeding.
- *   <li>The version is the optimistic concurrency token of the stored row. It never decreases; it
- *       is advanced by the store when a change is written, never by the domain, so the value always
- *       says which stored row this object was read from.
- *   <li>The slug never changes. Renaming a slug would break links and references held outside the
- *       platform; if the product ever needs it, it is a decision of its own.
- *   <li>The name is the only setting ({@code ORG-03}, FR-ORG-06): {@link #rename} changes it, and
- *       only while the organization is active; a suspended organization changes nothing until it is
- *       reactivated ({@code GOV-15}).
+ *   <li>Nome e slug são sempre válidos (os tipos deles não conseguem guardar outra coisa).
+ *   <li>Uma organização nova está {@link OrganizationStatus#ACTIVE} na versão 0.
+ *   <li>A situação só muda por {@link #suspend()} e {@link #reactivate()}, e só entre situações
+ *       diferentes: suspender uma organização suspensa é um conflito, e não um sucesso sem efeito,
+ *       para um comando duplicado ficar visível em vez de dar certo em silêncio.
+ *   <li>A versão é o marcador de concorrência otimista da linha gravada. Nunca diminui; quem a
+ *       avança é o banco, quando uma mudança é gravada, nunca o domínio, então o valor sempre diz
+ *       de qual linha gravada este objeto foi lido.
+ *   <li>O slug nunca muda. Renomeá-lo quebraria links e referências guardadas fora da plataforma;
+ *       se o produto um dia precisar disso, é uma decisão à parte.
+ *   <li>O nome é a única configuração ({@code ORG-03}, FR-ORG-06): {@link #rename} o muda, e só
+ *       enquanto a organização está ativa; uma organização suspensa não muda nada até ser reativada
+ *       ({@code GOV-15}).
  * </ul>
  *
- * <p><b>Not here, on purpose.</b> Who may create, suspend or reactivate an organization, and what
- * suspension blocks, belong to the use cases of the organization capabilities (provisioning,
- * administration) and to authorization. Members, plans and the creation time are not part of this
- * aggregate: memberships are their own aggregate, the plan belongs to {@code entitlements}, and the
- * creation time is set by the database, where it cannot be supplied by the caller.
+ * <p><b>O que não está aqui, de propósito.</b> Quem pode criar, suspender ou reativar uma
+ * organização, e o que a suspensão bloqueia, é dos casos de uso das capacidades de organização
+ * (criação, administração) e da autorização. Membros, planos e data de criação não fazem parte
+ * deste aggregate: as memberships são um aggregate próprio, o plano é de {@code entitlements}, e a
+ * data de criação é definida pelo banco, onde quem chama não pode informá-la.
  *
- * <p>Equality is identity: two instances with the same {@link TenantId} are the same organization,
- * possibly read at different versions.
+ * <p>A igualdade é a identidade: duas instâncias com o mesmo {@link TenantId} são a mesma
+ * organização, possivelmente lidas em versões diferentes.
  */
 public final class Organization {
 
@@ -63,18 +63,18 @@ public final class Organization {
   }
 
   /**
-   * A new organization: active, version 0. The identifier is chosen by the caller (a fresh {@link
-   * TenantId}) because the tenant transaction that stores the organization must be bound to it
-   * before the row exists.
+   * Uma organização nova: ativa, versão 0. O identificador é escolhido por quem chama (um {@link
+   * TenantId} novo) porque a transação de tenant que grava a organização tem de estar ligada a ele
+   * antes de a linha existir.
    */
   public static Organization create(TenantId id, OrganizationName name, OrganizationSlug slug) {
     return new Organization(id, name, slug, OrganizationStatus.ACTIVE, 0L);
   }
 
   /**
-   * An organization read back from the store, exactly as stored. Only persistence adapters call
-   * this; it validates nulls and the version, and trusts the rest to the value types and to the
-   * table's constraints.
+   * Uma organização lida do banco, exatamente como gravada. Só os adaptadores de persistência o
+   * chamam; ele valida os nulos e a versão e confia o resto aos objetos de valor e às constraints
+   * da tabela.
    */
   public static Organization restore(
       TenantId id,
@@ -86,33 +86,33 @@ public final class Organization {
   }
 
   /**
-   * Stops the organization as a whole. The rule (a change to the current state is refused) is the
-   * same the lifecycle procedure applies in the database (ORG-04): the application has no write
-   * path for the status, so the procedure is what runs in production, and this method states the
-   * domain rule it mirrors.
+   * Para a organização como um todo. A regra (uma mudança para a situação atual é recusada) é a
+   * mesma que a rotina de ciclo de vida aplica no banco (ORG-04): a aplicação não tem como gravar a
+   * situação, então é a rotina que roda em produção, e este método diz a regra de domínio que ela
+   * repete.
    *
-   * @throws InvalidOrganizationStatusTransitionException if it is already suspended
+   * @throws InvalidOrganizationStatusTransitionException se já está suspensa
    */
   public void suspend() {
     transitionTo(OrganizationStatus.SUSPENDED);
   }
 
   /**
-   * Lets a suspended organization operate again.
+   * Deixa uma organização suspensa operar de novo.
    *
-   * @throws InvalidOrganizationStatusTransitionException if it is already active
+   * @throws InvalidOrganizationStatusTransitionException se já está ativa
    */
   public void reactivate() {
     transitionTo(OrganizationStatus.ACTIVE);
   }
 
   /**
-   * Gives the organization another display name.
+   * Dá à organização outro nome de exibição.
    *
-   * @return {@code false} when the name is already {@code newName}: nothing changes, so there is
-   *     nothing to store or audit
-   * @throws OrganizationNotActiveException if the organization is suspended
-   * @throws NullPointerException if {@code newName} is null
+   * @return {@code false} quando o nome já é {@code newName}: nada muda, então não há o que gravar
+   *     nem auditar
+   * @throws OrganizationNotActiveException se a organização está suspensa
+   * @throws NullPointerException se {@code newName} é nulo
    */
   public boolean rename(OrganizationName newName) {
     Objects.requireNonNull(newName, "newName");
@@ -163,7 +163,7 @@ public final class Organization {
     return id.hashCode();
   }
 
-  /** Identifier and status only: the name and the slug are customer data and stay out of logs. */
+  /** Só identificador e situação: o nome e o slug são dados do cliente e ficam fora dos logs. */
   @Override
   public String toString() {
     return "Organization[id=" + id + ", status=" + status + ", version=" + version + "]";

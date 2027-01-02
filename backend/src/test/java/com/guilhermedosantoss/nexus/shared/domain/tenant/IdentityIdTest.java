@@ -8,7 +8,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Pins the identifier of whoever acts. It is produced by the platform, never parsed from input. */
+/**
+ * Fixa o identificador de quem age. É sempre produzido pela plataforma; de fora ele só chega como
+ * texto numa rota, num corpo ou num cursor, e é lido com rigor.
+ */
 class IdentityIdTest {
 
   @Test
@@ -21,7 +24,10 @@ class IdentityIdTest {
     assertThat(identityId).hasToString(generated.toString());
   }
 
-  /** An invalid value can only come from platform code, so it is a defect, not a client error. */
+  /**
+   * Um valor inválido só pode vir do código da plataforma, então é um defeito, não um erro do
+   * cliente.
+   */
   @Test
   void rejectsOtherVersionsAsAProgrammingError() {
     assertThatIllegalArgumentException()
@@ -36,7 +42,7 @@ class IdentityIdTest {
     assertThatNullPointerException().isThrownBy(() -> new IdentityId(null));
   }
 
-  /** The two identifier types never compare equal, even over the same UUID. */
+  /** Os dois tipos de identificador nunca são iguais, nem com o mesmo UUID. */
   @Test
   void isNeverEqualToATenantIdentifier() {
     UUID shared = UUID.randomUUID();
@@ -44,7 +50,7 @@ class IdentityIdTest {
     assertThat((Object) new IdentityId(shared)).isNotEqualTo(new TenantId(shared));
   }
 
-  /** A route that names a member reads it like the tenant segment: canonical version 4 only. */
+  /** Uma rota que cita um membro o lê como o segmento da organização: só a versão 4 canônica. */
   @Test
   void parsesOnlyTheCanonicalVersion4Text() {
     UUID value = UUID.randomUUID();
@@ -65,7 +71,7 @@ class IdentityIdTest {
           .as(String.valueOf(invalid))
           .isInstanceOf(InvalidIdentityIdException.class)
           .hasFieldOrPropertyWithValue("code", InvalidIdentityIdException.CODE)
-          // Constant detail: the rejected text is never echoed.
+          // Detalhe constante: o texto recusado nunca é repetido.
           .hasMessage("The identity identifier must be a UUID version 4.");
     }
   }

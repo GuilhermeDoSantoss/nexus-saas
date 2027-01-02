@@ -34,14 +34,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Integration requests resolved through service principal links ({@code IAM-05}), end to end:
- * bearer token validated by the resource server, scope required by the route catalog, organization
- * of the route resolved against the link in PostgreSQL, problem details on refusal.
+ * Requisições de integração resolvidas por vínculos de service principal ({@code IAM-05}), de ponta
+ * a ponta: o bearer token validado pelo resource server, o scope exigido pelo catálogo de rotas, a
+ * organização da rota resolvida contra o vínculo no PostgreSQL e um Problem Details na recusa.
  *
- * <p>The route is a fixture declared only in this test, as in {@code
- * IntegrationScopeAuthorizationIntegrationTest}: it echoes the organization it was given, so each
- * test sees exactly which organization a request reached, independently of the production reads of
- * {@code API-07} ({@code IntegrationProjectApiHttpIntegrationTest}).
+ * <p>A rota é um exemplo declarado só neste teste, como em {@code
+ * IntegrationScopeAuthorizationIntegrationTest}: ela devolve a organização que recebeu, então cada
+ * teste vê exatamente a que organização uma requisição chegou, sem depender das leituras de
+ * produção de {@code API-07} ({@code IntegrationProjectApiHttpIntegrationTest}).
  */
 @IntegrationTest
 @Import(IntegrationAccessHttpIntegrationTest.FixtureRoutes.class)
@@ -64,7 +64,7 @@ class IntegrationAccessHttpIntegrationTest {
     this.http = new HttpProbe(port);
   }
 
-  /** The fixture operation, its declaration in the catalog, and its handler. */
+  /** A operação de exemplo, a declaração dela no catálogo e quem a atende. */
   @TestConfiguration(proxyBeanMethods = false)
   static class FixtureRoutes {
 
@@ -109,9 +109,7 @@ class IntegrationAccessHttpIntegrationTest {
     assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
   }
 
-  /**
-   * Another organization, named by the route, is not found; the same as one that does not exist.
-   */
+  /** Outra organização, nomeada pela rota, não é encontrada, como uma que não existe. */
   @Test
   void aLinkedClientCannotReachAnotherOrganization() {
     String token = token("projects:read", Map.of());
@@ -120,7 +118,7 @@ class IntegrationAccessHttpIntegrationTest {
     assertProblem(get(new TenantId(UUID.randomUUID()), token), 404, "tenant.not_found");
   }
 
-  /** The acceptance criterion: a tenant claim in the token carries no weight without a link. */
+  /** O critério de aceite: uma claim de tenant no token não vale nada sem um vínculo. */
   @Test
   void aTokenWithoutALinkIsRefusedEvenWithATenantClaim() {
     String unlinked =
@@ -135,7 +133,7 @@ class IntegrationAccessHttpIntegrationTest {
                 "tenant",
                 a.toString()));
     String linkedButClaimsB = token("projects:read", Map.of("tenant_id", b.toString()));
-    // Linked to A, asking for B while claiming A: if the claim counted, B's request would reach A.
+    // Vinculado a A, pedindo B e declarando A: se a claim valesse, o pedido de B chegaria a A.
     String linkedAndClaimsA = token("projects:read", Map.of("tenant_id", a.toString()));
 
     assertProblem(get(a, unlinked), 404, "tenant.not_found");
@@ -161,7 +159,7 @@ class IntegrationAccessHttpIntegrationTest {
     assertProblem(get(a, token("projects:read", Map.of())), 403, "tenant.suspended");
   }
 
-  /** The link says in which organization; the scope still says what. Without it, nothing. */
+  /** O vínculo diz em qual organização; o scope continua dizendo o quê. Sem ele, nada. */
   @Test
   void theScopeIsStillRequiredBeforeTheOrganizationIsResolved() {
     assertProblem(get(a, token("tasks:read", Map.of())), 403, "auth.access_denied");

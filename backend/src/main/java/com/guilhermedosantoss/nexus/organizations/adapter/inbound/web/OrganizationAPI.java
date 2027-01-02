@@ -22,55 +22,54 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 
 /**
- * Organizations on the browser surface.
+ * Organizações na superfície do navegador.
  *
- * <p>{@code POST /app/api/v1/organizations} creates an organization for the person of the session,
- * who becomes its OWNER, on the FREE plan. Contract:
+ * <p>{@code POST /app/api/v1/organizations} cria uma organização para a pessoa da sessão, que se
+ * torna OWNER dela, no plano FREE. Contrato:
  *
  * <ul>
- *   <li>{@code 201} with {@code Location} and the organization; a repeat with the same {@code
- *       Idempotency-Key} and body returns the same {@code 201}, without creating anything;
- *   <li>{@code 400} missing or malformed {@code Idempotency-Key} ({@code
- *       request.invalid_parameter}, {@code provisioning.invalid_idempotency_key}), invalid body
- *       ({@code request.validation_failed}, {@code organization.invalid_name}, {@code
+ *   <li>{@code 201} com {@code Location} e a organização; uma repetição com a mesma {@code
+ *       Idempotency-Key} e o mesmo corpo devolve o mesmo {@code 201}, sem criar nada;
+ *   <li>{@code 400} para {@code Idempotency-Key} ausente ou malformada ({@code
+ *       request.invalid_parameter}, {@code provisioning.invalid_idempotency_key}) e para corpo
+ *       inválido ({@code request.validation_failed}, {@code organization.invalid_name}, {@code
  *       organization.invalid_slug});
- *   <li>{@code 401} without a session; {@code 403} without a valid CSRF token, or with a bearer
- *       token ({@code tenant.service_principal_not_linked});
- *   <li>{@code 409} slug already in use ({@code organization.slug_unavailable}) or key reused with
- *       another body ({@code provisioning.idempotency_key_reused});
- *   <li>{@code 503} database unavailable; nothing is created.
+ *   <li>{@code 401} sem sessão; {@code 403} sem um token de CSRF válido ou com um bearer token
+ *       ({@code tenant.service_principal_not_linked});
+ *   <li>{@code 409} para slug já em uso ({@code organization.slug_unavailable}) ou chave
+ *       reutilizada com outro corpo ({@code provisioning.idempotency_key_reused});
+ *   <li>{@code 503} com o banco indisponível; nada é criado.
  * </ul>
  *
- * <p>The person's organizations ({@code ORG-03}):
+ * <p>As organizações da pessoa ({@code ORG-03}):
  *
  * <ul>
- *   <li>{@code GET /app/api/v1/organizations} lists the organizations of the person of the session,
- *       with name, slug, status and the person's role; {@code 200} with an empty list when there is
- *       none. Revoked memberships are absent; suspended organizations are present with their
- *       status. No parameter can name another person.
- *   <li>{@code GET /app/api/v1/organizations/{tenantId}} reads one organization through the tenant
- *       resolver ({@code 404 tenant.not_found} without an active membership, {@code 403
- *       tenant.suspended} when suspended), with the caller's role and a strong {@code ETag} that
- *       names its version and that role ({@code "3.owner"}): the role is in the body, so a change
- *       of role changes the tag.
- *   <li>{@code PATCH /app/api/v1/organizations/{tenantId}} with {@code {"name": "..."}} and {@code
- *       If-Match} changes the display name. Refusals that do not depend on {@code If-Match} come
- *       first and ignore it (RFC 9110 section 13.2.1): OWNER only ({@code 403
- *       authorization.permission_denied}), {@code 409} or {@code 404} when the caller's role or
- *       membership changed during the request. Then the precondition: {@code 428
- *       request.precondition_required} without {@code If-Match} or with {@code *}; {@code 400
- *       request.invalid_precondition} when it is not valid {@code If-Match} syntax; {@code 412
- *       organization.version_mismatch} when no listed tag matches the current one; {@code 200} with
- *       the new {@code ETag}.
+ *   <li>{@code GET /app/api/v1/organizations} lista as organizações da pessoa da sessão, com nome,
+ *       slug, situação e o papel dela; {@code 200} com a lista vazia quando não há nenhuma.
+ *       Memberships revogadas não aparecem; organizações suspensas aparecem com a situação delas.
+ *       Nenhum parâmetro pode nomear outra pessoa.
+ *   <li>{@code GET /app/api/v1/organizations/{tenantId}} lê uma organização pelo resolvedor de
+ *       acesso ({@code 404 tenant.not_found} sem uma membership ativa, {@code 403 tenant.suspended}
+ *       quando suspensa), com o papel de quem chama e um {@code ETag} forte que nomeia a versão
+ *       dela e esse papel ({@code "3.owner"}): o papel está no corpo, então uma mudança de papel
+ *       muda a tag.
+ *   <li>{@code PATCH /app/api/v1/organizations/{tenantId}} com {@code {"name": "..."}} e {@code
+ *       If-Match} muda o nome de exibição. As recusas que não dependem de {@code If-Match} vêm
+ *       primeiro e o ignoram (RFC 9110, seção 13.2.1): só OWNER ({@code 403
+ *       authorization.permission_denied}); {@code 409} ou {@code 404} quando o papel ou a
+ *       membership de quem chama mudou durante a requisição. Depois vem a precondição: {@code 428
+ *       request.precondition_required} sem {@code If-Match} ou com {@code *}; {@code 400
+ *       request.invalid_precondition} quando a sintaxe de {@code If-Match} não é válida; {@code 412
+ *       organization.version_mismatch} quando nenhuma tag listada é a atual; {@code 200} com o novo
+ *       {@code ETag}.
  * </ul>
  *
- * <p>There is no "switch organization" operation: the organization of every request is the one in
- * its route, authorized by the server for that request alone, so two browser tabs open on two
- * organizations never affect each other.
+ * <p>Não existe uma operação de "trocar de organização": a organização de toda requisição é a da
+ * rota dela, autorizada pelo servidor só para aquela requisição, então duas abas abertas em duas
+ * organizações nunca afetam uma à outra.
  *
- * <p>Not exposed on the integration API ({@code /api/v1}): no machine-to-machine contract for
- * provisioning or organization settings has been decided, and a service principal has no role
- * (ADR-016).
+ * <p>Não é exposta na API de integração ({@code /api/v1}): nenhum contrato entre máquinas para
+ * criar ou configurar organizações foi decidido, e um service principal não tem papel (ADR-016).
  */
 public interface OrganizationAPI {
 
@@ -213,8 +212,9 @@ public interface OrganizationAPI {
       produces = MediaType.APPLICATION_JSON_VALUE)
   ResponseEntity<OrganizationDetailsResponse> updateSettings(
       TenantAccess access,
-      // Optional at binding on purpose: the use case answers its absence with 428, after the
-      // checks that come first, instead of the framework answering 400 before any of them.
+      // É opcional na leitura da requisição, de propósito: quem responde 428 à falta dele é o caso
+      // de uso, depois das conferências que vêm primeiro, em vez de o framework responder 400 antes
+      // de todas elas.
       @Parameter(
               description = "A `ETag` da última leitura. Obrigatório: sem ele ou com `*`, `428`.")
           @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)

@@ -3,7 +3,7 @@ package com.guilhermedosantoss.architecturefixture.compliant.catalog.application
 import com.guilhermedosantoss.architecturefixture.compliant.billing.application.dto.IssueInvoiceInput;
 import com.guilhermedosantoss.architecturefixture.compliant.billing.application.usecase.IssueInvoiceUseCase;
 
-/** Cross-module call through the published API (use case + dto) of the other module. */
+/** Chamada entre módulos pela API publicada (caso de uso e DTO) do outro módulo. */
 public final class DefaultPublishProductUseCase implements PublishProductUseCase {
 
   private final IssueInvoiceUseCase issueInvoice;

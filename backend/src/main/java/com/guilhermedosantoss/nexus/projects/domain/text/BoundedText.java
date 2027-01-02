@@ -4,27 +4,28 @@ import java.text.Normalizer;
 import java.util.regex.Pattern;
 
 /**
- * The two text rules of the projects module, shared by projects and tasks so a name and a title, or
- * two descriptions, can never drift apart: one line (names, titles) and several lines
- * (descriptions). Each value object keeps its own bound and its own error; this class only
- * normalizes and checks.
+ * As duas regras de texto do módulo de projetos, comuns a projetos e tarefas, para um nome e um
+ * título, ou duas descrições, nunca poderem se afastar: uma linha (nomes, títulos) e várias linhas
+ * (descrições). Cada objeto de valor mantém o próprio limite e o próprio erro; esta classe só
+ * normaliza e confere.
  *
- * <p><b>What the rules refuse, and why.</b> Control characters and the bidirectional formatting
- * characters, which can make text read differently than it is stored; on one line, also every line
- * break. Text is composed to NFC so the same visible text is always stored the same way, and the
- * database constraints check NFC again.
+ * <p><b>O que as regras recusam, e por quê.</b> Caracteres de controle e os de formatação
+ * bidirecional, que podem fazer um texto ser lido diferente do que está gravado; numa linha só,
+ * também toda quebra de linha. O texto é composto em NFC para o mesmo texto visível ser sempre
+ * gravado do mesmo jeito, e as constraints do banco conferem o NFC de novo.
  */
 public final class BoundedText {
 
-  // Control characters and bidirectional formatting characters.
+  // Caracteres de controle e de formatação bidirecional.
   private static final Pattern FORBIDDEN_ON_ONE_LINE =
       Pattern.compile("[\\x00-\\x1F\\x7F-\\x9F\\u202A-\\u202E\\u2066-\\u2069]");
 
-  // The same, except the line feed.
+  // Os mesmos, menos o LF.
   private static final Pattern FORBIDDEN_ON_LINES =
       Pattern.compile("[\\x00-\\x09\\x0B-\\x1F\\x7F-\\x9F\\u202A-\\u202E\\u2066-\\u2069]");
 
-  // UNICODE_CHARACTER_CLASS makes \s the Unicode White_Space property, not only ASCII whitespace.
+  // UNICODE_CHARACTER_CLASS faz de \s a propriedade White_Space do Unicode, e não só os espaços
+  // ASCII.
   private static final Pattern WHITESPACE_RUN =
       Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
 
@@ -32,27 +33,28 @@ public final class BoundedText {
 
   private BoundedText() {}
 
-  /** NFC, every run of whitespace as one space, no surrounding space. */
+  /** NFC, toda sequência de espaços como um espaço, sem espaço nas pontas. */
   public static String normalizeOneLine(String text) {
     String composed = Normalizer.normalize(text, Normalizer.Form.NFC);
     return WHITESPACE_RUN.matcher(composed).replaceAll(" ").strip();
   }
 
-  /** NFC, Windows and old Mac line endings as line feeds, no surrounding whitespace. */
+  /** NFC, quebras de linha do Windows e do Mac antigo como LF, sem espaços nas pontas. */
   public static String normalizeLines(String text) {
     String composed = Normalizer.normalize(text, Normalizer.Form.NFC);
     return LINE_BREAK.matcher(composed).replaceAll("\n").strip();
   }
 
   /**
-   * Whether a normalized one-line value has 1 to {@code maximum} code points and nothing refused.
+   * Se um valor normalizado de uma linha tem de 1 a {@code maximum} code points e nada recusado.
    */
   public static boolean isValidOneLine(String normalized, int maximum) {
     return withinBounds(normalized, maximum) && !FORBIDDEN_ON_ONE_LINE.matcher(normalized).find();
   }
 
   /**
-   * Whether a normalized multi-line value has 1 to {@code maximum} code points and nothing refused.
+   * Se um valor normalizado de várias linhas tem de 1 a {@code maximum} code points e nada
+   * recusado.
    */
   public static boolean isValidLines(String normalized, int maximum) {
     return withinBounds(normalized, maximum) && !FORBIDDEN_ON_LINES.matcher(normalized).find();

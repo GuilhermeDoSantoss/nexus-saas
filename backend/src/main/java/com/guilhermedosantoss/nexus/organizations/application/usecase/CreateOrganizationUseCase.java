@@ -5,12 +5,12 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.CreatedOrganiz
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Creates an organization for the authenticated person ({@code ORG-02}, {@code UC-ORG-01}).
+ * Cria uma organização para a pessoa autenticada ({@code ORG-02}, {@code UC-ORG-01}).
  *
- * <p>All or nothing, in one transaction: the idempotency record, the organization, the OWNER
- * membership of the creator, the FREE plan, the usage counter and the audit event. Repeating the
- * request with the same key and the same name and slug returns the same result without creating
- * anything; the same key with another name or slug is a conflict.
+ * <p>Tudo ou nada, numa transação só: o registro de idempotência, a organização, a membership de
+ * OWNER de quem cria, o plano FREE, o contador de uso e o evento de auditoria. Repetir a requisição
+ * com a mesma chave e o mesmo nome e slug devolve o mesmo resultado sem criar nada; a mesma chave
+ * com outro nome ou slug é um conflito.
  */
 public interface CreateOrganizationUseCase
     extends UseCase<CreateOrganizationInput, CreatedOrganization> {}

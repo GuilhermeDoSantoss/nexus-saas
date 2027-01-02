@@ -9,15 +9,18 @@ import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 
 /**
- * Builds the principal of a browser session for unit tests of other packages, the way the login
- * does after a validated identity token: the constructor of {@link AuthenticatedBrowserUser} is
- * package-private on purpose, so production code cannot forge one.
+ * Monta o principal de uma sessão do navegador para testes unitários de outros pacotes, como o
+ * login faz depois de um ID token validado: o construtor de {@link AuthenticatedBrowserUser} só é
+ * visível no pacote, de propósito, para o código de produção não poder forjar um.
  */
 public final class BrowserUsers {
 
   private BrowserUsers() {}
 
-  /** An authenticated browser session of {@code subject} at {@code issuer}, as {@code identity}. */
+  /**
+   * Uma sessão autenticada do navegador, de {@code subject} em {@code issuer}, como {@code
+   * identity}.
+   */
   public static OAuth2AuthenticationToken session(
       IdentityId identity, String issuer, String subject) {
     OidcIdToken idToken =

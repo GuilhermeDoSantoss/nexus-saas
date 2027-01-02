@@ -1,18 +1,18 @@
 --liquibase formatted sql
 
--- Test fixture, never part of the application changelog. A minimal stand-in for the tables the
--- membership lookup will read once they exist (identities: IAM-04; tenants: ORG-01; memberships:
--- ORG-02), with the columns, keys and statuses of docs/architecture/data/relational-model.md and
--- state-machines.md. Applied by Liquibase as the migration role, exactly as a real changeset.
+-- Exemplo de teste, nunca parte do changelog da aplicação. Substituto mínimo das tabelas que a
+-- consulta de memberships lê (identities: IAM-04; tenants: ORG-01; memberships: ORG-06), com as
+-- colunas, chaves e situações de docs/architecture/data/relational-model.md e de state-machines.md.
+-- Aplicado pelo Liquibase como a role de migrations, exatamente como um changeset real.
 
 --changeset nexus-fixture:membership-lookup-model
 set search_path = fixture_membership_lookup;
 
--- The lookup role reads these tables from inside the lookup functions; like public in the
--- application schema baseline, it may resolve names here but create nothing.
+-- A role de consulta lê estas tabelas de dentro das funções de consulta; como em public na base do
+-- schema da aplicação, ela pode resolver nomes aqui, mas não criar nada.
 grant usage on schema fixture_membership_lookup to nexus_lookup;
 
--- Global identity: one row per (issuer, subject) of the identity provider.
+-- Identidade global: uma linha por (issuer, subject) do provedor de identidade.
 create table identities (
   id      uuid primary key,
   issuer  text not null check (issuer <> ''),
@@ -20,7 +20,7 @@ create table identities (
   unique (issuer, subject)
 );
 
--- The organization registry. Its primary key is the tenant id.
+-- O cadastro de organizações. A chave primária dele é o identificador da organização.
 create table tenants (
   id     uuid primary key,
   slug   text not null unique check (slug <> ''),
@@ -34,12 +34,13 @@ create table memberships (
   status      text not null check (status in ('ACTIVE', 'REVOKED')),
   primary key (tenant_id, identity_id)
 );
--- Serves "memberships of one identity": the lookup's join from identities to memberships.
+-- Atende a pergunta "as memberships de uma identidade": a ligação que a consulta faz de identities
+-- para memberships.
 create index memberships_identity_id_idx on memberships (identity_id);
 
--- Every table under ENABLE + FORCE. The runtime role gets the canonical tenant policy on
--- memberships and nothing at all on identities and tenants here: their runtime policies belong to
--- ISO-04 and ORG-01. Without a tenant context it reads no row of any of the three.
+-- Toda tabela sob ENABLE + FORCE. A role de runtime recebe a política canônica da organização em
+-- memberships e nada em identities e tenants aqui: as políticas de runtime dessas duas são assunto
+-- de ISO-04 e ORG-01. Sem um contexto de organização, ela não lê linha de nenhuma das três.
 alter table identities enable row level security;
 alter table identities force row level security;
 alter table tenants enable row level security;
@@ -51,9 +52,10 @@ create policy memberships_tenant_isolation on memberships for all to nexus_app
   with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 grant select, insert, update, delete on memberships to nexus_app;
 
--- The lookup role reads exactly the columns the membership lookup needs, nothing else (no slug,
--- no write), through read-only policies. Grants alone would show nothing: under FORCE a role with
--- no applicable policy sees no row. The policies do not filter rows because the function does.
+-- A role de consulta lê exatamente as colunas de que a consulta de memberships precisa, nada mais
+-- (sem slug, sem escrita), por políticas só de leitura. Concessões sozinhas não mostrariam nada:
+-- sob FORCE, uma role sem política aplicável não vê linha nenhuma. As políticas não filtram linhas
+-- porque quem filtra é a função.
 grant select (id, issuer, subject) on identities to nexus_lookup;
 grant select (id, status) on tenants to nexus_lookup;
 grant select (tenant_id, identity_id, role, status) on memberships to nexus_lookup;

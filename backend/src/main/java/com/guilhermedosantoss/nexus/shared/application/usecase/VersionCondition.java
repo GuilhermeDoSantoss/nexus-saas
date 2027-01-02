@@ -6,20 +6,20 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * The precondition a change was sent with, in the versions it accepts ({@code API-04}, ADR-006).
- * The web adapter builds it from {@code If-Match}; the use case evaluates it with {@link
- * #requireMatch(long, Supplier)}. No HTTP type crosses into the application.
+ * A precondição com que uma mudança foi enviada, nas versões que ela aceita ({@code API-04},
+ * ADR-006). O adaptador web a monta a partir de {@code If-Match}; o caso de uso a avalia com {@link
+ * #requireMatch(long, Supplier)}. Nenhum tipo de HTTP entra na aplicação.
  *
- * <p><b>Why the use case evaluates it, and not the adapter.</b> RFC 9110 section 13.2.1: a server
- * evaluates preconditions after its normal checks, and ignores them when the request would have
- * been refused without them. So a caller the permission matrix refuses gets {@code 403}, and a
- * caller whose membership was revoked gets {@code 404}, whatever {@code If-Match} says. Reading the
- * header early and deciding late keeps that order in every use case that receives this value.
+ * <p><b>Por que quem a avalia é o caso de uso, e não o adaptador.</b> RFC 9110, seção 13.2.1: um
+ * servidor avalia as precondições depois das conferências normais e as ignora quando a requisição
+ * seria recusada sem elas. Assim, quem a matriz de permissões recusa recebe {@code 403}, e quem
+ * teve a membership revogada recebe {@code 404}, diga o que disser o {@code If-Match}. Ler o
+ * cabeçalho cedo e decidir tarde mantém essa ordem em todo caso de uso que recebe este valor.
  *
- * <p><b>Guarantee.</b> {@link #requireMatch(long, Supplier)} compares against a version read in the
- * same transaction. It does not, alone, prevent a lost update: the write that follows must apply
- * only to that same version ({@code update ... where version = :read}) and report zero rows as the
- * same failure.
+ * <p><b>Garantia.</b> {@link #requireMatch(long, Supplier)} compara com uma versão lida na mesma
+ * transação. Sozinho, isso não evita a atualização perdida: a escrita seguinte só pode valer para
+ * essa mesma versão ({@code update ... where version = :read}) e tem de tratar zero linhas como a
+ * mesma falha.
  */
 public final class VersionCondition {
 
@@ -42,36 +42,37 @@ public final class VersionCondition {
     this.versions = versions;
   }
 
-  /** No precondition was sent. Evaluates to {@code 428}. */
+  /** Nenhuma precondição foi enviada. A avaliação dá {@code 428}. */
   public static VersionCondition absent() {
     return ABSENT;
   }
 
-  /** The wildcard was sent: valid HTTP that names no version. Evaluates to {@code 428}. */
+  /** O curinga foi enviado: HTTP válido que não cita versão. A avaliação dá {@code 428}. */
   public static VersionCondition wildcard() {
     return WILDCARD;
   }
 
-  /** The precondition was not valid syntax. Evaluates to {@code 400}. */
+  /** A precondição não tinha sintaxe válida. A avaliação dá {@code 400}. */
   public static VersionCondition invalid() {
     return INVALID;
   }
 
   /**
-   * The versions the precondition accepts. Empty when it listed only tags that cannot match (weak
-   * tags, tags this API did not issue): it then evaluates to the resource's failed precondition.
+   * As versões que a precondição aceita. Vazias quando ela só listou etiquetas que não podem ser
+   * iguais (fracas, ou que esta API não emitiu): a avaliação dá então a falha de precondição do
+   * recurso.
    */
   public static VersionCondition anyOf(Set<Long> versions) {
     return new VersionCondition(Kind.VERSIONS, Set.copyOf(versions));
   }
 
   /**
-   * Passes when {@code current} is a version this precondition accepts.
+   * Passa quando {@code current} é uma versão que esta precondição aceita.
    *
-   * @param current the version read in the transaction that will write
-   * @param stale the resource's failed-precondition error ({@code 412})
-   * @throws PreconditionRequiredException if no precondition, or the wildcard, was sent
-   * @throws InvalidPreconditionException if the precondition was not valid syntax
+   * @param current a versão lida na transação que vai escrever
+   * @param stale o erro de precondição que falhou, próprio do recurso ({@code 412})
+   * @throws PreconditionRequiredException se nenhuma precondição foi enviada, ou se foi o curinga
+   * @throws InvalidPreconditionException se a precondição não tinha sintaxe válida
    */
   public void requireMatch(long current, Supplier<? extends NexusException> stale) {
     Objects.requireNonNull(stale, "stale");

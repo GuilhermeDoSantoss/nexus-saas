@@ -30,11 +30,12 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
- * Where the HTTP edge of the tenant access resolver takes its inputs from ({@code ISO-06}).
+ * De onde a borda HTTP do resolvedor de acesso à organização tira as entradas dela ({@code
+ * ISO-06}).
  *
- * <p>The resolver behind it is replaced by a recorder, so each test shows exactly which identity
- * and which organization would be resolved, or that nothing was asked at all. The full path through
- * the security chains is covered by {@code TenantAccessHttpIntegrationTest}.
+ * <p>O resolvedor por trás dela é trocado por um que só registra, então cada teste mostra
+ * exatamente qual identidade e qual organização seriam resolvidas, ou que nada foi perguntado. O
+ * caminho inteiro pelas cadeias de segurança é coberto por {@code TenantAccessHttpIntegrationTest}.
  */
 class TenantAccessArgumentResolverTest {
 
@@ -63,7 +64,7 @@ class TenantAccessArgumentResolverTest {
         .isFalse();
   }
 
-  /** The person comes from the session principal and the organization from the route only. */
+  /** A pessoa vem do principal da sessão, e a organização, só da rota. */
   @Test
   void theSessionPrincipalAndTheRouteVariableAreResolved() {
     MockHttpServletRequest request = request(ROUTE_TENANT.toString());
@@ -78,7 +79,10 @@ class TenantAccessArgumentResolverTest {
     assertThat(calls.get(0)[1]).isEqualTo(ROUTE_TENANT);
   }
 
-  /** A tenant named in a header, a query parameter or a client token claim is never consulted. */
+  /**
+   * Um tenant nomeado num cabeçalho, num parâmetro de consulta ou numa claim do token nunca é
+   * consultado.
+   */
   @Test
   void headersAndQueryParametersNamingAnotherTenantAreIgnored() {
     MockHttpServletRequest request = request(ROUTE_TENANT.toString());
@@ -91,7 +95,10 @@ class TenantAccessArgumentResolverTest {
     assertThat(calls.get(0)[1]).isEqualTo(ROUTE_TENANT);
   }
 
-  /** An integration token is refused before the resolver is asked, whatever the route names. */
+  /**
+   * Um token de integração é recusado antes de o resolvedor ser perguntado, seja o que for que a
+   * rota nomeie.
+   */
   @Test
   void anIntegrationTokenIsRefusedAsNotLinkedToAnyOrganization() {
     MockHttpServletRequest request = request(ROUTE_TENANT.toString());
@@ -109,7 +116,7 @@ class TenantAccessArgumentResolverTest {
     assertThat(calls).isEmpty();
   }
 
-  /** No session, or a principal of another kind, is treated as not authenticated. */
+  /** Sem sessão, ou com um principal de outro tipo, é tratado como não autenticado. */
   @Test
   void aRequestWithoutABrowserSessionIsTreatedAsUnauthenticated() {
     for (Principal principal :
@@ -123,7 +130,7 @@ class TenantAccessArgumentResolverTest {
     assertThat(calls).isEmpty();
   }
 
-  /** Shortened, non-version-4 and injected forms never reach the resolver. */
+  /** Formas encurtadas, de outra versão ou injetadas nunca chegam ao resolvedor. */
   @Test
   void aMalformedRouteTenantIsRejectedBeforeTheResolverIsAsked() {
     for (String malformed :
@@ -141,7 +148,7 @@ class TenantAccessArgumentResolverTest {
     assertThat(calls).isEmpty();
   }
 
-  /** A handler that declares the parameter on a route without the variable is a defect. */
+  /** Um método que declara o parâmetro numa rota sem a variável é um defeito. */
   @Test
   void aRouteWithoutTheTenantVariableIsADefectNotAnAccessDecision() {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/app/api/v1/anything");
@@ -175,7 +182,7 @@ class TenantAccessArgumentResolverTest {
     return new MethodParameter(handler, 0);
   }
 
-  /** Signatures a controller could declare. */
+  /** Assinaturas que um controller poderia declarar. */
   @SuppressWarnings("unused")
   private static final class Handlers {
     void withAccess(TenantAccess access) {}

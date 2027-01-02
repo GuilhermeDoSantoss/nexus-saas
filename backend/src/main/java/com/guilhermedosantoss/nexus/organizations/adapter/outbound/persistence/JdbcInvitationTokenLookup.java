@@ -10,13 +10,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link InvitationTokenLookup} on the restricted function {@code lookup.invitation_by_token_hash}
- * (ADR-013), as the runtime role, before any tenant context exists ({@code ACC-04}).
+ * O {@link InvitationTokenLookup} sobre a função restrita {@code lookup.invitation_by_token_hash}
+ * (ADR-013), com a role de runtime, antes de existir um contexto de tenant ({@code ACC-04}).
  *
- * <p>The hash goes in as a bound parameter and never comes back: the function returns the
- * organization and the invitation identifier only. The runtime role has no privilege on {@code
- * token_hash}. More than one row would mean the unique constraint is gone: an error, never a
- * choice. Nothing is logged.
+ * <p>O hash entra como parâmetro e nunca volta: a função só devolve os identificadores da
+ * organização e do convite. A role de runtime não tem privilégio em {@code token_hash}. Mais de uma
+ * linha significaria que a constraint de unicidade sumiu: é um erro, nunca uma escolha. Nada é
+ * registrado em log.
  */
 @Component
 final class JdbcInvitationTokenLookup implements InvitationTokenLookup {

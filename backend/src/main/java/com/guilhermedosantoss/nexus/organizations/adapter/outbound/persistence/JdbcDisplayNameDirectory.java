@@ -13,13 +13,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link DisplayNameDirectory} through {@code lookup.display_names} ({@code GOV-27}, ADR-015).
+ * O {@link DisplayNameDirectory} por {@code lookup.display_names} ({@code GOV-27}, ADR-015).
  *
- * <p>The runtime role cannot read identities. The restricted function answers only for active
- * members of the organization of the transaction (it reads the transaction's tenant itself), so
- * even a list of identifiers of other people's identities returns nothing about them. The guard
- * first confirms that the transaction belongs to {@code tenantId}, as every tenant-scoped adapter
- * does.
+ * <p>A role de runtime não pode ler identidades. A função restrita só responde sobre membros ativos
+ * da organização da transação (ela mesma lê qual é), então nem uma lista de identificadores de
+ * outras pessoas devolve algo sobre elas. A guarda confirma antes que a transação é de {@code
+ * tenantId}, como em todo adaptador restrito à organização.
  */
 @Component
 final class JdbcDisplayNameDirectory implements DisplayNameDirectory {

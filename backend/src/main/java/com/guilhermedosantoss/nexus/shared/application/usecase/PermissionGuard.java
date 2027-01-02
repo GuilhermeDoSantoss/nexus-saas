@@ -7,43 +7,43 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 
 /**
- * Decides whether the member behind a resolved tenant access may perform an action ({@code
- * ACC-01}): the second of the three checks of ADR-005.
+ * Decide se o membro por trás de um acesso resolvido pode fazer uma ação ({@code ACC-01}): é a
+ * segunda das três conferências do ADR-005.
  *
- * <p>Position in a request: the tenant access resolver has already proved an active membership in
- * an active organization and produced a {@link TenantAccess}; this guard answers from the role in
- * that access and the permission matrix, deny-by-default; then the use case runs its business rules
- * in the tenant transaction, where Row-Level Security still limits every statement. The role is
- * always the one read from the membership for this request, never a value from the client.
+ * <p>Posição na requisição: o resolvedor de acesso à organização já provou uma membership ativa
+ * numa organização ativa e produziu um {@link TenantAccess}; esta guarda responde a partir do papel
+ * desse acesso e da matriz de permissões, negando por padrão; depois o caso de uso roda as regras
+ * de negócio na transação de tenant, onde o Row-Level Security ainda limita todo comando. O papel é
+ * sempre o lido da membership nesta requisição, nunca um valor do cliente.
  *
- * <p>The contract lives in the shared kernel so that use cases of every module can call it; the
- * only implementation is in {@code access}. It reads nothing from the database: the role is already
- * in the access, and the matrix is fixed in code.
+ * <p>O contrato vive no núcleo compartilhado para os casos de uso de todo módulo poderem chamá-lo;
+ * a única implementação está em {@code access}. Ela não lê nada do banco: o papel já está no
+ * acesso, e a matriz é fixa no código.
  *
- * <p>What it does not decide: invariants that depend on other rows (never leave an organization
- * without an OWNER, a task's assignee must be a member of the project). Those belong to the use
- * case that changes the data, inside its transaction.
+ * <p>O que ela não decide: invariantes que dependem de outras linhas (nunca deixar uma organização
+ * sem OWNER; o responsável por uma tarefa tem de participar do projeto). Essas cabem ao caso de uso
+ * que altera os dados, dentro da transação dele.
  */
 public interface PermissionGuard {
 
   /**
-   * The decision for {@code permission}, with the facts the caller verified about the resource. For
-   * callers that answer a resource-scope denial differently, for example {@code 404} for a project
-   * the member cannot see.
+   * A decisão sobre {@code permission}, com os fatos que quem chama conferiu sobre o recurso. Serve
+   * a quem responde de outro jeito a uma recusa pelo recurso, por exemplo com {@code 404} num
+   * projeto que o membro não pode ver.
    *
-   * @param access the resolved access of the member; never built from client input
-   * @param permission the action
-   * @param facts what the use case verified about the resource; {@link ResourceFacts#none()} when
-   *     the action targets no particular resource
-   * @return the decision, never {@code null}
-   * @throws NullPointerException if an argument is null
+   * @param access o acesso resolvido do membro; nunca construído a partir de entrada do cliente
+   * @param permission a ação
+   * @param facts o que o caso de uso conferiu sobre o recurso; {@link ResourceFacts#none()} quando
+   *     a ação não se dirige a um recurso em particular
+   * @return a decisão, nunca {@code null}
+   * @throws NullPointerException se algum argumento for nulo
    */
   AuthorizationDecision decide(TenantAccess access, Permission permission, ResourceFacts facts);
 
   /**
-   * Proceeds only if {@link #decide} allows the action.
+   * Só segue se {@link #decide} permitir a ação.
    *
-   * @throws PermissionDeniedException for any denial, of the role or of the resource
+   * @throws PermissionDeniedException em qualquer recusa, pelo papel ou pelo recurso
    */
   default void require(TenantAccess access, Permission permission, ResourceFacts facts) {
     if (!decide(access, permission, facts).allowed()) {
@@ -52,10 +52,10 @@ public interface PermissionGuard {
   }
 
   /**
-   * The decision the matrix gives to a member holding {@code role}, outside any request. Used to
-   * re-check, at the moment it is exercised, an authority granted earlier by someone else: the
-   * acceptance of an invitation asks whether its inviter may still grant the invited role ({@code
-   * ACC-04}). Never a substitute for {@link #decide} on the caller's own access.
+   * A decisão que a matriz dá a um membro com o papel {@code role}, fora de qualquer requisição.
+   * Serve para conferir de novo, no momento em que é exercida, uma autoridade concedida antes por
+   * outra pessoa: a aceitação de um convite pergunta se quem convidou ainda pode conceder o papel
+   * do convite ({@code ACC-04}). Nunca substitui {@link #decide} sobre o acesso de quem chama.
    */
   AuthorizationDecision decideForRole(TenantRole role, Permission permission, ResourceFacts facts);
 }

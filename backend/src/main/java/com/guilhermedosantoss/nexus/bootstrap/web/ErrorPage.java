@@ -1,27 +1,33 @@
 package com.guilhermedosantoss.nexus.bootstrap.web;
 
 /**
- * The documents a person sees when an address they opened in the browser cannot be answered, as a
- * closed catalog. They have no address of their own: they are the body of a refusal, never a page
- * someone can open, so they are not part of {@link StaticPage}.
+ * Os documentos que uma pessoa vê quando um endereço aberto no navegador não pode ser respondido,
+ * num catálogo fechado. Eles não têm endereço próprio: são o corpo de uma recusa, nunca uma página
+ * que alguém possa abrir, e por isso não fazem parte de {@link StaticPage}.
  *
- * <p>Few and general on purpose. The security chains refuse without saying why (an unknown address
- * and a protected one get the same answer), and a document per reason would undo that. Each one
- * says what the person can do next, which is the only difference that matters to them.
+ * <p>São poucos e gerais de propósito. As cadeias de segurança recusam sem dizer por quê (um
+ * endereço desconhecido e um protegido recebem a mesma resposta), e um documento por motivo
+ * desfaria isso. Cada um diz o que a pessoa pode fazer em seguida, a única diferença que lhe
+ * importa.
  *
- * <p>They carry no script and nothing about the request but its correlation id, which the person
- * gives to support and which finds the occurrence in the log ({@link ErrorPages}). The address, the
- * parameters and the reason of the refusal are never written into them.
+ * <p>Não levam script nem nada da requisição além do identificador de correlação, que a pessoa
+ * informa ao suporte e que localiza a ocorrência no log ({@link ErrorPages}). O endereço, os
+ * parâmetros e o motivo da recusa nunca são escritos neles.
  */
 public enum ErrorPage {
 
-  /** The address leads nowhere this person can open. Offers the way back to the product. */
+  /**
+   * O endereço não leva a nada que esta pessoa possa abrir. Oferece o caminho de volta ao produto.
+   */
   NOT_FOUND("not-found.html"),
 
-  /** A sign-in that did not finish, or a session that ended. Offers a new sign-in. */
+  /** Uma entrada que não terminou, ou uma sessão que acabou. Oferece entrar de novo. */
   SIGN_IN_FAILED("sign-in-failed.html"),
 
-  /** The application cannot answer now: too many requests, a dependency out, a defect. */
+  /**
+   * A aplicação não pode responder agora: excesso de requisições, uma dependência fora do ar, um
+   * defeito.
+   */
   UNAVAILABLE("unavailable.html");
 
   private final String file;
@@ -31,9 +37,9 @@ public enum ErrorPage {
   }
 
   /**
-   * Name of the built document, relative to the root of the built interface.
+   * Nome do documento do build, relativo à raiz da interface construída.
    *
-   * @return the file name
+   * @return o nome do arquivo
    */
   String file() {
     return file;

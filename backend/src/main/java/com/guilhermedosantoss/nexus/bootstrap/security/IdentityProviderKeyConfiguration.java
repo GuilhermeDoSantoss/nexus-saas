@@ -31,31 +31,34 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.util.StringUtils;
 
 /**
- * Builds the decoders of the identity provider's tokens on top of one {@link BoundedKeySetSource}:
- * the integration API's bearer tokens and the ID tokens of the browser login ({@code IAM-02}).
+ * Constrói os decodificadores dos tokens do provedor de identidade sobre uma única {@link
+ * BoundedKeySetSource}: os bearer tokens da API de integração e os ID tokens da entrada pelo
+ * navegador ({@code IAM-02}).
  *
- * <p>One key source for both, on purpose: both token kinds are signed by the same realm keys, and a
- * single source means a single rate limit and a single cache. Two sources would let an anonymous
- * caller make the application query the provider twice as often ({@code SEC-06}).
+ * <p>Uma fonte de chaves só para os dois, de propósito: os dois tipos de token são assinados pelas
+ * mesmas chaves do realm, e uma fonte única significa um só limite de frequência e um só cache.
+ * Duas fontes permitiriam a um anônimo fazer a aplicação consultar o provedor com o dobro da
+ * frequência ({@code SEC-06}).
  *
- * <p>Why the framework's decoder is replaced: the decoder Spring Boot builds from {@code
- * jwk-set-uri} uses a key source with rate limiting switched off and a 30-second HTTP client, and
- * neither can be changed through configuration ({@code SEC-06}). Defining this bean makes the
- * auto-configured decoder back off.
+ * <p>Por que o decodificador do framework é substituído: o que o Spring Boot constrói a partir de
+ * {@code jwk-set-uri} usa uma fonte de chaves com o limite de frequência desligado e um cliente
+ * HTTP de 30 segundos, e nenhum dos dois pode ser mudado por configuração ({@code SEC-06}). Definir
+ * este bean faz o decodificador autoconfigurado recuar.
  *
- * <p>Everything else stays as the framework does it, read from the same {@code
- * spring.security.oauth2.resourceserver.jwt.*} properties: accepted signature algorithms ({@code
- * RS256} unless configured), the default validators (expiry and not-before with the framework's
- * clock skew), the issuer and the audience. The validator list mirrors Spring Boot's, with one
- * deliberate difference: issuer and audience are mandatory here. Spring Boot silently skips a check
- * whose property is empty; this configuration refuses to start instead, because a token API without
- * those checks accepts tokens issued for other applications.
+ * <p>Todo o resto fica como o framework faz, lido das mesmas propriedades {@code
+ * spring.security.oauth2.resourceserver.jwt.*}: os algoritmos de assinatura aceitos ({@code RS256},
+ * se nada for configurado), os validadores padrão (vencimento e início de validade, com a
+ * tolerância de relógio do framework), o emissor e a audiência. A lista de validadores espelha a do
+ * Spring Boot, com uma diferença deliberada: aqui, emissor e audiência são obrigatórios. O Spring
+ * Boot pula em silêncio a conferência cuja propriedade está vazia; esta configuração se recusa a
+ * subir, porque uma API de tokens sem essas conferências aceita tokens emitidos para outras
+ * aplicações.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(IdentityProviderKeySettings.class)
 class IdentityProviderKeyConfiguration {
 
-  /** The realm's signing keys, fetched within the limits of {@code SEC-06}. */
+  /** As chaves de assinatura do realm, buscadas dentro dos limites de {@code SEC-06}. */
   @Bean
   JWKSource<SecurityContext> identityProviderKeys(
       OAuth2ResourceServerProperties properties, IdentityProviderKeySettings settings) {
@@ -74,16 +77,18 @@ class IdentityProviderKeyConfiguration {
   }
 
   /**
-   * Decoder of the browser login's ID tokens. Replaces the framework's {@link
-   * OidcIdTokenDecoderFactory}, which fetches the keys with an unbounded HTTP client of its own.
+   * Decodificador dos ID tokens da entrada pelo navegador. Substitui a {@link
+   * OidcIdTokenDecoderFactory} do framework, que busca as chaves com um cliente HTTP próprio e sem
+   * limites.
    *
-   * <p>Validation is the framework's for ID tokens, unchanged: expiry and not-before, then {@link
-   * OidcIdTokenValidator} (issuer equal to the registration's, audience containing the client,
-   * {@code azp} when present, issue time). The nonce is checked by the login provider itself. The
-   * claim conversion is the framework's too, so claims keep the types the OIDC user expects.
+   * <p>A validação é a do framework para ID tokens, sem mudança: vencimento e início de validade e,
+   * depois, {@link OidcIdTokenValidator} (emissor igual ao do registro, audiência que contém o
+   * cliente, {@code azp} quando presente, horário de emissão). O nonce é conferido pelo próprio
+   * provedor de autenticação do framework. A conversão das claims também é a dele, então elas
+   * mantêm os tipos que o usuário OIDC espera.
    *
-   * <p>One decoder per registration, built on first use and reused: building one per login would
-   * repeat the same work on every callback.
+   * <p>Um decodificador por registro, construído no primeiro uso e reaproveitado: construir um por
+   * entrada repetiria o mesmo trabalho em todo callback.
    */
   @Bean
   JwtDecoderFactory<ClientRegistration> idTokenDecoderFactory(

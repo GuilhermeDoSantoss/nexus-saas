@@ -54,24 +54,24 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Tenant resolution end to end over HTTP: real login, real security chains, real database ({@code
- * ISO-06}).
+ * A resolução da organização de ponta a ponta por HTTP: login real, cadeias de segurança reais,
+ * banco real ({@code ISO-06}).
  *
- * <p>Production declares no tenant-scoped route yet; each business capability will bring its own.
- * This test therefore serves a fixture "workspace" route that exists only in its application
- * context: the handler declares a {@link TenantAccess} parameter, like every future tenant-scoped
- * controller, and reads the organization through the production repository inside the tenant
- * transaction, so the answer comes from rows that Row-Level Security let through.
+ * <p>Este teste serve uma rota de exemplo, "workspace", que só existe no contexto de aplicação
+ * dele, para provar a resolução sem depender de nenhuma capacidade de negócio: o método declara um
+ * parâmetro {@link TenantAccess}, como todo controller restrito à organização, e lê a organização
+ * pelo repositório de produção dentro da transação de tenant, então a resposta vem de linhas que o
+ * Row-Level Security deixou passar.
  *
- * <p>People sign in through the browser login of the BFF ({@code IAM-02}); their memberships are
- * then written through the production repositories. Scenario: person 1 is OWNER of A, MEMBER of B,
- * revoked ADMIN of C, without membership in D and MEMBER of a suspended organization; person 2 is
- * OWNER of B; person 3 has no membership.
+ * <p>As pessoas entram pelo login do navegador do BFF ({@code IAM-02}); as memberships delas são
+ * depois gravadas pelos repositórios de produção. Cenário: a pessoa 1 é OWNER de A, MEMBER de B,
+ * ADMIN revogada de C, não tem membership em D e é MEMBER de uma organização suspensa; a pessoa 2 é
+ * OWNER de B; a pessoa 3 não tem membership nenhuma.
  *
- * <p>Besides the outcomes of resolution, it proves what the edge adds: the organization comes only
- * from the route, the refusals are problem documents that reveal nothing, a browser session is not
- * an integration credential and an integration token is not linked to any organization, and a
- * database outage is a {@code 503}, never an access decision.
+ * <p>Além dos resultados da resolução, prova o que a borda acrescenta: a organização vem só da
+ * rota, as recusas são Problem Details que não revelam nada, uma sessão do navegador não é uma
+ * credencial de integração e um token de integração não está vinculado a organização nenhuma, e uma
+ * indisponibilidade do banco é um {@code 503}, nunca uma decisão de acesso.
  */
 @IntegrationTest
 @Import(TenantAccessHttpIntegrationTest.Fixture.class)
@@ -82,7 +82,7 @@ class TenantAccessHttpIntegrationTest {
   private static final String INTEGRATION_WORKSPACE = "/api/v1/fixtures/organizations/%s/workspace";
   private static final String ROUTE_WITHOUT_TENANT = "/app/api/v1/fixtures/workspace";
 
-  /** Switch of the simulated outage; reset after every test. */
+  /** O interruptor da indisponibilidade simulada; volta ao normal depois de cada teste. */
   private static final AtomicBoolean DATABASE_DOWN = new AtomicBoolean();
 
   private final int port;
@@ -108,10 +108,10 @@ class TenantAccessHttpIntegrationTest {
   }
 
   /**
-   * The fixture route and two test doubles. The integration catalog declares the fixture route with
-   * a read scope, so a token that holds it gets past the scope check and reaches the resolver. The
-   * membership use case is the production one, wrapped so a test can simulate an unreachable
-   * database with the exception the JDBC layer raises in that case.
+   * A rota de exemplo e dois substitutos de teste. O catálogo de integração declara a rota de
+   * exemplo com um scope de leitura, então um token que o tem passa pela conferência de scope e
+   * chega ao resolvedor. O caso de uso de memberships é o de produção, envolvido para um teste
+   * poder simular um banco fora do alcance com a exceção que a camada JDBC levanta nesse caso.
    */
   @TestConfiguration(proxyBeanMethods = false)
   static class Fixture {
@@ -147,7 +147,7 @@ class TenantAccessHttpIntegrationTest {
     }
   }
 
-  /** A tenant-scoped handler as future capabilities will write them. */
+  /** Um método restrito à organização, como as capacidades de negócio os escrevem. */
   @RestController
   static class WorkspaceFixtureController {
 
@@ -180,7 +180,7 @@ class TenantAccessHttpIntegrationTest {
       return ResponseEntity.noContent().build();
     }
 
-    /** A handler that wrongly asks for a tenant on a route without one. */
+    /** Um método que pede, por engano, um tenant numa rota sem um. */
     @GetMapping("/app/api/v1/fixtures/workspace")
     Map<String, String> misconfigured(TenantAccess access) {
       return Map.of("unreachable", "true");
@@ -218,9 +218,11 @@ class TenantAccessHttpIntegrationTest {
     DATABASE_DOWN.set(false);
   }
 
-  // ------------------------------------------------------------------ legitimate access
+  // ------------------------------------------------------------------------------- acesso legítimo
 
-  /** The answer is built from the organization row that Row-Level Security let through. */
+  /**
+   * A resposta é montada a partir da linha da organização que o Row-Level Security deixou passar.
+   */
   @Test
   void eachMemberReachesItsOrganizationWithItsOwnRole() {
     assertWorkspace(person1, organizationA, identity1, "OWNER", "Organização A");
@@ -228,7 +230,7 @@ class TenantAccessHttpIntegrationTest {
     assertWorkspace(person2, organizationB, identity2, "OWNER", "Organização B");
   }
 
-  /** Switching organizations in one session re-resolves each time and reuses nothing. */
+  /** Trocar de organização numa mesma sessão resolve de novo a cada vez e não reaproveita nada. */
   @Test
   void switchingFromAToBAndBackInOneSessionResolvesEachOrganizationAgain() {
     assertWorkspace(person1, organizationA, identity1, "OWNER", "Organização A");
@@ -236,9 +238,12 @@ class TenantAccessHttpIntegrationTest {
     assertWorkspace(person1, organizationA, identity1, "OWNER", "Organização A");
   }
 
-  // ------------------------------------------------------------------ refusals
+  // --------------------------------------------------------------------------------------- recusas
 
-  /** Revoked, absent, foreign, nonexistent and membership-less all look exactly the same. */
+  /**
+   * Revogada, ausente, de outra pessoa, inexistente e sem membership parecem exatamente a mesma
+   * coisa.
+   */
   @Test
   void everyMissingLinkIsTheSameNotFoundAndRevealsNothing() {
     List<HttpResponse<String>> refusals =
@@ -286,9 +291,12 @@ class TenantAccessHttpIntegrationTest {
     assertThat(stranger.code()).isEqualTo("tenant.not_found");
   }
 
-  // ------------------------------------------------------------------ manipulated input
+  // ---------------------------------------------------------------------------- entrada manipulada
 
-  /** A tenant named in a header, a query parameter or both never replaces the route's tenant. */
+  /**
+   * Um tenant nomeado num cabeçalho, num parâmetro de consulta ou nos dois nunca substitui o da
+   * rota.
+   */
   @Test
   void headersAndQueryParametersCannotRedirectTheRequestToAnotherOrganization() {
     Map<String, String> pointingAtA = Map.of("X-Tenant-ID", organizationA.toString());
@@ -314,7 +322,7 @@ class TenantAccessHttpIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------ surfaces
+  // ----------------------------------------------------------------------------------- superfícies
 
   @Test
   void withoutASessionTheAnswerIsUnauthenticated() {
@@ -323,7 +331,7 @@ class TenantAccessHttpIntegrationTest {
     assertThat(ProblemDocument.of(response).status()).isEqualTo(401);
   }
 
-  /** CSRF protection of the BFF still applies before any tenant is resolved. */
+  /** A proteção de CSRF do BFF continua valendo antes de qualquer organização ser resolvida. */
   @Test
   void aBrowserMutationNeedsTheCsrfTokenAndThenTheMembership() {
     assertThat(person1.send("POST", workspace(organizationA), Map.of()).statusCode())
@@ -335,9 +343,9 @@ class TenantAccessHttpIntegrationTest {
   }
 
   /**
-   * An integration token with the right scope reaches a route for people and is refused there: a
-   * service principal never has a role, linked or not ({@code IAM-05}). The refusal is the same for
-   * any organization, real or not.
+   * Um token de integração com o scope certo chega a uma rota de pessoas e é recusado ali: um
+   * service principal nunca tem um papel, vinculado ou não ({@code IAM-05}). A recusa é a mesma
+   * para qualquer organização, real ou não.
    */
   @Test
   void anIntegrationTokenWithTheRightScopeIsNotLinkedToAnyOrganization() {
@@ -365,7 +373,7 @@ class TenantAccessHttpIntegrationTest {
         .hasValueSatisfying(challenge -> assertThat(challenge).contains("insufficient_scope"));
   }
 
-  /** Each credential works only on its own surface. */
+  /** Cada credencial só funciona na própria superfície. */
   @Test
   void aSessionCookieIsNotAnIntegrationCredentialAndATokenIsNotABrowserSession() {
     HttpResponse<String> cookieOnIntegrationApi =
@@ -379,9 +387,11 @@ class TenantAccessHttpIntegrationTest {
     assertThat(tokenOnBrowserApi.statusCode()).isEqualTo(401);
   }
 
-  // ------------------------------------------------------------------ failures
+  // ---------------------------------------------------------------------------------------- falhas
 
-  /** An outage is a 503 for everybody, then the next request after recovery succeeds. */
+  /**
+   * Uma indisponibilidade é um 503 para todos; depois, a próxima requisição após a volta dá certo.
+   */
   @Test
   void anUnreachableDatabaseIsServiceUnavailableNeverAnAccessDecision() {
     DATABASE_DOWN.set(true);
@@ -396,7 +406,7 @@ class TenantAccessHttpIntegrationTest {
     assertWorkspace(person1, organizationA, identity1, "OWNER", "Organização A");
   }
 
-  /** A handler that asks for a tenant on a route without one is a defect: 500, nothing granted. */
+  /** Um método que pede um tenant numa rota sem um é um defeito: 500, e nada é concedido. */
   @Test
   void aRouteWithoutTheTenantVariableFailsAsAnInternalError() {
     ProblemDocument problem = ProblemDocument.of(person1.get(ROUTE_WITHOUT_TENANT));
@@ -405,11 +415,11 @@ class TenantAccessHttpIntegrationTest {
     assertThat(problem.code()).isEqualTo("platform.internal_error");
   }
 
-  // ------------------------------------------------------------------ concurrency
+  // ---------------------------------------------------------------------------------- concorrência
 
   /**
-   * Three sessions released together, repeatedly, each asking for its own organization while one
-   * also asks for one it does not belong to. Every answer is the requester's own.
+   * Três sessões liberadas juntas, repetidas vezes, cada uma pedindo a própria organização,
+   * enquanto uma delas também pede uma a que não pertence. Toda resposta é a de quem pediu.
    */
   @Test
   void concurrentRequestsOfDifferentPeopleAndOrganizationsStayApart() throws Exception {
@@ -453,7 +463,7 @@ class TenantAccessHttpIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private void assertWorkspace(
       BrowserSession person,

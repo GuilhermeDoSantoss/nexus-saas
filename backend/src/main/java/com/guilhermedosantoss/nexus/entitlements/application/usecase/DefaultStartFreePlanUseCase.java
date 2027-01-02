@@ -11,13 +11,13 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Default {@link StartFreePlanUseCase}.
+ * O {@link StartFreePlanUseCase} padrão.
  *
- * <p>Order inside the transaction: read the starting plan from the catalog and refuse it if it
- * requires a payment, then start the baseline period, then open the counter. Reading first means a
- * wrong catalog fails before anything is written. The transaction is the caller's when there is one
- * for the same organization (the runner joins it and refuses another organization's), so a failure
- * here rolls the whole provisioning back.
+ * <p>A ordem dentro da transação: ler do catálogo o plano inicial e recusá-lo se exigir pagamento,
+ * depois começar o período de base, depois abrir o contador. Ler primeiro faz um catálogo errado
+ * falhar antes de qualquer gravação. A transação é a de quem chama, quando há uma da mesma
+ * organização (quem a roda participa dela e recusa a de outra), então uma falha aqui desfaz a
+ * criação inteira.
  */
 public final class DefaultStartFreePlanUseCase implements StartFreePlanUseCase {
 

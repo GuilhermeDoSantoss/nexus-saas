@@ -10,10 +10,11 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * {@link MemberDisplayNames} for other modules, over the same restricted directory the member and
- * collaborator lists use ({@code GOV-27}): one call for the whole batch, answering only for active
- * members of the organization of the transaction, never an e-mail. Duplicates are removed before
- * the lookup, so a page where one person did twenty things asks for that person once.
+ * Os {@link MemberDisplayNames} para outros módulos, sobre o mesmo diretório restrito que as listas
+ * de membros e de colaboradores usam ({@code GOV-27}): uma chamada para o lote inteiro, que só
+ * responde sobre membros ativos da organização da transação, e nunca um e-mail. As repetições são
+ * retiradas antes da consulta, então uma página em que uma pessoa fez vinte coisas pergunta por ela
+ * uma vez.
  */
 public final class CurrentMemberDisplayNames implements MemberDisplayNames {
 

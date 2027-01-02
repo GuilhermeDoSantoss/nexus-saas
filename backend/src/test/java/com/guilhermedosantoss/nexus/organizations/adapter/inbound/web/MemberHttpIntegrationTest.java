@@ -33,9 +33,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Member administration over real HTTP ({@code ACC-02}): the BFF login, the session cookie, the
- * CSRF token, the tenant resolver, the permission matrix and the database, status by status, with
- * the stored rows behind each answer and the fields each view may and may not carry.
+ * A administração de membros por HTTP real ({@code ACC-02}): o login do BFF, o cookie de sessão, o
+ * token de CSRF, o resolvedor de acesso à organização, a matriz de permissões e o banco, status a
+ * status, com as linhas gravadas por trás de cada resposta e os campos que cada visão pode e não
+ * pode levar.
  */
 @IntegrationTest
 class MemberHttpIntegrationTest {
@@ -59,7 +60,7 @@ class MemberHttpIntegrationTest {
     this.port = port;
   }
 
-  /** One organization with two OWNERs and one member of each other role, each signed in. */
+  /** Uma organização com dois OWNERs e um membro de cada outro papel, todos com a sessão aberta. */
   @BeforeEach
   void organizationWithEverySignedInRole() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
@@ -72,7 +73,7 @@ class MemberHttpIntegrationTest {
     join("fabio", MembershipRole.VIEWER);
   }
 
-  // ------------------------------------------------------------------------------------ listing
+  // -------------------------------------------------------------------------------------- listagem
 
   @Test
   void theAdministrativeListCarriesRoleStatusAndDatesAndNothingAboutTheIdentityProvider() {
@@ -139,7 +140,7 @@ class MemberHttpIntegrationTest {
         browser("davi").get(members("?status=DELETED")), 400, "request.invalid_parameter");
   }
 
-  // ------------------------------------------------------------------------------------ changes
+  // -------------------------------------------------------------------------------------- mudanças
 
   @Test
   void anOwnerChangesARoleAndTheAnswerAndTheStoreAgree() throws SQLException {
@@ -185,7 +186,7 @@ class MemberHttpIntegrationTest {
     assertThat(storedRole("fabio")).isEqualTo("VIEWER");
   }
 
-  /** The last OWNER is protected over HTTP too: 409, nothing changed. */
+  /** O último OWNER também é protegido por HTTP: 409, nada muda. */
   @Test
   void theLastOwnerCannotBeRemovedOrDemoted() throws SQLException {
     assertThat(delete("ana", "bruno").statusCode()).isEqualTo(204);
@@ -197,12 +198,12 @@ class MemberHttpIntegrationTest {
   }
 
   /**
-   * A removed member's session is still valid, and its next request to the organization is a 404;
-   * removing again is a conflict, not a silent success.
+   * A sessão de um membro removido continua válida, e a próxima requisição dele à organização é um
+   * 404; remover de novo é um conflito, e não um sucesso calado.
    */
   /**
-   * A role changed while the person is signed in takes effect on their next request ({@code
-   * IAM-06}): the session carries no role; every request resolves it from the membership.
+   * Um papel mudado enquanto a pessoa está com a sessão aberta vale na próxima requisição dela
+   * ({@code IAM-06}): a sessão não leva papel nenhum; toda requisição o resolve pela membership.
    */
   @Test
   void aRoleChangedDuringTheSessionAppliesToTheNextRequest() {
@@ -258,7 +259,7 @@ class MemberHttpIntegrationTest {
         .isEqualTo(1);
   }
 
-  /** Scenarios 19 and 20: without a session, and without the CSRF token, nothing changes. */
+  /** Cenários 19 e 20: sem uma sessão, e sem o token de CSRF, nada muda. */
   @Test
   void withoutASessionOrTheCsrfTokenNothingChanges() throws SQLException {
     BrowserSession anonymous = new BrowserSession(port);
@@ -291,7 +292,10 @@ class MemberHttpIntegrationTest {
     assertThat(storedRole("elisa")).isEqualTo("MEMBER");
   }
 
-  /** An integration token never reaches member administration: no service principal is linked. */
+  /**
+   * Um token de integração nunca chega à administração de membros: nenhum service principal está
+   * vinculado.
+   */
   @Test
   void anIntegrationTokenReachesNoMemberData() {
     String token = identityProvider.tokenWithScope("projects:read");
@@ -307,13 +311,13 @@ class MemberHttpIntegrationTest {
     }
   }
 
-  // ---------------------------------------------------------------- invitations on authority loss
+  // --------------------------------------------------------------- convites na perda de autoridade
 
   /**
-   * Over HTTP ({@code GOV-33}): demoting an ADMIN who issued an invitation revokes it in the same
-   * request. The response of the role change is unchanged; the invitation listing shows the
-   * invitation revoked; the role change and the revocation are two events of the same correlation
-   * identifier, attributed to the OWNER who made the change.
+   * Por HTTP ({@code GOV-33}): rebaixar um ADMIN que emitiu um convite o revoga na mesma
+   * requisição. A resposta da mudança de papel não muda; a listagem de convites mostra o convite
+   * revogado; a mudança de papel e a revogação são dois eventos do mesmo identificador de
+   * correlação, atribuídos ao OWNER que fez a mudança.
    */
   @Test
   void demotingAnAdminRevokesTheInvitationTheyCanNoLongerGrant() throws SQLException {
@@ -363,7 +367,7 @@ class MemberHttpIntegrationTest {
             people.get("ana") + " invitation.revoked_on_authority_loss " + invitation);
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private List<String> correlatedEvents(String correlation) throws SQLException {
     List<String> rows = new ArrayList<>();

@@ -12,7 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** The documents of a refusal: read once, filled in with the support code and nothing else. */
+/** Os documentos de uma recusa: lidos uma vez, preenchidos com o código de suporte e mais nada. */
 class ErrorPagesTest {
 
   private static final String CODE = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -53,8 +53,8 @@ class ErrorPagesTest {
   }
 
   /**
-   * The filter that issues the id refuses these characters, so this cannot happen today. The test
-   * holds the second barrier: whatever reaches the document is text, never markup.
+   * O filtro que emite o identificador recusa estes caracteres, então isto não pode acontecer hoje.
+   * O teste segura a segunda barreira: o que chega ao documento é texto, nunca marcação.
    */
   @Test
   void theSupportCodeIsNeverMarkup() {
@@ -65,9 +65,9 @@ class ErrorPagesTest {
   }
 
   /**
-   * The mark is a contract between two projects: the frontend writes it and this class looks for
-   * it. Read from the real documents, because the tests of the delivery use a fixture and would not
-   * notice a page that stopped offering the code.
+   * A marca é um contrato entre dois projetos: a interface a escreve, e esta classe a procura. É
+   * lida dos documentos de verdade, porque os testes da entrega usam um exemplo e não notariam uma
+   * página que deixou de oferecer o código.
    */
   @ParameterizedTest
   @CsvSource({"NOT_FOUND,0", "SIGN_IN_FAILED,1", "UNAVAILABLE,1"})
@@ -78,7 +78,10 @@ class ErrorPagesTest {
         .hasSize(marks + 1);
   }
 
-  /** A refusal has no address: nothing in either catalog may turn one into a page. */
+  /**
+   * Uma recusa não tem endereço: nada em nenhum dos dois catálogos pode transformar uma numa
+   * página.
+   */
   @ParameterizedTest
   @EnumSource(ErrorPage.class)
   void anErrorDocumentIsNotAPageOfTheCatalog(ErrorPage page) {

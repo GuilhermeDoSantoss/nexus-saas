@@ -1,7 +1,7 @@
 /**
- * Use case contracts shared by every module.
+ * Contratos de caso de uso comuns a todos os módulos.
  *
- * <p>Inbound ports are the use case interfaces themselves; outbound ports live in {@code
- * application.port} of each module. The domain layer declares no ports.
+ * <p>As portas de entrada são as próprias interfaces de caso de uso; as de saída vivem em {@code
+ * application.port} de cada módulo. A camada de domínio não declara portas.
  */
 package com.guilhermedosantoss.nexus.shared.application.usecase;

@@ -7,18 +7,18 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * One member as the administrative view shows it ({@code ACC-02}, {@code GOV-25} A): who, with
- * which role and status, since when and, if removed, until when.
+ * Um membro como a visão administrativa o mostra ({@code ACC-02}, {@code GOV-25} A): quem é, com
+ * qual papel e situação, desde quando e, se foi removido, até quando.
  *
- * <p>Nothing else about the person: not the issuer, not the subject at the identity provider, no
- * e-mail or name (none is stored, {@code IAM-04}). Only members whose role may list members with
- * role and status ever receive it.
+ * <p>Nada mais sobre a pessoa: nem o emissor, nem o subject no provedor de identidade, nem e-mail;
+ * o nome de exibição vem à parte, na página ({@code GOV-27}). Só membros cujo papel permite listar
+ * com papel e situação o recebem.
  *
- * @param identityId the person's platform identifier
- * @param role the role in this organization
- * @param status active or revoked
- * @param joinedAt when the membership was created, by the database's clock
- * @param revokedAt when it ended, or {@code null} while active
+ * @param identityId o identificador da pessoa na plataforma
+ * @param role o papel nesta organização
+ * @param status ativa ou revogada
+ * @param joinedAt quando a membership foi criada, pelo relógio do banco
+ * @param revokedAt quando ela terminou, ou {@code null} enquanto ativa
  */
 public record MemberSummary(
     IdentityId identityId,
@@ -28,7 +28,8 @@ public record MemberSummary(
     Instant revokedAt) {
 
   /**
-   * Rejects an incomplete row; {@code revokedAt} is null exactly while the membership is active.
+   * Recusa uma linha incompleta; {@code revokedAt} é nulo exatamente enquanto a membership está
+   * ativa.
    */
   public MemberSummary {
     Objects.requireNonNull(identityId, "identityId");

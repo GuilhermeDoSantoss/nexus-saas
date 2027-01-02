@@ -6,39 +6,39 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.security.core.AuthenticationException;
 
 /**
- * The {@code WWW-Authenticate} challenges of the integration API (RFC 6750, section 3).
+ * Os desafios {@code WWW-Authenticate} da API de integração (RFC 6750, seção 3).
  *
- * <p>The values are fixed strings on purpose. The challenge Spring Security builds by default
- * copies the decoder's message into {@code error_description} ("Signed JWT rejected: Invalid
- * signature", "Jwt expired at ..."), which tells an attacker which check failed, and adds a {@code
- * resource_metadata} URL derived from the {@code Host} header of the request, which reflects caller
- * input and advertises a document this application does not publish. Only the scheme and the
- * standard error code are sent: that is what OAuth clients act on (for example, refreshing the
- * token on {@code invalid_token}).
+ * <p>Os valores são textos fixos de propósito. O desafio que o Spring Security monta por padrão
+ * copia a mensagem do decodificador para {@code error_description} ("Signed JWT rejected: Invalid
+ * signature", "Jwt expired at ..."), o que conta a um atacante qual conferência falhou, e
+ * acrescenta uma URL de {@code resource_metadata} derivada do cabeçalho {@code Host} da requisição,
+ * o que reflete a entrada de quem chama e anuncia um documento que esta aplicação não publica. Só o
+ * esquema e o código de erro padrão são enviados: é com eles que os clientes OAuth agem (por
+ * exemplo, renovar o token diante de {@code invalid_token}).
  *
- * <p>The classification mirrors the one the global exception handler applies to the body ({@code
- * auth.authentication_required} versus {@code auth.invalid_token}); an integration test asserts
- * that header and body agree for every kind of rejection.
+ * <p>A classificação espelha a que o tratador global de exceções aplica ao corpo ({@code
+ * auth.authentication_required} ou {@code auth.invalid_token}); um teste de integração confere que
+ * cabeçalho e corpo concordam em todo tipo de recusa.
  */
 final class BearerChallenge {
 
-  /** The request carried no credential: RFC 6750 asks for the bare scheme, without error code. */
+  /** A requisição não trouxe credencial: a RFC 6750 pede só o esquema, sem código de erro. */
   static final String CREDENTIALS_REQUIRED = "Bearer";
 
-  /** The request carried a token that was refused, whatever the reason. */
+  /** A requisição trouxe um token que foi recusado, seja qual for o motivo. */
   static final String INVALID_TOKEN = "Bearer error=\"invalid_token\"";
 
-  /** The token is valid but does not grant the operation. */
+  /** O token é válido, mas não permite a operação. */
   static final String INSUFFICIENT_SCOPE = "Bearer error=\"insufficient_scope\"";
 
   private BearerChallenge() {}
 
   /**
-   * Challenge for an authentication failure.
+   * Desafio de uma falha de autenticação.
    *
-   * @return the header value, or {@code null} when no challenge applies: the credential could not
-   *     be checked at all (identity provider unreachable), so the response is a 503 and asking the
-   *     client to authenticate again would be wrong
+   * @return o valor do cabeçalho, ou {@code null} quando nenhum desafio cabe: a credencial nem pôde
+   *     ser conferida (provedor de identidade inalcançável), então a resposta é 503, e pedir ao
+   *     cliente que se autentique de novo seria errado
    */
   static String of(AuthenticationException failure) {
     return switch (failure) {

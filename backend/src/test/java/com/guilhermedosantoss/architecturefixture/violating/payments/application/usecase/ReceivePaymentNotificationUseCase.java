@@ -1,6 +1,6 @@
 package com.guilhermedosantoss.architecturefixture.violating.payments.application.usecase;
 
-/** Works in the organization of whatever payment the message is about. */
+/** Trabalha na organização do pagamento de que a mensagem fala, seja qual for. */
 public interface ReceivePaymentNotificationUseCase {
 
   String execute(String charge);

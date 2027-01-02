@@ -10,40 +10,42 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Reads the PostgreSQL catalog and reports every way in which the restricted lookups could stop
- * being restricted ({@code ISO-03}, ADR-013).
+ * Lê o catálogo do PostgreSQL e relata toda forma pela qual as consultas restritas poderiam deixar
+ * de ser restritas ({@code ISO-03}, ADR-013).
  *
- * <p>What it protects: the lookups that run before a tenant context exists are {@code SECURITY
- * DEFINER} functions owned by {@code nexus_lookup}, a role that reads across tenants. Their safety
- * rests on properties nobody sees in a functional test: who owns them, who may execute them, the
- * {@code search_path} they run with, whether they can write or run dynamic SQL, which columns the
- * lookup role may read, and whether that role can create anything. A changeset that gets one of
- * those wrong keeps every functional test green. This check makes it a build failure.
+ * <p>O que protege: as consultas que rodam antes de existir um contexto de organização são funções
+ * {@code SECURITY DEFINER} que pertencem a {@code nexus_lookup}, uma role que lê através das
+ * organizações. A segurança delas repousa em propriedades que ninguém vê num teste funcional: a
+ * quem pertencem, quem pode executá-las, com que {@code search_path} rodam, se conseguem gravar ou
+ * rodar SQL dinâmico, que colunas a role de consulta pode ler e se essa role consegue criar alguma
+ * coisa. Um changeset que erra uma delas mantém todo teste funcional verde. Esta conferência faz
+ * disso uma falha do build.
  *
- * <p>The approved model, rule by rule (one {@link Rule} each):
+ * <p>O modelo aprovado, regra por regra (uma {@link Rule} cada):
  *
  * <ul>
- *   <li>the lookup schema exists, is owned by the migration role, grants nothing but {@code USAGE}
- *       to the roles that execute an approved function, and holds functions only;
- *   <li>every function in it is declared in {@link ApprovedLookupAccess} with its exact signature
- *       and result, is owned by the lookup role, runs as {@code SECURITY DEFINER} with {@code
- *       search_path = pg_catalog, pg_temp}, is a plain {@code STABLE STRICT} SQL function (no
- *       procedural language, so no dynamic SQL; not volatile, so a data-modifying statement written
- *       in its body is rejected; STABLE alone does not make it read-only, see the rule below), and
- *       is executable by its declared executor alone: the runtime role, unless the declaration
- *       names another;
- *   <li>the lookup role reads only declared columns of declared tables, through read-only policies,
- *       owns nothing but the approved functions, and can create nothing anywhere.
+ *   <li>o schema de consulta existe, pertence à role de migrations, só concede {@code USAGE} às
+ *       roles que executam uma função aprovada e só contém funções;
+ *   <li>toda função dele é declarada em {@link ApprovedLookupAccess} com a assinatura e o resultado
+ *       exatos, pertence à role de consulta, roda como {@code SECURITY DEFINER} com {@code
+ *       search_path = pg_catalog, pg_temp}, é uma função SQL simples {@code STABLE STRICT} (sem
+ *       linguagem procedural, portanto sem SQL dinâmico; não volátil, então um comando que muda
+ *       dados escrito no corpo dela é recusado; STABLE sozinho não a torna só de leitura, veja a
+ *       regra abaixo) e só pode ser executada pelo executor declarado: a role de runtime, a não ser
+ *       que a declaração cite outra;
+ *   <li>a role de consulta só lê colunas declaradas de tabelas declaradas, por políticas só de
+ *       leitura, não é dona de nada além das funções aprovadas e não consegue criar nada em lugar
+ *       nenhum.
  * </ul>
  *
- * <p>Role attributes and role memberships are provisioned by infrastructure, which no changeset can
- * alter (the migration role has no {@code CREATEROLE} and no {@code ADMIN} on any role); they are
- * asserted directly in {@code DatabaseFoundationIntegrationTest} and {@code
+ * <p>Os atributos e as participações das roles são preparados pela infraestrutura, que changeset
+ * nenhum consegue alterar (a role de migrations não tem {@code CREATEROLE} nem {@code ADMIN} em
+ * role nenhuma); são conferidos diretamente em {@code DatabaseFoundationIntegrationTest} e {@code
  * RestrictedLookupPrivilegesIntegrationTest}.
  *
- * <p>Test support only. Catalog tables are readable by any role, so the connection may be the
- * migration role's; it may also be one inside an uncommitted transaction, which is how fixtures
- * prove database-wide rules without leaving anything behind.
+ * <p>Só apoio de teste. As tabelas do catálogo podem ser lidas por qualquer role, então a conexão
+ * pode ser a da role de migrations; pode também ser uma dentro de uma transação não confirmada, que
+ * é como os exemplos provam regras do banco inteiro sem deixar nada para trás.
  */
 public final class RestrictedLookupCatalog {
 
@@ -51,17 +53,18 @@ public final class RestrictedLookupCatalog {
   public static final String MIGRATION_ROLE = PostgresTestDatabase.MIGRATION_ROLE;
 
   /**
-   * {@code pg_temp} last: when it is not listed, PostgreSQL searches it first for relations and a
-   * temporary table could stand in for a real one (reproduced in the ADR-013 kit, experiment 10).
+   * {@code pg_temp} por último: quando ele não é listado, o PostgreSQL o procura primeiro para
+   * relações, e uma tabela temporária poderia se passar por uma verdadeira (reproduzido no roteiro
+   * da ADR-013, experimento 10).
    */
   public static final String PINNED_SEARCH_PATH = "search_path=pg_catalog, pg_temp";
 
-  /** The subject of the database-wide rules. */
+  /** O sujeito das regras que valem para o banco inteiro. */
   public static final String DATABASE = "database";
 
   private RestrictedLookupCatalog() {}
 
-  /** One broken rule on one subject (schema, function signature, relation or the database). */
+  /** Uma regra quebrada num sujeito (schema, assinatura de função, relação ou o banco). */
   public record Violation(String subject, Rule rule, String detail) {
 
     @Override
@@ -70,60 +73,77 @@ public final class RestrictedLookupCatalog {
     }
   }
 
-  /** The approved model, rule by rule. Each constant names the widening it prevents. */
+  /** O modelo aprovado, regra por regra. Cada constante nomeia a ampliação que evita. */
   public enum Rule {
-    /** Without the schema the lookups have no home, or end up next to the tenant tables. */
+    /**
+     * Sem o schema, as consultas não têm onde ficar, ou acabam ao lado das tabelas das
+     * organizações.
+     */
     LOOKUP_SCHEMA_MISSING,
-    /** Only the migration role may own it, so that only migrations change what it contains. */
+    /** Só a role de migrations pode ser a dona, para só as migrations mudarem o que ele contém. */
     LOOKUP_SCHEMA_NOT_OWNED_BY_MIGRATION_ROLE,
-    /** Anything but USAGE for a declared executor: CREATE would let a role add functions. */
+    /**
+     * Qualquer coisa além de USAGE para um executor declarado: CREATE deixaria uma role acrescentar
+     * funções.
+     */
     LOOKUP_SCHEMA_PRIVILEGE_NOT_ALLOWED,
-    /** A table or view here would hold data outside the tenant isolation checks. */
+    /** Uma tabela ou view aqui guardaria dados fora das conferências de isolamento. */
     RELATION_IN_LOOKUP_SCHEMA,
-    /** A function nobody reviewed, running with the lookup role's cross-tenant reads. */
+    /**
+     * Uma função que ninguém revisou, rodando com as leituras da role de consulta, que atravessam
+     * organizações.
+     */
     LOOKUP_FUNCTION_NOT_APPROVED,
-    /** The approved function now returns more than was reviewed. */
+    /** A função aprovada agora devolve mais do que foi revisado. */
     LOOKUP_FUNCTION_RESULT_NOT_APPROVED,
     /**
-     * Owned by another role: by the migration role it would see nothing under FORCE (or tempt
-     * someone to drop FORCE); by the runtime role it would be alterable at runtime.
+     * Pertence a outra role: à de migrations, não veria nada sob FORCE (ou tentaria alguém a tirar
+     * o FORCE); à de runtime, poderia ser alterada em runtime.
      */
     LOOKUP_FUNCTION_NOT_OWNED_BY_LOOKUP_ROLE,
-    /** Invoker rights: the function sees what the caller sees, so it is not a lookup at all. */
+    /**
+     * Com os direitos de quem chama: a função vê o que quem chama vê, então não é consulta nenhuma.
+     */
     LOOKUP_FUNCTION_NOT_SECURITY_DEFINER,
-    /** Without the pinned path, a temporary relation or function can hijack the body. */
+    /** Sem o caminho fixado, uma relação ou função temporária pode sequestrar o corpo. */
     LOOKUP_FUNCTION_SEARCH_PATH_NOT_PINNED,
-    /** A procedural language can build and run SQL text; a procedure can control transactions. */
+    /**
+     * Uma linguagem procedural consegue montar e rodar texto SQL; uma procedure consegue controlar
+     * transações.
+     */
     LOOKUP_FUNCTION_NOT_PLAIN_SQL,
     /**
-     * A volatile function is planned as one that may change the database. STABLE is a narrower
-     * promise, but not a read-only guarantee: PostgreSQL rejects an INSERT, UPDATE or DELETE
-     * written in the body of a non-volatile SQL function, yet such a function may still call a
-     * volatile function that writes, or {@code set_config}. What keeps a lookup read-only is the
-     * lookup role's privileges (column SELECT only, no EXECUTE on anything that writes), proven by
+     * Uma função volátil é planejada como uma que pode mudar o banco. STABLE é uma promessa mais
+     * estreita, mas não garante só leitura: o PostgreSQL recusa um INSERT, UPDATE ou DELETE escrito
+     * no corpo de uma função SQL não volátil, mas essa função ainda pode chamar uma volátil que
+     * grava, ou {@code set_config}. O que mantém uma consulta só de leitura são os privilégios da
+     * role de consulta (só SELECT por coluna, nenhum EXECUTE em algo que grave), provados por
      * {@code privilegesNotVolatilityKeepALookupFromWriting}.
      */
     LOOKUP_FUNCTION_VOLATILE,
-    /** STRICT makes a NULL argument return nothing instead of matching anything. */
+    /** STRICT faz um argumento NULL não devolver nada, em vez de corresponder a qualquer coisa. */
     LOOKUP_FUNCTION_NOT_STRICT,
-    /** EXECUTE for PUBLIC or another role, or not exactly for the declared executor. */
+    /** EXECUTE para PUBLIC ou outra role, ou não exatamente para o executor declarado. */
     LOOKUP_FUNCTION_EXECUTE_NOT_ALLOWED,
-    /** A table-level grant, an undeclared column, or any privilege other than SELECT. */
+    /**
+     * Uma concessão na tabela inteira, uma coluna não declarada ou qualquer privilégio que não seja
+     * SELECT.
+     */
     LOOKUP_READ_NOT_APPROVED,
-    /** A policy for the lookup role that is not the declared read-only shape. */
+    /** Uma política da role de consulta que não tem a forma declarada, só de leitura. */
     LOOKUP_POLICY_NOT_APPROVED,
-    /** An owner can alter, disable Row-Level Security on, or drop what it owns. */
+    /** Um dono consegue alterar o que lhe pertence, desligar a Row-Level Security ou apagar. */
     LOOKUP_ROLE_OWNS_UNEXPECTED_OBJECT,
-    /** CREATE on a schema or the database, or TEMPORARY, lets the role add objects. */
+    /** CREATE num schema ou no banco, ou TEMPORARY, deixa a role acrescentar objetos. */
     LOOKUP_ROLE_CAN_CREATE
   }
 
   /**
-   * Every violation of the approved lookup model.
+   * Toda violação do modelo aprovado de consultas.
    *
-   * @param lookupSchema schema that holds the lookup functions
-   * @param dataSchema schema of the tables the lookups read
-   * @param approved functions and reads that are approved; nothing else is accepted
+   * @param lookupSchema schema que guarda as funções de consulta
+   * @param dataSchema schema das tabelas que as consultas leem
+   * @param approved as funções e leituras aprovadas; nada mais é aceito
    */
   public static List<Violation> violations(
       Connection connection, String lookupSchema, String dataSchema, ApprovedLookupAccess approved)
@@ -145,8 +165,8 @@ public final class RestrictedLookupCatalog {
       ApprovedLookupAccess approved,
       List<Violation> violations)
       throws SQLException {
-    // A NULL ACL means the defaults for a schema: the owner alone. acldefault makes that explicit
-    // instead of reading NULL as "nothing granted" by accident.
+    // Num schema, uma ACL NULL quer dizer os valores padrão: só o dono. acldefault torna isso
+    // explícito, em vez de ler NULL como "nada concedido" por acidente.
     try (PreparedStatement statement =
         connection.prepareStatement(
             """
@@ -208,7 +228,7 @@ public final class RestrictedLookupCatalog {
       ApprovedLookupAccess approved,
       List<Violation> violations)
       throws SQLException {
-    // A NULL proacl means the defaults for a function, which include EXECUTE for PUBLIC.
+    // Numa função, um proacl NULL quer dizer os valores padrão, que incluem EXECUTE para PUBLIC.
     try (PreparedStatement statement =
         connection.prepareStatement(
             """
@@ -268,8 +288,8 @@ public final class RestrictedLookupCatalog {
       List<String> acl) {}
 
   /**
-   * Every property is checked even for an unapproved function, so that a review of the report shows
-   * everything wrong with it at once.
+   * Toda propriedade é conferida até numa função não aprovada, para a revisão do relatório mostrar
+   * de uma vez tudo o que está errado nela.
    */
   private static void checkFunction(
       Function function, ApprovedLookupAccess approved, List<Violation> violations) {
@@ -316,7 +336,7 @@ public final class RestrictedLookupCatalog {
     }
   }
 
-  /** Table-level and column-level grants to the lookup role, in every relation of the schema. */
+  /** As concessões na tabela e por coluna à role de consulta, em toda relação do schema. */
   private static void checkReads(
       Connection connection,
       String schema,
@@ -363,7 +383,7 @@ public final class RestrictedLookupCatalog {
     }
   }
 
-  /** Policies naming the lookup role. Policies for PUBLIC are the tenant isolation check's. */
+  /** As políticas que citam a role de consulta. As de PUBLIC são da conferência de isolamento. */
   private static void checkPolicies(
       Connection connection,
       String schema,
@@ -410,9 +430,9 @@ public final class RestrictedLookupCatalog {
   }
 
   /**
-   * Relations, functions, types and schemas owned by the lookup role. Only the approved functions
-   * may be. Indexes, row types and array types always have the owner of the table or type they
-   * belong to, so they are skipped: they are reported through that object.
+   * Relações, funções, tipos e schemas que pertencem à role de consulta. Só as funções aprovadas
+   * podem. Índices, tipos de linha e tipos de array sempre têm o dono da tabela ou do tipo a que
+   * pertencem, então são pulados: são relatados por aquele objeto.
    */
   private static void checkOwnership(
       Connection connection,
@@ -464,8 +484,8 @@ public final class RestrictedLookupCatalog {
   }
 
   /**
-   * {@code has_*_privilege} also counts privileges reached through role membership, so a grant to
-   * any role the lookup role belongs to is caught as well.
+   * {@code has_*_privilege} também conta privilégios alcançados por participação em roles, então
+   * uma concessão a qualquer role a que a de consulta pertença também é pega.
    */
   private static void checkCreatePrivileges(
       Connection connection, List<String> schemas, List<Violation> violations) throws SQLException {

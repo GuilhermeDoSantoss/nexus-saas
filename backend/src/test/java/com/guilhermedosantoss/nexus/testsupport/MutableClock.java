@@ -8,24 +8,24 @@ import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * A clock tests move by hand, so time limits are exercised at their exact boundaries without
- * waiting ({@code IAM-06}).
+ * Um relógio que os testes movem à mão, para os limites de tempo serem exercitados na fronteira
+ * exata, sem espera ({@code IAM-06}).
  *
- * <p>It follows the real clock until a test moves it, and goes back to following it on {@link
- * #reset()}. A test that moves it must reset it (in a {@code finally} or an {@code @AfterEach}),
- * because the integration test context, and therefore this clock, is shared by every integration
- * test class. Always UTC: no decision may depend on the machine's time zone.
+ * <p>Ele segue o relógio real até um teste movê-lo, e volta a segui-lo em {@link #reset()}. O teste
+ * que o move tem de restaurá-lo (num {@code finally} ou num {@code @AfterEach}), porque o contexto
+ * dos testes de integração, e portanto este relógio, é dividido por todas as classes de teste de
+ * integração. Sempre em UTC: decisão nenhuma pode depender do fuso da máquina.
  */
 public final class MutableClock extends Clock {
 
   private final AtomicReference<Duration> offset = new AtomicReference<>(Duration.ZERO);
 
-  /** Moves the clock forward by {@code amount}, on top of earlier moves. */
+  /** Adianta o relógio em {@code amount}, somado aos movimentos anteriores. */
   public void advance(Duration amount) {
     offset.accumulateAndGet(amount, Duration::plus);
   }
 
-  /** Back to the real time. */
+  /** De volta à hora real. */
   public void reset() {
     offset.set(Duration.ZERO);
   }

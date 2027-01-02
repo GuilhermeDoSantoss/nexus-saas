@@ -1,12 +1,12 @@
 package com.guilhermedosantoss.nexus.organizations.application.usecase;
 
 /**
- * An identity was presented by an issuer the platform does not trust.
+ * Uma identidade foi apresentada por um emissor em que a plataforma não confia.
  *
- * <p>Never an expected outcome: Spring Security rejects such tokens before any use case runs, so
- * reaching this exception means a caller read the issuer from somewhere else. It is therefore not
- * part of the public error catalogue and surfaces as an internal error; nothing is registered. The
- * message names the issuer (a public URL) and never the subject.
+ * <p>Nunca é um resultado esperado: o Spring Security recusa tokens assim antes de qualquer caso de
+ * uso rodar, então chegar a esta exceção significa que quem chamou leu o emissor de outro lugar.
+ * Por isso ela não faz parte do catálogo público de erros e aparece como erro interno; nada é
+ * registrado. A mensagem nomeia o emissor (uma URL pública), nunca o subject.
  */
 public final class UntrustedIdentityIssuerException extends RuntimeException {
 

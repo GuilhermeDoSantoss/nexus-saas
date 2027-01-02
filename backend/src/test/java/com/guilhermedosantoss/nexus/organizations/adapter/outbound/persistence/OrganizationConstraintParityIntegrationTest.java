@@ -20,18 +20,18 @@ import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 
 /**
- * The domain and the database agree on what a valid organization name and slug are ({@code
+ * O domínio e o banco concordam sobre o que são um nome e um slug de organização válidos ({@code
  * ORG-01}).
  *
- * <p>The rules exist twice: in {@link OrganizationName} and {@link OrganizationSlug}, and in the
- * {@code tenants_name_valid} and {@code tenants_slug_valid} constraints. If the database accepted
- * more, a row written by any other path could not be read back by the application; if it accepted
- * less, the domain would approve values the database then rejects as a server error. Each candidate
- * below is offered to both sides, and the two answers must be identical.
+ * <p>As regras existem duas vezes: em {@link OrganizationName} e {@link OrganizationSlug}, e nas
+ * constraints {@code tenants_name_valid} e {@code tenants_slug_valid}. Se o banco aceitasse mais,
+ * uma linha gravada por qualquer outro caminho não poderia ser lida de volta pela aplicação; se
+ * aceitasse menos, o domínio aprovaria valores que o banco depois recusa como erro do servidor.
+ * Cada candidato abaixo é oferecido aos dois lados, e as duas respostas têm de ser idênticas.
  *
- * <p>The database side inserts each candidate as the container superuser inside one transaction,
- * under a savepoint per candidate, and rolls everything back: nothing is left behind, and Row-Level
- * Security (which the superuser bypasses) plays no part in the comparison.
+ * <p>O lado do banco insere cada candidato como o superusuário do contêiner dentro de uma transação
+ * só, sob um savepoint por candidato, e desfaz tudo: nada fica para trás, e o Row-Level Security
+ * (que o superusuário contorna) não tem parte na comparação.
  */
 @IntegrationTest
 class OrganizationConstraintParityIntegrationTest {
@@ -131,13 +131,13 @@ class OrganizationConstraintParityIntegrationTest {
       }
     }
     assertThat(databaseAnswers).containsExactlyEntriesOf(domainAnswers);
-    // Both sides must accept something and reject something, or the comparison proves nothing.
+    // Os dois lados têm de aceitar algo e recusar algo, ou a comparação não prova nada.
     assertThat(domainAnswers).containsValue(true).containsValue(false);
   }
 
   /**
-   * True when the row is accepted; false only for a violation of the constraint under test. Any
-   * other failure is not an answer to the question and fails the test.
+   * Verdadeiro quando a linha é aceita; falso só para uma violação da constraint em teste. Qualquer
+   * outra falha não é uma resposta à pergunta e reprova o teste.
    */
   private static boolean databaseAccepts(
       Connection connection, String insert, String candidate, String constraint)
@@ -170,7 +170,10 @@ class OrganizationConstraintParityIntegrationTest {
     }
   }
 
-  /** Readable label for the assertion report: invisible characters are shown as code points. */
+  /**
+   * Um rótulo legível para o relatório da conferência: caracteres invisíveis aparecem como pontos
+   * de código.
+   */
   private static String visible(String candidate) {
     StringBuilder label = new StringBuilder();
     candidate

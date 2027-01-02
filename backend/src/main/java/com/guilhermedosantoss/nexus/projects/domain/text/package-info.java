@@ -1,5 +1,5 @@
 /**
- * Text rules shared by the projects module's value objects (names, titles, descriptions). Pure
- * Java; each rule is mirrored by a database constraint.
+ * Regras de texto comuns aos objetos de valor do módulo de projetos (nomes, títulos, descrições).
+ * Java puro; uma constraint do banco repete cada regra.
  */
 package com.guilhermedosantoss.nexus.projects.domain.text;

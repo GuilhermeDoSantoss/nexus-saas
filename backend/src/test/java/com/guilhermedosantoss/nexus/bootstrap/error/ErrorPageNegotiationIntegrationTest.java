@@ -24,19 +24,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 /**
- * The same refusals, asked for by a person in a browser and by a program, through real HTTP ({@code
+ * As mesmas recusas, pedidas por uma pessoa num navegador e por um programa, por HTTP real ({@code
  * WEB-10}).
  *
- * <p>Two things are proved together on purpose. A person receives a page they can read, styled
- * under the content security policy of the pages and never stored; and nothing else about the
- * refusal changes: the status, the cookies, the metric and the document a program receives are the
- * ones the security suites already fix. The documents come from the fixture; what the real ones say
- * is proved in a browser by the frontend's suites.
+ * <p>Duas coisas são provadas juntas de propósito. Uma pessoa recebe uma página que consegue ler,
+ * com os estilos permitidos pela política de segurança de conteúdo das páginas e nunca guardada; e
+ * nada mais na recusa muda: o status, os cookies, a métrica e o documento que um programa recebe
+ * são os que as suítes de segurança já fixam. Os documentos vêm do exemplo de teste; o que os de
+ * verdade dizem é provado num navegador pelas suítes da interface.
  */
 @IntegrationTest
 class ErrorPageNegotiationIntegrationTest {
 
-  /** What Chromium sends when a person opens an address. */
+  /** O que o Chromium envia quando uma pessoa abre um endereço. */
   private static final Map<String, String> BROWSER =
       Map.of(
           "Accept",
@@ -61,9 +61,9 @@ class ErrorPageNegotiationIntegrationTest {
     clock.reset();
   }
 
-  // ---------------------------------------------------------------- an address that leads nowhere
+  // ------------------------------------------------------- um endereço que não leva a lugar nenhum
 
-  /** The refusal of the catch-all chain and the 404 of a file that is not in the build. */
+  /** A recusa da última cadeia e o 404 de um arquivo que não está no build. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -87,8 +87,9 @@ class ErrorPageNegotiationIntegrationTest {
   }
 
   /**
-   * The page says nothing about what was asked. The address is the one input of an unknown route,
-   * so echoing it would be the way to put someone else's text, or markup, under this origin.
+   * A página não diz nada sobre o que foi pedido. O endereço é a única entrada de uma rota
+   * desconhecida, então repeti-lo seria o jeito de pôr o texto, ou a marcação, de outra pessoa sob
+   * esta origem.
    */
   @Test
   void thePageNeverRepeatsTheAddress() {
@@ -104,8 +105,8 @@ class ErrorPageNegotiationIntegrationTest {
   }
 
   /**
-   * Refused by the HTTP firewall before any security chain ran: this answer is written during the
-   * container's ERROR dispatch, the other of the two ways an error is rendered.
+   * Recusada pelo firewall HTTP antes de qualquer cadeia de segurança rodar: esta resposta é
+   * escrita durante o despacho ERROR do contêiner, o outro dos dois jeitos de um erro ser montado.
    */
   @Test
   void anAddressRefusedByTheFirewallIsAPageToo() {
@@ -128,7 +129,10 @@ class ErrorPageNegotiationIntegrationTest {
     assertThat(response.body()).isEmpty();
   }
 
-  /** Counted and answered like any other refusal: the format is not a way around the metrics. */
+  /**
+   * Contada e respondida como qualquer outra recusa: o formato não é um caminho em volta das
+   * métricas.
+   */
   @Test
   void aRefusalAnsweredWithAPageIsCountedLikeAnyOther() {
     double before = refusalsWithoutCredential();
@@ -138,9 +142,9 @@ class ErrorPageNegotiationIntegrationTest {
     assertThat(refusalsWithoutCredential()).isEqualTo(before + 1);
   }
 
-  // ------------------------------------------------------------------ what keeps answering JSON
+  // --------------------------------------------------------------- o que continua respondendo JSON
 
-  /** The APIs and the operational endpoints publish one error format, and keep it. */
+  /** As APIs e os endpoints operacionais publicam um formato de erro só, e o mantêm. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -163,9 +167,9 @@ class ErrorPageNegotiationIntegrationTest {
   }
 
   /**
-   * Only opening an address is a navigation. A change is answered with a problem whether a chain
-   * refused it or the HTTP firewall did, before any chain: there the container renders the error in
-   * a second dispatch, which presents every request as a {@code GET}.
+   * Só abrir um endereço é uma navegação. Uma mudança é respondida com um problema, tenha sido uma
+   * cadeia a recusá-la ou o firewall HTTP, antes de qualquer cadeia: nesse caso o contêiner monta o
+   * erro num segundo despacho, que apresenta toda requisição como um {@code GET}.
    */
   @ParameterizedTest
   @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
@@ -179,12 +183,12 @@ class ErrorPageNegotiationIntegrationTest {
     assertThat(ProblemDocument.of(byTheFirewall).code()).isEqualTo("request.rejected");
   }
 
-  // ------------------------------------------------------------------ sign-in
+  // --------------------------------------------------------------------------------------- entrada
 
   /**
-   * A return from the identity provider that cannot be accepted. The person is told to start again,
-   * the reason stays unpublished, whatever the address carried is not repeated, and no signed-in
-   * session exists: exactly what a program is answered, in another format.
+   * Uma volta do provedor de identidade que não pode ser aceita. Diz-se à pessoa para começar de
+   * novo, o motivo continua sem ser publicado, o que o endereço levava não é repetido e não existe
+   * sessão autenticada: exatamente o que se responde a um programa, em outro formato.
    */
   @Test
   void aSignInThatFailedIsAPageThatOffersANewOne() {
@@ -205,9 +209,9 @@ class ErrorPageNegotiationIntegrationTest {
   }
 
   /**
-   * A session that reached its limit, noticed when the person asks to sign in. The refusal ends it
-   * on the server and drops its cookie, as it does for a program, so the sign-in the page offers
-   * starts clean instead of being refused for the same reason.
+   * Uma sessão que chegou ao limite, percebida quando a pessoa pede para entrar. A recusa a encerra
+   * no servidor e descarta o cookie, como faz para um programa, então a entrada que a página
+   * oferece começa limpa, em vez de ser recusada pelo mesmo motivo.
    */
   @Test
   void aSessionThatEndedIsAPageThatOffersANewSignIn() {
@@ -225,9 +229,9 @@ class ErrorPageNegotiationIntegrationTest {
     assertThat(again.statusCode()).isEqualTo(302);
   }
 
-  // ------------------------------------------------------------------ support
+  // --------------------------------------------------------------------------------------- suporte
 
-  /** What the person reads to support is what finds the request in the log. */
+  /** O que a pessoa lê para o suporte é o que encontra a requisição no log. */
   @Test
   void theSupportCodeOfThePageIsTheCorrelationIdOfTheRequest() {
     HttpResponse<String> callback =
@@ -237,7 +241,9 @@ class ErrorPageNegotiationIntegrationTest {
     assertThat(callback.body()).contains("<code>" + correlationId + "</code>").doesNotContain("{{");
   }
 
-  /** The one value of the request that reaches the document is refused when it is not an id. */
+  /**
+   * O único valor da requisição que chega ao documento é recusado quando não é um identificador.
+   */
   @Test
   void aHostileCorrelationIdNeverReachesThePage() {
     HttpResponse<String> callback =
@@ -247,13 +253,14 @@ class ErrorPageNegotiationIntegrationTest {
             Map.of("Accept", "text/html", "X-Correlation-Id", "<img src=x onerror=alert(1)>"),
             null);
 
-    // Neither as markup nor as escaped text: the value is replaced, not only made harmless.
+    // Nem como marcação nem como texto escapado: o valor é substituído, e não só tornado
+    // inofensivo.
     assertThat(callback.body()).contains(SIGN_IN_FAILED).doesNotContain("onerror");
   }
 
   /**
-   * One policy, and the right one: two would be enforced together, and the policy of the JSON
-   * answers forbids the page its style sheet. The other headers are the ones of every answer.
+   * Uma política, e a certa: duas seriam impostas juntas, e a das respostas JSON proíbe à página a
+   * folha de estilos dela. Os outros cabeçalhos são os de toda resposta.
    */
   private static void assertIsAPageOfARefusal(HttpResponse<String> response) {
     assertThat(response.headers().firstValue("Content-Type")).hasValue("text/html;charset=UTF-8");

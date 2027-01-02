@@ -5,8 +5,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Body of an invitation: the recipient's address and the role they get on acceptance. Sizes are a
- * first bound against oversized input; the address and the role are validated by the domain.
+ * Corpo de um convite: o endereço do destinatário e o papel que ele recebe ao aceitar. Os tamanhos
+ * são um primeiro limite contra uma entrada grande demais; o endereço e o papel são validados pelo
+ * domínio.
  */
 public record CreateInvitationRequest(
     @Schema(example = "carla.dias@example.com") @NotNull @Size(max = 320) String email,

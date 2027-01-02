@@ -33,10 +33,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The PRO period on PostgreSQL, as the runtime role (PAY-04): what the database guarantees about it
- * whatever the application does. It belongs to one payment of the same organization, no payment has
- * two, and it always ends. That the payment is confirmed is guaranteed by the use case, and proven
- * in {@code PaymentConfirmationIntegrationTest}.
+ * O período PRO no PostgreSQL, como a role de runtime (PAY-04): o que o banco garante sobre ele,
+ * faça a aplicação o que fizer. Ele pertence a um pagamento da mesma organização, nenhum pagamento
+ * tem dois, e ele sempre termina. Que o pagamento está confirmado é garantido pelo caso de uso e
+ * provado em {@code PaymentConfirmationIntegrationTest}.
  */
 @IntegrationTest
 class PaidPeriodPersistenceIntegrationTest {
@@ -62,7 +62,7 @@ class PaidPeriodPersistenceIntegrationTest {
     payment = PaymentFixture.confirmed(a, STARTS_AT);
   }
 
-  /** Both instants to the microsecond, and not suspended. */
+  /** Os dois instantes até o microssegundo, e sem suspensão. */
   @Test
   void thePeriodIsStoredAsItWasBought() throws SQLException {
     start(a, payment);
@@ -77,7 +77,7 @@ class PaidPeriodPersistenceIntegrationTest {
             "PRO ACTIVE 2026-12-29 14:30:00.123456 2027-01-28 14:30:00.123456 " + payment);
   }
 
-  /** Whatever happens to the locks of the application, this is refused here. */
+  /** Aconteça o que acontecer com os locks da aplicação, isto é recusado aqui. */
   @Test
   void onePaymentNeverHasTwoPeriods() throws SQLException {
     start(a, payment);
@@ -88,7 +88,10 @@ class PaidPeriodPersistenceIntegrationTest {
     assertThat(periods(a)).hasSize(1);
   }
 
-  /** The money of another organization explains nothing here, even if its identifier is known. */
+  /**
+   * O dinheiro de outra organização não explica nada aqui, mesmo que o identificador dele seja
+   * conhecido.
+   */
   @Test
   void aPeriodIsNeverPaidByAnotherOrganization() throws SQLException {
     TenantId b = organization("Outra que pagou");
@@ -102,7 +105,7 @@ class PaidPeriodPersistenceIntegrationTest {
     assertThat(periods(b)).isEmpty();
   }
 
-  /** Refused to the runtime role by a rule of the table, not only by the code that writes it. */
+  /** Recusado à role de runtime por uma regra da tabela, e não só pelo código que a grava. */
   @ParameterizedTest
   @CsvSource(
       delimiter = '|',
@@ -134,7 +137,7 @@ class PaidPeriodPersistenceIntegrationTest {
     assertThat(periods(a)).isEmpty();
   }
 
-  /** The policy refuses the row of another organization, and the repository does not even try. */
+  /** A política recusa a linha de outra organização, e o repositório nem tenta. */
   @Test
   void aPeriodIsWrittenOnlyInTheTransactionOfItsOrganization() throws SQLException {
     TenantId b = organization("Outra organização");
@@ -182,7 +185,7 @@ class PaidPeriodPersistenceIntegrationTest {
         "select plan_code from public.subscriptions where tenant_id = ?", tenant.value());
   }
 
-  /** The rule of the database that refused {@code work}. */
+  /** A regra do banco que recusou {@code work}. */
   private static String constraintBrokenBy(Runnable work) {
     Throwable failure = catchThrowable(work::run);
     for (Throwable cause = failure; cause != null; cause = cause.getCause()) {

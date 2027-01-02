@@ -4,24 +4,28 @@ import com.guilhermedosantoss.nexus.projects.domain.text.BoundedText;
 import java.util.Optional;
 
 /**
- * Optional free-text description of a project: Unicode NFC, line breaks kept as line feeds, no
- * other control or text direction characters, no surrounding whitespace, 1 to {@value
- * #MAXIMUM_LENGTH} characters. Mirrored by the {@code projects_description_valid} constraint.
+ * A descrição de um projeto, em texto livre e opcional: Unicode NFC, com as quebras de linha
+ * mantidas como LF, sem outros caracteres de controle ou de direção de texto, sem espaços nas
+ * pontas, de 1 a {@value #MAXIMUM_LENGTH} caracteres. A constraint {@code
+ * projects_description_valid} a repete.
  *
- * <p>Absent and blank are the same thing: no description, stored as {@code NULL}. Unlike a name,
- * whitespace inside is kept as written, because a description is prose with paragraphs.
+ * <p>Ausente e em branco são a mesma coisa: nenhuma descrição, gravada como {@code NULL}. Ao
+ * contrário de um nome, os espaços de dentro são mantidos como escritos, porque uma descrição é um
+ * texto com parágrafos.
  *
- * @param value the normalized description
+ * @param value a descrição normalizada
  */
 public record ProjectDescription(String value) {
 
-  /** Upper bound in code points, mirrored by the {@code projects_description_valid} constraint. */
+  /**
+   * Limite superior em code points, repetido pela constraint {@code projects_description_valid}.
+   */
   public static final int MAXIMUM_LENGTH = 2000;
 
   /**
-   * Accepts only an already normalized, valid value; use {@link #of(String)} for input.
+   * Só aceita um valor válido e já normalizado; para entrada, use {@link #of(String)}.
    *
-   * @throws InvalidProjectDescriptionException if it is not
+   * @throws InvalidProjectDescriptionException se não é
    */
   public ProjectDescription {
     if (value == null || !value.equals(normalize(value)) || !isValid(value)) {
@@ -30,9 +34,9 @@ public record ProjectDescription(String value) {
   }
 
   /**
-   * The description supplied from outside, or empty when it is absent or blank.
+   * A descrição vinda de fora, ou vazio quando está ausente ou em branco.
    *
-   * @throws InvalidProjectDescriptionException if what remains breaks the rule
+   * @throws InvalidProjectDescriptionException se o que resta viola a regra
    */
   public static Optional<ProjectDescription> of(String text) {
     if (text == null) {

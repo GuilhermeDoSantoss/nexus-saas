@@ -6,25 +6,25 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
 
 /**
- * An active membership of one principal in one organization, read before any tenant context exists.
+ * Uma membership ativa de um principal numa organização, lida antes de existir um contexto de
+ * tenant.
  *
- * <p>Only active memberships are ever represented: a revoked or missing one has no value at all.
- * The organization's state is returned rather than filtered, because a suspended organization is
- * answered differently from a missing membership ({@code GOV-15}); deciding that is the caller's
- * job.
+ * <p>Só memberships ativas são representadas: uma revogada ou inexistente não tem valor nenhum. A
+ * situação da organização é devolvida, e não filtrada, porque uma organização suspensa é respondida
+ * de modo diferente da falta de membership ({@code GOV-15}); decidir isso é trabalho de quem chama.
  *
- * @param identityId platform identity the principal resolves to, read in the same statement
- * @param tenantId the organization
- * @param role role of the identity in that organization
- * @param organizationSuspended whether the organization is suspended
+ * @param identityId a identidade da plataforma a que o principal leva, lida no mesmo comando
+ * @param tenantId a organização
+ * @param role o papel da identidade nessa organização
+ * @param organizationSuspended se a organização está suspensa
  */
 public record ActiveMembership(
     IdentityId identityId, TenantId tenantId, TenantRole role, boolean organizationSuspended) {
 
   /**
-   * Rejects an incomplete membership.
+   * Recusa uma membership incompleta.
    *
-   * @throws NullPointerException if any reference component is null
+   * @throws NullPointerException se algum componente de referência for nulo
    */
   public ActiveMembership {
     Objects.requireNonNull(identityId, "identityId");

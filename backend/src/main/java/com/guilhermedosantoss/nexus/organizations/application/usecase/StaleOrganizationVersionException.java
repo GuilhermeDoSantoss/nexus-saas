@@ -5,19 +5,19 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The change was made from a version of the organization that is no longer the stored one ({@code
- * ORG-03}): someone else changed it first, or the precondition sent does not name the current
- * version. Nothing was written. The caller reads the organization again, sees the current name and
- * version, and decides whether to repeat the change.
+ * A mudança foi feita a partir de uma versão da organização que não é mais a gravada ({@code
+ * ORG-03}): outra pessoa a mudou antes, ou a precondição enviada não nomeia a versão atual. Nada
+ * foi gravado. Quem chama lê a organização de novo, vê o nome e a versão atuais e decide se repete
+ * a mudança.
  *
- * <p>Answered as {@code 412 Precondition Failed}: the {@code If-Match} precondition evaluated false
- * (RFC 9110). The detail never says what the other change was.
+ * <p>É respondida como {@code 412 Precondition Failed}: a precondição {@code If-Match} foi avaliada
+ * como falsa (RFC 9110). O detalhe nunca diz qual foi a outra mudança.
  */
 public final class StaleOrganizationVersionException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("organization.version_mismatch");
 
   public StaleOrganizationVersionException() {

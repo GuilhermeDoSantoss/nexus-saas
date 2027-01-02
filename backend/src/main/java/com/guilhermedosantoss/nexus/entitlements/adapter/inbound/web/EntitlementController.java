@@ -8,12 +8,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Thin controller of {@link EntitlementAPI}: delegates to the one summary use case and shapes it
- * for each route. The answers are never stored by a cache ({@code no-store}): they change with
- * every creation and archive of a project, and a stale "slots left" would mislead whoever is about
- * to create one. Spring Security's default headers already send {@code no-store} on every response;
- * it is stated here too so these answers stay uncached even if those defaults are relaxed for other
- * routes.
+ * Controller fino de {@link EntitlementAPI}: delega ao único caso de uso do resumo e lhe dá a forma
+ * de cada rota. As respostas nunca são guardadas por um cache ({@code no-store}): mudam a cada
+ * criação e arquivamento de projeto, e um número de vagas antigo enganaria quem está prestes a
+ * criar um. Os cabeçalhos padrão do Spring Security já enviam {@code no-store} em toda resposta;
+ * aqui isso também é dito para estas continuarem fora de cache mesmo que aqueles padrões sejam
+ * afrouxados para outras rotas.
  */
 @RestController
 class EntitlementController implements EntitlementAPI {

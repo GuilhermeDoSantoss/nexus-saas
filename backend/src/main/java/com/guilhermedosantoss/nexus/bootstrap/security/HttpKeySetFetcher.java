@@ -17,24 +17,25 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Fetches the identity provider's key set over HTTP, within fixed time and size limits.
+ * Busca por HTTP o conjunto de chaves do provedor de identidade, dentro de limites fixos de tempo e
+ * de tamanho.
  *
- * <p>Uses the JOSE library's own retriever, which applies the connection timeout, the read timeout
- * and a cap on the bytes read; the framework's default client waited 30 seconds and read the whole
- * response.
+ * <p>Usa o recuperador da própria biblioteca JOSE, que aplica o limite de conexão, o de leitura e
+ * um teto de bytes lidos; o cliente padrão do framework esperava 30 segundos e lia a resposta
+ * inteira.
  *
- * <p>Security boundary: the exception thrown on failure describes the KIND of failure (connection
- * refused, timeout, HTTP status, size, invalid document) and carries no cause. The causes produced
- * by the HTTP and JSON layers quote what the provider sent, and the exception reaches the error
- * log; an error page, a proxy's response or a stack trace from the provider must not be copied into
- * the application's logs. Do not attach the cause or reuse its message here.
+ * <p>Limite de segurança: a exceção lançada numa falha descreve o TIPO dela (conexão recusada,
+ * tempo esgotado, status HTTP, tamanho, documento inválido) e não leva causa. As causas produzidas
+ * pelas camadas de HTTP e de JSON citam o que o provedor enviou, e a exceção chega ao log de erros:
+ * uma página de erro, a resposta de um proxy ou uma pilha de chamadas do provedor não podem ser
+ * copiadas para os logs da aplicação. Não anexe a causa nem reaproveite a mensagem dela aqui.
  */
 final class HttpKeySetFetcher implements BoundedKeySetSource.KeySetFetcher {
 
   /**
-   * Status of a non-2xx answer. The JDK client reports it as "Server returned HTTP response code:
-   * 500 for URL: ..." before the retriever's own check ("HTTP 500: reason") is reached; both forms
-   * are recognised and only the three digits are kept.
+   * Status de uma resposta fora de 2xx. O cliente da JDK o comunica como "Server returned HTTP
+   * response code: 500 for URL: ..." antes de se chegar à conferência do próprio recuperador ("HTTP
+   * 500: reason"); as duas formas são reconhecidas, e só os três dígitos são guardados.
    */
   private static final Pattern HTTP_STATUS =
       Pattern.compile("\\bHTTP (?:response code: )?(\\d{3})\\b");
@@ -64,9 +65,9 @@ final class HttpKeySetFetcher implements BoundedKeySetSource.KeySetFetcher {
     try {
       return JWKSet.parse(resource.getContent());
     } catch (ParseException | RuntimeException invalid) {
-      // RuntimeException too: the document is written by the provider, and an unchecked failure
-      // escaping here would be classified by the decoder as an invalid token (401) instead of an
-      // unavailable provider (503), with a message that may quote the document.
+      // RuntimeException também: o documento é escrito pelo provedor, e uma falha não checada que
+      // escapasse daqui seria classificada pelo decodificador como token inválido (401), e não como
+      // provedor indisponível (503), com uma mensagem que pode citar o documento.
       throw unavailable("the identity provider returned a document that is not a key set");
     }
   }
@@ -81,8 +82,8 @@ final class HttpKeySetFetcher implements BoundedKeySetSource.KeySetFetcher {
     if (failure instanceof UnknownHostException) {
       return "could not resolve the identity provider host";
     }
-    // How the JDK client reports 404 and 410; its message is the URL, not the provider's body.
-    // The usual cause is a wrong realm or path in the configured key-set location.
+    // É assim que o cliente da JDK comunica 404 e 410; a mensagem dele é a URL, não o corpo do
+    // provedor. A causa comum é um realm ou um caminho errado no endereço configurado das chaves.
     if (failure instanceof FileNotFoundException) {
       return "no key set at the configured location (HTTP 404 or 410)";
     }

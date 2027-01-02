@@ -8,7 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The key identifies an attempt without carrying text; the fingerprint identifies its content. */
+/**
+ * A chave identifica uma tentativa sem levar texto; a impressão digital identifica o conteúdo dela.
+ */
 class IdempotencyValuesTest {
 
   @Test
@@ -40,7 +42,7 @@ class IdempotencyValuesTest {
         .isInstanceOf(InvalidIdempotencyKeyException.class);
   }
 
-  /** The kind of request, every field and their order are all part of what is compared. */
+  /** O tipo do pedido, cada campo e a ordem deles fazem parte do que é comparado. */
   @Test
   void aFingerprintChangesWithTheFormEachFieldAndTheirOrder() {
     RequestFingerprint original = RequestFingerprint.of("thing.create:v1", "a", "b");
@@ -53,7 +55,7 @@ class IdempotencyValuesTest {
     assertThat(RequestFingerprint.of("thing.create:v1", "a")).isNotEqualTo(original);
   }
 
-  /** A field with the separator could be read as two, and two requests would share a hash. */
+  /** Um campo com o separador poderia ser lido como dois, e dois pedidos dividiriam um hash. */
   @Test
   void aFieldThatContainsTheSeparatorIsRefused() {
     assertThatThrownBy(() -> RequestFingerprint.of("thing.create:v1", "a\nb"))

@@ -1,11 +1,11 @@
 --liquibase formatted sql
 
--- Test fixture: how a published lookup function changes, on a function of its own so that the
--- membership lookup every other test exercises is never replaced. CREATE OR REPLACE is refused to
--- the migration role once it no longer owns a function, which is intended: a published lookup
--- only changes by going through every step of the recipe again. The schema owner may drop a
--- function it does not own, so the change is DROP + CREATE + revoke + grant + transfer, in one
--- transaction.
+-- Exemplo de teste: como muda uma função de consulta já publicada, numa função só dele, para a
+-- consulta de memberships que todos os outros testes exercitam nunca ser substituída. CREATE OR
+-- REPLACE é recusado à role de migrations quando ela não é mais a dona da função, e isso é
+-- intencional: uma consulta publicada só muda passando de novo por todos os passos da receita. A
+-- dona do schema pode apagar uma função que não é dela, então a mudança é DROP + CREATE + revoke +
+-- grant + passagem, numa transação só.
 
 --changeset nexus-fixture:evolution-probe-published splitStatements:true
 create function fixture_lookup_evolution.version_probe(p_value text)

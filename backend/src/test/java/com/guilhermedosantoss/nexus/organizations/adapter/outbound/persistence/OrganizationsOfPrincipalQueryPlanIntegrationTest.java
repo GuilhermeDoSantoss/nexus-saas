@@ -19,13 +19,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Plan of the organization lookup ({@code ORG-03}) at a representative volume: 1,000 organizations,
- * 10,000 people with three memberships each, and a consultant in 50 organizations.
+ * O plano da consulta de organizações ({@code ORG-03}) num volume representativo: 1.000
+ * organizações, 10.000 pessoas com três memberships cada, e uma pessoa consultora em 50
+ * organizações.
  *
- * <p>The body of {@code lookup.organizations_of_principal} is planned as the lookup role (the role
- * the function runs as), with its policies, inside a rolled-back transaction, and logged. What is
- * fixed: identities, memberships and organizations are reached through their indexes, never by
- * scanning a table, for a typical person and for the consultant alike.
+ * <p>O corpo de {@code lookup.organizations_of_principal} é planejado como a role de consulta
+ * (aquela com que a função roda), com as políticas dela, dentro de uma transação desfeita, e
+ * registrado no log. O que se fixa: identidades, memberships e organizações são alcançadas pelos
+ * índices delas, nunca varrendo uma tabela, tanto para uma pessoa comum quanto para a consultora.
  */
 @IntegrationTest
 class OrganizationsOfPrincipalQueryPlanIntegrationTest {
@@ -35,7 +36,7 @@ class OrganizationsOfPrincipalQueryPlanIntegrationTest {
   private static final String ISSUER = "https://plan.test.invalid/realms/organizations";
   private static final String CONSULTANT = "plan-organizations-consultant";
 
-  /** The function body, with its parameters, exactly as the changeset declares it. */
+  /** O corpo da função, com os parâmetros dela, exatamente como o changeset o declara. */
   private static final String PREPARE =
       """
       prepare organizations_lookup(text, text) as
@@ -49,7 +50,7 @@ class OrganizationsOfPrincipalQueryPlanIntegrationTest {
          order by t.slug
       """;
 
-  // EXECUTE inside EXPLAIN takes no bound parameters: one constant statement per case.
+  // EXECUTE dentro de EXPLAIN não aceita parâmetros ligados: um comando constante por caso.
   private static final String EXPLAIN_PREFIX =
       "explain (analyze, costs off, timing off, summary on) execute organizations_lookup('"
           + ISSUER
@@ -126,7 +127,7 @@ class OrganizationsOfPrincipalQueryPlanIntegrationTest {
         .doesNotContain("Seq Scan on tenants");
   }
 
-  /** The generic plan, as the lookup role, in a transaction that is rolled back. */
+  /** O plano genérico, como a role de consulta, numa transação que é desfeita. */
   private static String planAsLookupRole(String explainStatement) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser()) {
       superuser.setAutoCommit(false);

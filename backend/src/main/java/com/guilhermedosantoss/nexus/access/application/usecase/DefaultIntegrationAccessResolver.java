@@ -12,17 +12,17 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * The integration access resolver ({@code IAM-05}): the only place that turns the organization of
- * an integration request into an {@link IntegrationAccess}.
+ * O resolvedor de acesso da integração ({@code IAM-05}): o único lugar que transforma a organização
+ * de uma requisição de integração num {@link IntegrationAccess}.
  *
- * <p>Order, each step must pass: the link store is asked, at this moment, for an active link of the
- * principal to the requested organization (none: {@link TenantNotFoundException}, whatever the
- * reason); the organization must be active (suspended: {@link TenantSuspendedException}). Only then
- * is the access built, with no role and no person.
+ * <p>A ordem, em que cada passo tem de passar: pergunta-se ao repositório de vínculos, neste
+ * momento, por um vínculo ativo do principal com a organização pedida (nenhum: {@link
+ * TenantNotFoundException}, seja qual for o motivo); a organização tem de estar ativa (suspensa:
+ * {@link TenantSuspendedException}). Só então o acesso é construído, sem papel e sem pessoa.
  *
- * <p>It reads the link through the use case published by {@code organizations}, the module that
- * owns tenants, memberships and links, exactly as the person resolver reads memberships. Stateless
- * and thread-safe: no cache, no thread-bound value.
+ * <p>Ele lê o vínculo pelo caso de uso que {@code organizations} publica, o módulo dono de
+ * organizações, memberships e vínculos, exatamente como o resolvedor de pessoas lê as memberships.
+ * Não guarda estado e pode ser usado por várias threads: nem cache, nem valor preso à thread.
  */
 public final class DefaultIntegrationAccessResolver implements IntegrationAccessResolver {
 

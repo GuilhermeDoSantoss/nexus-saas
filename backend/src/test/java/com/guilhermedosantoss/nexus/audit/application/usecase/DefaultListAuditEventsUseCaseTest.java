@@ -34,10 +34,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * The audit trail query (AUD-03) against the real matrix with recording stand-ins: MANAGER, MEMBER
- * and VIEWER are refused before any transaction; OWNER and ADMIN get a page in one read-only
- * transaction with exactly two business queries, the page and one batch of names for the distinct
- * authors; an author without a current name keeps an empty name, never an error.
+ * A consulta da trilha de auditoria (AUD-03) contra a matriz real, com substitutos que registram o
+ * que recebem: MANAGER, MEMBER e VIEWER são recusados antes de qualquer transação; OWNER e ADMIN
+ * recebem uma página numa transação só de leitura, com exatamente duas consultas de negócio, a
+ * página e um lote de nomes para os autores distintos; um autor sem nome atual fica com o nome
+ * vazio, nunca com um erro.
  */
 class DefaultListAuditEventsUseCaseTest {
 
@@ -88,8 +89,8 @@ class DefaultListAuditEventsUseCaseTest {
   }
 
   /**
-   * OWNER and ADMIN: one page and one batch of names for the whole page; the named author gets the
-   * current name, the departed one an empty name.
+   * OWNER e ADMIN: uma página e um lote de nomes para a página inteira; o autor com nome recebe o
+   * nome atual, e o que saiu, um nome vazio.
    */
   @ParameterizedTest
   @EnumSource(
@@ -111,7 +112,9 @@ class DefaultListAuditEventsUseCaseTest {
     assertThat(nameBatches.getFirst()).containsOnly(NAMED, DEPARTED);
   }
 
-  /** A full page plus one more row means a next page; the extra row is not shown. */
+  /**
+   * Uma página cheia e mais uma linha significam uma próxima página; a linha a mais não é mostrada.
+   */
   @Test
   void oneRowMoreThanThePageMeansThereIsANextPage() {
     stored = List.of(entry(NAMED, "a.b"), entry(NAMED, "a.c"), entry(NAMED, "a.d"));

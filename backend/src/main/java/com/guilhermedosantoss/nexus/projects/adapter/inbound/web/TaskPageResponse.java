@@ -9,8 +9,8 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.List;
 
 /**
- * One page of a project's tasks (TSK-02): {@code {"items": [...], "nextCursor": "..."}}; {@code
- * nextCursor} is {@code null} on the last page.
+ * Uma página das tarefas de um projeto (TSK-02): {@code {"items": [...], "nextCursor": "..."}};
+ * {@code nextCursor} é {@code null} na última página.
  */
 public record TaskPageResponse(List<TaskResponse> items, String nextCursor) {
 

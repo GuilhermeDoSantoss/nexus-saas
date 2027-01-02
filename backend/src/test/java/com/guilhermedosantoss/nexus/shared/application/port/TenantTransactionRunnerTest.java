@@ -13,15 +13,15 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /**
- * Covers the only behaviour the port itself implements: {@code run} is the read-write {@code
- * execute} without a result, so both share one set of transaction rules.
+ * Cobre o único comportamento que a própria porta implementa: {@code run} é o {@code execute} de
+ * escrita sem resultado, então os dois dividem um só conjunto de regras de transação.
  */
 class TenantTransactionRunnerTest {
 
   private static final TenantContext CONTEXT =
       new TenantContext(new TenantId(UUID.randomUUID()), new IdentityId(UUID.randomUUID()));
 
-  /** Records how the port was used and runs the work directly, with no transaction at all. */
+  /** Registra como a porta foi usada e roda o trabalho diretamente, sem transação nenhuma. */
   private static final class RecordingRunner implements TenantTransactionRunner {
     private final List<String> calls = new ArrayList<>();
 

@@ -26,8 +26,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Value;
 
 /**
- * Request body limit (SEC-02): 64 KB, whether the client declares the length or not, and the JSON
- * nesting bound of the parser below it.
+ * O limite do corpo da requisição (SEC-02): 64 KB, declare o cliente o tamanho ou não, e o limite
+ * de aninhamento de JSON do analisador abaixo dele.
  */
 @IntegrationTest
 class RequestBodyLimitHttpIntegrationTest {
@@ -47,8 +47,8 @@ class RequestBodyLimitHttpIntegrationTest {
   }
 
   /**
-   * A declared length above the limit is refused before the security chains run: even an anonymous
-   * caller gets 413, not 401, and nothing of the body is processed.
+   * Um tamanho declarado acima do limite é recusado antes de as cadeias de segurança rodarem: até
+   * um anônimo recebe 413, e não 401, e nada do corpo é processado.
    */
   @Test
   void aDeclaredLengthAboveTheLimitIsRefusedBeforeAuthentication() {
@@ -63,15 +63,13 @@ class RequestBodyLimitHttpIntegrationTest {
     ProblemDocument problem = ProblemDocument.of(response);
     assertThat(problem.type()).isEqualTo("/problems/content-too-large");
     assertThat(problem.code()).isEqualTo("request.body_too_large");
-    // No chain ran to write its headers, and the answer has them all the same.
+    // Nenhuma cadeia rodou para escrever os cabeçalhos dela, e a resposta os tem mesmo assim.
     ApiResponseHeaders.outsideTheSecurityChains()
         .forEach((name, value) ->
             assertThat(response.headers().allValues(name)).as(name).containsExactly(value));
   }
 
-  /**
-   * A body exactly at the limit is read: it fails validation for what it says, not for its size.
-   */
+  /** Um corpo exatamente no limite é lido: falha na validação pelo que diz, e não pelo tamanho. */
   @Test
   void aBodyAtTheLimitIsAccepted() {
     BrowserSession owner = signedIn();
@@ -86,8 +84,8 @@ class RequestBodyLimitHttpIntegrationTest {
   }
 
   /**
-   * A body sent without a declared length (chunked) that grows past the limit is refused with the
-   * same answer, while the converter reads it.
+   * Um corpo enviado sem tamanho declarado (em partes) que passa do limite é recusado com a mesma
+   * resposta, enquanto o conversor o lê.
    */
   @Test
   void aChunkedBodyAboveTheLimitIsRefusedWhileBeingRead() throws Exception {
@@ -100,7 +98,7 @@ class RequestBodyLimitHttpIntegrationTest {
     assertThat(ProblemDocument.of(response).code()).isEqualTo("request.body_too_large");
   }
 
-  /** A chunked body within the limit goes through normally. */
+  /** Um corpo em partes dentro do limite passa normalmente. */
   @Test
   void aChunkedBodyWithinTheLimitIsProcessed() throws Exception {
     BrowserSession owner = signedIn();
@@ -113,9 +111,9 @@ class RequestBodyLimitHttpIntegrationTest {
   }
 
   /**
-   * Nothing here takes files, so a multipart body is a body like any other. Left to the framework,
-   * it would be written to disk before anybody looked at it, by a path that this limit does not
-   * see: up to 10 MB for each request, sent by anybody.
+   * Nada aqui recebe arquivos, então um corpo multipart é um corpo como qualquer outro. Deixado ao
+   * framework, seria gravado em disco antes de alguém olhar para ele, por um caminho que este
+   * limite não vê: até 10 MB por requisição, enviados por qualquer um.
    */
   @Test
   void aMultipartBodyIsNotTakenApartAndHasTheSameLimit() throws Exception {
@@ -130,7 +128,7 @@ class RequestBodyLimitHttpIntegrationTest {
     assertThat(ProblemDocument.of(response).code()).isEqualTo("request.body_too_large");
   }
 
-  /** Without a boundary it could not even be taken apart, and that was a 500 for anybody. */
+  /** Sem um delimitador ele nem podia ser dividido, e isso era um 500 para qualquer um. */
   @ParameterizedTest
   @CsvSource({"GET, /, 200", "POST, " + NOTIFICATIONS + ", 401"})
   void aMultipartBodyThatCannotBeTakenApartIsNotAFailureOfOurs(
@@ -142,8 +140,8 @@ class RequestBodyLimitHttpIntegrationTest {
   }
 
   /**
-   * Deep nesting inside the limit: the JSON parser's nesting bound refuses it as a malformed body
-   * instead of recursing through it.
+   * Aninhamento profundo dentro do limite: o limite do analisador de JSON o recusa como corpo
+   * malformado, em vez de percorrê-lo por recursão.
    */
   @Test
   void deeplyNestedJsonIsRefusedAsMalformed() {
@@ -167,7 +165,7 @@ class RequestBodyLimitHttpIntegrationTest {
     return owner.send("POST", ORGANIZATIONS, csrf(owner), body);
   }
 
-  // The CSRF token and the idempotency key organization creation requires.
+  // O token de CSRF e a chave de idempotência que a criação de organização exige.
   private static Map<String, String> csrf(BrowserSession owner) {
     return Map.of(
         BrowserSession.CSRF_HEADER,
@@ -192,7 +190,7 @@ class RequestBodyLimitHttpIntegrationTest {
     return sendChunked("POST", ORGANIZATIONS, headers, body);
   }
 
-  // Java's client sends a body of unknown length (-1) with chunked transfer encoding.
+  // O cliente do Java envia um corpo de tamanho desconhecido (-1) em partes.
   private HttpResponse<String> sendChunked(
       String method, String path, Map<String, String> headers, String body)
       throws IOException, InterruptedException {

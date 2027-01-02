@@ -29,35 +29,39 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
- * Tenant isolation enforced by PostgreSQL Row-Level Security, end to end ({@code ISO-02}).
+ * O isolamento entre organizações imposto pela Row-Level Security do PostgreSQL, de ponta a ponta
+ * ({@code ISO-02}).
  *
- * <p>What runs: the production transaction runner ({@link JdbcTenantTransactionRunner}), a Hikari
- * pool connected as the runtime role {@code nexus_app}, and two tables that follow the baseline
- * exactly (verified by {@link TenantIsolationCatalog} in {@link #fixturesFollowTheBaseline()}): a
- * parent and a child referencing it through the composite key {@code (tenant_id, id)}. The tables
- * live in a fixture schema because the application has no tenant-scoped table yet; they never ship.
+ * <p>O que roda: o executor de transações de produção ({@link JdbcTenantTransactionRunner}), um
+ * pool Hikari conectado como a role de runtime {@code nexus_app} e duas tabelas que seguem as
+ * regras de base à risca (conferidas por {@link TenantIsolationCatalog} em {@link
+ * #fixturesFollowTheBaseline()}): uma tabela pai e uma filha que a referencia pela chave composta
+ * {@code (tenant_id, id)}. As tabelas ficam num schema de exemplo para provar a regra à parte de
+ * qualquer regra de negócio; elas nunca vão para produção.
  *
- * <p>What it proves, for two organisations A and B with data of their own: each sees and changes
- * only its rows; reads, updates and deletes aimed at the other organisation silently match nothing;
- * writes that would place a row in the other organisation are rejected; without a tenant nothing is
- * visible or writable; and none of this depends on the statement filtering by tenant, on the order
- * in which a pooled connection served the tenants, or on a previous failure.
+ * <p>O que prova, para duas organizações A e B com dados próprios: cada uma vê e muda só as
+ * próprias linhas; leituras, atualizações e remoções apontadas para a outra organização não
+ * correspondem a nada, em silêncio; escritas que colocariam uma linha na outra organização são
+ * recusadas; sem uma organização, nada é visível nem pode ser gravado; e nada disso depende de o
+ * comando filtrar por organização, da ordem em que uma conexão do pool atendeu as organizações ou
+ * de uma falha anterior.
  *
- * <p>Two outcomes are deliberately told apart. A statement aimed at rows of another tenant affects
- * zero rows and raises no error: from inside tenant A those rows do not exist. A statement that
- * would write a row outside the current tenant fails with SQLSTATE 42501 ({@code WITH CHECK}).
- * Every test also checks the final state of both tenants, so a configuration that simply denied
- * everything could not pass: the positive reads are asserted as strictly as the negative ones.
+ * <p>Dois resultados são distinguidos de propósito. Um comando apontado para linhas de outra
+ * organização afeta zero linhas e não levanta erro: de dentro de A, essas linhas não existem. Um
+ * comando que gravaria uma linha fora da organização atual falha com o SQLSTATE 42501 ({@code WITH
+ * CHECK}). Todo teste também confere o estado final das duas organizações, então uma configuração
+ * que simplesmente negasse tudo não passaria: as leituras positivas são conferidas com o mesmo
+ * rigor das negativas.
  *
- * <p>The pool has a single connection, so every transaction of a test reuses the same PostgreSQL
- * session; that is what makes a leak through the pool observable instead of hypothetical.
+ * <p>O pool tem uma conexão só, então toda transação de um teste reaproveita a mesma sessão do
+ * PostgreSQL; é isso que torna um vazamento pelo pool observável, e não hipotético.
  */
 @IntegrationTest
 class TenantRowLevelSecurityIntegrationTest {
 
   private static final String SCHEMA = "fixture_tenant_isolation";
 
-  /** SQLSTATE of a row rejected by a policy or of a missing privilege. */
+  /** SQLSTATE de uma linha recusada por uma política ou de um privilégio que falta. */
   private static final String INSUFFICIENT_PRIVILEGE = "42501";
 
   private static final String FOREIGN_KEY_VIOLATION = "23503";
@@ -113,8 +117,8 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * The baseline as every tenant-scoped table must declare it. Indexes start with {@code tenant_id}
-   * because every statement the policy touches is filtered by it.
+   * As regras de base como toda tabela restrita à organização tem de declará-las. Os índices
+   * começam por {@code tenant_id} porque todo comando que a política toca é filtrado por ele.
    */
   private static final List<String> FIXTURE_DDL =
       List.of(
@@ -155,7 +159,7 @@ class TenantRowLevelSecurityIntegrationTest {
           "grant select, insert, update, delete on parent_record to nexus_app",
           "grant select, insert, update, delete on child_record to nexus_app");
 
-  /** Each organisation reads exactly its own rows, parents and children alike. */
+  /** Cada organização lê exatamente as próprias linhas, pais e filhas do mesmo jeito. */
   @Test
   void eachOrganisationSeesExactlyItsOwnRows() {
     assertThat(runner.read(tenantA, TenantRowLevelSecurityIntegrationTest::parentLabels))
@@ -169,8 +173,8 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * No statement below filters by tenant, and one even names the other organisation's row by its
-   * identifier: the database alone decides what is visible.
+   * Nenhum comando abaixo filtra por organização, e um deles até cita a linha da outra pelo
+   * identificador: só o banco decide o que é visível.
    */
   @Test
   void statementsWithoutTenantFilterAreStillRestrictedByTheDatabase() {
@@ -194,7 +198,7 @@ class TenantRowLevelSecurityIntegrationTest {
     assertThat(bParentSeenByA).as("B's parent looked up by id from A").isEmpty();
   }
 
-  /** Writing inside the own organisation works; writing a row for the other one is rejected. */
+  /** Gravar dentro da própria organização funciona; gravar uma linha para a outra é recusado. */
   @Test
   void aRowCanBeWrittenForTheOwnOrganisationOnlyAndNeverForAnother() {
     UUID ownRow = UUID.randomUUID();
@@ -212,7 +216,10 @@ class TenantRowLevelSecurityIntegrationTest {
     runner.run(tenantA, () -> deleteParent(ownRow));
   }
 
-  /** From A, B's rows do not exist: the statements match nothing and raise nothing. */
+  /**
+   * A partir de A, as linhas de B não existem: os comandos não correspondem a nada e não levantam
+   * nada.
+   */
   @Test
   void updatesAndDeletesAimedAtAnotherOrganisationAffectNoRow() {
     int updated =
@@ -251,9 +258,9 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * Re-labelling an own row as another organisation's would hand it over. {@code WITH CHECK}
-   * rejects the new row version. The parent used has no child, so the rejection can only come from
-   * the policy and not from the foreign key.
+   * Reetiquetar uma linha própria como da outra organização seria entregá-la. {@code WITH CHECK}
+   * recusa a versão nova da linha. O pai usado não tem filha, então a recusa só pode vir da
+   * política, e não da foreign key.
    */
   @Test
   void anOwnRowCannotBeMovedToAnotherOrganisation() {
@@ -275,8 +282,8 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * A child of A pointing at B's parent is rejected by the composite foreign key. Referential
-   * checks ignore Row-Level Security, so only the key shape prevents this association.
+   * Uma filha de A que aponta para o pai de B é recusada pela foreign key composta. As conferências
+   * referenciais ignoram a Row-Level Security, então só a forma da chave impede essa associação.
    */
   @Test
   void aChildCannotReferenceAParentOfAnotherOrganisation() {
@@ -291,8 +298,9 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * Outside a tenant transaction (no setting at all, or the empty value a finished transaction
-   * leaves behind) nothing is visible, while both organisations demonstrably hold rows.
+   * Fora de uma transação de tenant (sem configuração nenhuma, ou com o valor vazio que uma
+   * transação encerrada deixa para trás), nada é visível, embora as duas organizações
+   * comprovadamente tenham linhas.
    */
   @Test
   void withoutTenantContextNothingIsVisible() throws SQLException {
@@ -323,9 +331,9 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * A malformed tenant value is not silently treated as "no tenant": the cast in the policy fails
-   * and the statement with it. Only test code can set such a value; production code cannot name the
-   * setting at all ({@code TenantSettingOwnershipTest}).
+   * Um valor malformado não é tratado em silêncio como "nenhuma organização": a conversão na
+   * política falha, e o comando com ela. Só código de teste consegue definir um valor desses;
+   * código de produção não pode nem citar a configuração ({@code TenantSettingOwnershipTest}).
    */
   @Test
   void aMalformedTenantValueFailsTheStatement() throws SQLException {
@@ -346,8 +354,8 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * A rolled-back transaction leaves neither its rows nor its tenant on the connection: the next
-   * statement on the same session runs without tenant and sees nothing.
+   * Uma transação desfeita não deixa na conexão nem as linhas nem a organização dela: o comando
+   * seguinte na mesma sessão roda sem organização e não vê nada.
    */
   @Test
   void aRollbackLeavesNoTenantAndNoRowsBehind() throws SQLException {
@@ -373,7 +381,7 @@ class TenantRowLevelSecurityIntegrationTest {
         .doesNotContain("rolled-back");
   }
 
-  /** One physical session serves A, then B, then A again; each sees only its own rows. */
+  /** Uma sessão física atende A, depois B, depois A de novo; cada uma vê só as próprias linhas. */
   @Test
   void oneSessionServingAThenBThenAShowsEachOnlyItsOwnRows() {
     List<Integer> sessions = new ArrayList<>();
@@ -395,8 +403,8 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * A failed statement (a duplicate key) aborts its transaction; the next transaction, for another
-   * organisation, on the same session, still sees only its own rows.
+   * Um comando que falha (uma chave duplicada) aborta a transação dele; a transação seguinte, de
+   * outra organização, na mesma sessão, ainda vê só as próprias linhas.
    */
   @Test
   void aFailedOperationDoesNotWeakenTheNextOne() {
@@ -410,9 +418,9 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * Two organisations write and read at the same time on a pool of two connections, forced to
-   * interleave by a barrier inside the transactions. Every read must contain only the reader's
-   * rows, and each organisation must end with exactly the rows it wrote.
+   * Duas organizações gravam e leem ao mesmo tempo num pool de duas conexões, forçadas a se
+   * entrelaçar por uma barreira dentro das transações. Toda leitura só pode conter as linhas de
+   * quem lê, e cada organização tem de terminar com exatamente as linhas que gravou.
    */
   @Test
   void concurrentOrganisationsKeepTheirRowsApart() throws Exception {
@@ -483,9 +491,9 @@ class TenantRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * The statements of a tenant transaction run as the runtime role, which can neither switch off
-   * the protection nor step around it: disabling Row-Level Security, dropping a policy, truncating
-   * (which ignores Row-Level Security) and assuming the owner role all fail.
+   * Os comandos de uma transação de tenant rodam como a role de runtime, que não consegue desligar
+   * a proteção nem contorná-la: desativar a Row-Level Security, apagar uma política, esvaziar a
+   * tabela (o que ignora a Row-Level Security) e assumir a role dona falham, todos.
    */
   @Test
   void theRuntimeRoleCannotSwitchOffOrBypassTheProtection() {
@@ -508,7 +516,7 @@ class TenantRowLevelSecurityIntegrationTest {
         .containsExactly("b-child");
   }
 
-  /** The fixtures are the baseline, not an approximation of it. */
+  /** As tabelas de exemplo são as regras de base, não uma aproximação delas. */
   @Test
   void fixturesFollowTheBaseline() throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
@@ -545,7 +553,7 @@ class TenantRowLevelSecurityIntegrationTest {
     jdbc.sql("delete from " + SCHEMA + ".parent_record where id = ?").param(id).update();
   }
 
-  /** Labels visible to the current transaction, deliberately without any tenant filter. */
+  /** Os rótulos visíveis para a transação atual, sem filtro de organização de propósito. */
   private static List<String> parentLabels() {
     return jdbc.sql("select label from " + SCHEMA + ".parent_record order by label")
         .query(String.class)
@@ -558,7 +566,7 @@ class TenantRowLevelSecurityIntegrationTest {
         .list();
   }
 
-  /** Count on the pooled session outside any tenant transaction. */
+  /** Contagem na sessão do pool, fora de qualquer transação de tenant. */
   private static long countWithoutContext(String table) {
     return jdbc.sql("select count(*) from " + SCHEMA + "." + table).query(Long.class).single();
   }

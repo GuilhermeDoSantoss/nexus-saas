@@ -6,30 +6,31 @@ import java.util.Objects;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Configuration of the browser login through the backend-for-frontend ({@code IAM-02}, {@code
+ * Configuração da entrada pelo navegador, pelo backend-for-frontend ({@code IAM-02}, {@code
  * nexus.security.browser-login}).
  *
- * <p>Every endpoint is explicit instead of discovered from the provider's metadata at startup, for
- * two reasons. The browser and the backend reach the identity provider at different addresses (the
- * public URL for redirects, the internal network for the token exchange), which discovery cannot
- * express. And startup must not depend on the provider being up: its outage degrades login, it does
- * not stop the application.
+ * <p>Todo endpoint é explícito, em vez de descoberto nos metadados do provedor durante a subida,
+ * por duas razões. O navegador e o backend alcançam o provedor de identidade em endereços
+ * diferentes (a URL pública nos redirecionamentos, a rede interna na troca do token), o que a
+ * descoberta não sabe expressar. E a subida não pode depender de o provedor estar no ar: a queda
+ * dele degrada a entrada, não para a aplicação.
  *
- * <p>Invariants, checked at startup so a wrong deployment fails instead of a login: every URI is
- * absolute http(s) and carries no query or fragment (the framework appends its own parameters); the
- * timeouts are positive and bounded, because a token exchange holds a request thread while it
- * waits.
+ * <p>Invariantes, conferidas na subida para uma implantação errada falhar ali, e não numa entrada:
+ * toda URI é http(s) absoluta e não leva query nem fragmento (o framework acrescenta os próprios
+ * parâmetros); os limites de tempo são positivos e limitados, porque uma troca de token prende uma
+ * thread de requisição enquanto espera.
  *
- * @param clientId the confidential client registered for the BFF
- * @param clientSecret its secret; never logged, never returned (see {@link #toString()})
- * @param issuerUri the {@code iss} every ID token must carry, also the identity's issuer
- * @param authorizationUri where the browser is sent to sign in (public address)
- * @param tokenUri where the backend exchanges the code (internal address)
- * @param endSessionUri the provider's logout endpoint, offered to the browser after a local logout
- * @param applicationBaseUrl public base URL of this application, used for the redirect URIs so they
- *     never depend on the {@code Host} header of a request
- * @param connectTimeout bound on connecting to the token endpoint
- * @param readTimeout bound on waiting for the token response
+ * @param clientId o cliente confidencial registrado para o BFF
+ * @param clientSecret o segredo dele; nunca é registrado nem devolvido (ver {@link #toString()})
+ * @param issuerUri o {@code iss} que todo ID token tem de levar; é também o emissor da identidade
+ * @param authorizationUri para onde o navegador é enviado para entrar (endereço público)
+ * @param tokenUri onde o backend troca o código (endereço interno)
+ * @param endSessionUri o endpoint de saída do provedor, oferecido ao navegador depois da saída
+ *     local
+ * @param applicationBaseUrl URL pública desta aplicação, usada nos redirect URIs para eles nunca
+ *     dependerem do cabeçalho {@code Host} de uma requisição
+ * @param connectTimeout limite para conectar ao endpoint de token
+ * @param readTimeout limite de espera pela resposta do token
  */
 @ConfigurationProperties("nexus.security.browser-login")
 record BrowserLoginSettings(
@@ -57,17 +58,20 @@ record BrowserLoginSettings(
     requireTimeout(readTimeout, "read-timeout");
   }
 
-  /** The redirect URI registered at the provider for the given registration. */
+  /** O redirect URI registrado no provedor para o registro dado. */
   String redirectUri(String registrationId) {
     return withoutTrailingSlash(applicationBaseUrl) + "/login/oauth2/code/" + registrationId;
   }
 
-  /** Where the provider sends the browser back after its own logout: the application's root. */
+  /** Para onde o provedor devolve o navegador depois da própria saída: a raiz da aplicação. */
   String postLogoutRedirectUri() {
     return withoutTrailingSlash(applicationBaseUrl) + "/";
   }
 
-  /** The client secret must never reach a log line, an actuator page or an error message. */
+  /**
+   * O segredo do cliente nunca pode chegar a uma linha de log, a uma página do actuator ou a uma
+   * mensagem de erro.
+   */
   @Override
   public String toString() {
     return "BrowserLoginSettings[clientId=%s, clientSecret=<redacted>, issuerUri=%s]"

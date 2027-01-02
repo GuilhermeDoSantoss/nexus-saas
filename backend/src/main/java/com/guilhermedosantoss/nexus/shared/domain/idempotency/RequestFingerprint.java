@@ -8,17 +8,18 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * What a request asked for, as the SHA-256 of its canonical form: tells a repetition of a request
- * from another request sent with the same {@link IdempotencyKey}.
+ * O que uma requisição pediu, como o SHA-256 da sua forma canônica: distingue a repetição de uma
+ * requisição de outra enviada com a mesma {@link IdempotencyKey}.
  *
- * <p>Only the hash is stored, so the idempotency record holds none of the content. That is not a
- * way to store something secret: a hash of a value with few possibilities, such as a personal
- * document, is found by trying them all. Whoever builds a canonical form leaves such data out of
- * it.
+ * <p>Só o hash é gravado, então o registro de idempotência não tem nada do conteúdo. Isso não é um
+ * jeito de guardar segredos: o hash de um valor com poucas possibilidades, como um documento
+ * pessoal, é descoberto testando todas. Quem monta uma forma canônica deixa esse tipo de dado fora
+ * dela.
  *
- * <p>Each kind of request has one place that writes its canonical form ({@code
- * ProvisioningFingerprint}, {@code PurchaseFingerprint}). A line feed separates the fields, so no
- * field may contain one: moving text from a field to its neighbour would otherwise go unnoticed.
+ * <p>Cada tipo de requisição tem um lugar só que escreve a sua forma canônica ({@code
+ * ProvisioningFingerprint}, {@code PurchaseFingerprint}). Uma quebra de linha separa os campos,
+ * então nenhum campo pode conter uma: do contrário, mover texto de um campo para o vizinho passaria
+ * despercebido.
  */
 public record RequestFingerprint(String value) {
 
@@ -33,13 +34,13 @@ public record RequestFingerprint(String value) {
   }
 
   /**
-   * The fingerprint of a request.
+   * A impressão de uma requisição.
    *
-   * @param form the kind of request and the version of its canonical form, such as {@code
-   *     organization.create:v1}. The version lets the form evolve without a new form ever matching
-   *     an old hash
-   * @param fields the normalized fields, always in the same order
-   * @throws IllegalArgumentException if a part contains the separator
+   * @param form o tipo da requisição e a versão da sua forma canônica, como {@code
+   *     organization.create:v1}. A versão permite a forma evoluir sem uma nova jamais coincidir com
+   *     um hash antigo
+   * @param fields os campos normalizados, sempre na mesma ordem
+   * @throws IllegalArgumentException se uma parte contém o separador
    */
   public static RequestFingerprint of(String form, String... fields) {
     StringBuilder canonical = new StringBuilder(single(form));
@@ -61,7 +62,8 @@ public record RequestFingerprint(String value) {
     try {
       return MessageDigest.getInstance("SHA-256").digest(bytes);
     } catch (NoSuchAlgorithmException impossible) {
-      // Every Java platform must provide SHA-256 (java.security.MessageDigest specification).
+      // Toda plataforma Java tem de oferecer SHA-256 (especificação de
+      // java.security.MessageDigest).
       throw new IllegalStateException(impossible);
     }
   }

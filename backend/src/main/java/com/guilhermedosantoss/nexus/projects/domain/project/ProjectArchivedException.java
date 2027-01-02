@@ -5,20 +5,21 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A change was asked of an archived project, which is read-only (FR-PRJ-08): it stays readable,
- * keeps its history and frees its slot of the quota, but its details no longer change.
+ * Foi pedida uma mudança a um projeto arquivado, que é só de leitura (FR-PRJ-08): ele continua
+ * podendo ser lido, mantém o histórico e libera a vaga dele na quota, mas os detalhes não mudam
+ * mais.
  *
- * <p>Answered as {@code 409 Conflict}: the request is well formed and allowed to the caller, but
- * the project's state does not accept it.
+ * <p>É respondida como {@code 409 Conflict}: a requisição está bem formada e é permitida a quem
+ * chama, mas o estado do projeto não a aceita.
  */
 public final class ProjectArchivedException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("project.archived");
 
-  /** Only {@link Project} decides this. */
+  /** Só {@link Project} decide isto. */
   ProjectArchivedException() {
     super(CODE, ErrorCategory.CONFLICT, "The project is archived and can no longer be changed.");
   }

@@ -54,26 +54,26 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * One scenario, every multi-organization guarantee, through the production use cases ({@code
+ * Um cenário, todas as garantias entre organizações, pelos casos de uso de produção ({@code
  * ISO-05}).
  *
- * <p>The SQL-level suites ({@code BusinessTablesIsolationIntegrationTest}, the catalog verifiers)
- * prove what the database refuses. This suite proves what a person can reach through the
- * application, which is where a too-permissive resolver or a missing permission check would show:
- * each refusal is paired with the same person's legitimate access elsewhere, so a suite that passes
- * because everything is denied is impossible.
+ * <p>As suítes no nível do SQL ({@code BusinessTablesIsolationIntegrationTest}, os verificadores do
+ * catálogo) provam o que o banco recusa. Esta prova o que uma pessoa consegue alcançar pela
+ * aplicação, que é onde um resolvedor permissivo demais ou uma conferência de permissão ausente
+ * apareceria: cada recusa vem ao lado do acesso legítimo da mesma pessoa em outro lugar, então uma
+ * suíte que passa porque tudo é negado é impossível.
  *
  * <pre>
- *   Organization A     ana OWNER (provisioned it), carla removed by ana
- *   Organization B     bruno OWNER (provisioned it), ana MEMBER
- *   Organization C     ana OWNER (provisioned it), then SUSPENDED
- *   davi               registered, no organization
+ *   Organização A      ana OWNER (ela a criou), carla removida por ana
+ *   Organização B      bruno OWNER (ele a criou), ana MEMBER
+ *   Organização C      ana OWNER (ela a criou), depois SUSPENDED
+ *   davi               registrado, sem organização
  * </pre>
  *
- * <p>Provisioning and member removal run through their use cases. Joining B and suspending C have
- * no production operation yet (invitations, {@code ACC-03}/{@code ACC-04}; suspension, {@code
- * ORG-04}): they are stored the way those operations will store them, by the shared scenario
- * helper.
+ * <p>A criação e a remoção de membro passam pelos casos de uso delas. A entrada em B e a suspensão
+ * de C não são o que se testa aqui (os convites estão provados em {@code ACC-03} e {@code ACC-04},
+ * e a suspensão em {@code ORG-04}): o auxiliar de cenários compartilhado as grava do jeito que
+ * essas operações as gravam.
  */
 @IntegrationTest
 class MultiOrganizationIsolationScenarioIntegrationTest {
@@ -100,9 +100,9 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
   @Autowired private IdentityRegistry identities;
 
   /**
-   * Builds the scenario once. Carla's removal is done by Ana through the member administration use
-   * case after checking that Carla could reach A before it: the later refusal is then caused by the
-   * removal, not by a scenario that never granted her anything.
+   * Monta o cenário uma vez. A remoção de Carla é feita por Ana pelo caso de uso da administração
+   * de membros, depois de conferir que Carla chegava a A antes dela: a recusa posterior é então
+   * causada pela remoção, e não por um cenário que nunca lhe concedeu nada.
    */
   @BeforeAll
   static void buildTheScenario(
@@ -130,7 +130,9 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
     TenantAccessScenario.suspend(c);
   }
 
-  /** Items 6 and 7: each person lists exactly their own organizations, with the role in each. */
+  /**
+   * Itens 6 e 7: cada pessoa lista exatamente as próprias organizações, com o papel em cada uma.
+   */
   @Test
   void eachPersonListsExactlyTheirOwnOrganizationsWithTheRoleOfEach() {
     assertThat(listMine.execute(ana))
@@ -145,8 +147,8 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
   }
 
   /**
-   * Items 1, 2, 3, 5 and 17: OWNER of A, Ana administers A; in B she is a MEMBER and gets exactly
-   * what a MEMBER gets there, never what she is in A.
+   * Itens 1, 2, 3, 5 e 17: OWNER de A, Ana administra A; em B ela é MEMBER e recebe exatamente o
+   * que um MEMBER recebe lá, nunca o que ela é em A.
    */
   @Test
   void theOwnerOfAAdministersAAndIsOnlyAMemberInB() {
@@ -155,7 +157,7 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
     assertThat(anaInA.role()).isEqualTo(TenantRole.OWNER);
     assertThat(anaInB.role()).isEqualTo(TenantRole.MEMBER);
 
-    // Positive controls: what Ana may do in each organization, she does.
+    // Controles positivos: o que Ana pode fazer em cada organização, ela faz.
     assertThat(activeMembers(anaInA)).containsExactly(ana.identityId());
     assertThat(
             listCollaborators
@@ -163,7 +165,7 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
                 .collaborators())
         .containsExactlyInAnyOrder(ana.identityId(), bruno.identityId());
 
-    // Negative: none of her A privileges follow her into B.
+    // Negativo: nenhum dos privilégios dela em A a acompanha em B.
     assertThat(
             catchThrowable(() ->
                 listMembers.execute(
@@ -186,13 +188,13 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
                         anaInB, "Tomada por Ana", VersionCondition.anyOf(Set.of(0L))))))
         .isInstanceOf(PermissionDeniedException.class);
 
-    // B is unchanged: Bruno is still its only OWNER and its name is its own.
+    // B não mudou: Bruno continua o único OWNER, e o nome dela é o próprio.
     TenantAccess brunoInB = resolver.resolve(bruno, b);
     assertThat(activeMembers(brunoInB)).hasSize(2);
     assertThat(listMine.execute(bruno).getFirst().name()).isEqualTo("Empresa B");
   }
 
-  /** Item 1: Bruno owns B and does not exist for A; Davi exists for no organization. */
+  /** Item 1: Bruno é dono de B e não existe para A; Davi não existe para organização nenhuma. */
   @Test
   void peopleWithoutAMembershipCannotEvenConfirmThatAnOrganizationExists() {
     assertThat(resolver.resolve(bruno, b).role()).isEqualTo(TenantRole.OWNER);
@@ -208,7 +210,8 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
   }
 
   /**
-   * Item 6: Carla's membership was revoked by Ana; it authorizes nothing, and is kept as history.
+   * Item 6: a membership de Carla foi revogada por Ana; não autoriza nada e é mantida como
+   * histórico.
    */
   @Test
   void aRevokedMembershipAuthorizesNothing() {
@@ -224,8 +227,8 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
   }
 
   /**
-   * Item 7: the suspended organization is listed with its status and cannot be opened, even by its
-   * OWNER; Ana's other organizations are unaffected.
+   * Item 7: a organização suspensa é listada com a situação dela e não pode ser aberta, nem pelo
+   * OWNER; as outras organizações de Ana não são afetadas.
    */
   @Test
   void aSuspendedOrganizationCannotBeOpenedWhileTheOthersWork() {
@@ -236,8 +239,8 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
   }
 
   /**
-   * Item 12: Ana reading A and Bruno reading B at the same time, many times over, through the
-   * application pool: every answer belongs to the organization that was asked.
+   * Item 12: Ana lendo A e Bruno lendo B ao mesmo tempo, muitas vezes, pelo pool da aplicação: toda
+   * resposta é da organização que foi pedida.
    */
   @Test
   void concurrentReadsOfDifferentOrganizationsNeverCross() throws Exception {
@@ -261,12 +264,13 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
   }
 
   /**
-   * Item 15: replaying a provisioning key returns the same organization to its owner and reveals
-   * nothing to another person who happens to send the same key.
+   * Item 15: repetir uma chave de criação devolve a mesma organização à dona dela e não revela nada
+   * a outra pessoa que por acaso envie a mesma chave.
    */
   @Test
   void anIdempotencyKeyIsScopedToThePersonWhoSentIt() {
-    // Two people of their own, so that the organizations created here change nobody's list above.
+    // Duas pessoas próprias, para as organizações criadas aqui não mudarem a lista de ninguém
+    // acima.
     AuthenticatedIdentity fabio = register(identities, "fabio");
     AuthenticatedIdentity eva = register(identities, "eva");
     String key = UUID.randomUUID().toString();
@@ -285,9 +289,9 @@ class MultiOrganizationIsolationScenarioIntegrationTest {
   }
 
   /**
-   * Items 14 and 16: every subscription, usage counter and audit event written while building the
-   * scenario carries its own organization, and every audit actor is someone who acted there. Read
-   * by the superuser, because the runtime role cannot read these tables at all.
+   * Itens 14 e 16: toda assinatura, contador de uso e evento de auditoria gravado ao montar o
+   * cenário leva a própria organização, e todo autor da auditoria é alguém que agiu ali. Lido pelo
+   * superusuário, porque a role de runtime não pode ler estas tabelas de uma vez.
    */
   @Test
   void entitlementsAndAuditStayWithTheirOrganization() throws SQLException {

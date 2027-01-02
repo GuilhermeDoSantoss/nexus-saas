@@ -1,17 +1,17 @@
 package com.guilhermedosantoss.nexus.organizations.application.port;
 
 /**
- * Outbound port: the identity providers whose principals may become identities.
+ * Porta de saída: os provedores de identidade cujos principais podem virar identidades.
  *
- * <p>Why the use case asks, when Spring Security already validated the token: defence in depth at
- * the boundary of the data. Registration is the only way a principal enters the platform's records,
- * and a caller that passed an issuer from the wrong place (a header, a second client registration,
- * a test helper left in production) would otherwise create identities for a provider nobody
- * configured. The answer comes from the same configuration as the token validation, so the two
- * cannot drift apart.
+ * <p>Por que o caso de uso pergunta, se o Spring Security já validou o token: é defesa em
+ * profundidade na fronteira dos dados. O registro é a única forma de um principal entrar nos dados
+ * da plataforma, e quem passasse um emissor do lugar errado (um cabeçalho, um segundo registro de
+ * cliente, um auxiliar de teste esquecido em produção) criaria identidades de um provedor que
+ * ninguém configurou. A resposta vem da mesma configuração da validação de tokens, então as duas
+ * não podem se afastar.
  */
 public interface TrustedIdentityIssuers {
 
-  /** Whether principals of {@code issuer}, compared as an exact string, may be registered. */
+  /** Se principais de {@code issuer}, comparado como string exata, podem ser registrados. */
   boolean trusts(String issuer);
 }

@@ -34,29 +34,30 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
- * What the restricted membership lookup returns, to whom, and what it leaves behind ({@code
+ * O que a consulta restrita de memberships devolve, a quem, e o que ela deixa para trás ({@code
  * ISO-03}, ADR-013).
  *
- * <p>The problem it solves: to open a transaction in an organization, the application must first
- * know in which organizations the authenticated identity is a member. That question crosses tenants
- * (the identity may belong to several), so it cannot be answered inside a tenant context, and
- * Row-Level Security, rightly, shows the runtime role nothing without one. The lookup is the
- * single, narrow exception: given the {@code (issuer, subject)} of the validated token, it returns
- * that identity's active memberships and nothing else.
+ * <p>O problema que ela resolve: para abrir uma transação numa organização, a aplicação precisa
+ * antes saber de que organizações a identidade autenticada é membro. Essa pergunta atravessa
+ * organizações (a identidade pode pertencer a várias), então não pode ser respondida dentro do
+ * contexto de uma, e a Row-Level Security, com razão, não mostra nada à role de runtime sem um. A
+ * consulta é a única exceção, e é estreita: dado o {@code (issuer, subject)} do token validado, ela
+ * devolve as memberships ativas daquela identidade e mais nada.
  *
- * <p>What runs: the fixture function created by Liquibase exactly as ADR-013 prescribes ({@link
- * RestrictedMembershipLookupFixture}), called by the runtime role {@code nexus_app} through a
- * Hikari pool of one connection, next to the production transaction runner of {@code ISO-01}. The
- * single connection makes every call of a test reuse the same PostgreSQL session, so a lookup that
- * leaked state into the session, or a tenant context that leaked into the lookup, would be
- * observable.
+ * <p>O que roda: a função de exemplo criada pelo Liquibase exatamente como a ADR-013 prescreve
+ * ({@link RestrictedMembershipLookupFixture}), chamada pela role de runtime {@code nexus_app} por
+ * um pool Hikari de uma conexão, ao lado do executor de transações de produção da {@code ISO-01}. A
+ * conexão única faz toda chamada de um teste reaproveitar a mesma sessão do PostgreSQL, então uma
+ * consulta que deixasse estado na sessão, ou um contexto de organização que vazasse para a
+ * consulta, seria observável.
  *
- * <p>Positive controls: every negative assertion sits next to one proving that the same call, with
- * the right arguments, does return data. A database that simply denied everything fails here.
+ * <p>Controles positivos: toda afirmação negativa fica ao lado de uma que prova que a mesma
+ * chamada, com os argumentos certos, devolve dados. Um banco que simplesmente negasse tudo falha
+ * aqui.
  *
- * <p>What the database cannot prove: it does not know who is calling. That the application passes
- * only the issuer and subject of the token it validated, never a value from the request, is the
- * tenant resolver's contract ({@code ISO-06}).
+ * <p>O que o banco não pode provar: ele não sabe quem está chamando. Que a aplicação passa só o
+ * issuer e o subject do token que validou, nunca um valor da requisição, é o contrato do resolvedor
+ * de acesso à organização ({@code ISO-06}).
  */
 @IntegrationTest
 class RestrictedMembershipLookupIntegrationTest {
@@ -73,7 +74,7 @@ class RestrictedMembershipLookupIntegrationTest {
   private static UUID tenantB;
   private static UUID suspendedTenant;
 
-  /** Subjects, unique per run so that test classes sharing the database never collide. */
+  /** Subjects únicos por execução, para classes de teste que dividem o banco nunca colidirem. */
   private static String onlyInA;
 
   private static String onlyInB;
@@ -82,10 +83,10 @@ class RestrictedMembershipLookupIntegrationTest {
   private static String revokedInA;
   private static String inSuspended;
 
-  /** One membership row per entry: tenant, role, status. */
+  /** Uma linha de membership por item: organização, papel, situação. */
   private record Membership(UUID tenant, String role, String status) {}
 
-  /** One row of the lookup result. */
+  /** Uma linha do resultado da consulta. */
   private record Row(UUID tenantId, String role, String tenantStatus) {}
 
   @BeforeAll
@@ -117,7 +118,9 @@ class RestrictedMembershipLookupIntegrationTest {
     pool.close();
   }
 
-  /** The positive control of the whole class: each identity sees exactly its memberships. */
+  /**
+   * O controle positivo da classe inteira: cada identidade vê exatamente as próprias memberships.
+   */
   @Test
   void eachIdentitySeesExactlyItsOwnActiveMemberships() {
     assertThat(lookup(ISSUER, onlyInA)).containsExactly(new Row(tenantA, "OWNER", "ACTIVE"));
@@ -127,14 +130,17 @@ class RestrictedMembershipLookupIntegrationTest {
             new Row(tenantA, "ADMIN", "ACTIVE"), new Row(tenantB, "VIEWER", "ACTIVE"));
   }
 
-  /** One person in two companies is one identity with two memberships, each with its own role. */
+  /**
+   * Uma pessoa em duas empresas é uma identidade com duas memberships, cada uma com o próprio
+   * papel.
+   */
   @Test
   void anIdentityInTwoOrganisationsGetsBothWithTheRoleItHoldsInEach() {
     List<Row> rows = lookup(ISSUER, inBoth);
 
     assertThat(rows).extracting(Row::tenantId).containsExactlyInAnyOrder(tenantA, tenantB);
-    // PostgreSQL orders uuid byte by byte, which is the order of the lowercase text form; Java's
-    // UUID.compareTo compares signed longs and would disagree for half of all identifiers.
+    // O PostgreSQL ordena uuid byte a byte, que é a ordem da forma em texto minúsculo; o
+    // UUID.compareTo do Java compara longs com sinal e discordaria em metade dos identificadores.
     assertThat(rows)
         .extracting(row -> row.tenantId().toString())
         .isSortedAccordingTo(Comparator.naturalOrder());
@@ -149,15 +155,15 @@ class RestrictedMembershipLookupIntegrationTest {
     assertThat(lookup(ISSUER, withoutMembership)).isEmpty();
   }
 
-  /** REVOKED ends access (state-machines.md, section 5): the membership is not even listed. */
+  /** REVOKED encerra o acesso (state-machines.md, seção 5): a membership nem é listada. */
   @Test
   void aRevokedMembershipIsNotReturned() {
     assertThat(lookup(ISSUER, revokedInA)).isEmpty();
   }
 
   /**
-   * Revocation takes effect on the very next lookup: there is no cache between the authorization
-   * decision and the database, by design (no Redis as authority).
+   * A revogação vale já na consulta seguinte: não há cache entre a decisão de autorização e o
+   * banco, por decisão de projeto (nada de Redis como autoridade).
    */
   @Test
   void revokingAMembershipRemovesItFromTheNextLookup() throws SQLException {
@@ -173,8 +179,8 @@ class RestrictedMembershipLookupIntegrationTest {
   }
 
   /**
-   * GOV-15: a member of a suspended organization still sees it in its own list, with the status, so
-   * that the resolver can answer 403 (suspended) instead of 404 (not a member).
+   * GOV-15: um membro de uma organização suspensa ainda a vê na própria lista, com a situação, para
+   * o resolvedor poder responder 403 (suspensa) em vez de 404 (não é membro).
    */
   @Test
   void aSuspendedOrganisationIsReturnedWithItsStatus() {
@@ -183,9 +189,9 @@ class RestrictedMembershipLookupIntegrationTest {
   }
 
   /**
-   * Arguments are compared by equality and the function is STRICT: no value, however crafted,
-   * matches another identity or more than one. The positive control is the same subject under the
-   * right issuer.
+   * Os argumentos são comparados por igualdade, e a função é STRICT: valor nenhum, por mais
+   * elaborado que seja, corresponde a outra identidade ou a mais de uma. O controle positivo é o
+   * mesmo subject com o issuer certo.
    */
   @Test
   void argumentsThatAreNotExactlyAnAuthenticatedIdentityMatchNothing() {
@@ -205,8 +211,8 @@ class RestrictedMembershipLookupIntegrationTest {
   }
 
   /**
-   * The same subject under another issuer is another identity: the lookup never merges them. This
-   * is what makes (issuer, subject), and not the subject alone, the key of an identity.
+   * O mesmo subject em outro issuer é outra identidade: a consulta nunca as junta. É isso que faz
+   * de (issuer, subject), e não só do subject, a chave de uma identidade.
    */
   @Test
   void theSameSubjectUnderAnotherIssuerIsAnotherIdentity() throws SQLException {
@@ -218,9 +224,9 @@ class RestrictedMembershipLookupIntegrationTest {
   }
 
   /**
-   * The function is the only way in: the runtime role cannot read the identity and organization
-   * registries at all, and reads no membership without a tenant context. With one, it reads only
-   * that tenant's memberships (the positive control).
+   * A função é a única porta: a role de runtime não consegue ler os cadastros de identidades e de
+   * organizações, e não lê membership nenhuma sem um contexto de organização. Com um, lê só as
+   * memberships daquela organização (o controle positivo).
    */
   @Test
   void theRuntimeRoleCannotReadTheTablesBehindTheLookup() {
@@ -254,8 +260,8 @@ class RestrictedMembershipLookupIntegrationTest {
   }
 
   /**
-   * The lookup leaves no context behind, and a context does not change what the lookup returns:
-   * sequence A, lookup, B, lookup, A on one physical connection.
+   * A consulta não deixa contexto para trás, e um contexto não muda o que ela devolve: sequência A,
+   * consulta, B, consulta, A numa conexão física só.
    */
   @Test
   void theLookupNeitherReadsNorLeavesATenantContextOnAReusedConnection() {
@@ -272,9 +278,9 @@ class RestrictedMembershipLookupIntegrationTest {
   }
 
   /**
-   * Called inside a tenant transaction, the lookup still returns the identity's memberships (it is
-   * not tenant-scoped, by design), and the transaction's tenant is untouched by it, whether the
-   * transaction commits or rolls back.
+   * Chamada dentro de uma transação de tenant, a consulta ainda devolve as memberships da
+   * identidade (ela não é restrita à organização, por desenho), e a organização da transação não é
+   * tocada por ela, quer a transação confirme, quer seja desfeita.
    */
   @Test
   void aLookupInsideATenantTransactionKeepsThatTransactionsTenant() {
@@ -301,7 +307,7 @@ class RestrictedMembershipLookupIntegrationTest {
     assertThat(membershipTenantsVisibleIn(tenantA)).containsExactly(tenantA);
   }
 
-  /** A failed call on the shared connection leaves nothing that changes the next ones. */
+  /** Uma chamada que falha na conexão compartilhada não deixa nada que mude as seguintes. */
   @Test
   void aFailedLookupLeavesTheConnectionClean() {
     String state =
@@ -318,8 +324,8 @@ class RestrictedMembershipLookupIntegrationTest {
   }
 
   /**
-   * Many identities looked up at the same time, interleaved with tenant transactions, on a pool
-   * smaller than the number of threads: every answer belongs to its own identity.
+   * Muitas identidades consultadas ao mesmo tempo, entrelaçadas com transações de tenant, num pool
+   * menor que o número de threads: toda resposta pertence à identidade dela.
    */
   @Test
   void concurrentLookupsOfDifferentIdentitiesNeverMix() throws Exception {
@@ -335,8 +341,8 @@ class RestrictedMembershipLookupIntegrationTest {
           List.of(
               List.of(new Row(tenantA, "OWNER", "ACTIVE")),
               List.of(new Row(tenantB, "MEMBER", "ACTIVE")),
-              // Spelled out, not read from the function under test; ordered as PostgreSQL orders
-              // uuid, which is the order of the text form.
+              // Escritas por extenso, não lidas da função testada; ordenadas como o PostgreSQL
+              // ordena uuid, que é a ordem da forma em texto.
               Stream.of(new Row(tenantA, "ADMIN", "ACTIVE"), new Row(tenantB, "VIEWER", "ACTIVE"))
                   .sorted(Comparator.comparing(row -> row.tenantId().toString()))
                   .toList(),
@@ -385,9 +391,9 @@ class RestrictedMembershipLookupIntegrationTest {
   }
 
   /**
-   * The pinned search_path and the schema-qualified body make temporary relations irrelevant: a
-   * session that can create them (only a superuser here; the runtime role has no TEMPORARY) and
-   * plants forged copies still gets the real answer.
+   * O search_path fixado e o corpo com nomes qualificados pelo schema tornam relações temporárias
+   * irrelevantes: uma sessão que consegue criá-las (aqui, só um superusuário; a role de runtime não
+   * tem TEMPORARY) e planta cópias forjadas ainda recebe a resposta verdadeira.
    */
   @Test
   void temporaryRelationsCannotStandInForTheTablesTheLookupReads() throws SQLException {
@@ -426,7 +432,7 @@ class RestrictedMembershipLookupIntegrationTest {
     return lookupWith(jdbc, issuer, subject);
   }
 
-  /** The call the tenant resolver will make: bind parameters, never concatenated text. */
+  /** A chamada como o resolvedor a faz: parâmetros ligados, nunca texto concatenado. */
   private static List<Row> lookupWith(JdbcClient client, String issuer, String subject) {
     return client
         .sql("select tenant_id, role, tenant_status from " + FUNCTION + "(?, ?)")
@@ -467,8 +473,8 @@ class RestrictedMembershipLookupIntegrationTest {
   }
 
   /**
-   * Seeds as the superuser: under FORCE no role may write these tables without a tenant, and the
-   * role that writes them in production (provisioning, ORG-02) does not exist yet.
+   * Dados preparados pelo superusuário: sob FORCE, role nenhuma grava estas tabelas sem uma
+   * organização, e o exemplo não traz os caminhos de escrita que a aplicação usa em produção.
    */
   private static UUID seedTenant(String status) throws SQLException {
     UUID id = UUID.randomUUID();
@@ -507,7 +513,7 @@ class RestrictedMembershipLookupIntegrationTest {
                 .formatted(membership.tenant(), identity, membership.role(), membership.status()));
   }
 
-  /** Fixture values are generated UUIDs and constants of this class; nothing comes from input. */
+  /** Os valores do exemplo são UUIDs gerados e constantes desta classe; nada vem de entrada. */
   private static void asSuperuser(String sql) throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsSuperuser();
         Statement statement = connection.createStatement()) {

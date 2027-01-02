@@ -1,7 +1,7 @@
 /**
- * Composition root: the {@code main} class and cross-cutting configuration (HTTP security, error
- * handling, observability).
+ * Raiz de composição: a classe {@code main} e a configuração transversal (segurança HTTP,
+ * tratamento de erros, observabilidade).
  *
- * <p>No business rule lives here and no module may depend on this package.
+ * <p>Nenhuma regra de negócio vive aqui, e nenhum módulo pode depender deste pacote.
  */
 package com.guilhermedosantoss.nexus.bootstrap;

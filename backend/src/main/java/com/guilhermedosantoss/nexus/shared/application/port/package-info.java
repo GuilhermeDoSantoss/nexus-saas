@@ -1,8 +1,9 @@
 /**
- * Outbound ports of the shared kernel: the tenant-scoped transaction boundary every module uses.
+ * Portas de saída do núcleo compartilhado: a fronteira de transação restrita a uma organização que
+ * todo módulo usa.
  *
- * <p>The contracts are plain Java. The only implementation lives in {@code
- * shared.adapter.outbound.persistence}; no other class may demarcate a database transaction, which
- * is enforced by the architecture tests.
+ * <p>Os contratos são Java puro. A única implementação vive em {@code
+ * shared.adapter.outbound.persistence}; nenhuma outra classe pode demarcar uma transação de banco,
+ * o que os testes de arquitetura cobram.
  */
 package com.guilhermedosantoss.nexus.shared.application.port;

@@ -7,11 +7,11 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Default {@link FindActiveMembershipUseCase}.
+ * O {@link FindActiveMembershipUseCase} padrão.
  *
- * <p>Besides delegating to the lookup, it refuses an answer about another organization than the one
- * asked for. The lookup filters by organization; should that filter ever be lost, the answer for
- * the wrong tenant must fail loudly instead of becoming a context for it.
+ * <p>Além de delegar à consulta, recusa uma resposta sobre uma organização que não é a perguntada.
+ * A consulta filtra por organização; se esse filtro um dia se perdesse, a resposta da organização
+ * errada tem de falhar às claras, em vez de virar um contexto para ela.
  */
 public final class DefaultFindActiveMembershipUseCase implements FindActiveMembershipUseCase {
 
@@ -22,7 +22,7 @@ public final class DefaultFindActiveMembershipUseCase implements FindActiveMembe
   }
 
   /**
-   * @throws IllegalStateException if the lookup answers for another organization
+   * @throws IllegalStateException se a consulta responde sobre outra organização
    */
   @Override
   public Optional<ActiveMembership> execute(ActiveMembershipQuery query) {

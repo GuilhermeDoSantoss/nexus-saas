@@ -30,24 +30,25 @@ import org.springframework.dao.TransientDataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The statement ceiling of the runtime pool (R-17) as the running application configures it.
+ * O teto de duração dos comandos no pool de runtime (R-17), como a aplicação em execução o
+ * configura.
  *
  * <ul>
- *   <li>Every runtime connection starts with the ceiling, inside and outside tenant transactions
- *       and in the integration API's read-only transactions; the migration role and the database
- *       administrator, who runs the operator runbooks, do not get it.
- *   <li>A statement that runs past it is cancelled, its transaction rolls back whole, and the
- *       failure is a transient data access failure, which the HTTP edge answers 503.
- *   <li>A lock wait in an adapter that bounds it with {@code lock_timeout} still fails as a lock
- *       wait (55P03), not as a cancelled statement.
- *   <li>The connection that carried the cancelled statement goes back to the pool clean: the next
- *       transaction on it has the same ceiling and no tenant.
- *   <li>Runaway statements on every pooled connection at once are all cancelled, and the pool
- *       serves the next request without waiting.
+ *   <li>Toda conexão de runtime começa com o teto, dentro e fora de transações de tenant e nas
+ *       transações só de leitura da API de integração; a role de migrations e o administrador do
+ *       banco, que executa os roteiros operacionais, não o recebem.
+ *   <li>Um comando que passa dele é cancelado, a transação é desfeita inteira, e a falha é uma
+ *       falha passageira de acesso a dados, que a borda HTTP responde com 503.
+ *   <li>Uma espera por lock num adaptador que a limita com {@code lock_timeout} continua falhando
+ *       como espera por lock (55P03), e não como comando cancelado.
+ *   <li>A conexão que levou o comando cancelado volta ao pool limpa: a transação seguinte nela tem
+ *       o mesmo teto e nenhuma organização.
+ *   <li>Comandos descontrolados em todas as conexões do pool ao mesmo tempo são todos cancelados, e
+ *       o pool atende a requisição seguinte sem esperar.
  * </ul>
  *
- * <p>The slow statements sleep just past the configured value, so the proof uses the production
- * setting instead of a shortened copy of it.
+ * <p>Os comandos lentos dormem só um pouco além do valor configurado, então a prova usa a
+ * configuração de produção, e não uma cópia encurtada dela.
  */
 @IntegrationTest
 class StatementTimeoutIntegrationTest {
@@ -83,15 +84,16 @@ class StatementTimeoutIntegrationTest {
 
     assertThat(runner.read(tenant, this::statementTimeout)).isEqualTo(CEILING);
     assertThat(statementTimeout()).as("outside a tenant transaction").isEqualTo(CEILING);
-    // The migration job's own connection, outside the runtime pool (GOV-36).
+    // A conexão do próprio job de migração, fora do pool de runtime (GOV-36).
     try (Connection migrator = PostgresTestDatabase.shared().connectAsMigrationRole();
         Statement statement = migrator.createStatement();
         ResultSet result = statement.executeQuery("show statement_timeout")) {
       result.next();
       assertThat(result.getString(1)).as("migration role").isEqualTo("0");
     }
-    // The operator runbooks (service principal links, organization suspension) run as the database
-    // administrator, outside the runtime pool: no ceiling cuts an administrative procedure.
+    // Os roteiros operacionais (vínculos de service principals, suspensão de organizações) rodam
+    // como o administrador do banco, fora do pool de runtime: teto nenhum corta um procedimento
+    // administrativo.
     try (Connection administrator = PostgresTestDatabase.shared().connectAsSuperuser();
         Statement statement = administrator.createStatement();
         ResultSet result = statement.executeQuery("show statement_timeout")) {
@@ -100,7 +102,10 @@ class StatementTimeoutIntegrationTest {
     }
   }
 
-  /** The integration API's read-only transactions (API-07) run on the same pool and ceiling. */
+  /**
+   * As transações só de leitura da API de integração (API-07) rodam no mesmo pool e sob o mesmo
+   * teto.
+   */
   @Test
   void aRunawayStatementOfAnIntegrationReadIsCancelledToo() {
     TenantContext tenant = TenantIsolationProbe.newTenant();
@@ -132,8 +137,8 @@ class StatementTimeoutIntegrationTest {
         .rootCause()
         .hasMessageContaining("canceling statement due to statement timeout");
 
-    // The cancellation itself is proven by the message above; the duration proves the statement ran
-    // up to the ceiling. The upper bound is loose so that a slow CI runner cannot fail it.
+    // O cancelamento em si é provado pela mensagem acima; a duração prova que o comando rodou até o
+    // teto. O limite superior é folgado para um executor lento do CI não conseguir reprová-lo.
     Duration took = Duration.ofNanos(System.nanoTime() - started);
     assertThat(took).isBetween(Duration.ofSeconds(8), Duration.ofSeconds(12));
     assertThat(runner.read(tenant, () -> TenantIsolationProbe.visibleNotes(jdbc)))
@@ -179,7 +184,8 @@ class StatementTimeoutIntegrationTest {
     assertThatThrownBy(() -> runner.execute(tenant, () -> sleep(PAST_THE_CEILING_SECONDS)))
         .isInstanceOf(TransientDataAccessException.class);
 
-    // The test pool is small (4); four more transactions are certain to reuse that connection.
+    // O pool de teste é pequeno (4); mais quatro transações com certeza reaproveitam aquela
+    // conexão.
     for (int i = 0; i < 4; i++) {
       Map<String, Object> state =
           runner.read(
@@ -199,9 +205,9 @@ class StatementTimeoutIntegrationTest {
   }
 
   /**
-   * A saturated pool frees itself: as many runaway statements as the pool has connections are all
-   * cancelled at the ceiling, and the application serves the next transaction right after. Without
-   * the ceiling every later request would wait for a free connection until its own timeout.
+   * Um pool saturado se libera sozinho: tantos comandos descontrolados quantas são as conexões do
+   * pool são todos cancelados no teto, e a aplicação atende a transação seguinte logo depois. Sem o
+   * teto, toda requisição posterior esperaria por uma conexão livre até o próprio limite de tempo.
    */
   @Test
   void runawayStatementsOnEveryPooledConnectionAreAllCancelledAndThePoolRecovers()

@@ -5,15 +5,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The organization already has a pending, unexpired invitation for this address ({@code ACC-03});
- * revoke it before inviting again. Enforced by the database (one pending per address), never by a
- * prior read.
+ * A organização já tem um convite pendente e dentro da validade para este endereço ({@code
+ * ACC-03}); é preciso revogá-lo antes de convidar de novo. Quem impõe é o banco (um pendente por
+ * endereço), nunca uma leitura feita antes.
  */
 public final class InvitationAlreadyPendingException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("invitation.already_pending");
 
   public InvitationAlreadyPendingException() {

@@ -5,14 +5,14 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * Removes a member from the organization: the membership is revoked and kept as history.
+ * Remove um membro da organização: a membership é revogada e mantida como histórico.
  *
- * @param access the caller's resolved access; the organization is its tenant, never a parameter
- * @param member the person removed
+ * @param access o acesso já resolvido de quem chama; a organização é a dele, nunca um parâmetro
+ * @param member a pessoa removida
  */
 public record RemoveMemberCommand(TenantAccess access, IdentityId member) {
 
-  /** Rejects an incomplete command. */
+  /** Recusa um comando incompleto. */
   public RemoveMemberCommand {
     Objects.requireNonNull(access, "access");
     Objects.requireNonNull(member, "member");

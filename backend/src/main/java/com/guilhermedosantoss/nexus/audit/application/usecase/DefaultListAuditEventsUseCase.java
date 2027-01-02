@@ -16,16 +16,17 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Default {@link ListAuditEventsUseCase}.
+ * O {@link ListAuditEventsUseCase} padrão.
  *
- * <p>The matrix first ({@code AUDIT_READ}: OWNER and ADMIN; everyone else {@code 403} before any
- * connection). Then one read-only tenant transaction with exactly two business queries after the
- * tenant is bound, whatever the page size: the page of events, filtered before the limit, and one
- * batch of the current display names of the distinct authors on it ({@link MemberDisplayNames}). No
- * query per event (no N+1). An ADMIN sees events about OWNERs too, as the matrix grants (decision
- * D7).
+ * <p>Primeiro a matriz ({@code AUDIT_READ}: OWNER e ADMIN; os demais recebem {@code 403} antes de
+ * qualquer conexão). Depois, uma transação de tenant só de leitura com exatamente duas consultas de
+ * negócio, depois de a organização ser ligada, seja qual for o tamanho da página: a página de
+ * eventos, filtrada antes do limite, e um lote dos nomes atuais dos autores distintos que estão
+ * nela ({@link MemberDisplayNames}). Não há uma consulta por evento (sem N+1). Um ADMIN também vê
+ * eventos sobre OWNERs, como a matriz concede (decisão D7).
  *
- * <p>Nothing is written: the trail stays append-only, and this use case has no write port at all.
+ * <p>Nada é gravado: a trilha continua só recebendo acréscimos, e este caso de uso não tem porta de
+ * escrita nenhuma.
  */
 public final class DefaultListAuditEventsUseCase implements ListAuditEventsUseCase {
 

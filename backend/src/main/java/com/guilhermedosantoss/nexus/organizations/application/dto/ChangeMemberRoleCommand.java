@@ -6,15 +6,15 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * Gives a member of the organization another role.
+ * Dá outro papel a um membro da organização.
  *
- * @param access the caller's resolved access; the organization is its tenant, never a parameter
- * @param member the person whose role changes
- * @param role the role requested
+ * @param access o acesso já resolvido de quem chama; a organização é a dele, nunca um parâmetro
+ * @param member a pessoa cujo papel muda
+ * @param role o papel pedido
  */
 public record ChangeMemberRoleCommand(TenantAccess access, IdentityId member, MembershipRole role) {
 
-  /** Rejects an incomplete command. */
+  /** Recusa um comando incompleto. */
   public ChangeMemberRoleCommand {
     Objects.requireNonNull(access, "access");
     Objects.requireNonNull(member, "member");

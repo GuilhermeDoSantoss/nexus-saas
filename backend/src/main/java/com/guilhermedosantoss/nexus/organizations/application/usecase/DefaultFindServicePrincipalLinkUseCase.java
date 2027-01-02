@@ -7,10 +7,10 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Finds the active link of a service principal to the organization asked for ({@code IAM-05}).
+ * Encontra o vínculo ativo de um service principal com a organização perguntada ({@code IAM-05}).
  *
- * <p>A link for any other organization than the one asked for would be a defect of the lookup; it
- * fails as an unexpected error and never becomes access.
+ * <p>Um vínculo com uma organização diferente da perguntada seria um defeito da consulta; falha
+ * como erro inesperado e nunca vira acesso.
  */
 public final class DefaultFindServicePrincipalLinkUseCase
     implements FindServicePrincipalLinkUseCase {

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The slug contract ({@code ORG-01}). */
+/** O contrato do slug ({@code ORG-01}). */
 class OrganizationSlugTest {
 
   @ParameterizedTest
@@ -24,8 +24,8 @@ class OrganizationSlugTest {
   }
 
   /**
-   * Lowercasing with the server's locale would turn "I" into a dotless "ı" on a Turkish server and
-   * reject a valid slug; Locale.ROOT gives the same answer everywhere.
+   * Passar para minúsculas com o locale do servidor transformaria "I" num "ı" sem ponto num
+   * servidor turco e recusaria um slug válido; Locale.ROOT dá a mesma resposta em todo lugar.
    */
   @Test
   void lowercasingDoesNotDependOnTheServerLocale() {
@@ -47,7 +47,7 @@ class OrganizationSlugTest {
         .isInstanceOf(InvalidOrganizationSlugException.class);
   }
 
-  /** Nothing is transliterated: a guessed spelling could collide with another organization's. */
+  /** Nada é transliterado: uma grafia adivinhada poderia colidir com a de outra organização. */
   @ParameterizedTest
   @ValueSource(
       strings = {

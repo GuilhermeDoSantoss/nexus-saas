@@ -17,22 +17,23 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * The organization's audit trail, browser API (AUD-03, FR-AUD-03, Blueprint BP-API-06).
+ * A trilha de auditoria da organização, na API do navegador (AUD-03, FR-AUD-03, BP-API-06).
  *
  * <p>{@code GET /app/api/v1/organizations/{tenantId}/audit?action=&resourceType=&resourceId=&from=
- * &to=&limit=50&cursor=}: newest first, ties by identifier, OWNER and ADMIN only ({@code
- * AUDIT_READ}); an ADMIN sees events about OWNERs too (decision D7). Filters are exact and combine
- * with AND (decision D6): {@code action} and {@code resourceType} in the trail's closed shapes,
- * {@code resourceId} as recorded, {@code from} inclusive and {@code to} exclusive as ISO-8601
- * instants. Answers: {@code 200 {items, nextCursor}}; {@code 400 audit.invalid_filter} or {@code
- * audit.invalid_cursor}; {@code 403} for MANAGER, MEMBER and VIEWER; {@code 401} without a session;
- * {@code 404 tenant.not_found}; {@code 403 tenant.suspended}. Never cached.
+ * &to=&limit=50&cursor=}: do mais recente ao mais antigo, com empate pelo identificador, só para
+ * OWNER e ADMIN ({@code AUDIT_READ}); um ADMIN também vê eventos sobre OWNERs (decisão D7). Os
+ * filtros são exatos e se combinam com E (decisão D6): {@code action} e {@code resourceType} nas
+ * formas fechadas da trilha, {@code resourceId} como foi registrado, {@code from} inclusivo e
+ * {@code to} exclusivo, como instantes ISO-8601. Respostas: {@code 200 {items, nextCursor}}; {@code
+ * 400 audit.invalid_filter} ou {@code audit.invalid_cursor}; {@code 403} para MANAGER, MEMBER e
+ * VIEWER; {@code 401} sem sessão; {@code 404 tenant.not_found}; {@code 403 tenant.suspended}. Nunca
+ * fica em cache.
  *
- * <p>What happens to a payment is recorded in the trail and never listed here, for no role: this
- * route is also an ADMIN's, who may not read anything financial ({@code GOV-25}).
+ * <p>O que acontece com um pagamento é registrado na trilha e nunca listado aqui, para papel
+ * nenhum: esta rota também é de um ADMIN, que não pode ler nada financeiro ({@code GOV-25}).
  *
- * <p>Read-only: the trail is append-only and nothing here changes it. Not exposed on the
- * integration API.
+ * <p>É só de leitura: a trilha só recebe acréscimos, e nada aqui a altera. Não é exposta na API de
+ * integração.
  */
 public interface AuditAPI {
 

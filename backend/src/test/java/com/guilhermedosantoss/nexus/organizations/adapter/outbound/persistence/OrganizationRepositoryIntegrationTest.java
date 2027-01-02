@@ -37,16 +37,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 
 /**
- * The organization repository as wired in the application, on real PostgreSQL, as the runtime role
- * ({@code ORG-01}).
+ * O repositório de organizações como a aplicação o monta, num PostgreSQL real, como a role de
+ * runtime ({@code ORG-01}).
  *
- * <p>Covered: a round trip that keeps every value, the state the database assigns, global slug
- * uniqueness decided by the constraint (also under concurrency, without sleeps), the difference
- * between a taken slug and any other integrity failure, the refusal to run outside the tenant
- * transaction of the organization named, and the mapping of a stored suspended state.
+ * <p>Cobre: a ida e a volta que mantêm todo valor, o estado que o banco atribui, a unicidade global
+ * do slug decidida pela constraint (também sob concorrência, sem esperas fixas), a diferença entre
+ * um slug ocupado e qualquer outra falha de integridade, a recusa de rodar fora da transação de
+ * tenant da organização nomeada, e o mapeamento de um estado suspenso gravado.
  *
- * <p>Slugs and identifiers are random per test, so tests sharing the database never collide. Rows
- * are inspected and prepared by the container superuser, which Row-Level Security does not filter.
+ * <p>Slugs e identificadores são aleatórios por teste, então testes que compartilham o banco nunca
+ * colidem. As linhas são conferidas e preparadas pelo superusuário do contêiner, que o Row-Level
+ * Security não filtra.
  */
 @IntegrationTest
 class OrganizationRepositoryIntegrationTest {
@@ -101,7 +102,10 @@ class OrganizationRepositoryIntegrationTest {
     assertThat(rowExists(second.id())).isFalse();
   }
 
-  /** Input that differs only in case or surrounding spaces is the same slug once normalized. */
+  /**
+   * Entradas que só diferem em maiúsculas ou espaços em volta são o mesmo slug depois de
+   * normalizadas.
+   */
   @Test
   void slugUniquenessHoldsForEverySpellingOfTheSameSlug() {
     String slug = newSlug();
@@ -118,8 +122,9 @@ class OrganizationRepositoryIntegrationTest {
   }
 
   /**
-   * Only the slug constraint means "taken". A second row with the same identifier (a primary key
-   * collision) is an integrity defect and must not be disguised as a slug conflict.
+   * Só a constraint do slug significa "ocupado". Uma segunda linha com o mesmo identificador (uma
+   * colisão de chave primária) é um defeito de integridade e não pode ser disfarçada de conflito de
+   * slug.
    */
   @Test
   void anyOtherUniqueViolationIsNotReportedAsATakenSlug() {
@@ -138,9 +143,9 @@ class OrganizationRepositoryIntegrationTest {
   }
 
   /**
-   * Four creations of the same slug (one per connection of the test pool) are released together by
-   * a barrier, each in its own tenant transaction. Exactly one wins; every other one is told the
-   * slug is taken; one row exists.
+   * Quatro criações do mesmo slug (uma por conexão do pool de teste) são liberadas juntas por uma
+   * barreira, cada uma na própria transação de tenant. Exatamente uma vence; a toda outra se diz
+   * que o slug está ocupado; existe uma linha.
    */
   @Test
   void concurrentCreationsOfTheSameSlugEndWithExactlyOneOrganization() throws Exception {
@@ -178,7 +183,7 @@ class OrganizationRepositoryIntegrationTest {
     }
   }
 
-  /** Different slugs never contend: every concurrent creation succeeds. */
+  /** Slugs diferentes nunca disputam: toda criação concorrente dá certo. */
   @Test
   void concurrentCreationsOfDifferentSlugsAllSucceed() throws Exception {
     int organizationsToCreate = 4;
@@ -224,7 +229,10 @@ class OrganizationRepositoryIntegrationTest {
         .isInstanceOf(TenantTransactionViolationException.class);
   }
 
-  /** Changing an organization is not an operation of this repository yet. */
+  /**
+   * Acrescentar serve só para uma organização nova: uma já suspensa ou já gravada, com a versão
+   * avançada, é recusada.
+   */
   @Test
   void onlyANewOrganizationCanBeAdded() {
     Organization suspended = newOrganization("Suspended", newSlug());
@@ -244,7 +252,7 @@ class OrganizationRepositoryIntegrationTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  /** A suspended organization, written by the superuser, is read back as suspended. */
+  /** Uma organização suspensa, gravada pelo superusuário, é lida de volta como suspensa. */
   @Test
   void aStoredSuspendedOrganizationIsReadAsSuspended() throws SQLException {
     Organization organization = newOrganization("To suspend", newSlug());
@@ -272,7 +280,7 @@ class OrganizationRepositoryIntegrationTest {
     return contextOf(organization.id());
   }
 
-  /** The creator of an organization is an identity; any identity serves for persistence tests. */
+  /** Quem cria uma organização é uma identidade; qualquer uma serve para testes de persistência. */
   private static TenantContext contextOf(TenantId tenantId) {
     return new TenantContext(tenantId, new IdentityId(UUID.randomUUID()));
   }

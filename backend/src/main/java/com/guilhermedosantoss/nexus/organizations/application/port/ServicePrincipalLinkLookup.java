@@ -5,13 +5,13 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.ServicePrincip
 import java.util.Optional;
 
 /**
- * Reads the active link of a service principal to one organization, before any tenant context
- * exists ({@code IAM-05}, ADR-016). Answers only about the organization asked for.
+ * Lê o vínculo ativo de um service principal com uma organização, antes de existir um contexto de
+ * tenant ({@code IAM-05}, ADR-016). Só responde sobre a organização perguntada.
  */
 public interface ServicePrincipalLinkLookup {
 
   /**
-   * @return the link if it is active, with the organization's status; empty otherwise
+   * @return o vínculo, se está ativo, com a situação da organização; vazio em qualquer outro caso
    */
   Optional<ServicePrincipalLink> find(ServicePrincipalLinkQuery query);
 }

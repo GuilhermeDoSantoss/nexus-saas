@@ -1,6 +1,6 @@
 package com.guilhermedosantoss.architecturefixture.violating.billing.adapter.outbound.persistence;
 
-/** Violation: a second class that names the database setting carrying the tenant. */
+/** Violação: uma segunda classe que nomeia a configuração do banco que leva o tenant. */
 public final class TenantRebindingRepository {
 
   public String rebindingStatement() {

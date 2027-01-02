@@ -23,10 +23,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires invitations ({@code ACC-03}) and their acceptance ({@code ACC-04}): the use cases of this
- * module, the permission guard of {@code access} through its shared contract, the tenant
- * transaction, the published audit use case, which joins the same transaction, and the application
- * clock, so the seven-day validity is computed and checked from one injectable source of time.
+ * Monta os convites ({@code ACC-03}) e a aceitação deles ({@code ACC-04}): os casos de uso deste
+ * módulo, a guarda de permissões de {@code access} pelo contrato compartilhado, a transação de
+ * tenant, o caso de uso publicado de auditoria, que participa da mesma transação, e o relógio da
+ * aplicação, para os sete dias de validade serem calculados e conferidos por uma fonte de tempo só,
+ * que pode ser injetada.
  */
 @Configuration(proxyBeanMethods = false)
 class InvitationConfiguration {

@@ -16,8 +16,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * A batch of records becomes one event per resource, each validated like a single record, handed to
- * the trail in one call ({@code GOV-33}).
+ * Um lote de registros vira um evento por recurso, cada um validado como um registro sozinho,
+ * entregue à trilha numa chamada só ({@code GOV-33}).
  */
 class DefaultRecordAuditEventsUseCaseTest {
 
@@ -63,7 +63,9 @@ class DefaultRecordAuditEventsUseCaseTest {
     assertThat(batches).isEmpty();
   }
 
-  /** One invalid resource identifier refuses the whole batch before anything is written. */
+  /**
+   * Um identificador de recurso inválido recusa o lote inteiro antes de qualquer coisa ser gravada.
+   */
   @Test
   void anInvalidElementRefusesTheWholeBatch() {
     assertThatThrownBy(() ->

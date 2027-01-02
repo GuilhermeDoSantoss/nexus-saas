@@ -5,10 +5,11 @@ import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import java.util.Objects;
 
 /**
- * A page of the organization's projects, asked by an integration ({@code API-07}).
+ * Uma página dos projetos da organização, pedida por uma integração ({@code API-07}).
  *
- * @param access the organization resolved for the service principal; never built from client input
- * @param page where to continue and how many projects to return
+ * @param access a organização resolvida para o service principal; nunca montada com entrada do
+ *     cliente
+ * @param page de onde continuar e quantos projetos devolver
  */
 public record IntegrationProjectsQuery(IntegrationAccess access, PageRequest<ProjectCursor> page) {
 

@@ -30,9 +30,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Accepting an invitation over HTTP ({@code ACC-04}): browser session, CSRF, the verified address
- * from the ID token of the session, problem details, and what the person can reach afterwards.
- * Asserts the exact response fields and that the token never reaches the output.
+ * O aceite de um convite por HTTP ({@code ACC-04}): sessão do navegador, CSRF, o endereço
+ * verificado que veio no ID token da sessão, problem details e o que a pessoa alcança depois.
+ * Confere os campos exatos da resposta e que o token nunca chega à saída.
  */
 @IntegrationTest
 @ExtendWith(OutputCaptureExtension.class)
@@ -67,7 +67,8 @@ class InvitationAcceptanceHttpIntegrationTest {
   }
 
   /**
-   * Scenarios 1, 18, 19, 20, 30, 31: 200, the invited role whatever the body claims, then access.
+   * Cenários 1, 18, 19, 20, 30, 31: 200, o papel do convite seja o que for que o corpo afirme, e
+   * depois o acesso.
    */
   @Test
   void theRecipientAcceptsAndThenReachesTheOrganization(CapturedOutput output) {
@@ -99,7 +100,10 @@ class InvitationAcceptanceHttpIntegrationTest {
     assertThat(output.getAll()).doesNotContain(token);
   }
 
-  /** Scenarios 3, 4, 5: no address, or not verified: 403 with its own code, nothing consumed. */
+  /**
+   * Cenários 3, 4, 5: sem endereço, ou com um não verificado: 403 com código próprio, nada é
+   * consumido.
+   */
   @Test
   void withoutAVerifiedAddressTheAnswerIs403() {
     String token = invite(brunoEmail, "MEMBER");
@@ -116,7 +120,10 @@ class InvitationAcceptanceHttpIntegrationTest {
         .isEqualTo(200);
   }
 
-  /** Scenarios 6, 7, 8, 12, 13: wrong person, unknown, malformed or missing token; reuse. */
+  /**
+   * Cenários 6, 7, 8, 12, 13: pessoa errada, token desconhecido, malformado ou ausente;
+   * reutilização.
+   */
   @Test
   void refusalsFollowTheProblemContract() {
     String token = invite(brunoEmail, "MEMBER");
@@ -139,7 +146,7 @@ class InvitationAcceptanceHttpIntegrationTest {
         post(bruno, InvitationAPI.ACCEPT_PATH, body(token)), 409, "invitation.not_pending");
   }
 
-  /** Scenarios 21, 22, 23: no session, no CSRF token, or an integration bearer token. */
+  /** Cenários 21, 22, 23: sem sessão, sem token de CSRF ou com um bearer token de integração. */
   @Test
   void onlyASignedInBrowserWithItsCsrfTokenMayAccept() {
     String token = invite(brunoEmail, "MEMBER");
@@ -147,8 +154,8 @@ class InvitationAcceptanceHttpIntegrationTest {
     bruno.get(BrowserSession.SESSION_PATH);
     HttpProbe anonymous = new HttpProbe(port);
 
-    // Without a session there is no CSRF token either: the browser chain refuses before the
-    // handler.
+    // Sem uma sessão também não há token de CSRF: a cadeia do navegador recusa antes do método que
+    // atende a rota.
     assertThat(anonymous.post(InvitationAPI.ACCEPT_PATH, body(token)).statusCode()).isIn(401, 403);
     assertThat(
             bruno
@@ -173,7 +180,7 @@ class InvitationAcceptanceHttpIntegrationTest {
     assertThat(post(bruno, InvitationAPI.ACCEPT_PATH, body(token)).statusCode()).isEqualTo(200);
   }
 
-  // ---------------------------------------------------------------------------------- helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private String invite(String email, String role) {
     HttpResponse<String> created =

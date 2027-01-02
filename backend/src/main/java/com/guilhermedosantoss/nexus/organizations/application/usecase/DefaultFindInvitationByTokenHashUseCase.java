@@ -6,8 +6,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Finds an invitation by the SHA-256 of its token ({@code ACC-04}). A value that is not a SHA-256
- * (32 bytes) cannot match and is answered as no invitation, without asking the database.
+ * Encontra um convite pelo SHA-256 do token dele ({@code ACC-04}). Um valor que não é um SHA-256
+ * (32 bytes) não pode corresponder e é respondido como nenhum convite, sem perguntar ao banco.
  */
 public final class DefaultFindInvitationByTokenHashUseCase
     implements FindInvitationByTokenHashUseCase {

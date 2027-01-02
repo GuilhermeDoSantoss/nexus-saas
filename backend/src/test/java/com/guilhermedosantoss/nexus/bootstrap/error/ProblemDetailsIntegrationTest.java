@@ -61,20 +61,20 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Proves the error contract over real HTTP, for failures of every origin: HTTP transport,
- * validation, authentication, authorization, application and domain, infrastructure, and errors
- * raised before any controller runs.
+ * Prova o contrato de erro por HTTP real, para falhas de toda origem: transporte HTTP, validação,
+ * autenticação, autorização, aplicação e domínio, infraestrutura, e erros levantados antes de
+ * qualquer controller rodar.
  *
- * <p>The application has no business endpoint yet, so the failures are provoked by a probe
- * controller and a probe filter that exist only in this test context. They are nested classes on
- * purpose: Spring Boot excludes classes nested in a test from component scanning, so they are
- * registered here through {@code @Import} and never leak into another suite. The integration API
- * denies every operation nobody declared ({@code IAM-03}), so {@link ProbeRoutes} declares the
- * probe paths, for every method, behind {@link #PROBE_SCOPE}: the requests reach the controller and
- * the error contract is what is tested, not the scope rules.
+ * <p>Para não depender de nenhum endpoint de negócio, as falhas são provocadas por um controller e
+ * um filtro de sondagem que só existem no contexto deste teste. São classes aninhadas de propósito:
+ * o Spring Boot exclui da varredura de componentes as classes aninhadas num teste, então elas são
+ * registradas aqui por {@code @Import} e nunca vazam para outra suíte. A API de integração nega
+ * toda operação que ninguém declarou ({@code IAM-03}), então {@link ProbeRoutes} declara os
+ * caminhos de sondagem, para todo método, atrás de {@link #PROBE_SCOPE}: as requisições chegam ao
+ * controller, e o que se testa é o contrato de erro, e não as regras de scope.
  *
- * <p>Every response is parsed by {@link ProblemDocument}, which asserts the structure of the
- * contract and the absence of internal information; each test then adds what is specific to it.
+ * <p>Toda resposta é lida por {@link ProblemDocument}, que confere a estrutura do contrato e a
+ * ausência de informação interna; cada teste acrescenta depois o que é próprio dele.
  */
 @IntegrationTest
 @Import({
@@ -86,10 +86,10 @@ class ProblemDetailsIntegrationTest {
 
   private static final String PROBES = "/api/v1/problem-probes";
 
-  /** Capability the probe tokens carry; any declared scope would do. */
+  /** A capacidade que os tokens de sondagem levam; qualquer scope declarado serviria. */
   private static final String PROBE_SCOPE = IntegrationScope.TASKS_READ.value();
 
-  /** Planted in exception messages to prove that no exception message reaches a response. */
+  /** Plantado em mensagens de exceção para provar que nenhuma delas chega a uma resposta. */
   private static final String INTERNAL_MARKER = "INTERNAL-MARKER-7f3a91";
 
   private final HttpProbe http;
@@ -97,8 +97,8 @@ class ProblemDetailsIntegrationTest {
   private final ListAppender<ILoggingEvent> problemLog = new ListAppender<>();
 
   /**
-   * What the servlet container logs by itself. It writes there only when a failure escaped the
-   * application, with its own stack trace and outside the logging context of the request.
+   * O que o contêiner de servlets registra sozinho. Ele só escreve ali quando uma falha escapou da
+   * aplicação, com a própria pilha de chamadas e fora do contexto de log da requisição.
    */
   private final ListAppender<ILoggingEvent> containerLog = new ListAppender<>();
 
@@ -122,12 +122,12 @@ class ProblemDetailsIntegrationTest {
     containerLog.stop();
   }
 
-  // ---------------------------------------------------------------- application and domain
+  // --------------------------------------------------------------------------- aplicação e domínio
 
   /**
-   * One row per business category: the module chooses code and detail, the edge chooses the status
-   * and the problem type. The detail is published as written because the exception's contract says
-   * it is safe.
+   * Uma linha por categoria de negócio: o módulo escolhe o código e o detalhe, e a borda escolhe o
+   * status e o tipo de problema. O detalhe é publicado como escrito porque o contrato da exceção
+   * diz que ele é seguro.
    */
   @ParameterizedTest
   @CsvSource({
@@ -152,12 +152,13 @@ class ProblemDetailsIntegrationTest {
     assertThat(problem.instance()).isEqualTo(PROBES + "/business/" + category);
   }
 
-  // ---------------------------------------------------------------- unexpected and infrastructure
+  // ------------------------------------------------------------------- inesperado e infraestrutura
 
   /**
-   * A defect must tell the caller nothing but how to report it. The planted message contains what a
-   * real one could contain (SQL, a card number, a marker); none of it may appear in the response,
-   * while the log entry keeps the exception and shares the correlation id with the response.
+   * Um defeito não pode dizer nada a quem chama além de como relatá-lo. A mensagem plantada tem o
+   * que uma de verdade poderia ter (SQL, um número de cartão, um marcador); nada dela pode aparecer
+   * na resposta, enquanto a entrada do log mantém a exceção e tem o mesmo identificador de
+   * correlação da resposta.
    */
   @Test
   void unexpectedFailureHidesItsCauseFromTheCallerAndKeepsItInTheLog() {
@@ -181,9 +182,9 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * A statement cancelled by the runtime pool's ceiling (R-17), end to end: the real PostgreSQL
-   * cancels it, the driver and Spring classify it as transient, and the caller is told to retry
-   * without learning the statement or the reason.
+   * Um comando cancelado pelo teto do pool de runtime (R-17), de ponta a ponta: o PostgreSQL real o
+   * cancela, o driver e o Spring o classificam como passageiro, e se diz a quem chama para repetir,
+   * sem revelar o comando nem o motivo.
    */
   @Test
   void aStatementCancelledByTheCeilingIsReportedAsRetryableWithoutItsDetails() {
@@ -196,7 +197,10 @@ class ProblemDetailsIntegrationTest {
     assertThat(singleLogEntry().getLevel()).isEqualTo(Level.ERROR);
   }
 
-  /** An unreachable database is a retryable condition for the caller, and its details are not. */
+  /**
+   * Um banco fora do alcance é, para quem chama, algo a repetir, e os detalhes dele não são para
+   * publicar.
+   */
   @Test
   void unreachableDependencyIsReportedAsRetryableWithoutItsDetails() {
     HttpResponse<String> response = authenticatedGet(PROBES + "/database-unavailable");
@@ -209,8 +213,8 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * A data access failure that is not a connectivity problem is a defect in the code. Reporting it
-   * as 503 would invite clients to retry something that can never succeed.
+   * Uma falha de acesso a dados que não é um problema de conexão é um defeito do código. Relatá-la
+   * como 503 convidaria os clientes a repetir algo que nunca pode dar certo.
    */
   @Test
   void dataAccessDefectIsNotDisguisedAsUnavailability() {
@@ -222,7 +226,7 @@ class ProblemDetailsIntegrationTest {
     assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER, "constraint", "tenant");
   }
 
-  // ---------------------------------------------------------------- transport and validation
+  // ------------------------------------------------------------------------ transporte e validação
 
   @Test
   void unreadableBodyIsABadRequest() {
@@ -236,14 +240,14 @@ class ProblemDetailsIntegrationTest {
     assertThat(response.statusCode()).isEqualTo(400);
     ProblemDocument problem = ProblemDocument.of(response);
     assertThat(problem.code()).isEqualTo("request.malformed_body");
-    // The parser's message quotes the offending input; the response must not.
+    // A mensagem do analisador cita a entrada ofensiva; a resposta não pode.
     assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
   }
 
   /**
-   * A body that repeats a member is refused rather than read with the last value: a proxy or a
-   * client library that keeps the first value would otherwise act on a different document than the
-   * application (SEC-03).
+   * Um corpo que repete um campo é recusado, em vez de lido com o último valor: um proxy ou uma
+   * biblioteca cliente que fica com o primeiro agiria, senão, sobre um documento diferente do da
+   * aplicação (SEC-03).
    */
   @Test
   void aBodyThatRepeatsAMemberIsABadRequest() {
@@ -271,17 +275,17 @@ class ProblemDetailsIntegrationTest {
         .containsExactly(
             Map.of("field", "limit", "code", "typeMismatch", "message", "has an invalid format"));
     assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
-    // The query string is where the hostile value was; it is not part of the instance.
+    // O valor hostil estava na query string, que não faz parte de instance.
     assertThat(problem.instance()).isEqualTo(PROBES + "/typed");
   }
 
   /**
-   * A query string with an invalid percent-encoding is refused by the container only when a
-   * parameter is first read, inside the application, with an exception the framework does not
-   * translate. It is a mistake of the caller: answering 500 would let anyone raise the server error
-   * rate, and the alerts that watch it, at will.
+   * Uma query string com codificação percentual inválida só é recusada pelo contêiner quando um
+   * parâmetro é lido pela primeira vez, dentro da aplicação, com uma exceção que o framework não
+   * traduz. É um engano de quem chama: responder 500 deixaria qualquer um aumentar à vontade a taxa
+   * de erros do servidor e os alertas que a acompanham.
    *
-   * <p>A raw socket is used because an HTTP client refuses to send such a target.
+   * <p>Um socket direto é usado porque um cliente HTTP se recusa a enviar um alvo assim.
    */
   @Test
   void undecodableQueryStringIsABadRequestAndNotAServerError() {
@@ -315,8 +319,8 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * End-to-end rendering of the {@code details} extension. The rejected value is planted in the
-   * binding result and must not be serialized.
+   * A extensão {@code details} de ponta a ponta. O valor recusado é plantado no resultado da
+   * conversão e não pode ser serializado.
    */
   @Test
   void validationFailureListsEachViolationWithoutTheRejectedValue() {
@@ -357,8 +361,8 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * The caller asked for a representation the endpoint cannot produce. The error itself is still
-   * delivered as a problem document: an error the client cannot read helps nobody.
+   * Quem chama pediu uma representação que o endpoint não produz. O próprio erro continua sendo
+   * entregue como um Problem Details: um erro que o cliente não consegue ler não ajuda ninguém.
    */
   @Test
   void notAcceptableIsStillAnsweredAsAProblemDocument() {
@@ -375,7 +379,8 @@ class ProblemDetailsIntegrationTest {
 
   @Test
   void unknownRouteIsNotFound() {
-    // Inside a declared pattern, so authorization lets it through and the missing handler answers.
+    // Dentro de um padrão declarado, então a autorização a deixa passar, e quem responde é a falta
+    // de um método que a atenda.
     HttpResponse<String> response = authenticatedGet(PROBES + "/route-that-does-not-exist");
 
     assertThat(response.statusCode()).isEqualTo(404);
@@ -385,9 +390,9 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * A client error the catalogue does not list keeps its status and is still a complete document:
-   * {@code ProblemDocument} requires every member, including {@code type} and {@code title}, which
-   * the framework would leave out of the JSON if the application did not set them.
+   * Um erro do cliente que o catálogo não lista mantém o status e continua um documento completo:
+   * {@code ProblemDocument} exige todos os campos, inclusive {@code type} e {@code title}, que o
+   * framework deixaria fora do JSON se a aplicação não os definisse.
    */
   @Test
   void clientErrorOutsideTheCatalogueIsACompleteDocumentOfTheDefaultType() {
@@ -401,13 +406,14 @@ class ProblemDetailsIntegrationTest {
     assertThat(problem.rawBody()).doesNotContain(INTERNAL_MARKER);
   }
 
-  // ---------------------------------------------------------------- authentication, authorization
+  // -------------------------------------------------------------------- autenticação e autorização
 
   /**
-   * Rejections made by the security filter chain, before Spring MVC, use the same document. The
-   * three surfaces are covered because each has its own filter chain and entry point. {@code
-   * /console} stands for the catch-all chain: no chain claims it. The root path used to play that
-   * part and no longer can, because it is now the public entry page of the interface.
+   * As recusas feitas pela cadeia de filtros de segurança, antes do Spring MVC, usam o mesmo
+   * documento. As três superfícies são cobertas porque cada uma tem a própria cadeia de filtros e o
+   * próprio ponto de entrada. {@code /console} representa a última cadeia: nenhuma outra o atende.
+   * O caminho raiz fazia esse papel e não pode mais, porque agora é a página pública de entrada da
+   * interface.
    */
   @ParameterizedTest
   @CsvSource({"/console", "/actuator/env", "/api/v1/problem-probes/ok"})
@@ -422,9 +428,9 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * Header and body are produced by different components and must tell the same story: a request
-   * without a credential gets the bare scheme (RFC 6750, section 3) and {@code
-   * auth.authentication_required}.
+   * O cabeçalho e o corpo são produzidos por componentes diferentes e têm de contar a mesma
+   * história: uma requisição sem credencial recebe o esquema sem mais nada (RFC 6750, seção 3) e
+   * {@code auth.authentication_required}.
    */
   @Test
   void anonymousRequestToTheIntegrationApiIsChallengedWithTheBareScheme() {
@@ -435,11 +441,11 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * Whatever is wrong with a token, the response says the same thing, in the body and in the
-   * challenge header. Telling an attacker which check failed (signature, issuer, audience, expiry)
-   * would guide the next attempt; the header is asserted literally because it is where the
-   * framework's default challenge used to carry the decoder's message and a URL built from the
-   * {@code Host} header.
+   * Seja o que for que há de errado num token, a resposta diz a mesma coisa, no corpo e no
+   * cabeçalho de desafio. Dizer a um atacante qual conferência falhou (assinatura, emissor,
+   * audiência, validade) guiaria a próxima tentativa; o cabeçalho é conferido literalmente porque é
+   * onde o desafio padrão do framework levava a mensagem do decodificador e uma URL montada com o
+   * cabeçalho {@code Host}.
    */
   @Test
   void rejectedTokensAreIndistinguishableInTheBodyAndInTheChallenge() {
@@ -475,13 +481,14 @@ class ProblemDetailsIntegrationTest {
     assertThat(singleLogEntry().getLevel()).isEqualTo(Level.WARN);
   }
 
-  // ---------------------------------------------------------------- before the controllers
+  // ------------------------------------------------------------------------- antes dos controllers
 
   /**
-   * The HTTP firewall refuses a path with a semicolon before any filter chain is chosen and reports
-   * it with {@code sendError}. The container then renders the error in a second dispatch; that path
-   * must produce the same contract and keep the correlation id of the request. The path parameter
-   * is what was refused, so it is not echoed back as part of {@code instance}.
+   * O firewall HTTP recusa um caminho com ponto e vírgula antes de uma cadeia de filtros ser
+   * escolhida e o relata com {@code sendError}. O contêiner então monta o erro num segundo
+   * despacho; esse caminho tem de produzir o mesmo contrato e manter o identificador de correlação
+   * da requisição. O parâmetro de caminho é o que foi recusado, então não é repetido em {@code
+   * instance}.
    */
   @Test
   void requestRefusedByTheFirewallIsRenderedThroughTheErrorDispatch() {
@@ -502,10 +509,10 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * An exception thrown by a servlet filter never reaches the MVC exception handler by itself. It
-   * must be classified by the same rules, must not expose its message, and must be logged exactly
-   * once, inside the logging context of the request. The container log staying empty is what shows
-   * the failure was translated before it left the application.
+   * Uma exceção lançada por um filtro de servlet nunca chega sozinha ao tratador de exceções do
+   * MVC. Ela tem de ser classificada pelas mesmas regras, não pode expor a mensagem dela e tem de
+   * ser registrada exatamente uma vez, dentro do contexto de log da requisição. O log do contêiner
+   * continuar vazio é o que mostra que a falha foi traduzida antes de sair da aplicação.
    */
   @Test
   void failureInsideAFilterIsTranslatedOnceWithTheCorrelationId() {
@@ -529,7 +536,9 @@ class ProblemDetailsIntegrationTest {
     assertThat(containerFailures()).isEmpty();
   }
 
-  /** A business failure raised in a filter keeps its own code and status on that same path. */
+  /**
+   * Uma falha de negócio levantada num filtro mantém o próprio código e status nesse mesmo caminho.
+   */
   @Test
   void businessFailureInsideAFilterKeepsItsCode() {
     HttpResponse<String> response =
@@ -545,10 +554,10 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * A {@code java.lang.Error} is deliberately not translated inside the application: it reaches the
-   * container, which logs it and renders the error page. The caller still receives the contract.
-   * This is also the control case of the two tests above: it shows that the container log does
-   * receive an entry when a failure escapes, so an empty one there is meaningful.
+   * Um {@code java.lang.Error} não é traduzido dentro da aplicação, de propósito: chega ao
+   * contêiner, que o registra e monta a página de erro. Quem chama continua recebendo o contrato. É
+   * também o caso de controle dos dois testes acima: mostra que o log do contêiner de fato recebe
+   * uma entrada quando uma falha escapa, então um log vazio ali quer dizer alguma coisa.
    */
   @Test
   void errorInsideAFilterReachesTheContainerAndIsStillAnsweredWithTheContract() {
@@ -567,9 +576,9 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * The same failure for a person who opened a page. The chain already wrote its own headers when
-   * the container renders the error, so this is where two content security policies could end up in
-   * one answer; the browser would enforce both, and the page would lose its styles.
+   * A mesma falha para uma pessoa que abriu uma página. A cadeia já escreveu os próprios cabeçalhos
+   * quando o contêiner monta o erro, então é aqui que duas políticas de segurança de conteúdo
+   * poderiam acabar numa resposta só; o navegador imporia as duas, e a página perderia os estilos.
    */
   @Test
   void anErrorThatReachesTheContainerIsAnsweredToAPersonWithOnePolicy() {
@@ -586,7 +595,7 @@ class ProblemDetailsIntegrationTest {
     assertThat(response.headers().allValues("X-Frame-Options")).containsExactly("DENY");
   }
 
-  // ---------------------------------------------------------------- correlation id
+  // ------------------------------------------------------------------- identificador de correlação
 
   @Test
   void wellFormedInboundCorrelationIdIsEchoedInHeaderBodyAndLog() {
@@ -605,7 +614,7 @@ class ProblemDetailsIntegrationTest {
         .containsEntry("correlationId", "client-trace-20261220-0001");
   }
 
-  /** The hostile value must appear in neither the header nor the body nor the log context. */
+  /** O valor hostil não pode aparecer no cabeçalho, no corpo nem no contexto de log. */
   @Test
   void hostileInboundCorrelationIdIsReplaced() {
     String hostile = "<script>alert('" + INTERNAL_MARKER + "')</script>";
@@ -626,10 +635,11 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * Two requests served one after the other, the second without the header. The second must get an
-   * id of its own, in the response and in its log entry, never the id the first caller supplied.
-   * That the logging context is actually emptied after each request is proven at unit level by
-   * {@code CorrelationIdFilterTest}; an HTTP test cannot observe a worker thread between requests.
+   * Duas requisições atendidas uma depois da outra, a segunda sem o cabeçalho. A segunda tem de
+   * receber um identificador próprio, na resposta e na entrada do log dela, nunca o que a primeira
+   * enviou. Que o contexto de log é mesmo esvaziado depois de cada requisição está provado em nível
+   * de unidade por {@code CorrelationIdFilterTest}; um teste HTTP não tem como observar uma thread
+   * de trabalho entre requisições.
    */
   @Test
   void correlationIdDoesNotLeakIntoTheNextRequest() {
@@ -658,7 +668,7 @@ class ProblemDetailsIntegrationTest {
     assertThat(problemLog.list).isEmpty();
   }
 
-  // ---------------------------------------------------------------- support
+  // --------------------------------------------------------------------------------------- suporte
 
   private HttpResponse<String> authenticatedGet(String path) {
     return http.getWithBearerToken(path, identityProvider.tokenWithScope(PROBE_SCOPE));
@@ -678,8 +688,8 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * Failures the servlet container logged by itself. Informational entries (the lazy start of the
-   * dispatcher servlet on the first request) are not failures and are left out.
+   * As falhas que o contêiner de servlets registrou sozinho. Entradas informativas (o início do
+   * servlet de despacho na primeira requisição) não são falhas e ficam de fora.
    */
   private List<ILoggingEvent> containerFailures() {
     return containerLog.list.stream()
@@ -687,12 +697,14 @@ class ProblemDetailsIntegrationTest {
         .toList();
   }
 
-  /** Parent of every logger the embedded servlet container uses for request processing. */
+  /**
+   * O pai de todo logger que o contêiner de servlets embutido usa no processamento de requisições.
+   */
   private static Logger containerLogger() {
     return (Logger) LoggerFactory.getLogger("org.apache.catalina");
   }
 
-  /** Business failure whose code and detail are derived from the category under test. */
+  /** Uma falha de negócio cujo código e detalhe saem da categoria em teste. */
   static final class ProbeFailure extends NexusException {
     private static final long serialVersionUID = 1L;
 
@@ -704,7 +716,10 @@ class ProblemDetailsIntegrationTest {
     }
   }
 
-  /** Opens every method on the probe paths, so the requests reach MVC and the probe filter. */
+  /**
+   * Abre todo método nos caminhos de sondagem, para as requisições chegarem ao MVC e ao filtro de
+   * sondagem.
+   */
   @TestConfiguration(proxyBeanMethods = false)
   static class ProbeRoutes {
 
@@ -724,10 +739,10 @@ class ProblemDetailsIntegrationTest {
     }
   }
 
-  /** Request body of the probe; only its presence and media type matter. */
+  /** O corpo de requisição da sondagem; só a presença e o tipo de mídia dele importam. */
   record ProbeRequest(String name) {}
 
-  /** Endpoints that fail in one specific way each. Exists only in this test context. */
+  /** Endpoints que falham, cada um, de um jeito específico. Só existem no contexto deste teste. */
   @RestController
   @RequestMapping(PROBES)
   static class ProbeController {
@@ -738,7 +753,10 @@ class ProblemDetailsIntegrationTest {
       this.jdbc = jdbc;
     }
 
-    /** A real runaway statement on the runtime pool, cut by its statement ceiling (R-17). */
+    /**
+     * Um comando descontrolado de verdade no pool de runtime, cortado pelo teto de duração dele
+     * (R-17).
+     */
     @GetMapping("/statement-timeout")
     void statementTimeout() {
       jdbc.sql("select pg_sleep(8.5)").query(Object.class).single();
@@ -812,8 +830,8 @@ class ProblemDetailsIntegrationTest {
   }
 
   /**
-   * Fails inside the servlet filter chain, after authentication, when the trigger header is
-   * present; lets every other request through.
+   * Falha dentro da cadeia de filtros do servlet, depois da autenticação, quando o cabeçalho que a
+   * provoca está presente; deixa passar toda outra requisição.
    */
   static class FailingFilter implements Filter {
 

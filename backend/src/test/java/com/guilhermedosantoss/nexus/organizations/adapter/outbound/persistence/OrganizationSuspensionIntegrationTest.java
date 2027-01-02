@@ -30,17 +30,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Suspension and reactivation of an organization ({@code ORG-04}, {@code GOV-21}, {@code GOV-35})
- * through the operator runbook, executed verbatim against PostgreSQL: the administrator registers
- * operators, each operator acts connected with their own login.
+ * A suspensão e a reativação de uma organização ({@code ORG-04}, {@code GOV-21}, {@code GOV-35})
+ * pelo runbook do operador, executado ao pé da letra no PostgreSQL: o administrador registra os
+ * operadores, e cada operador age conectado com o próprio login.
  *
- * <p>What it proves: each change writes state, history and audit in one transaction, with the
- * operator identified by the session's login; nobody can act as another operator or without being a
- * registered, active one; an operator cannot touch the tables directly; a repetition, an unknown
- * organization, a wrong reason or a failing audit insert changes nothing; no other row of the
- * organization is touched; the runtime role has no power over any of it; another organization is
- * unaffected; concurrent changes, a disable during a change and a business transaction holding the
- * organization row all serialize instead of deadlocking.
+ * <p>O que prova: cada mudança grava estado, histórico e auditoria numa transação só, com o
+ * operador identificado pelo login da sessão; ninguém pode agir como outro operador nem sem ser um
+ * registrado e ativo; um operador não pode tocar as tabelas diretamente; uma repetição, uma
+ * organização desconhecida, um motivo errado ou uma inserção de auditoria que falha não muda nada;
+ * nenhuma outra linha da organização é tocada; a role de runtime não tem poder sobre nada disso;
+ * outra organização não é afetada; mudanças simultâneas, uma desativação durante uma mudança e uma
+ * transação de negócio que segura a linha da organização são todas serializadas, em vez de travarem
+ * em deadlock.
  */
 @IntegrationTest
 class OrganizationSuspensionIntegrationTest {
@@ -52,7 +53,7 @@ class OrganizationSuspensionIntegrationTest {
   private TenantId a;
   private TenantId b;
   private Operator operator;
-  // Reads state and history with the runbook's blocks; never disabled by a test.
+  // Lê o estado e o histórico com os blocos do runbook; nunca é desativado por um teste.
   private Operator reader;
 
   @BeforeEach
@@ -99,8 +100,9 @@ class OrganizationSuspensionIntegrationTest {
   }
 
   /**
-   * The history cannot be rewritten, even by the administrator, and an active organization cannot
-   * keep a leftover suspension date or reason: each column is tied to the status on its own.
+   * O histórico não pode ser reescrito, nem pelo administrador, e uma organização ativa não pode
+   * guardar uma data ou um motivo de suspensão que sobrou: cada coluna é amarrada à situação por
+   * si.
    */
   @Test
   void theHistoryIsAppendOnlyAndAnActiveOrganizationKeepsNoSuspension() throws SQLException {
@@ -131,7 +133,7 @@ class OrganizationSuspensionIntegrationTest {
     assertThat(status(a)).isEqualTo("ACTIVE null null 2");
   }
 
-  /** A target that is not a status is a wrong argument, not a repetition. */
+  /** Um destino que não é uma situação é um argumento errado, e não uma repetição. */
   @Test
   void aTargetOtherThanActiveOrSuspendedIsRefusedAsAWrongArgument() throws SQLException {
     assertRefused(
@@ -146,7 +148,10 @@ class OrganizationSuspensionIntegrationTest {
     assertThat(history(a)).isEmpty();
   }
 
-  /** The domain rule: changing to the state it already has is a conflict, not a no-op. */
+  /**
+   * A regra do domínio: mudar para o estado que já se tem é um conflito, e não uma operação sem
+   * efeito.
+   */
   @Test
   void aRepetitionIsRefusedAndChangesNothing() throws SQLException {
     suspend(a, "CUSTOMER_REQUEST");
@@ -166,7 +171,7 @@ class OrganizationSuspensionIntegrationTest {
   void anUnknownOrganizationReasonOrReferenceChangesNothing() throws SQLException {
     TenantId unknown = new TenantId(UUID.randomUUID());
     assertRefused(() -> suspend(unknown, "TERMS_VIOLATION"), "NXO02");
-    // A reactivation reason for a suspension, and an unknown reason.
+    // Um motivo de reativação para uma suspensão, e um motivo desconhecido.
     assertRefused(() -> suspend(a, "ISSUE_RESOLVED"), "NXO04");
     assertRefused(() -> suspend(a, "BECAUSE"), "NXO04");
     assertRefused(() -> operator.suspend(a.value(), "LEGAL_REQUEST", "x"), "23514");
@@ -177,10 +182,11 @@ class OrganizationSuspensionIntegrationTest {
   }
 
   /**
-   * The operator is the session's login, never an argument: a member of the operators' group that
-   * is not registered, a registered operator marked disabled, and a login disabled by the runbook
-   * cannot act. Nor can the administrator borrow an operator's role with SET ROLE: that changes
-   * {@code current_user}, not {@code session_user}, and the administrator is no operator.
+   * O operador é o login da sessão, nunca um argumento: um membro do grupo de operadores que não
+   * está registrado, um operador registrado e marcado como desativado, e um login desativado pelo
+   * runbook não podem agir. Nem o administrador pode tomar emprestada a role de um operador com SET
+   * ROLE: isso muda {@code current_user}, e não {@code session_user}, e o administrador não é
+   * operador.
    */
   @Test
   void onlyTheSessionLoginOfAnActiveRegisteredOperatorActs() throws SQLException {
@@ -226,8 +232,8 @@ class OrganizationSuspensionIntegrationTest {
   }
 
   /**
-   * An operator holds nothing but EXECUTE on the lifecycle functions: no table can be read or
-   * changed directly, and no temporary object can be created to stand in for one.
+   * Um operador não tem nada além de EXECUTE nas funções do ciclo de vida: nenhuma tabela pode ser
+   * lida ou mudada diretamente, e nenhum objeto temporário pode ser criado para se passar por uma.
    */
   @Test
   void anOperatorCannotTouchTheTablesDirectly() throws SQLException {
@@ -250,8 +256,9 @@ class OrganizationSuspensionIntegrationTest {
   }
 
   /**
-   * Two operators suspending the same organization at once: the second waits for the first, then
-   * sees the suspension and is refused as a repetition. One change, one history row, one event.
+   * Dois operadores suspendendo a mesma organização ao mesmo tempo: o segundo espera o primeiro,
+   * depois vê a suspensão e é recusado como repetição. Uma mudança, uma linha de histórico, um
+   * evento.
    */
   @Test
   void concurrentChangesOfTwoOperatorsSerialize() throws Exception {
@@ -284,8 +291,9 @@ class OrganizationSuspensionIntegrationTest {
   }
 
   /**
-   * Disabling an operator while their change is in flight: the disable waits for the change (the
-   * operator row is locked FOR SHARE), the change commits, and the operator can act no more.
+   * Desativar um operador com uma mudança dele em andamento: a desativação espera a mudança (a
+   * linha do operador é travada com FOR SHARE), a mudança é confirmada, e o operador não pode mais
+   * agir.
    */
   @Test
   void aDisableDuringAChangeWaitsForItAndThenStopsTheOperator() throws Exception {
@@ -313,7 +321,10 @@ class OrganizationSuspensionIntegrationTest {
         .hasMessageContaining("not permitted to log in");
   }
 
-  /** No state change without its audit event: a failing audit insert undoes everything. */
+  /**
+   * Nenhuma mudança de estado sem o evento de auditoria dela: uma inserção de auditoria que falha
+   * desfaz tudo.
+   */
   @Test
   void aFailingAuditInsertRollsBackTheWholeChange() throws SQLException {
     AuditTrailFault.during(
@@ -327,7 +338,7 @@ class OrganizationSuspensionIntegrationTest {
     assertThat(audit(a)).isEmpty();
   }
 
-  /** Nothing of the organization is deleted or changed by a suspension and a reactivation. */
+  /** Nada da organização é apagado ou mudado por uma suspensão e uma reativação. */
   @Test
   void suspensionAndReactivationTouchNothingElse() throws SQLException {
     Map<String, Long> before = footprint(a);
@@ -348,7 +359,7 @@ class OrganizationSuspensionIntegrationTest {
     assertThat(audit(b)).isEmpty();
   }
 
-  /** The application can neither run the procedure nor read or write what it changes. */
+  /** A aplicação não pode rodar o procedimento nem ler ou gravar o que ele muda. */
   @Test
   void theRuntimeRoleHasNoPowerOverTheLifecycle() throws SQLException {
     try (Connection runtime =
@@ -356,7 +367,7 @@ class OrganizationSuspensionIntegrationTest {
             PostgresTestDatabase.shared().jdbcUrl(),
             PostgresTestDatabase.RUNTIME_ROLE,
             PostgresTestDatabase.shared().runtimePassword())) {
-      // Every value is a bound parameter; the statements themselves are fixed text.
+      // Todo valor é um parâmetro ligado; os próprios comandos são texto fixo.
       Map<String, List<Object>> statements =
           Map.of(
               "select * from public.change_organization_status(?, 'SUSPENDED',"
@@ -387,8 +398,8 @@ class OrganizationSuspensionIntegrationTest {
   }
 
   /**
-   * A business transaction that holds the organization row (the settings change locks it) makes the
-   * suspension wait, then the suspension applies: serialized, no deadlock, no lost change.
+   * Uma transação de negócio que segura a linha da organização (a mudança de configurações a trava)
+   * faz a suspensão esperar, e depois ela se aplica: em série, sem deadlock, sem mudança perdida.
    */
   @Test
   void aTransactionHoldingTheOrganizationRowSerializesWithTheSuspension() throws Exception {
@@ -430,7 +441,7 @@ class OrganizationSuspensionIntegrationTest {
         PostgresTestDatabase.shared().jdbcUrl(), operator.login(), operator.password());
   }
 
-  // One change in the caller's open transaction, so a test can hold its locks.
+  // Uma mudança na transação aberta de quem chama, para um teste poder segurar os locks dela.
   private static void change(Connection connection, UUID tenant, String target, String reason)
       throws SQLException {
     try (PreparedStatement statement =
@@ -443,7 +454,8 @@ class OrganizationSuspensionIntegrationTest {
     }
   }
 
-  // A fixed statement run with an operator's own login, every value bound as a parameter.
+  // Um comando fixo executado com o login do próprio operador, com todo valor ligado como
+  // parâmetro.
   private static void asOperator(Operator operator, String sql, Object... values)
       throws SQLException {
     try (Connection connection = connectAs(operator);
@@ -455,8 +467,9 @@ class OrganizationSuspensionIntegrationTest {
     }
   }
 
-  // status reason suspended-at-present version, read with the runbook's own status block. The row
-  // is "id status reason suspended_at version"; a present instant prints as a date and a time.
+  // Situação, motivo, presença do instante da suspensão e versão, lidos com o próprio bloco de
+  // estado do runbook. A linha é "id status reason suspended_at version"; um instante presente é
+  // impresso como data e hora.
   private String status(TenantId tenant) throws SQLException {
     String row = reader.run("status", Map.of("tenant_id", tenant.value())).getFirst();
     String[] parts = row.split(" ");
@@ -496,8 +509,8 @@ class OrganizationSuspensionIntegrationTest {
     return rows;
   }
 
-  // One fixed statement over every table of the organization: row count and a checksum of the
-  // content per table, the organization bound once per table as a parameter.
+  // Um comando fixo sobre toda tabela da organização: o número de linhas e um checksum do conteúdo
+  // por tabela, com a organização ligada uma vez por tabela como parâmetro.
   private static final String FOOTPRINT =
       "select 'memberships', count(*), coalesce(sum(hashtext(t::text)), 0) from public.memberships t where t.tenant_id = ?"
           + " union all select 'invitations', count(*), coalesce(sum(hashtext(t::text)), 0) from public.invitations t where t.tenant_id = ?"
@@ -525,7 +538,7 @@ class OrganizationSuspensionIntegrationTest {
     return counts;
   }
 
-  // A fixed statement run by the administrator, every value bound as a parameter.
+  // Um comando fixo executado pelo administrador, com todo valor ligado como parâmetro.
   private static void asAdministrator(String sql, Object... values) throws SQLException {
     try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement = admin.prepareStatement(sql)) {

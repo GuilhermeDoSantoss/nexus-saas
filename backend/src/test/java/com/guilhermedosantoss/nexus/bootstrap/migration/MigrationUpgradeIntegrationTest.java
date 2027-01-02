@@ -37,29 +37,33 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * Upgrade of a database that already holds data, the check the Blueprint requires on {@code main}
- * ({@code FND-14}, BP-QLT-04). Every other integration test migrates an empty database, where a
- * changeset that loses rows, or that cannot be applied over existing ones, passes unnoticed.
+ * A atualização de um banco que já tem dados, a conferência que o Blueprint exige em {@code main}
+ * ({@code FND-14}, BP-QLT-04). Todo outro teste de integração migra um banco vazio, em que um
+ * changeset que perde linhas, ou que não pode ser aplicado sobre as que existem, passa sem ser
+ * notado.
  *
- * <p>How the previous version is obtained: changesets are forward-only and immutable, so the first
- * N changesets of the changelog are the schema of the version that had N. The upgrade starts from
- * one fixed point, the last schema before the organization lifecycle migrations, which already has
- * the whole product data model. Fixed on purpose: a migration added later is automatically applied
- * over the data loaded there, without touching this test. The starting point is only valid while
- * applied changesets do not change, which the second test guards.
+ * <p>Como a versão anterior é obtida: os changesets só andam para a frente e são imutáveis, então
+ * os N primeiros do changelog são o schema da versão que tinha N. A atualização parte de um ponto
+ * fixo, o último schema antes das migrations do ciclo de vida da organização, que já tem todo o
+ * modelo de dados do produto. É fixo de propósito: uma migration acrescentada depois é aplicada
+ * automaticamente sobre os dados carregados ali, sem tocar este teste. O ponto de partida só vale
+ * enquanto os changesets aplicados não mudam, o que o segundo teste protege.
  *
- * <p>A new table created after the starting point has no rows here. A migration that transforms the
- * data of such a table must load rows for it at its own starting point, as the one that gives the
- * existing payments their first check does ({@code PAY-06}).
+ * <p>Uma tabela criada depois do ponto de partida não tem linhas aqui. Uma migration que transforma
+ * os dados de uma tabela dessas tem de carregar linhas para ela no próprio ponto de partida, como
+ * faz a que dá aos pagamentos existentes a primeira conferência deles ({@code PAY-06}).
  */
 @Tag("integration")
 class MigrationUpgradeIntegrationTest {
 
-  /** First changeset after the starting point: the schema before it is the one being upgraded. */
+  /**
+   * O primeiro changeset depois do ponto de partida: o schema antes dele é o que está sendo
+   * atualizado.
+   */
   private static final String FIRST_CHANGESET_OF_THE_UPGRADE =
       "organizations-platform-operators::nexus";
 
-  /** The payments existed before it, and nothing asked about them again. */
+  /** Os pagamentos existiam antes dele, e nada voltou a perguntar sobre eles. */
   private static final String FIRST_CHANGESET_OF_THE_CHECKS = "payments-checks-table::nexus";
 
   private static final String BASELINE_DATA = "/db/fixture/migration-upgrade/baseline-data.sql";
@@ -83,10 +87,10 @@ class MigrationUpgradeIntegrationTest {
   }
 
   /**
-   * The production job upgrades a database in use: before it, the application refuses the old
-   * schema; after it, every row and every value that existed is still there, the schema and its
-   * privileges are those of a new installation, the isolation baseline holds, and the runtime role
-   * sees one organization at a time.
+   * O job de produção atualiza um banco em uso: antes dele, a aplicação recusa o schema antigo;
+   * depois dele, toda linha e todo valor que existia continuam lá, o schema e os privilégios são os
+   * de uma instalação nova, a base de isolamento se mantém, e a role de runtime vê uma organização
+   * por vez.
    */
   @Test
   void upgradingADatabaseInUseKeepsItsDataItsIsolationAndReachesTheSchemaOfANewInstallation()
@@ -102,8 +106,8 @@ class MigrationUpgradeIntegrationTest {
     assertThat(before).allSatisfy((table, rows) -> assertThat(rows).as(table).isNotEmpty());
     SchemaCurrencyCheck startupCheck =
         new SchemaCurrencyCheck(JdbcClient.create(runtimeDataSource()));
-    // That schema predates the function the check reads the history through, so the refusal is the
-    // missing function itself.
+    // Esse schema é anterior à função pela qual a conferência lê o histórico, então a recusa é a
+    // própria falta dela.
     assertThatThrownBy(startupCheck::afterPropertiesSet)
         .as("the application must not start on the schema of the previous version")
         .hasMessageContaining("lookup.missing_changesets");
@@ -112,8 +116,8 @@ class MigrationUpgradeIntegrationTest {
 
     assertThat(outcome.applied()).isEqualTo(changesets.size() - previous);
     assertThat(outcome.recorded()).isEqualTo(changesets.size());
-    // The columns of the previous version only: a migration may add columns, never change what was
-    // there. One that has to rewrite a value states it here, table by table.
+    // Só as colunas da versão anterior: uma migration pode acrescentar colunas, nunca mudar o que
+    // estava lá. Uma que precise reescrever um valor o declara aqui, tabela por tabela.
     assertThat(rows(columns)).isEqualTo(before);
     assertThat(
             query(
@@ -146,9 +150,9 @@ class MigrationUpgradeIntegrationTest {
   }
 
   /**
-   * Payments made before the reconciliation existed are asked about too, or money that nobody is
-   * looking for would stay unseen. All of them are due at once and the application decides what
-   * each one still needs, except the confirmed ones: about those there is nothing to find out.
+   * Os pagamentos feitos antes de existir a reconciliação também são consultados, ou um dinheiro
+   * que ninguém procura continuaria sem ser visto. Todos ficam devidos de uma vez, e a aplicação
+   * decide de que cada um ainda precisa, menos os confirmados: sobre esses não há nada a descobrir.
    */
   @Test
   void paymentsThatAlreadyExistedReceiveTheirFirstCheck() throws Exception {
@@ -200,12 +204,12 @@ class MigrationUpgradeIntegrationTest {
   }
 
   /**
-   * Changesets are immutable once released: Liquibase identifies one by id, author and file and
-   * refuses a database whose recorded checksum differs, so an edit, a rename or a reordering breaks
-   * every existing database while an empty one still migrates. The versioned list holds what was
-   * released. A new changeset appends its line, which the failure message prints; a difference in
-   * an existing line means a released changeset was changed and must be reverted, never
-   * re-recorded.
+   * Os changesets são imutáveis depois de publicados: o Liquibase identifica um pelo id, pelo autor
+   * e pelo arquivo e recusa um banco cujo checksum registrado difere, então uma edição, uma
+   * renomeação ou uma troca de ordem quebra todo banco existente, enquanto um vazio continua
+   * migrando. A lista versionada guarda o que foi publicado. Um changeset novo acrescenta a linha
+   * dele, que a mensagem de falha imprime; uma diferença numa linha existente significa que um
+   * changeset publicado foi mudado e tem de ser desfeito, nunca registrado de novo.
    */
   @Test
   void releasedChangesetsAreNeverEditedMovedOrReordered() throws Exception {
@@ -227,7 +231,7 @@ class MigrationUpgradeIntegrationTest {
         .containsExactlyElementsOf(released);
   }
 
-  /** Applies the next {@code count} changesets: the schema of the version that had them. */
+  /** Aplica os próximos {@code count} changesets: o schema da versão que os tinha. */
   private void applyNext(int count) throws Exception {
     try (Connection connection = database.connectAsMigrationRole()) {
       Database target =
@@ -264,7 +268,7 @@ class MigrationUpgradeIntegrationTest {
     }
   }
 
-  /** Columns of every application table, Liquibase's own bookkeeping aside. */
+  /** As colunas de toda tabela da aplicação, sem as de controle do próprio Liquibase. */
   private Map<String, List<String>> columnsByTable() throws SQLException {
     Map<String, List<String>> columns = new LinkedHashMap<>();
     for (String row :
@@ -280,7 +284,7 @@ class MigrationUpgradeIntegrationTest {
     return columns;
   }
 
-  /** Full content of the given columns, one JSON document per row, in a stable order. */
+  /** O conteúdo inteiro das colunas dadas, um documento JSON por linha, numa ordem estável. */
   private Map<String, List<String>> rows(Map<String, List<String>> columnsByTable)
       throws SQLException {
     Map<String, List<String>> rows = new LinkedHashMap<>();
@@ -304,14 +308,17 @@ class MigrationUpgradeIntegrationTest {
     }
   }
 
-  /** The catalog facts the recovery procedure compares (VAL-03), read with the same query. */
+  /**
+   * Os fatos do catálogo que o procedimento de recuperação compara (VAL-03), lidos com a mesma
+   * consulta.
+   */
   private static String catalogFingerprint(PostgresTestDatabase target) throws SQLException {
     try (Connection admin = target.connectAsSuperuser()) {
       return String.join("\n", query(admin, RepositoryFiles.read(CATALOG_FINGERPRINT)));
     }
   }
 
-  /** Reads through the runtime role with the tenant bound as the application binds it. */
+  /** Lê pela role de runtime com o tenant ligado como a aplicação o liga. */
   private List<String> projectsSeenBy(String tenantId) throws SQLException {
     try (Connection runtime =
         DriverManager.getConnection(

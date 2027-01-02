@@ -4,13 +4,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Lets the modules run their routines on a schedule: the reconciliation of payments and the record
- * of the plans that ended ({@code PAY-06}). Enabled once, here, because it is a capability of the
- * process and belongs to no module.
+ * Permite que os módulos rodem as suas rotinas agendadas: a reconciliação dos pagamentos e o
+ * registro dos planos que terminaram ({@code PAY-06}). É ligado uma vez, aqui, porque é uma
+ * capacidade do processo e não pertence a nenhum módulo.
  *
- * <p>The routines share <b>one thread</b>, the framework's default: they never run at the same time
- * in one instance, and a long round delays the other. Nothing depends on the exact instant of a
- * round, so more threads would only take connections from the requests.
+ * <p>As rotinas dividem <b>uma thread</b>, o padrão do framework: nunca rodam ao mesmo tempo na
+ * mesma instância, e uma rodada longa atrasa a outra. Nada depende do instante exato de uma rodada,
+ * então mais threads só tirariam conexões das requisições.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling

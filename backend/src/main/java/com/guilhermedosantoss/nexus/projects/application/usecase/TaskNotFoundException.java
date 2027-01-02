@@ -5,16 +5,16 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * No task of a project the caller may read has this identifier in the project of the route: it does
- * not exist or belongs to another project or organization. One answer for all, so the route
- * confirms nothing; answered as {@code 404}. A project hidden from the caller never gets this far:
- * it answers {@code ProjectNotFoundException} before any task is looked up.
+ * Nenhuma tarefa de um projeto que quem chama pode ler tem este identificador no projeto da rota:
+ * ela não existe ou é de outro projeto ou organização. É uma resposta só para todos os casos, então
+ * a rota não confirma nada; é respondida como {@code 404}. Um projeto escondido de quem chama nunca
+ * chega até aqui: responde {@code ProjectNotFoundException} antes de qualquer tarefa ser procurada.
  */
 public final class TaskNotFoundException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("task.not_found");
 
   public TaskNotFoundException() {

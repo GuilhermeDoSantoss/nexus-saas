@@ -4,33 +4,33 @@ import com.guilhermedosantoss.nexus.shared.application.dto.IntegrationAccess;
 import java.util.function.Supplier;
 
 /**
- * Runs the work of an integration request inside a <strong>read-only</strong> transaction bound to
- * the organization the service principal is linked to ({@code API-07}).
+ * Roda o trabalho de uma requisição de integração dentro de uma transação <strong>só de
+ * leitura</strong>, ligada à organização a que o service principal está vinculado ({@code API-07}).
  *
- * <p><b>Why a port of its own.</b> An integration has no person: there is no {@code TenantContext}
- * for it, by design, so nothing written for people (permission matrix, audit of an actor) can be
- * handed a machine. And the integration API reads only: this port offers no read-write method, and
- * the transaction it opens is read-only in PostgreSQL itself, so even a defect in a future handler
- * cannot write through it. Writing for integrations would need a new port and a decision, not a
- * flag.
+ * <p><b>Por que uma porta própria.</b> Uma integração não tem pessoa: não há {@code TenantContext}
+ * para ela, por desenho, então nada escrito para pessoas (matriz de permissões, auditoria de um
+ * autor) pode receber uma máquina. E a API de integração só lê: esta porta não oferece método de
+ * escrita, e a transação que ela abre é só de leitura no próprio PostgreSQL, então nem um defeito
+ * num handler futuro consegue escrever por ela. Escrita para integrações exigiria uma porta nova e
+ * uma decisão, não um parâmetro.
  *
- * <p>Same guarantees as {@link TenantTransactionRunner}: the organization is bound in the database
- * before the work runs and is local to the transaction; Row-Level Security shows only its rows; a
- * missing access fails before a connection is taken; a nested call joins only a transaction of the
- * same organization. The {@link IntegrationAccess} must come from the integration access resolver,
- * which confirmed the active link of the principal to the organization at this request.
+ * <p>As garantias são as de {@link TenantTransactionRunner}: a organização é ligada no banco antes
+ * de o trabalho rodar e vale só na transação; o Row-Level Security mostra só as linhas dela; um
+ * acesso ausente falha antes de uma conexão ser tomada; uma chamada aninhada só participa de uma
+ * transação da mesma organização. O {@link IntegrationAccess} tem de vir do resolvedor de acesso da
+ * integração, que confirmou nesta requisição o vínculo ativo do principal com a organização.
  */
 public interface IntegrationTransactionRunner {
 
   /**
-   * Runs work that only reads, in a read-only transaction of {@code access}'s organization.
+   * Roda um trabalho que só lê, numa transação só de leitura da organização de {@code access}.
    *
-   * @param access the organization resolved for the service principal; never client input
-   * @param work the unit of work; runs exactly once
-   * @param <T> type of the result
-   * @return whatever the work returns, possibly {@code null}
-   * @throws TenantTransactionViolationException if the access is missing or the call would mix
-   *     organizations
+   * @param access a organização resolvida para o service principal; nunca uma entrada do cliente
+   * @param work a unidade de trabalho; roda exatamente uma vez
+   * @param <T> tipo do resultado
+   * @return o que o trabalho devolver, possivelmente {@code null}
+   * @throws TenantTransactionViolationException se o acesso faltar ou a chamada for misturar
+   *     organizações
    */
   <T> T read(IntegrationAccess access, Supplier<T> work);
 }

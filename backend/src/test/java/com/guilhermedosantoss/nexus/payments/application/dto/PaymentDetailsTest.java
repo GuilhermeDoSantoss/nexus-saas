@@ -12,12 +12,12 @@ import java.util.Optional;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** What an organization is told about a payment whose result is not known yet. */
+/** O que se diz a uma organização sobre um pagamento cujo resultado ainda não se sabe. */
 class PaymentDetailsTest {
 
   /**
-   * {@code CREATED} is the one that is easy to forget: whoever repeats a request while the first is
-   * still talking to the provider finds the payment there, and must not take it for an answer.
+   * {@code CREATED} é o que é fácil de esquecer: quem repete uma requisição enquanto a primeira
+   * ainda fala com o provedor encontra o pagamento ali e não pode tomá-lo por uma resposta.
    */
   @ParameterizedTest
   @EnumSource(

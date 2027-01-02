@@ -5,15 +5,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A filter of the audit trail query is not one of the closed shapes the trail stores, or the period
- * is not ISO-8601 instants with the end after the start (AUD-03). Constant detail; the rejected
- * value is never echoed.
+ * Um filtro da consulta à trilha não está numa das formas fechadas que ela grava, ou o período não
+ * é de instantes ISO-8601 com o fim depois do início (AUD-03). O detalhe é constante; o valor
+ * recusado nunca é repetido.
  */
 final class InvalidAuditFilterException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   static final ErrorCode CODE = ErrorCode.of("audit.invalid_filter");
 
   InvalidAuditFilterException() {

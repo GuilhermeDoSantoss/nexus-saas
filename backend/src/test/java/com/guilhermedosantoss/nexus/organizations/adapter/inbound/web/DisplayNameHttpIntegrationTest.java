@@ -23,9 +23,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Display names end to end ({@code GOV-27}): the name claim of a real sign-in reaches the
- * collaboration and administrative views of the person's organization, follows the latest sign-in,
- * and never reaches another organization.
+ * O nome de exibição de ponta a ponta ({@code GOV-27}): a claim name de uma entrada real chega à
+ * visão de colaboração e à administrativa da organização da pessoa, acompanha o login mais recente
+ * e nunca chega a outra organização.
  */
 @IntegrationTest
 class DisplayNameHttpIntegrationTest {
@@ -50,8 +50,8 @@ class DisplayNameHttpIntegrationTest {
   }
 
   /**
-   * Ana (OWNER) and Bruno (MEMBER) work together; Carla is in another organization; Davi has no
-   * name.
+   * Ana (OWNER) e Bruno (MEMBER) trabalham juntos; Carla está em outra organização; Davi não tem
+   * nome.
    */
   @BeforeEach
   void aTeamAndAnOutsider() {
@@ -86,7 +86,7 @@ class DisplayNameHttpIntegrationTest {
     assertThat(byId.get(id("bruno")).get("role").asString()).isEqualTo("MEMBER");
   }
 
-  /** The name follows the latest sign-in; a sign-in without a name clears it. */
+  /** O nome acompanha o login mais recente; um login sem nome o limpa. */
   @Test
   void theNameFollowsTheLatestSignIn() {
     BrowserSession again = new BrowserSession(port);

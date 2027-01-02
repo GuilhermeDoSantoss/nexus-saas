@@ -4,17 +4,17 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * Entry point of the modular monolith.
+ * Ponto de entrada do monólito modular.
  *
- * <p>The class lives in the composition root, so component scanning is anchored explicitly at the
- * application base package instead of relying on the location of this class. Modules contribute
- * their own {@code @Configuration} classes from {@code adapter.config}; nothing here references a
- * module's internals.
+ * <p>A classe vive na raiz de composição, então a varredura de componentes é ancorada
+ * explicitamente no pacote base da aplicação, em vez de depender de onde esta classe está. Os
+ * módulos trazem as próprias classes {@code @Configuration} em {@code adapter.config}; nada aqui
+ * cita o interior de um módulo.
  */
 @SpringBootApplication(scanBasePackages = NexusApplication.BASE_PACKAGE)
 public class NexusApplication {
 
-  /** Root package of every module; also the anchor used by the architecture tests. */
+  /** Pacote raiz de todos os módulos; é também a âncora que os testes de arquitetura usam. */
   public static final String BASE_PACKAGE = "com.guilhermedosantoss.nexus";
 
   public static void main(String[] args) {

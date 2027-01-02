@@ -28,49 +28,49 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.client.RestClient;
 
 /**
- * Wires the browser login of the backend-for-frontend ({@code IAM-02}, ADR-004): the client
- * registration, the token exchange and the OIDC user service that registers the identity.
+ * Monta a entrada pelo navegador do backend-for-frontend ({@code IAM-02}, ADR-004): o registro do
+ * cliente, a troca do token e o serviço de usuário OIDC que registra a identidade.
  *
- * <p>The filter chain that uses these beans is in the composition root ({@code
- * HttpSecurityConfiguration}), with the other chains, so the order and the matchers of every
- * surface are reviewed in one place.
+ * <p>A cadeia de filtros que usa estes beans fica na raiz de composição ({@code
+ * HttpSecurityConfiguration}), com as outras, para a ordem e os padrões de todas as superfícies
+ * serem revisados num lugar só.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(BrowserLoginSettings.class)
 class BrowserLoginConfiguration {
 
-  /** Path segment of the login and callback routes; also part of the provider's redirect URI. */
+  /** Segmento das rotas de entrada e de callback; também faz parte do redirect URI do provedor. */
   static final String REGISTRATION_ID = "keycloak";
 
   /**
-   * The realm's dedicated scope that adds only the {@code name} claim to the ID token ({@code
-   * GOV-27}, ADR-015). Requested instead of the standard {@code profile} scope, which would also
-   * bring the username, given and family names, picture, birthdate and more.
+   * O scope dedicado do realm que só acrescenta a claim {@code name} ao ID token ({@code GOV-27},
+   * ADR-015). É pedido no lugar do scope padrão {@code profile}, que também traria o nome de
+   * usuário, nome e sobrenome, foto, data de nascimento e mais.
    */
   static final String DISPLAY_NAME_SCOPE = "nexus-display-name";
 
   /**
-   * The realm's dedicated scope that adds only {@code email} and {@code email_verified} to the ID
-   * token ({@code GOV-30}, {@code ACC-04}). Requested instead of the standard {@code email} scope,
-   * which also puts them in access tokens and the user-info response. Used only to prove that the
-   * person accepting an invitation is its recipient.
+   * O scope dedicado do realm que só acrescenta {@code email} e {@code email_verified} ao ID token
+   * ({@code GOV-30}, {@code ACC-04}). É pedido no lugar do scope padrão {@code email}, que também
+   * os põe nos access tokens e na resposta de user-info. Só serve para provar que quem aceita um
+   * convite é o destinatário dele.
    */
   static final String VERIFIED_EMAIL_SCOPE = "nexus-verified-email";
 
   /**
-   * The single client registration of the BFF.
+   * O único registro de cliente do BFF.
    *
    * <ul>
-   *   <li>Authorization Code with PKCE ({@code requireProofKey}): the framework sends the challenge
-   *       and the verifier even though the client is confidential, so a stolen code is useless.
-   *   <li>Scopes {@code openid}, {@link #DISPLAY_NAME_SCOPE} and {@link #VERIFIED_EMAIL_SCOPE}
-   *       only: the display name is stored; the verified address is kept in the session, only to
-   *       prove who may accept an invitation, and never stored.
-   *   <li>{@code issuerUri} set: the ID token validator rejects a token whose {@code iss} differs.
-   *       Without it the framework silently skips that check.
-   *   <li>No user-info endpoint: everything needed ({@code iss}, {@code sub}, {@code name}, {@code
-   *       email}, {@code email_verified}) is in the ID token.
-   *   <li>Redirect URI from the configured public base URL, never from the request's {@code Host}.
+   *   <li>Authorization Code com PKCE ({@code requireProofKey}): o framework envia o challenge e o
+   *       verifier mesmo sendo o cliente confidencial, então um code roubado não serve para nada.
+   *   <li>Só os scopes {@code openid}, {@link #DISPLAY_NAME_SCOPE} e {@link #VERIFIED_EMAIL_SCOPE}:
+   *       o nome de exibição é gravado; o endereço verificado fica na sessão, só para provar quem
+   *       pode aceitar um convite, e nunca é gravado.
+   *   <li>{@code issuerUri} definido: o validador do ID token recusa um cujo {@code iss} seja
+   *       outro. Sem ele, o framework pula essa conferência em silêncio.
+   *   <li>Nenhum endpoint de user-info: tudo o que é preciso ({@code iss}, {@code sub}, {@code
+   *       name}, {@code email}, {@code email_verified}) está no ID token.
+   *   <li>Redirect URI montado da URL pública configurada, nunca do {@code Host} da requisição.
    * </ul>
    */
   @Bean
@@ -95,12 +95,13 @@ class BrowserLoginConfiguration {
   }
 
   /**
-   * Exchanges the authorization code within bounded time.
+   * Troca o código de autorização em tempo limitado.
    *
-   * <p>Same converters and error handler as the framework's default client; the difference is the
-   * request factory. The default one has no timeouts, so a provider that accepts the connection and
-   * never answers would hold a request thread indefinitely, and enough slow logins would exhaust
-   * the server's threads (the reasoning of {@code SEC-06}, applied to the token endpoint).
+   * <p>Usa os mesmos conversores e o mesmo tratador de erros do cliente padrão do framework; a
+   * diferença é a fábrica de requisições. A padrão não tem limites de tempo, então um provedor que
+   * aceitasse a conexão e nunca respondesse prenderia uma thread indefinidamente, e entradas lentas
+   * em número suficiente esgotariam as threads do servidor (o raciocínio de {@code SEC-06},
+   * aplicado ao endpoint de token).
    */
   @Bean
   OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenResponseClient(
@@ -125,8 +126,8 @@ class BrowserLoginConfiguration {
   }
 
   /**
-   * Builds the principal of a browser session, registering the identity first. The user-info
-   * endpoint is never called: the ID token already carries the issuer and the subject.
+   * Constrói o principal de uma sessão do navegador, registrando antes a identidade. O endpoint de
+   * user-info nunca é chamado: o ID token já leva o emissor e o subject.
    */
   @Bean
   OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService(

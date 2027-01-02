@@ -4,15 +4,15 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The e-mail address the identity provider asserts for the signed-in person, as read from the ID
- * token validated at sign-in and kept in the server-side session ({@code GOV-30}, {@code ACC-04}).
+ * O endereço de e-mail que o provedor de identidade afirma ser da pessoa autenticada, lido do ID
+ * token validado na entrada e mantido na sessão do servidor ({@code GOV-30}, {@code ACC-04}).
  *
- * <p>Used only to prove that the person accepting an invitation is its recipient. It is never
- * stored: not in {@code identities}, not in audit, not in logs. It is valid for the session that
- * carries it; a session opened before the provider started sending it has no address at all.
+ * <p>Só é usado para provar que quem aceita um convite é o destinatário dele. Nunca é gravado: nem
+ * em {@code identities}, nem na auditoria, nem nos logs. Vale para a sessão que o leva; uma sessão
+ * aberta antes de o provedor começar a enviá-lo não tem endereço nenhum.
  *
- * @param address the {@code email} claim, if the token had one
- * @param verified the {@code email_verified} claim; {@code false} when the claim is absent
+ * @param address a claim {@code email}, se o token tinha uma
+ * @param verified a claim {@code email_verified}; {@code false} quando ela está ausente
  */
 public record ProviderEmail(Optional<String> address, boolean verified) {
 
@@ -20,12 +20,12 @@ public record ProviderEmail(Optional<String> address, boolean verified) {
     Objects.requireNonNull(address, "address");
   }
 
-  /** The address only if the provider asserted it and marked it verified. */
+  /** O endereço, só se o provedor o afirmou e o marcou como verificado. */
   public Optional<String> verifiedAddress() {
     return verified ? address : Optional.empty();
   }
 
-  /** An address is personal data: never printed. */
+  /** Um endereço é dado pessoal: nunca é impresso. */
   @Override
   public String toString() {
     return "ProviderEmail[address=<redacted>, verified=" + verified + "]";

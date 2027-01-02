@@ -59,12 +59,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The person's organizations ({@code ORG-03}) on PostgreSQL, as the runtime role, through the real
- * lookup, resolver, permission guard, transaction runner and audit trail.
+ * As organizações da pessoa ({@code ORG-03}) no PostgreSQL, como a role de runtime, pela consulta,
+ * pelo resolvedor, pela guarda de permissões, pelo executor de transações e pela trilha de
+ * auditoria reais.
  *
- * <p>The setup is the example of the requirement: Guilherme is OWNER of A, MANAGER of B and MEMBER
- * of C, was removed from D, and is a member of the suspended E. Every assertion about what was
- * stored is read back as the superuser, from the tables.
+ * <p>A preparação é o exemplo do requisito: Guilherme é OWNER de A, MANAGER de B e MEMBER de C, foi
+ * removido de D e é membro de E, suspensa. Toda conferência do que foi gravado é lida de volta como
+ * o superusuário, das tabelas.
  */
 @IntegrationTest
 class OrganizationWorkspaceIntegrationTest {
@@ -112,10 +113,11 @@ class OrganizationWorkspaceIntegrationTest {
     scenario.grant(b, outsider.identityId(), MembershipRole.OWNER);
   }
 
-  // ------------------------------------------------------------------------------------ the list
+  // --------------------------------------------------------------------------------------- a lista
 
   /**
-   * Scenarios 2 to 6: active memberships, each with its own role; revoked absent; suspended shown.
+   * Cenários 2 a 6: memberships ativas, cada uma com o próprio papel; a revogada ausente; a
+   * suspensa aparece.
    */
   @Test
   void theListShowsEachActiveMembershipWithItsRoleAndTheSuspendedOneWithItsStatus() {
@@ -139,7 +141,7 @@ class OrganizationWorkspaceIntegrationTest {
         .satisfies(organization -> assertThat(organization.name()).startsWith("Empresa A"));
   }
 
-  /** Scenario 1, and the same lookup never reveals another person's organizations. */
+  /** Cenário 1, e a mesma consulta nunca revela as organizações de outra pessoa. */
   @Test
   void aPersonWithoutOrganizationsGetsAnEmptyListAndNobodySeesAnotherPersonsList() {
     AuthenticatedIdentity newcomer = register("newcomer");
@@ -154,7 +156,7 @@ class OrganizationWorkspaceIntegrationTest {
         .isEmpty();
   }
 
-  /** The runtime role reaches the names only through the lookup, never by reading the tables. */
+  /** A role de runtime só chega aos nomes pela consulta, nunca lendo as tabelas. */
   @Test
   void theRuntimeRoleCannotListOrganizationsWithoutTheLookup() {
     assertThat(runtime.sql("select count(*) from public.tenants").query(Long.class).single())
@@ -163,9 +165,9 @@ class OrganizationWorkspaceIntegrationTest {
         .isZero();
   }
 
-  // ------------------------------------------------------------------------------------ reading
+  // --------------------------------------------------------------------------------------- leitura
 
-  /** Scenarios 4, 6 to 9: the role is per organization; revoked, unknown and foreign are 404. */
+  /** Cenários 4, 6 a 9: o papel é por organização; revogada, desconhecida e alheia são 404. */
   @Test
   void eachOrganizationIsReadWithItsOwnRoleAndNothingElseIsReachable() {
     assertThat(get.execute(resolver.resolve(guilherme, a)).role()).isEqualTo(TenantRole.OWNER);
@@ -182,7 +184,7 @@ class OrganizationWorkspaceIntegrationTest {
         .isInstanceOf(TenantNotFoundException.class);
   }
 
-  // ------------------------------------------------------------------------------------ settings
+  // --------------------------------------------------------------------------------- configurações
 
   @Test
   void theOwnerRenamesAndTheStoreAndTheTrailAgree() throws SQLException {
@@ -209,7 +211,7 @@ class OrganizationWorkspaceIntegrationTest {
         .containsExactly("0");
   }
 
-  /** Scenarios 11 to 13: MANAGER and MEMBER are refused; the stored row does not move. */
+  /** Cenários 11 a 13: MANAGER e MEMBER são recusados; a linha gravada não se mexe. */
   @Test
   void otherRolesAreRefusedAndNothingIsStored() throws SQLException {
     String beforeB = stored(b);
@@ -234,11 +236,11 @@ class OrganizationWorkspaceIntegrationTest {
   }
 
   /**
-   * {@code API-04}, many writers: ten changes from version 0 start together at a barrier, each on
-   * its own transaction and connection. The version comparison inside the update statement lets
-   * exactly one commit; the nine others are failed preconditions that write nothing. The trail
-   * holds exactly the one confirmed change, and a client that reads the new version changes it
-   * normally.
+   * {@code API-04}, muitos escritores: dez mudanças a partir da versão 0 partem juntas de uma
+   * barreira, cada uma na própria transação e conexão. A comparação da versão dentro do comando de
+   * atualização deixa exatamente uma confirmar; as outras nove são precondições que falharam e não
+   * gravam nada. A trilha tem exatamente a única mudança confirmada, e um cliente que lê a versão
+   * nova a muda normalmente.
    */
   @Test
   void tenChangesFromTheSameVersionConfirmExactlyOneAndTheNextReaderContinues() throws Exception {
@@ -286,7 +288,9 @@ class OrganizationWorkspaceIntegrationTest {
     assertThat(stored(a)).isEqualTo("Depois da disputa 2");
   }
 
-  /** Scenario 15: the audit insert happens, then fails; the rename is rolled back with it. */
+  /**
+   * Cenário 15: a inserção da auditoria acontece e depois falha; a renomeação é desfeita com ela.
+   */
   @Test
   void aFailingAuditRollsTheRenameBack() throws SQLException {
     UpdateOrganizationSettingsUseCase failing =
@@ -313,7 +317,7 @@ class OrganizationWorkspaceIntegrationTest {
         .containsExactly("0");
   }
 
-  /** Scenarios 23 and 24: the OWNER is demoted or removed between resolution and change. */
+  /** Cenários 23 e 24: o OWNER é rebaixado ou removido entre a resolução e a mudança. */
   @Test
   void anOwnerWhoLostTheRoleAfterResolutionCannotRename() throws SQLException {
     TenantAccess resolvedAsOwner = resolver.resolve(guilherme, a);
@@ -336,16 +340,15 @@ class OrganizationWorkspaceIntegrationTest {
     assertThat(stored(a)).endsWith(" 0");
   }
 
-  // ------------------------------------------------------------------------------------
-  // concurrency
+  // ---------------------------------------------------------------------------------- concorrência
 
   /**
-   * The status condition of the rename statement is not redundant. Suspension has no API yet, but
-   * the operator may suspend an organization by runbook ({@code GOV-21}) at any moment. Here it
-   * happens after the use case has read the organization as ACTIVE and checked it in the domain,
-   * and before the guarded update: the update re-reads the committed row, no longer matches {@code
-   * status = 'ACTIVE'}, writes nothing, and the caller is told its precondition no longer holds.
-   * Without the condition, the suspended organization would be renamed.
+   * A condição de situação do comando de renomeação não é redundante. A suspensão não tem API, mas
+   * o operador pode suspender uma organização pelo runbook ({@code GOV-21}) a qualquer momento.
+   * Aqui isso acontece depois de o caso de uso ler a organização como ACTIVE e conferi-la no
+   * domínio, e antes da atualização protegida: ela relê a linha confirmada, não corresponde mais a
+   * {@code status = 'ACTIVE'}, não grava nada, e diz-se a quem chama que a precondição não vale
+   * mais. Sem a condição, a organização suspensa seria renomeada.
    */
   @Test
   void anOrganizationSuspendedDuringTheRenameIsNotRenamed() throws Exception {
@@ -383,9 +386,10 @@ class OrganizationWorkspaceIntegrationTest {
   }
 
   /**
-   * Scenario 14, at the store: two transactions rename from version 0. The first holds its row lock
-   * until PostgreSQL shows the second waiting on it, then commits; the second's update re-reads the
-   * committed row, finds version 1 and writes nothing. Exactly one rename is stored.
+   * Cenário 14, no armazenamento: duas transações renomeiam a partir da versão 0. A primeira segura
+   * o lock da linha até o PostgreSQL mostrar a segunda esperando por ele, e então confirma; a
+   * atualização da segunda relê a linha confirmada, encontra a versão 1 e não grava nada.
+   * Exatamente uma renomeação é gravada.
    */
   @Test
   void twoRenamesFromTheSameVersionStoreExactlyOne() throws Exception {
@@ -423,8 +427,9 @@ class OrganizationWorkspaceIntegrationTest {
   }
 
   /**
-   * Scenario 14, end to end: two OWNERs rename at once from the same version. One succeeds, the
-   * other gets a failed precondition; the stored name is the winner's and the trail has one event.
+   * Cenário 14, de ponta a ponta: dois OWNERs renomeiam ao mesmo tempo a partir da mesma versão. Um
+   * consegue, o outro recebe uma precondição que falhou; o nome gravado é o do vencedor, e a trilha
+   * tem um evento.
    */
   @Test
   void twoOwnersRenamingAtOnceGetOneSuccessAndOneFailedPrecondition() throws Exception {
@@ -466,7 +471,7 @@ class OrganizationWorkspaceIntegrationTest {
         .containsExactly("1");
   }
 
-  /** Scenario 22: reads of different organizations at the same time never cross. */
+  /** Cenário 22: leituras de organizações diferentes ao mesmo tempo nunca se cruzam. */
   @Test
   void concurrentReadsOfDifferentOrganizationsNeverCross() throws Exception {
     TenantAccess inA = resolver.resolve(guilherme, a);
@@ -490,7 +495,7 @@ class OrganizationWorkspaceIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private AuthenticatedIdentity register(String label) {
     String subject = label + "-" + UUID.randomUUID();
@@ -532,7 +537,7 @@ class OrganizationWorkspaceIntegrationTest {
     }
   }
 
-  /** A condition read from PostgreSQL, bounded by a deadline; never a guess about timing. */
+  /** Uma condição lida do PostgreSQL, limitada por um prazo; nunca um palpite sobre tempo. */
   private static void awaitALockWaiter() throws SQLException {
     long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
     while (Long.parseLong(
@@ -566,8 +571,8 @@ class OrganizationWorkspaceIntegrationTest {
   }
 
   /**
-   * The real repository, paused just before the guarded rename statement: the organization has been
-   * read and checked, and the use case is about to write.
+   * O repositório real, pausado logo antes do comando protegido de renomeação: a organização foi
+   * lida e conferida, e o caso de uso está prestes a gravar.
    */
   private static final class PausingBeforeRename implements OrganizationRepository {
     private final OrganizationRepository delegate;
@@ -599,7 +604,7 @@ class OrganizationWorkspaceIntegrationTest {
     }
   }
 
-  /** The real repository, paused after its lock until the test releases it. */
+  /** O repositório real, pausado depois do lock dele até o teste o liberar. */
   private static final class PausingAfterLock implements MembershipRepository {
     private final MembershipRepository delegate;
     private final CountDownLatch locked;

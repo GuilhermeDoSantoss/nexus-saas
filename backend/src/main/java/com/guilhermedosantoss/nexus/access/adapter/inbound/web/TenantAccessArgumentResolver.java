@@ -15,39 +15,40 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
- * Supplies a {@link TenantAccess} to any controller method that declares one, after resolving it
- * for the authenticated caller and the organization of the route ({@code ISO-06}).
+ * Fornece um {@link TenantAccess} a todo método de controller que declare um, depois de resolvê-lo
+ * para quem chama, já autenticado, e para a organização da rota ({@code ISO-06}).
  *
- * <p>This is the HTTP edge of the tenant access resolver, and the reason controllers of every
- * module never handle a tenant identifier themselves: they declare a {@code TenantAccess} parameter
- * and a route with a {@code {tenantId}} variable, and receive either a resolved access or nothing
- * (the request ends with a problem document). The value is computed for each invocation and kept
- * nowhere: no session attribute, no request-scoped bean, no thread-bound holder.
+ * <p>Esta é a borda HTTP do resolvedor de acesso à organização e a razão de os controllers de todo
+ * módulo nunca lidarem com um identificador de organização: eles declaram um parâmetro {@code
+ * TenantAccess} e uma rota com a variável {@code {tenantId}}, e recebem um acesso resolvido ou nada
+ * (a requisição termina com um documento de problema). O valor é calculado a cada chamada e não é
+ * guardado em lugar nenhum: nem atributo de sessão, nem bean de requisição, nem valor preso à
+ * thread.
  *
- * <p><b>Where each input comes from, and nothing else.</b>
+ * <p><b>De onde vem cada entrada, e de nenhum outro lugar.</b>
  *
  * <ul>
- *   <li>The person: the principal of the server-side browser session. Issuer and subject are read
- *       from the identity token validated at login and the identity from the registration made at
- *       the same moment. Token claims sent with the request, headers such as {@code X-Tenant-ID},
- *       query parameters and bodies are never read.
- *   <li>The organization: the {@code tenantId} variable of the matched route, and only after it
- *       parses as a canonical UUID version 4 ({@code 400 tenant.invalid_identifier} otherwise).
+ *   <li>A pessoa: o principal da sessão do navegador, no servidor. O emissor e o subject são lidos
+ *       do token de identidade validado na entrada, e a identidade, do registro feito no mesmo
+ *       momento. Claims de token enviadas com a requisição, cabeçalhos como {@code X-Tenant-ID},
+ *       parâmetros de consulta e corpos nunca são lidos.
+ *   <li>A organização: a variável {@code tenantId} da rota, e só depois de ser lida como um UUID
+ *       versão 4 canônico ({@code 400 tenant.invalid_identifier} nos demais casos).
  * </ul>
  *
- * <p><b>Surfaces.</b> A browser session (the BFF, {@code /app/api/v1}) is resolved. An integration
- * token is refused with {@code 403 tenant.service_principal_not_linked}: a service principal never
- * receives a role; integration routes declare an {@code IntegrationAccess} instead, resolved by
- * {@code IntegrationAccessArgumentResolver} ({@code IAM-05}). The security chains already keep each
- * credential on its own surface; this class does not rely on that and checks the principal type
- * itself. Any other caller is treated as unauthenticated.
+ * <p><b>Superfícies.</b> Uma sessão do navegador (o BFF, {@code /app/api/v1}) é resolvida. Um token
+ * de integração é recusado com {@code 403 tenant.service_principal_not_linked}: um service
+ * principal nunca recebe papel; as rotas de integração declaram um {@code IntegrationAccess},
+ * resolvido por {@code IntegrationAccessArgumentResolver} ({@code IAM-05}). As cadeias de segurança
+ * já mantêm cada credencial na superfície dela; esta classe não depende disso e confere ela mesma o
+ * tipo do principal. Qualquer outro é tratado como falta de autenticação.
  *
- * <p>A handler that declares this parameter on a route without {@code {tenantId}} is a programming
- * defect and fails as an unexpected error, never as access.
+ * <p>Um handler que declare este parâmetro numa rota sem {@code {tenantId}} é um defeito de
+ * programação e falha como erro inesperado, nunca como acesso.
  */
 final class TenantAccessArgumentResolver implements HandlerMethodArgumentResolver {
 
-  /** Name of the route variable that names the organization, in every tenant-scoped route. */
+  /** Nome da variável que nomeia a organização, em toda rota restrita a uma. */
   static final String TENANT_ROUTE_VARIABLE = "tenantId";
 
   private final TenantAccessResolver resolver;

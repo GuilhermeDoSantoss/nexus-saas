@@ -4,25 +4,25 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * Asks whether one authenticated principal holds an active membership in one organization.
+ * Pergunta se um principal autenticado tem uma membership ativa numa organização.
  *
- * <p>The principal is named by issuer and subject because those are the arguments of the restricted
- * lookup (ADR-013). The caller must take them from a token the application validated, never from
- * client input: the database cannot tell who is asking, so this precondition is the caller's (see
- * {@code TenantAccessResolver}).
+ * <p>O principal é nomeado pelo emissor e pelo subject porque são os argumentos da consulta
+ * restrita (ADR-013). Quem chama tem de tirá-los de um token que a aplicação validou, nunca de
+ * dados do cliente: o banco não sabe dizer quem pergunta, então esta precondição é de quem chama
+ * (ver {@code TenantAccessResolver}).
  *
- * <p>{@link #toString()} omits the subject, which identifies a person at the identity provider.
+ * <p>O {@link #toString()} omite o subject, que identifica uma pessoa no provedor de identidade.
  *
- * @param issuer issuer of the validated token
- * @param subject subject of the validated token
- * @param tenantId organization the request names
+ * @param issuer o emissor do token validado
+ * @param subject o subject do token validado
+ * @param tenantId a organização que a requisição nomeia
  */
 public record ActiveMembershipQuery(String issuer, String subject, TenantId tenantId) {
 
   /**
-   * Rejects an incomplete query.
+   * Recusa uma consulta incompleta.
    *
-   * @throws NullPointerException if any component is null
+   * @throws NullPointerException se algum componente for nulo
    */
   public ActiveMembershipQuery {
     Objects.requireNonNull(issuer, "issuer");

@@ -7,13 +7,13 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /**
- * The membership role of {@code organizations} and the role of the authorization contract name the
- * same five roles ({@code ISO-06}).
+ * O papel da membership de {@code organizations} e o papel do contrato de autorização nomeiam os
+ * mesmos cinco papéis ({@code ISO-06}).
  *
- * <p>The two types are kept apart on purpose (the domain of a module stays private), and the lookup
- * maps stored values to the contract explicitly. A role added on one side only would be unreadable
- * by the resolver, which fails closed; this test makes the divergence visible at build time
- * instead.
+ * <p>Os dois tipos são mantidos separados de propósito (o domínio de um módulo é privado), e a
+ * consulta converte explicitamente os valores gravados para o contrato. Um papel acrescentado só de
+ * um lado não poderia ser lido pelo resolvedor, que o recusaria por segurança; este teste torna a
+ * divergência visível no build.
  */
 class MembershipRoleParityTest {
 

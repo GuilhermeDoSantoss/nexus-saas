@@ -8,19 +8,20 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Reads, on behalf of tests, files that live outside the backend project (compose.yaml, Dockerfile,
- * infrastructure scripts, published documents).
+ * Lê, para os testes, arquivos que ficam fora do projeto do backend (compose.yaml, Dockerfile,
+ * scripts de infraestrutura, documentos publicados).
  *
- * <p>The build passes two system properties so that tests never depend on the working directory of
- * the test JVM: the repository root and the list of files the running test task declared as inputs.
+ * <p>O build passa duas propriedades de sistema para os testes nunca dependerem do diretório de
+ * trabalho da JVM de teste: a raiz do repositório e a lista de arquivos que a tarefa de teste em
+ * execução declarou como entradas.
  *
- * <p>That list is enforced, not advisory. Gradle decides whether a test task has to run again by
- * comparing its declared inputs, and the build cache replays a stored result under the same rule. A
- * file read here without being declared is invisible to both: it can change and the task is still
- * reported as up to date, with the test that reads it never executed. Rejecting an undeclared path
- * turns that silent weakening of the gate into a failing test whose message names the fix. Removing
- * the check does not break any test today; it removes the protection for the next file somebody
- * starts reading.
+ * <p>Essa lista é cobrada, não é um aviso. O Gradle decide se uma tarefa de teste precisa rodar de
+ * novo comparando as entradas declaradas dela, e o cache do build devolve um resultado guardado
+ * pela mesma regra. Um arquivo lido aqui sem ser declarado é invisível para os dois: ele pode
+ * mudar, e a tarefa continua dada como atualizada, sem que o teste que o lê seja executado. Recusar
+ * um caminho não declarado transforma esse enfraquecimento silencioso do gate num teste que falha,
+ * com uma mensagem que diz como corrigir. Tirar a conferência não quebra teste nenhum hoje; tira a
+ * proteção do próximo arquivo que alguém começar a ler.
  */
 public final class RepositoryFiles {
 
@@ -30,7 +31,10 @@ public final class RepositoryFiles {
 
   private RepositoryFiles() {}
 
-  /** Relative paths the running test task declared as inputs, in declaration order. */
+  /**
+   * Os caminhos relativos que a tarefa de teste em execução declarou como entradas, na ordem da
+   * declaração.
+   */
   public static List<String> declaredInputs() {
     return Arrays.stream(requiredProperty(DECLARED_INPUTS_PROPERTY).split(","))
         .map(String::strip)
@@ -39,14 +43,15 @@ public final class RepositoryFiles {
   }
 
   /**
-   * Returns the absolute path of a repository file the running test task declared as an input.
+   * Devolve o caminho absoluto de um arquivo do repositório que a tarefa de teste em execução
+   * declarou como entrada.
    *
-   * <p>The path must be written exactly as it is declared in the build script. The declaration is
-   * checked before the file system on purpose: an existing but undeclared file is the case that
-   * matters, and it must not be reported as a missing file.
+   * <p>O caminho tem de ser escrito exatamente como é declarado no script de build. A declaração é
+   * conferida antes do sistema de arquivos de propósito: um arquivo que existe, mas não foi
+   * declarado, é o caso que importa, e não pode ser relatado como arquivo ausente.
    *
-   * @throws IllegalStateException if the path is not declared, or is declared but is not a regular
-   *     file
+   * @throws IllegalStateException se o caminho não foi declarado, ou se foi, mas não é um arquivo
+   *     comum
    */
   public static Path resolve(String relativePath) {
     if (!declaredInputs().contains(relativePath)) {

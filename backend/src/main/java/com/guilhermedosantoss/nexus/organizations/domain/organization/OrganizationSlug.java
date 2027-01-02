@@ -4,41 +4,42 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * The short, globally unique, human-readable handle of an organization, such as {@code
+ * O endereço curto, único em toda a plataforma e legível de uma organização, como {@code
  * agencia-lume}.
  *
- * <p>Contract: lowercase ASCII letters and digits in groups separated by single hyphens, 3 to 63
- * characters, no leading or trailing hyphen. The Blueprint requires a unique slug and no format;
- * this one is chosen because it is safe in a URL path, a file name and a DNS label without escaping
- * (63 is the DNS label limit), and it has exactly one spelling for each value.
+ * <p>Contrato: letras ASCII minúsculas e algarismos em grupos separados por hífens isolados, de 3 a
+ * 63 caracteres, sem hífen no começo nem no fim. O Blueprint exige um slug único e não diz o
+ * formato; este foi escolhido porque é seguro num caminho de URL, num nome de arquivo e num rótulo
+ * de DNS sem escape (63 é o limite do rótulo de DNS) e porque cada valor tem exatamente uma grafia.
  *
- * <p>Input is normalized before validation in exactly two ways: surrounding whitespace is removed
- * and letters are lowercased with {@link Locale#ROOT}, so the result does not depend on the
- * server's locale. Nothing is transliterated: "agência" is rejected, not silently turned into
- * "agencia", because a guessed spelling could collide with another organization's slug.
+ * <p>A entrada é normalizada antes da validação de exatamente duas formas: os espaços das pontas
+ * são retirados e as letras vão para minúsculas com {@link Locale#ROOT}, para o resultado não
+ * depender do idioma do servidor. Nada é transliterado: "agência" é recusado, e não transformado em
+ * silêncio em "agencia", porque uma grafia adivinhada poderia coincidir com o slug de outra
+ * organização.
  *
- * <p><b>A slug never authorizes anything.</b> Tenants are resolved from the identifier in the route
- * and the caller's membership; the slug is only a label (Blueprint: never trust a slug alone).
+ * <p><b>Um slug nunca autoriza nada.</b> A organização é resolvida do identificador na rota e da
+ * membership de quem chama; o slug é só um rótulo (Blueprint: nunca confiar só em um slug).
  *
- * <p>Uniqueness is enforced by the database ({@code tenants_slug_key}); validity is enforced twice,
- * here and by the {@code tenants_slug_valid} constraint, which must stay identical.
+ * <p>A unicidade é imposta pelo banco ({@code tenants_slug_key}); a validade é imposta duas vezes,
+ * aqui e pela constraint {@code tenants_slug_valid}, que têm de continuar idênticas.
  *
- * @param value the canonical slug
+ * @param value o slug na forma canônica
  */
 public record OrganizationSlug(String value) {
 
   public static final int MINIMUM_LENGTH = 3;
   public static final int MAXIMUM_LENGTH = 63;
 
-  /** Lower-case letters and digits in groups joined by single hyphens; published by the API. */
+  /** Letras minúsculas e algarismos em grupos unidos por hífens isolados; publicado pela API. */
   public static final String FORMAT_PATTERN = "^[a-z0-9]+(-[a-z0-9]+)*$";
 
   private static final Pattern FORMAT = Pattern.compile(FORMAT_PATTERN);
 
   /**
-   * Accepts only the canonical form; use {@link #of(String)} for input.
+   * Só aceita a forma canônica; para entrada, use {@link #of(String)}.
    *
-   * @throws InvalidOrganizationSlugException if the value is not a canonical slug
+   * @throws InvalidOrganizationSlugException se o valor não é um slug canônico
    */
   public OrganizationSlug {
     if (value == null
@@ -50,9 +51,9 @@ public record OrganizationSlug(String value) {
   }
 
   /**
-   * Normalizes (trim, lowercase) and validates a slug supplied from outside.
+   * Normaliza (apara e passa para minúsculas) e valida um slug vindo de fora.
    *
-   * @throws InvalidOrganizationSlugException if the normalized text is not a valid slug
+   * @throws InvalidOrganizationSlugException se o texto normalizado não é um slug válido
    */
   public static OrganizationSlug of(String text) {
     if (text == null) {

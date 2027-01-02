@@ -22,8 +22,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the task use cases (TSK-02, TSK-03). They depend on other modules only through their use
- * cases: the membership locks of {@code organizations} and the trail of {@code audit}.
+ * Monta os casos de uso das tarefas (TSK-02, TSK-03). Eles só dependem de outros módulos pelos
+ * casos de uso deles: os locks de membership de {@code organizations} e a trilha de {@code audit}.
  */
 @Configuration(proxyBeanMethods = false)
 class TasksConfiguration {

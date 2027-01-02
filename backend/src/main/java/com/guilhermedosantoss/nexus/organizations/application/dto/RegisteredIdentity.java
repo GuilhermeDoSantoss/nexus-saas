@@ -5,16 +5,17 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Result of registering an identity.
+ * Resultado do registro de uma identidade.
  *
- * @param identityId the platform's identifier of the principal; the same for every call with the
- *     same issuer and subject, whatever the order or the concurrency of those calls
- * @param firstAccess true for exactly one call per identity: the one whose row was inserted. Lets
- *     the caller record the first access (audit, product metric) without reading anything else; it
- *     never changes what the identity may do
- * @param displayName the name recorded for the person at this sign-in, exactly as colleagues see it
- *     ({@code GOV-27}): the provider's {@code name} claim after cleaning. Empty when the provider
- *     sent nothing usable. For display only: never an identifier, never part of a decision
+ * @param identityId o identificador do principal na plataforma; o mesmo em toda chamada com o mesmo
+ *     emissor e subject, seja qual for a ordem ou a concorrência delas
+ * @param firstAccess verdadeiro em exatamente uma chamada por identidade: aquela cuja linha foi
+ *     inserida. Permite a quem chama registrar o primeiro acesso (auditoria, métrica de produto)
+ *     sem ler mais nada; nunca muda o que a identidade pode fazer
+ * @param displayName o nome registrado para a pessoa nesta entrada, exatamente como os colegas o
+ *     veem ({@code GOV-27}): a claim {@code name} do provedor depois da limpeza. Vazio quando o
+ *     provedor não enviou nada utilizável. É só para mostrar: nunca é identificador nem entra numa
+ *     decisão
  */
 public record RegisteredIdentity(
     IdentityId identityId, boolean firstAccess, Optional<String> displayName) {
@@ -25,17 +26,17 @@ public record RegisteredIdentity(
   }
 
   /**
-   * An identity as the registry resolves it: the store answers for the identifier only, and the
-   * name of the sign-in is added by the use case once it was recorded.
+   * Uma identidade como o registro a encontra: o banco só responde pelo identificador, e o nome da
+   * entrada é acrescentado pelo caso de uso depois de gravado.
    */
   public RegisteredIdentity(IdentityId identityId, boolean firstAccess) {
     this(identityId, firstAccess, Optional.empty());
   }
 
   /**
-   * The same identity with the name recorded for this sign-in.
+   * A mesma identidade com o nome registrado nesta entrada.
    *
-   * @param recordedName the cleaned name that was stored, or empty when its absence was stored
+   * @param recordedName o nome limpo que foi gravado, ou vazio quando se gravou a falta dele
    */
   public RegisteredIdentity named(Optional<String> recordedName) {
     return new RegisteredIdentity(identityId, firstAccess, recordedName);

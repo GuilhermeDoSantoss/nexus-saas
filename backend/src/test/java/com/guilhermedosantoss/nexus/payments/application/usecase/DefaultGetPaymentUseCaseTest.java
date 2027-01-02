@@ -39,9 +39,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Reading a payment (PAY-03): only an OWNER, decided before any connection is taken, and in a
- * read-only transaction, and what reading a payment without an outcome asks of the reconciliation
- * (PAY-06). What is read is proven over HTTP and PostgreSQL.
+ * A leitura de um pagamento (PAY-03): só um OWNER, decidido antes de qualquer conexão ser obtida e
+ * numa transação só de leitura, e o que a leitura de um pagamento sem resultado pede à
+ * reconciliação (PAY-06). O que é lido está provado por HTTP e com o PostgreSQL.
  */
 class DefaultGetPaymentUseCaseTest {
 
@@ -76,7 +76,7 @@ class DefaultGetPaymentUseCaseTest {
         .containsExactly("read-only", "find [" + CONTEXT.tenantId() + ", " + PAYMENT + "]");
   }
 
-  /** Somebody is waiting for the outcome, so the provider is asked sooner. */
+  /** Alguém está esperando o resultado, então o provedor é consultado mais cedo. */
   @ParameterizedTest
   @EnumSource(
       value = PaymentStatus.class,
@@ -94,7 +94,7 @@ class DefaultGetPaymentUseCaseTest {
             "bringForward [" + CONTEXT.tenantId() + ", " + PAYMENT + ", PT15S]");
   }
 
-  /** The queue is locked, or there is no connection left: the payment was already read. */
+  /** A fila está travada, ou não há mais conexão: o pagamento já foi lido. */
   @Test
   void whatWasReadIsAnsweredEvenWhenTheNextCheckCannotBeBroughtForward() {
     stored = Optional.of(payment(PaymentStatus.PROCESSING));
@@ -110,7 +110,7 @@ class DefaultGetPaymentUseCaseTest {
         .isEqualTo("bringForward [" + CONTEXT.tenantId() + ", " + PAYMENT + ", PT15S]");
   }
 
-  /** Nobody is waiting for what is already known. */
+  /** Ninguém está esperando o que já se sabe. */
   @ParameterizedTest
   @EnumSource(
       value = PaymentStatus.class,
@@ -148,7 +148,7 @@ class DefaultGetPaymentUseCaseTest {
         NOW);
   }
 
-  /** Answers one method, recording its arguments, and fails on every other one. */
+  /** Responde a um método, registrando os argumentos dele, e falha em todos os outros. */
   private <T> T only(Class<T> type, String name, Supplier<Object> answer) {
     return type.cast(
         Proxy.newProxyInstance(

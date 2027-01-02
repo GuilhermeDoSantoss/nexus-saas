@@ -56,13 +56,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * The global lock order amended on 2026-12-25 (ADR-006: {@code projects → memberships →
- * project_members → tasks}) against the flows that now write tasks: a member leaving the
- * organization while being removed from a project, and while a project holding its tasks is
- * archived. A separate connection holds the row every contender needs first, the test waits until
- * PostgreSQL shows them all waiting, and releases it; each race must end without a deadlock, with
- * every outcome the order allows, and with the invariants intact: no assignment or task assignment
- * survives the departure, and each task's unassignment is audited exactly once.
+ * A ordem global de locks emendada em 2026-12-25 (ADR-006: {@code projects → memberships →
+ * project_members → tasks}) nos fluxos que gravam tarefas: um membro que sai da organização
+ * enquanto é removido de um projeto, e enquanto um projeto com tarefas dele é arquivado. Uma
+ * conexão à parte segura a linha de que todos os concorrentes precisam primeiro, o teste espera até
+ * o PostgreSQL mostrá-los todos esperando, e a solta; cada disputa tem de terminar sem deadlock,
+ * com todo resultado que a ordem permite, e com os invariantes intactos: nenhuma participação nem
+ * responsabilidade por tarefa sobrevive à saída, e a falta de responsável em cada tarefa vai para a
+ * auditoria exatamente uma vez.
  */
 @IntegrationTest
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=24")
@@ -120,9 +121,10 @@ class TaskLockOrderConcurrencyIntegrationTest {
   }
 
   /**
-   * The member leaves the organization while being removed from the project, both waiting on its
-   * membership: both complete, in either order, without a deadlock. No assignment or task
-   * assignment is left, and each task is unassigned (and audited) exactly once.
+   * O membro sai da organização enquanto é removido do projeto, os dois esperando pela membership
+   * dele: os dois terminam, em qualquer ordem, sem deadlock. Não sobra participação nem
+   * responsabilidade por tarefa, e cada tarefa fica sem responsável (com evento de auditoria)
+   * exatamente uma vez.
    */
   @RepeatedTest(3)
   void aDepartureAndAParticipantRemovalOfTheSameMemberNeverDeadlock() throws Exception {
@@ -151,10 +153,10 @@ class TaskLockOrderConcurrencyIntegrationTest {
   }
 
   /**
-   * The member leaves while an OWNER archives the project holding its tasks; both wait on the
-   * OWNER's membership (shared by the archive, locked for update by member administration). Both
-   * complete without a deadlock: the project ends archived with its slot returned, and the tasks
-   * end unassigned, audited once each.
+   * O membro sai enquanto um OWNER arquiva o projeto com as tarefas dele; os dois esperam pela
+   * membership do OWNER (compartilhada pelo arquivamento, travada para atualização pela
+   * administração de membros). Os dois terminam sem deadlock: o projeto termina arquivado, com a
+   * vaga devolvida, e as tarefas terminam sem responsável, com um evento cada.
    */
   @RepeatedTest(3)
   void aDepartureAndTheArchiveOfItsProjectNeverDeadlock() throws Exception {
@@ -184,7 +186,7 @@ class TaskLockOrderConcurrencyIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ the race
+  // ------------------------------------------------------------------------------------- a disputa
 
   private static String run(Runnable work) {
     try {
@@ -241,7 +243,7 @@ class TaskLockOrderConcurrencyIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ reading back
+  // ------------------------------------------------------------------------------ leitura de volta
 
   private long stillAssigned() throws SQLException {
     return number(

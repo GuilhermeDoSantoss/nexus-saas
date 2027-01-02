@@ -9,7 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Page bounds and the cut of a keyset page ({@code API-02}), with no count query. */
+/**
+ * Os limites de uma página e o corte de uma página por chave ({@code API-02}), sem consulta de
+ * contagem.
+ */
 class KeysetSliceTest {
 
   private final PageRequest<Integer> threePerPage = PageRequest.first(3);
@@ -31,7 +34,7 @@ class KeysetSliceTest {
     assertThat(slice.continueAfter(item -> item)).isEmpty();
   }
 
-  /** The extra row only signals the next page; the position is the last item kept. */
+  /** A linha a mais só sinaliza a próxima página; a posição é a do último item mantido. */
   @Test
   void oneRowMoreThanThePageMeansAnotherPageAfterTheLastKept() {
     KeysetSlice<Integer> slice = KeysetSlice.of(List.of(1, 2, 3, 4), threePerPage);

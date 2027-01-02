@@ -13,14 +13,14 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 
 /**
- * Arithmetic and concurrency of one bucket (SEC-02). Time is passed in explicitly, so every
- * expectation is exact.
+ * A aritmética e a concorrência de um balde (SEC-02). O instante é passado explicitamente, então
+ * toda expectativa é exata.
  */
 class TokenBucketTest {
 
   private static final long SECOND = Duration.ofSeconds(1).toNanos();
 
-  // 3 at once, then 1 per second.
+  // 3 de uma vez e depois 1 por segundo.
   private static final RateLimit LIMIT = new RateLimit(3, 1, Duration.ofSeconds(1));
 
   @Test
@@ -34,7 +34,7 @@ class TokenBucketTest {
     assertThat(bucket.tryConsume(SECOND / 4)).isEqualTo(3 * SECOND / 4);
   }
 
-  /** Recovery: once the advertised wait has passed, the caller is admitted again. */
+  /** A recuperação: passada a espera anunciada, quem chama é aceito de novo. */
   @Test
   void aRefusedCallerIsAdmittedAfterTheAdvertisedWait() {
     TokenBucket bucket = new TokenBucket(LIMIT, 0);
@@ -61,8 +61,8 @@ class TokenBucketTest {
   }
 
   /**
-   * A time earlier than the last one seen (clock moved backwards, or a thread that read the clock
-   * late) mints no token, and the bucket does not count the same interval twice afterwards.
+   * Um instante anterior ao último visto (o relógio andou para trás, ou uma thread o leu tarde) não
+   * cria ficha, e o balde não conta duas vezes o mesmo intervalo depois.
    */
   @Test
   void aTimeEarlierThanTheLastOneSeenMintsNothing() {
@@ -77,8 +77,9 @@ class TokenBucketTest {
   }
 
   /**
-   * Concurrency: 64 threads released together against a burst of 10 at one instant. Exactly 10 are
-   * admitted, never more: the compare-and-set never lets two requests spend the same token.
+   * Concorrência: 64 threads liberadas juntas contra uma rajada de 10 num mesmo instante.
+   * Exatamente 10 são aceitas, nunca mais: a comparação com troca nunca deixa duas requisições
+   * gastarem a mesma ficha.
    */
   @Test
   void concurrentRequestsNeverSpendTheSameToken() throws Exception {

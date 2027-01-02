@@ -45,11 +45,11 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /**
- * Changing a task against the real permission matrix with recording stand-ins (TSK-03): the
- * permission each part of a request needs, before and inside the transaction; the lock order; the
- * archived project; the assignee judged on assignment and on reopening; the precondition; nothing
- * written for a change that changes nothing; one audit event per kind of change. The database is
- * exercised in {@code TaskUpdateIntegrationTest}.
+ * Mudar uma tarefa com a matriz de permissões real e substitutos que registram (TSK-03): a
+ * permissão de que cada parte de um pedido precisa, antes e dentro da transação; a ordem de locks;
+ * o projeto arquivado; o responsável julgado ao ser definido e ao reabrir; a precondição; nada
+ * gravado para uma mudança que não muda nada; um evento de auditoria por tipo de mudança. O banco é
+ * exercitado em {@code TaskUpdateIntegrationTest}.
  */
 class DefaultUpdateTaskUseCaseTest {
 
@@ -87,7 +87,8 @@ class DefaultUpdateTaskUseCaseTest {
           (RecordAuditEventUseCase) record -> events.add("audit " + record.action().code()));
 
   /**
-   * A MEMBER sending a title, and a VIEWER sending anything, are refused before any transaction.
+   * Um MEMBER que envia um título, e um VIEWER que envia qualquer coisa, são recusados antes de
+   * qualquer transação.
    */
   @Test
   void partsTheRoleNeverChangesAreRefusedBeforeAnyTransaction() {
@@ -103,8 +104,8 @@ class DefaultUpdateTaskUseCaseTest {
   }
 
   /**
-   * The responsible MEMBER moves the status of its own task; the same MEMBER on a task held by
-   * someone else is refused inside the transaction, with the role locked there.
+   * O MEMBER responsável muda a situação da própria tarefa; o mesmo MEMBER, numa tarefa de outra
+   * pessoa, é recusado dentro da transação, com o papel travado ali.
    */
   @Test
   void aMemberMovesOnlyTheStatusOfItsOwnTask() {
@@ -132,7 +133,7 @@ class DefaultUpdateTaskUseCaseTest {
     assertThat(events).doesNotContain("update from 3").endsWith("rolled back");
   }
 
-  /** One event per kind of change, in the order details, status, assignee. */
+  /** Um evento por tipo de mudança, na ordem detalhes, situação, responsável. */
   @Test
   void oneEventPerKindOfChange() {
     otherAtCommit = Optional.of(TenantRole.MEMBER);
@@ -160,7 +161,10 @@ class DefaultUpdateTaskUseCaseTest {
     assertThat(lockedOther).isEqualTo(OTHER);
   }
 
-  /** A VIEWER is refused as a new assignee, and as the kept assignee of a reopened task. */
+  /**
+   * Um VIEWER é recusado como novo responsável, e como o responsável mantido de uma tarefa
+   * reaberta.
+   */
   @Test
   void aViewerNeverHoldsOpenWork() {
     otherAtCommit = Optional.of(TenantRole.VIEWER);
@@ -191,7 +195,10 @@ class DefaultUpdateTaskUseCaseTest {
     assertThat(events).contains("audit task.reopened", "audit task.unassigned");
   }
 
-  /** A finished task keeps its assignee when only its details change: history is not judged. */
+  /**
+   * Uma tarefa encerrada mantém o responsável quando só os detalhes dela mudam: o histórico não é
+   * julgado.
+   */
   @Test
   void aFinishedTaskKeepsAViewerAssigneeWhenOnlyDetailsChange() {
     otherAtCommit = Optional.of(TenantRole.VIEWER);
@@ -204,7 +211,7 @@ class DefaultUpdateTaskUseCaseTest {
     assertThat(lockedOther).isEqualTo(CALLER);
   }
 
-  /** The order of refusals inside the transaction: archived, transition, then precondition. */
+  /** A ordem das recusas dentro da transação: arquivado, transição e depois precondição. */
   @Test
   void archivedThenTransitionThenPrecondition() {
     projectStatus = ProjectStatus.ARCHIVED;
@@ -222,7 +229,7 @@ class DefaultUpdateTaskUseCaseTest {
     assertThat(events).doesNotContain("update from 3", "update from 4");
   }
 
-  /** A request that changes nothing writes and records nothing, and still checks the version. */
+  /** Um pedido que não muda nada não grava nem registra nada, e mesmo assim confere a versão. */
   @Test
   void aChangeThatChangesNothingWritesNothing() {
     TaskDetails same = update.execute(command(TenantRole.OWNER, status(TaskStatus.TODO)));
@@ -231,7 +238,7 @@ class DefaultUpdateTaskUseCaseTest {
     assertThat(events).noneMatch(event -> event.startsWith("update") || event.startsWith("audit"));
   }
 
-  // ------------------------------------------------------------------------------ requests
+  // --------------------------------------------------------------------------------------- pedidos
 
   private record Part(
       FieldChange<String> title, Optional<TaskStatus> status, FieldChange<IdentityId> assignee) {}
@@ -269,7 +276,7 @@ class DefaultUpdateTaskUseCaseTest {
     return new TenantAccess(new TenantContext(TENANT, CALLER), role);
   }
 
-  // ------------------------------------------------------------------------------ stand-ins
+  // ----------------------------------------------------------------------------------- substitutos
 
   private final class RecordingRunner implements TenantTransactionRunner {
 

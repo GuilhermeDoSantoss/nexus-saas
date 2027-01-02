@@ -5,14 +5,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
- * The organizations of the person of the session, in slug order; empty before the person creates or
- * joins one.
+ * As organizações da pessoa da sessão, na ordem do slug; vazia antes de ela criar uma ou entrar em
+ * uma.
  *
- * @param items one entry per active membership
+ * @param items um item por membership ativa
  */
 public record MyOrganizationsResponse(List<Item> items) {
 
-  /** One organization of the person: identifier, name, slug, status and the person's role there. */
+  /** Uma organização da pessoa: identificador, nome, slug, situação e o papel dela ali. */
   @Schema(name = "MyOrganization")
   public record Item(String id, String name, String slug, String status, String role) {}
 

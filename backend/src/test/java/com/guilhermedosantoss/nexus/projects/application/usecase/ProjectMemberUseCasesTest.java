@@ -42,11 +42,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Assigning and unassigning project members, and the departure cleanup, against the real permission
- * matrix with recording stand-ins (PRJ-05): the lock order (project, then the membership pair),
- * what is refused before any transaction, the decision with the locked role, the archived project,
- * the target's eligibility, and audit only on an effective change. The database behaviour is proven
- * in {@code ProjectParticipantsIntegrationTest}.
+ * Incluir e remover participantes do projeto, e a limpeza na saída da organização, com a matriz de
+ * permissões real e substitutos que registram (PRJ-05): a ordem de locks (o projeto e depois o par
+ * de memberships), o que é recusado antes de qualquer transação, a decisão com o papel travado, o
+ * projeto arquivado, a elegibilidade do alvo, e auditoria só numa mudança efetiva. O comportamento
+ * do banco está provado em {@code ProjectParticipantsIntegrationTest}.
  */
 class ProjectMemberUseCasesTest {
 
@@ -118,8 +118,9 @@ class ProjectMemberUseCasesTest {
   }
 
   /**
-   * GOV-05: the participant's tasks lose their assignee first, each audited, then the participation
-   * goes; the foreign key to project_members would refuse the other order.
+   * GOV-05: as tarefas do participante perdem o responsável primeiro, cada uma com o evento de
+   * auditoria dela, e depois a participação sai; a foreign key para project_members recusaria a
+   * outra ordem.
    */
   @Test
   void unassigningAParticipantUnassignsItsTasksFirstAndAuditsEach() {
@@ -220,7 +221,7 @@ class ProjectMemberUseCasesTest {
             everywhere, new RecordingTasks(), record -> audited.add(record.resourceId()))
         .membershipEnded(new TenantContext(TENANT, CALLER), TARGET);
 
-    // The tasks first: the foreign key to project_members refuses the removal otherwise.
+    // As tarefas primeiro: sem isso, a foreign key para project_members recusa a remoção.
     assertThat(audited)
         .containsExactly(TASK.toString(), PROJECT + ":" + TARGET, other + ":" + TARGET);
   }
@@ -311,7 +312,7 @@ class ProjectMemberUseCasesTest {
     }
   }
 
-  // Unassigns the target's tasks, as the store would, and records the step.
+  // Deixa as tarefas do alvo sem responsável, como faria o armazenamento, e registra o passo.
   private final class RecordingTasks implements TaskStore {
 
     @Override

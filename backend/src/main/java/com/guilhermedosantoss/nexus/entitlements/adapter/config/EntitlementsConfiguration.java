@@ -36,8 +36,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the use cases of {@code entitlements}. The application layer stays free of Spring; this is
- * the only place that knows which adapter implements which port.
+ * Monta os casos de uso de {@code entitlements}. A camada de aplicação continua sem o Spring; este
+ * é o único lugar que sabe qual adaptador implementa qual porta.
  */
 @Configuration(proxyBeanMethods = false)
 class EntitlementsConfiguration {

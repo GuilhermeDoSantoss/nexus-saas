@@ -6,7 +6,8 @@ import com.guilhermedosantoss.nexus.shared.application.dto.KeysetSlice;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * A page of the tasks of a project the caller may read (TSK-02, FR-TSK-02), newest first, with
- * optional status and assignee filters. A project the caller may not read answers as absent.
+ * Uma página das tarefas de um projeto que quem chama pode ler (TSK-02, FR-TSK-02), da mais recente
+ * à mais antiga, com filtros opcionais de situação e responsável. Um projeto que quem chama não
+ * pode ler responde como ausente.
  */
 public interface ListTasksUseCase extends UseCase<ListTasksQuery, KeysetSlice<TaskDetails>> {}

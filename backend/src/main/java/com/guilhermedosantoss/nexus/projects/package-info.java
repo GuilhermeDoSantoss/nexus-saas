@@ -1,7 +1,7 @@
 /**
- * Projects module: projects, project membership and tasks, including optimistic concurrency.
+ * Módulo de projetos: projetos, participantes e tarefas, inclusive a concorrência otimista.
  *
- * <p>Quota is never decided here: creation reserves a slot through the use cases published by the
- * {@code entitlements} module.
+ * <p>A quota nunca é decidida aqui: a criação ocupa uma vaga pelos casos de uso publicados pelo
+ * módulo {@code entitlements}.
  */
 package com.guilhermedosantoss.nexus.projects;

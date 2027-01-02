@@ -20,10 +20,11 @@ import java.util.Optional;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The integration API's reads of projects and tasks ({@code API-07}); contract in {@link
- * IntegrationProjectAPI}. Validates and converts, delegates to the read use cases and translates
- * their answers into the browser API's bodies. The {@link IntegrationAccess} reaches it only after
- * the scope check of the security chain and the link check of the integration access resolver.
+ * As leituras de projetos e tarefas da API de integração ({@code API-07}); o contrato está em
+ * {@link IntegrationProjectAPI}. Valida e converte, delega aos casos de uso de leitura e traduz as
+ * respostas deles nos corpos da API do navegador. O {@link IntegrationAccess} só chega até ele
+ * depois da conferência de scope da cadeia de segurança e da conferência de vínculo do resolvedor
+ * de acesso da integração.
  */
 @RestController
 class IntegrationProjectController implements IntegrationProjectAPI {

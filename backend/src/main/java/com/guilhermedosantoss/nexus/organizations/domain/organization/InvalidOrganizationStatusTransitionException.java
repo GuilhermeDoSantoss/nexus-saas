@@ -5,19 +5,18 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A status change was asked for an organization that is already in the target state.
+ * Foi pedida uma mudança de situação para uma organização que já está na situação pedida.
  *
- * <p>The detail is constant: it states the rule and never repeats the rejected value, which is
- * customer input and may carry anything.
+ * <p>O detalhe é constante: diz a regra e nunca repete um valor recebido.
  */
 public final class InvalidOrganizationStatusTransitionException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("organization.invalid_status_transition");
 
-  /** Only {@link Organization} decides this. */
+  /** Só {@link Organization} decide isto. */
   InvalidOrganizationStatusTransitionException() {
     super(CODE, ErrorCategory.CONFLICT, "The organization is already in the requested state.");
   }

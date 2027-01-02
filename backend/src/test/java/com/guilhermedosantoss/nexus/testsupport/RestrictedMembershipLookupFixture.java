@@ -14,27 +14,30 @@ import liquibase.database.jvm.JdbcConnection;
 import liquibase.resource.ClassLoaderResourceAccessor;
 
 /**
- * The membership lookup of ADR-013, built in fixture schemas by Liquibase ({@code ISO-03}).
+ * A consulta de memberships da ADR-013, montada pelo Liquibase em schemas de exemplo ({@code
+ * ISO-03}).
  *
- * <p>Why a fixture: the function reads {@code identities}, {@code tenants} and {@code memberships},
- * which arrive with {@code IAM-04}, {@code ORG-01} and {@code ORG-02}. Creating them in the
- * application schema now would anticipate those microtasks; creating the function without them is
- * impossible. The fixture reproduces the planned model and the exact recipe, so that everything the
- * application function will depend on (ownership transfer under Liquibase, privileges, the pinned
- * {@code search_path}, read-only access, revocation, isolation) is proven against real PostgreSQL
- * today, and the application function only has to repeat a recipe that is already tested.
+ * <p>Por que um exemplo, se a função real existe no schema {@code lookup}: aqui a receita é provada
+ * à parte das tabelas da aplicação. Um teste pode aplicá-la pela metade, quebrá-la de propósito ou
+ * enchê-la com dezenas de milhares de linhas sem tocar no que os outros testes do banco
+ * compartilhado leem. O exemplo repete o modelo e a receita exata (passagem da posse sob o
+ * Liquibase, privilégios, {@code search_path} fixado, acesso só de leitura, revogação, isolamento)
+ * num PostgreSQL real.
  *
- * <p>How it runs: the changelogs under {@code db/fixture/restricted-membership-lookup} are applied
- * by Liquibase, connected as the migration role, with their own history tables in the data fixture
- * schema; the application's history is never touched. Applying is idempotent (Liquibase skips
- * applied changesets), so every test class may call {@link #apply()}.
+ * <p>Como roda: os changelogs de {@code db/fixture/restricted-membership-lookup} são aplicados pelo
+ * Liquibase, conectado como a role de migrations, com tabelas de histórico próprias no schema de
+ * dados do exemplo; o histórico da aplicação nunca é tocado. Aplicar é idempotente (o Liquibase
+ * pula changesets já aplicados), então toda classe de teste pode chamar {@link #apply()}.
  */
 public final class RestrictedMembershipLookupFixture {
 
-  /** Stands in for {@code lookup}: owned by the migration role, USAGE for the runtime role. */
+  /**
+   * Faz as vezes de {@code lookup}: pertence à role de migrations, com USAGE para a role de
+   * runtime.
+   */
   public static final String LOOKUP_SCHEMA = "fixture_lookup";
 
-  /** Stands in for {@code public}: the tables the lookup reads, and the Liquibase history. */
+  /** Faz as vezes de {@code public}: as tabelas que a consulta lê e o histórico do Liquibase. */
   public static final String DATA_SCHEMA = "fixture_membership_lookup";
 
   public static final String FUNCTION = LOOKUP_SCHEMA + ".memberships_of_principal";
@@ -42,9 +45,9 @@ public final class RestrictedMembershipLookupFixture {
   public static final String SIGNATURE = FUNCTION + "(text, text)";
 
   /**
-   * What the fixture approves, in the form the catalog checks require. The application declaration
-   * ({@link ApprovedLookupAccess#APPLICATION}) will hold the same entries for {@code lookup} and
-   * {@code public} once the real tables exist.
+   * O que o exemplo aprova, na forma que as conferências do catálogo exigem. A declaração da
+   * aplicação ({@link ApprovedLookupAccess#APPLICATION}) tem a própria lista, para {@code lookup} e
+   * {@code public}.
    */
   public static final ApprovedLookupAccess APPROVED =
       new ApprovedLookupAccess(
@@ -54,7 +57,9 @@ public final class RestrictedMembershipLookupFixture {
               "tenants", Set.of("id", "status"),
               "memberships", Set.of("tenant_id", "identity_id", "role", "status")));
 
-  /** Tables of the data fixture without {@code tenant_id}, global like in the planned model. */
+  /**
+   * As tabelas do schema de dados do exemplo sem {@code tenant_id}, globais como no modelo real.
+   */
   public static final Set<String> GLOBAL_TABLES = Set.of("identities", "tenants");
 
   private static final String CHANGELOG = "db/fixture/restricted-membership-lookup/changelog.yaml";
@@ -63,7 +68,7 @@ public final class RestrictedMembershipLookupFixture {
 
   private RestrictedMembershipLookupFixture() {}
 
-  /** Creates both schemas (as the provisioning would) and applies the fixture changelog. */
+  /** Cria os dois schemas (como faria a preparação do ambiente) e aplica o changelog do exemplo. */
   public static void apply() throws SQLException {
     PostgresTestDatabase.shared().createFixtureSchema(LOOKUP_SCHEMA);
     PostgresTestDatabase.shared().createFixtureSchema(DATA_SCHEMA);
@@ -71,9 +76,9 @@ public final class RestrictedMembershipLookupFixture {
   }
 
   /**
-   * Applies one fixture changelog as the migration role.
+   * Aplica um changelog do exemplo como a role de migrations.
    *
-   * @throws SQLException wrapping the Liquibase failure, so a test can assert on the SQLSTATE
+   * @throws SQLException com a falha do Liquibase dentro, para um teste poder conferir o SQLSTATE
    */
   public static void applyChangelog(String changelog) throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
@@ -85,8 +90,9 @@ public final class RestrictedMembershipLookupFixture {
           Map.of(
               Scope.Attr.resourceAccessor.name(),
               new ClassLoaderResourceAccessor(),
-              // The migration job disables this too (DatabaseMigrations): Liquibase
-              // would otherwise send usage data to its vendor, an external call no test may make.
+              // O job de migração também desliga isto (DatabaseMigrations): sem isso, o Liquibase
+              // enviaria dados de uso ao fornecedor dele, uma chamada externa que teste nenhum pode
+              // fazer.
               ANALYTICS_ENABLED,
               false),
           () ->
@@ -95,7 +101,7 @@ public final class RestrictedMembershipLookupFixture {
                   .addArgumentValue(UpdateCommandStep.CHANGELOG_FILE_ARG, changelog)
                   .execute());
     } catch (SQLException exception) {
-      // Connection failures are already SQL exceptions; only Liquibase failures are wrapped.
+      // Falhas de conexão já são exceções SQL; só as do Liquibase são embrulhadas.
       throw exception;
     } catch (Exception exception) {
       throw new SQLException(
@@ -103,7 +109,7 @@ public final class RestrictedMembershipLookupFixture {
     }
   }
 
-  /** The SQLSTATE of the deepest SQL exception in the cause chain, if any. */
+  /** O SQLSTATE da exceção SQL mais funda na cadeia de causas, se houver alguma. */
   private static String rootSqlState(Throwable failure) {
     String state = null;
     for (Throwable cause = failure; cause != null; cause = cause.getCause()) {

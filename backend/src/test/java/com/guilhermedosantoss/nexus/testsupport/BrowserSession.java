@@ -14,18 +14,20 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * A browser, as far as the backend-for-frontend can tell: it keeps the cookies the application
- * sets, sends them back, never follows a redirect on its own and plays the identity provider's
- * sign-in page through {@link TestIdentityProvider} ({@code IAM-02} tests).
+ * Um navegador, até onde o backend-for-frontend consegue perceber: guarda os cookies que a
+ * aplicação define, os envia de volta, nunca segue um redirecionamento sozinho e faz o papel da
+ * página de entrada do provedor de identidade por {@link TestIdentityProvider} (testes da {@code
+ * IAM-02}).
  *
- * <p>Cookies are handled by hand instead of with a {@code CookieManager} so that tests can assert
- * every attribute of every {@code Set-Cookie} header ({@code HttpOnly}, {@code Secure}, {@code
- * SameSite}) and can replay a stale cookie on purpose. The jar ignores {@code Secure} and {@code
- * Path}, like a browser talking to {@code http://localhost} for the whole application.
+ * <p>Os cookies são tratados à mão, e não com um {@code CookieManager}, para os testes poderem
+ * conferir todo atributo de todo cabeçalho {@code Set-Cookie} ({@code HttpOnly}, {@code Secure},
+ * {@code SameSite}) e reapresentar um cookie velho de propósito. O pote de cookies ignora {@code
+ * Secure} e {@code Path}, como um navegador que fala com {@code http://localhost} na aplicação
+ * inteira.
  */
 public final class BrowserSession {
 
-  /** Public base URL the application is configured with in integration tests; never resolved. */
+  /** URL pública com que a aplicação é configurada nos testes de integração; nunca é resolvida. */
   public static final String PUBLIC_BASE_URL = "http://app.test.invalid";
 
   public static final String SESSION_COOKIE = "NEXUS_SESSION";
@@ -36,7 +38,7 @@ public final class BrowserSession {
   public static final String SESSION_PATH = "/app/api/v1/session";
   public static final String LOGOUT_PATH = "/app/logout";
 
-  /** Where a successful sign-in lands: the start page of the interface. */
+  /** Onde termina uma entrada que deu certo: a página inicial da interface. */
   public static final String HOME_PATH = "/home";
 
   private static final Duration TIMEOUT = Duration.ofSeconds(10);
@@ -60,7 +62,7 @@ public final class BrowserSession {
     return port;
   }
 
-  /** Starts a login and returns the query parameters of the redirect to the identity provider. */
+  /** Inicia um login e devolve os parâmetros do redirecionamento ao provedor de identidade. */
   public Map<String, String> startLogin() {
     HttpResponse<String> redirect = get(LOGIN_PATH);
     if (redirect.statusCode() != 302) {
@@ -69,12 +71,12 @@ public final class BrowserSession {
     return TestIdentityProvider.queryParameters(location(redirect));
   }
 
-  /** Returns from the identity provider with the given code and state, as the browser would. */
+  /** Volta do provedor de identidade com o código e o state informados, como faria o navegador. */
   public HttpResponse<String> returnFromIdentityProvider(String code, String state) {
     return get(CALLBACK_PATH + "?code=" + code + "&state=" + state);
   }
 
-  /** A complete, successful login of {@code subject}; returns the callback's response. */
+  /** Um login completo e bem-sucedido de {@code subject}; devolve a resposta do callback. */
   public HttpResponse<String> signIn(TestIdentityProvider identityProvider, String subject) {
     Map<String, String> authorization = startLogin();
     String code = identityProvider.issueAuthorizationCode(authorization, subject);
@@ -82,8 +84,8 @@ public final class BrowserSession {
   }
 
   /**
-   * A complete, successful login of {@code subject} whose ID token carries {@code name}, as the
-   * display name scope of the realm issues it ({@code GOV-27}).
+   * Um login completo e bem-sucedido de {@code subject} cujo ID token leva {@code name}, como o
+   * scope do nome de exibição do realm o emite ({@code GOV-27}).
    */
   public HttpResponse<String> signIn(
       TestIdentityProvider identityProvider, String subject, String name) {
@@ -95,9 +97,10 @@ public final class BrowserSession {
   }
 
   /**
-   * A complete, successful login of {@code subject} whose ID token carries {@code email} and {@code
-   * email_verified}, as the verified e-mail scope of the realm issues them ({@code ACC-04}). A null
-   * {@code email} leaves both claims out, like a session opened before the scope existed.
+   * Um login completo e bem-sucedido de {@code subject} cujo ID token leva {@code email} e {@code
+   * email_verified}, como o scope de e-mail verificado do realm os emite ({@code ACC-04}). Um
+   * {@code email} nulo deixa as duas claims de fora, como numa sessão aberta antes de o scope
+   * existir.
    */
   public HttpResponse<String> signInWithEmail(
       TestIdentityProvider identityProvider, String subject, String email, boolean verified) {
@@ -117,7 +120,7 @@ public final class BrowserSession {
     return send("GET", path, Map.of());
   }
 
-  /** A state-changing request carrying the CSRF token the application gave this browser. */
+  /** Uma requisição que muda estado, com o token de CSRF que a aplicação deu a este navegador. */
   public HttpResponse<String> postWithCsrfToken(String path) {
     String token =
         cookie(CSRF_COOKIE).orElseThrow(() -> new IllegalStateException("No CSRF cookie"));
@@ -129,7 +132,7 @@ public final class BrowserSession {
   }
 
   /**
-   * Like {@link #send(String, String, Map)}, with a JSON body when {@code jsonBody} is not null.
+   * Como {@link #send(String, String, Map)}, com um corpo JSON quando {@code jsonBody} não é nulo.
    */
   public HttpResponse<String> send(
       String method, String path, Map<String, String> headers, String jsonBody) {
@@ -165,7 +168,7 @@ public final class BrowserSession {
     return Optional.ofNullable(cookies.get(name));
   }
 
-  /** Replaces a cookie, to replay an old session id or forge one. */
+  /** Substitui um cookie, para reapresentar um identificador de sessão antigo ou forjar um. */
   public void setCookie(String name, String value) {
     cookies.put(name, value);
   }
@@ -178,14 +181,17 @@ public final class BrowserSession {
             .orElseThrow(() -> new IllegalStateException("No Location header")));
   }
 
-  /** The {@code Set-Cookie} header of {@code name} in the response, attributes included. */
+  /** O cabeçalho {@code Set-Cookie} de {@code name} na resposta, com os atributos. */
   public static Optional<String> setCookieHeader(HttpResponse<String> response, String name) {
     return response.headers().allValues("Set-Cookie").stream()
         .filter(header -> header.startsWith(name + "="))
         .findFirst();
   }
 
-  /** Attributes of a {@code Set-Cookie} header, names in lower case, flags mapped to "". */
+  /**
+   * Atributos de um cabeçalho {@code Set-Cookie}, com nomes em minúsculas e marcas sem valor como
+   * "".
+   */
   public static Map<String, String> attributes(String setCookieHeader) {
     Map<String, String> attributes = new HashMap<>();
     List<String> parts = List.of(setCookieHeader.split(";"));
@@ -198,7 +204,10 @@ public final class BrowserSession {
     return attributes;
   }
 
-  /** The last {@code Set-Cookie} header this browser received for {@code name}, if any. */
+  /**
+   * O último cabeçalho {@code Set-Cookie} que este navegador recebeu para {@code name}, se houve
+   * algum.
+   */
   public Optional<String> lastSetCookieHeader(String name) {
     return Optional.ofNullable(lastSetCookieHeaders.get(name));
   }

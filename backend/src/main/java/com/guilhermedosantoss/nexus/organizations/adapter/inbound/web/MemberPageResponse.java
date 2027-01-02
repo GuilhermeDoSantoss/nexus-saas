@@ -5,10 +5,10 @@ import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipSt
 import java.util.List;
 
 /**
- * A page of the administrative member list.
+ * Uma página da lista administrativa de membros.
  *
- * @param items the members, in a stable order
- * @param nextCursor what to send as {@code cursor} for the next page; {@code null} on the last page
+ * @param items os membros, em ordem estável
+ * @param nextCursor o que enviar como {@code cursor} para a próxima página; {@code null} na última
  */
 public record MemberPageResponse(List<MemberResponse> items, String nextCursor) {
 

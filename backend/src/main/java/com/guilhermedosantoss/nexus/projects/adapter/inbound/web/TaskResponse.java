@@ -5,8 +5,8 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.time.LocalDate;
 
 /**
- * A task as the browser API shows it (TSK-02). The version is not a field: it travels as the {@code
- * ETag} of a single task.
+ * Uma tarefa como a API do navegador a mostra (TSK-02). A versão não é um campo: viaja como o
+ * {@code ETag} de uma tarefa lida sozinha.
  */
 public record TaskResponse(
     String id,

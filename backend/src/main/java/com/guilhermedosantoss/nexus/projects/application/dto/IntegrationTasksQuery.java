@@ -6,12 +6,13 @@ import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
 import java.util.Objects;
 
 /**
- * A page of a project's tasks, asked by an integration ({@code API-07}).
+ * Uma página das tarefas de um projeto, pedida por uma integração ({@code API-07}).
  *
- * @param access the organization resolved for the service principal; never built from client input
- * @param projectId the project named by the route
- * @param filter the optional status and assignee filters, as in the browser API
- * @param page the position after which to continue
+ * @param access a organização resolvida para o service principal; nunca montada com entrada do
+ *     cliente
+ * @param projectId o projeto que a rota nomeia
+ * @param filter os filtros opcionais de situação e responsável, como na API do navegador
+ * @param page a posição depois da qual continuar
  */
 public record IntegrationTasksQuery(
     IntegrationAccess access,

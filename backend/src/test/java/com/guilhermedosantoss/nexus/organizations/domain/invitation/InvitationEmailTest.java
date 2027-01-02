@@ -8,7 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Normalization and structural validation of the invitation address ({@code ACC-03}). */
+/** A normalização e a validação estrutural do endereço do convite ({@code ACC-03}). */
 class InvitationEmailTest {
 
   @Test
@@ -66,8 +66,8 @@ class InvitationEmailTest {
   }
 
   /**
-   * Inputs built to make a backtracking expression slow are answered at once ({@code ACC-04},
-   * CodeQL java/polynomial-redos): the shape is checked in one linear pass.
+   * Entradas montadas para tornar lenta uma expressão com retrocesso são respondidas na hora
+   * ({@code ACC-04}, CodeQL java/polynomial-redos): a forma é conferida numa passagem linear só.
    */
   @Test
   void adversarialAddressesAreAnsweredInLinearTime() {
@@ -84,7 +84,7 @@ class InvitationEmailTest {
         .isLessThan(java.time.Duration.ofSeconds(1));
   }
 
-  /** A domain needs a dot that is neither its first nor its last character. */
+  /** Um domínio precisa de um ponto que não seja nem o primeiro nem o último caractere. */
   @Test
   void theDomainNeedsAnInnerDot() {
     assertThat(InvitationEmail.of("pessoa@a.b").value()).isEqualTo("pessoa@a.b");

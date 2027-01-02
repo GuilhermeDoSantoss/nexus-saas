@@ -13,17 +13,17 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Records the end of the paid periods, one round after the other, inside the application ({@code
+ * Registra o fim dos períodos pagos, uma rodada depois da outra, dentro da aplicação ({@code
  * PAY-06}).
  *
- * <p>It runs in every instance, and nothing here prevents two rounds at the same time: each end is
- * recorded by one of them in the database ({@link RecordPlanExpirationUseCase}). An application
- * that was stopped records, in its first round, what ended in the meantime.
+ * <p>Roda em toda instância, e nada aqui impede duas rodadas ao mesmo tempo: cada fim é registrado
+ * por uma delas no banco ({@link RecordPlanExpirationUseCase}). Uma aplicação que esteve parada
+ * registra, na primeira rodada, o que terminou nesse meio-tempo.
  *
- * <p><b>One organization never stops the others.</b> Its failure is reported, the round goes on,
- * and its period is still there to be recorded in the next one. The round then ends as failed: that
- * is what makes it visible in {@code tasks_scheduled_execution_seconds}, and the framework begins
- * the next one all the same.
+ * <p><b>Uma organização nunca para as outras.</b> A falha dela é comunicada, a rodada segue, e o
+ * período continua lá para ser registrado na seguinte. A rodada termina então como falha: é o que a
+ * torna visível em {@code tasks_scheduled_execution_seconds}, e o framework começa a próxima do
+ * mesmo jeito.
  */
 @Component
 @ConditionalOnProperty(name = "nexus.entitlements.expiration.enabled", havingValue = "true")
@@ -43,7 +43,7 @@ class PlanExpirationJob {
         Objects.requireNonNull(recordPlanExpiration, "recordPlanExpiration");
   }
 
-  /** One round. The next one begins the configured interval after this one ends. */
+  /** Uma rodada. A próxima começa no intervalo configurado depois de esta terminar. */
   @Scheduled(fixedDelayString = "${nexus.entitlements.expiration.interval}")
   void round() {
     int failures = 0;
@@ -62,7 +62,8 @@ class PlanExpirationJob {
   }
 
   /**
-   * The application is closing: no other organization is begun, and what is left stays to be done.
+   * A aplicação está fechando: nenhuma outra organização é começada, e o que falta continua por
+   * fazer.
    */
   @EventListener(ContextClosedEvent.class)
   void stop() {

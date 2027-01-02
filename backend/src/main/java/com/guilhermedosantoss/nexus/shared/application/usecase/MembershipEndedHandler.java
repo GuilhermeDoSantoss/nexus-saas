@@ -4,25 +4,25 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 
 /**
- * What the rest of the system does, in the same transaction, when a member leaves an organization
- * ({@code ACC-02}, GOV-05 Q6). {@code organizations} calls it right after revoking the membership;
- * {@code projects} implements it by removing every project assignment of the member, so a
- * membership reactivated later by a new invitation ({@code ACC-04}) starts with no project access
- * at all.
+ * O que o resto do sistema faz, na mesma transação, quando um membro sai de uma organização ({@code
+ * ACC-02}, GOV-05 Q6). {@code organizations} o chama logo depois de revogar a membership; {@code
+ * projects} o implementa deixando sem responsável as tarefas do membro e removendo toda
+ * participação dele em projetos, para uma membership reativada depois por um novo convite ({@code
+ * ACC-04}) começar sem acesso a projeto nenhum.
  *
- * <p>The contract lives in {@code shared} because {@code projects} already depends on {@code
- * organizations}: the reverse dependency would form a cycle. It runs inside the caller's read-write
- * tenant transaction, with the departing membership already locked for update, and its writes roll
- * back with the removal. A failure fails the removal.
+ * <p>O contrato vive em {@code shared} porque {@code projects} já depende de {@code organizations}:
+ * a dependência inversa formaria um ciclo. Ele roda dentro da transação de tenant de escrita de
+ * quem chama, com a membership que sai já travada para atualização, e as escritas dele são
+ * desfeitas junto com a remoção. Uma falha faz a remoção falhar.
  */
 public interface MembershipEndedHandler {
 
   /**
-   * Called once per revoked membership, after the revocation is stored and before the transaction
-   * ends.
+   * É chamado uma vez por membership revogada, depois de a revogação ser gravada e antes de a
+   * transação terminar.
    *
-   * @param context the organization and the identity performing the removal (the audit actor)
-   * @param member the identity whose membership ended
+   * @param context a organização e a identidade que faz a remoção (o autor na auditoria)
+   * @param member a identidade cuja membership acabou
    */
   void membershipEnded(TenantContext context, IdentityId member);
 }

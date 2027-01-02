@@ -9,13 +9,13 @@ import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 /**
- * Reads the person behind a request from the BFF session, and from nowhere else.
+ * Lê a pessoa por trás de uma requisição da sessão do BFF, e de nenhum outro lugar.
  *
- * <p>Shared by the argument resolvers of this package so the rule exists once: the identity is the
- * one registered at login and kept in the server-side session; the issuer and subject are those of
- * the validated ID token. A bearer token is a service principal, never a person: on a route for
- * people it is refused with its own code (integration routes resolve it as an {@code
- * IntegrationAccess}, IAM-05); no session at all is a 401.
+ * <p>É comum aos resolvedores de argumento deste pacote para a regra existir uma vez só: a
+ * identidade é a registrada na entrada e mantida na sessão do servidor; o emissor e o subject são
+ * os do ID token validado. Um bearer token é um service principal, nunca uma pessoa: numa rota para
+ * pessoas, ele é recusado com código próprio (as rotas de integração o resolvem como {@code
+ * IntegrationAccess}, IAM-05); a falta de qualquer sessão é um 401.
  */
 final class BrowserSessionIdentity {
 

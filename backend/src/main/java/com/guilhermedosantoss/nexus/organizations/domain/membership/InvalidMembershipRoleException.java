@@ -5,17 +5,17 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A requested role is not one of the five roles ({@code ACC-02}). The detail lists the accepted
- * names, which are public, and never repeats the rejected value.
+ * O papel pedido não é um dos cinco papéis ({@code ACC-02}). O detalhe lista os nomes aceitos, que
+ * são públicos, e nunca repete o valor recusado.
  */
 public final class InvalidMembershipRoleException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("organization.invalid_member_role");
 
-  /** Only {@link MembershipRole} decides this. */
+  /** Só {@link MembershipRole} decide isto. */
   InvalidMembershipRoleException() {
     super(
         CODE,

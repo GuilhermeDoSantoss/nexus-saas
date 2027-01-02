@@ -4,12 +4,12 @@ import com.guilhermedosantoss.nexus.organizations.domain.invitation.Invitation;
 import java.util.Objects;
 
 /**
- * A just created invitation and its token, the only object that ever carries the token after
- * creation. It exists to be turned into the creation response and is then dropped; it is never
- * stored, logged or cached, and {@link #toString()} never prints the token.
+ * Um convite recém-criado e o token dele, o único objeto que leva o token depois da criação. Existe
+ * para virar a resposta da criação e é então descartado; nunca é gravado, registrado em log ou
+ * guardado em cache, e o {@link #toString()} nunca imprime o token.
  *
- * @param invitation the stored invitation
- * @param token the secret to give the recipient, shown once
+ * @param invitation o convite gravado
+ * @param token o segredo a entregar ao destinatário, mostrado uma vez
  */
 public record IssuedInvitation(Invitation invitation, String token) {
 

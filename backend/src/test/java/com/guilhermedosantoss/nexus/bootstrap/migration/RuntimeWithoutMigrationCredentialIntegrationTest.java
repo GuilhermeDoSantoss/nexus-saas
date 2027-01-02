@@ -15,10 +15,10 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
 
 /**
- * The running application holds the runtime credential only ({@code GOV-36}): it has no migration
- * credential, runs no migration, and its only database login is the runtime role. The schema it
- * runs on was migrated by the migration job's own code before the context started, and the startup
- * check accepted it.
+ * A aplicação em execução só tem a credencial de runtime ({@code GOV-36}): não tem credencial de
+ * migração, não roda migration nenhuma, e o único login de banco dela é a role de runtime. O schema
+ * em que roda foi migrado pelo código do próprio job de migração antes de o contexto iniciar, e a
+ * conferência de início o aceitou.
  */
 @IntegrationTest
 class RuntimeWithoutMigrationCredentialIntegrationTest {

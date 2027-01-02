@@ -1,21 +1,22 @@
 package com.guilhermedosantoss.nexus.entitlements.domain.plan;
 
 /**
- * The plans the product offers, by code.
+ * Os planos que o produto oferece, pelo código.
  *
- * <p>The constants are the codes of the {@code plans} catalog, which the database restricts to the
- * same set; a parity test fails if the two diverge. The order of the constants means nothing.
+ * <p>As constantes são os códigos do catálogo {@code plans}, que o banco restringe ao mesmo
+ * conjunto; um teste de paridade falha se os dois divergirem. A ordem das constantes não significa
+ * nada.
  */
 public enum PlanCode {
-  /** The plan every organization starts on: no card, no payment. */
+  /** O plano em que toda organização começa: sem cartão e sem pagamento. */
   FREE,
 
-  /** The paid plan, activated only by a confirmed payment. */
+  /** O plano pago, ativado só por um pagamento confirmado. */
   PRO;
 
   /**
-   * The plan a new organization starts on. Provisioning asks this method instead of naming FREE
-   * itself, so the rule has one home.
+   * O plano em que uma organização nova começa. A criação pergunta a este método, em vez de nomear
+   * o FREE, para a regra ter um lugar só.
    */
   public static PlanCode startingPlan() {
     return FREE;

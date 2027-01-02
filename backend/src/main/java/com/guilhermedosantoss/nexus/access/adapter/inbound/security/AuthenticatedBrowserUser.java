@@ -9,34 +9,35 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
- * The principal of a browser session: the validated OpenID Connect user plus the platform identity
- * it was registered as on login ({@code IAM-02}, {@code IAM-04}).
+ * O principal de uma sessão do navegador: o usuário OpenID Connect validado mais a identidade da
+ * plataforma com que ele foi registrado na entrada ({@code IAM-02}, {@code IAM-04}).
  *
- * <p>Exists so that a session can only be established with an identity: an instance is created
- * after {@code RegisterIdentityUseCase} returned, never before, and nothing else in the application
- * builds one. Code that needs "who is signed in" reads {@link #identityId()}, never the token
- * claims.
+ * <p>Existe para que uma sessão só possa ser estabelecida com uma identidade: uma instância é
+ * criada depois de {@code RegisterIdentityUseCase} retornar, nunca antes, e nada mais na aplicação
+ * constrói uma. O código que precisa saber quem entrou lê {@link #identityId()}, nunca as claims do
+ * token.
  *
- * <p>The display name is kept next to the identity for the same reason: it is the cleaned value the
- * platform recorded at this sign-in ({@code GOV-27}), so the session shows the person the name
- * colleagues see, and nothing reads the raw {@code name} claim again. It is text for display and
- * never takes part in a decision.
+ * <p>O nome de exibição fica ao lado da identidade pela mesma razão: é o valor já limpo que a
+ * plataforma registrou nesta entrada ({@code GOV-27}), então a sessão mostra à pessoa o nome que os
+ * colegas veem, e nada lê de novo a claim {@code name} original. É texto para mostrar e nunca
+ * participa de uma decisão.
  *
- * <p>Lives only in the server-side session; it is never serialized into a response. {@link
- * #toString()} is redacted because the framework's version prints every claim of the ID token,
- * including the subject.
+ * <p>Vive só na sessão do servidor; nunca é serializado numa resposta. O {@link #toString()} omite
+ * os dados porque a versão do framework imprime todas as claims do ID token, inclusive o subject.
  */
 public final class AuthenticatedBrowserUser extends DefaultOidcUser {
 
-  // Changed with the serialized form (the display name was added). Sessions live in memory and do
-  // not survive a restart, so no session written with the previous form is ever read.
+  // Mudou junto com a forma serializada (o nome de exibição foi acrescentado). As sessões ficam em
+  // memória e não sobrevivem a um reinício, então nenhuma sessão escrita na forma anterior chega a
+  // ser lida.
   @Serial private static final long serialVersionUID = 2L;
 
-  // The raw value, so the principal stays serializable like the framework type it extends.
+  // O valor bruto, para o principal continuar serializável como o tipo do framework que ele
+  // estende.
   private final UUID identityId;
   private final boolean firstAccess;
-  // Null when the provider sent no usable name; a plain String because Optional is not
-  // serializable.
+  // Nulo quando o provedor não enviou um nome utilizável; é uma String simples porque Optional não
+  // é serializável.
   private final String displayName;
 
   AuthenticatedBrowserUser(
@@ -47,19 +48,19 @@ public final class AuthenticatedBrowserUser extends DefaultOidcUser {
     this.displayName = Objects.requireNonNull(displayName, "displayName").orElse(null);
   }
 
-  /** The platform identity of the signed-in person. */
+  /** A identidade da plataforma da pessoa que entrou. */
   public IdentityId identityId() {
     return new IdentityId(identityId);
   }
 
-  /** True when this login registered the identity; false on every later login. */
+  /** Verdadeiro quando esta entrada registrou a identidade; falso em toda entrada posterior. */
   public boolean firstAccess() {
     return firstAccess;
   }
 
   /**
-   * The name recorded for the person at this sign-in, already cleaned; empty when there is none.
-   * Fixed for the life of the session: a name changed at the provider appears at the next sign-in.
+   * O nome registrado para a pessoa nesta entrada, já limpo; vazio quando não há. É fixo pela vida
+   * da sessão: um nome alterado no provedor aparece na entrada seguinte.
    */
   public Optional<String> displayName() {
     return Optional.ofNullable(displayName);

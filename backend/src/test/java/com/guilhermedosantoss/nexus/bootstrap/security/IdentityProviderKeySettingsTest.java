@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.util.unit.DataSize;
 
 /**
- * Startup refuses limits that would not hold. Each rejected combination is a configuration under
- * which the bound of {@code SEC-06} silently disappears.
+ * O início recusa limites que não valeriam. Cada combinação recusada é uma configuração em que o
+ * limite de {@code SEC-06} some em silêncio.
  */
 class IdentityProviderKeySettingsTest {
 
@@ -18,7 +18,10 @@ class IdentityProviderKeySettingsTest {
     assertThatNoException().isThrownBy(() -> settings(2, 3, 300, 30, 3_600));
   }
 
-  /** An attempt longer than the interval would let attempts overlap the interval itself. */
+  /**
+   * Uma tentativa mais longa que o intervalo deixaria as tentativas se sobreporem ao próprio
+   * intervalo.
+   */
   @Test
   void anAttemptThatDoesNotFitInTheRefreshIntervalIsRejected() {
     assertThatIllegalArgumentException()
@@ -26,7 +29,10 @@ class IdentityProviderKeySettingsTest {
         .withMessageContaining("minimum-refresh-interval");
   }
 
-  /** Keys would be thrown away while still allowed to be used during an outage, or the reverse. */
+  /**
+   * As chaves seriam jogadas fora enquanto ainda podem ser usadas durante uma indisponibilidade, ou
+   * o contrário.
+   */
   @Test
   void aTimeToLiveAboveTheMaximumStalenessIsRejected() {
     assertThatIllegalArgumentException()
@@ -34,7 +40,7 @@ class IdentityProviderKeySettingsTest {
         .withMessageContaining("maximum-staleness");
   }
 
-  /** Zero would mean "no timeout" to the HTTP client: an unbounded wait. */
+  /** Zero significaria "sem limite de tempo" para o cliente HTTP: uma espera sem fim. */
   @Test
   void aZeroTimeoutIsRejected() {
     assertThatIllegalArgumentException()

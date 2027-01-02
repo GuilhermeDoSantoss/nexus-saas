@@ -19,31 +19,32 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Default {@link ArchiveProjectUseCase}.
+ * O {@link ArchiveProjectUseCase} padrão.
  *
- * <p><b>Order, and why.</b>
+ * <p><b>A ordem, e o motivo dela.</b>
  *
  * <ol>
- *   <li>Before any connection: the permission matrix with the most favourable fact ({@code
- *       PROJECT_ARCHIVE} on an assigned project). MEMBER and VIEWER archive no project at all and
- *       are refused here with {@code 403}, the same answer for any identifier.
- *   <li>In one read-write tenant transaction, in the global lock order of ADR-006: the
- *       organization's usage counter ({@link LockProjectQuotaUseCase}), then the project row with
- *       the caller's assignment, then the caller's membership ({@link ProjectChangeAuthority}).
- *       Holding the counter from the start serializes archiving with creation in the same
- *       organization, so a creation at the plan's limit and an archive never see a half-done state.
- *   <li>The precondition, after the authorization (RFC 9110 section 13.2.1): absent or {@code *}:
- *       {@code 428}; invalid: {@code 400}; a version it does not accept: {@code 412}. The same
- *       evaluation as every other change ({@code API-04}): a client that archived, lost the answer
- *       and repeats with the old tag gets {@code 412}, reads the project and sees it archived.
- *   <li>An archived project ends here (UC-PRJ-06, A1): nothing is written, no slot is freed twice,
- *       no event is recorded.
- *   <li>The status is written with the version just read and accepted; the database stamps when and
- *       moves the version once.
- *   <li>Exactly one slot is returned ({@link ReleaseProjectSlotUseCase}); the counter never goes
- *       below zero.
- *   <li>The audit event {@code project.archived}, last. Any failure rolls the whole transaction
- *       back: the project stays active and the slot stays taken.
+ *   <li>Antes de qualquer conexão: a matriz de permissões com o fato mais favorável ({@code
+ *       PROJECT_ARCHIVE} num projeto de que se participa). MEMBER e VIEWER não arquivam projeto
+ *       nenhum e são recusados aqui com {@code 403}, a mesma resposta para qualquer identificador.
+ *   <li>Numa transação de tenant de escrita, na ordem global de locks da ADR-006: o contador de uso
+ *       da organização ({@link LockProjectQuotaUseCase}), depois a linha do projeto com a
+ *       participação de quem chama, depois a membership de quem chama ({@link
+ *       ProjectChangeAuthority}). Segurar o contador desde o começo põe em fila o arquivamento e a
+ *       criação na mesma organização, então uma criação no limite do plano e um arquivamento nunca
+ *       veem um estado pela metade.
+ *   <li>A precondição, depois da autorização (RFC 9110, seção 13.2.1): ausente ou {@code *}: {@code
+ *       428}; inválida: {@code 400}; uma versão que ela não aceita: {@code 412}. É a mesma
+ *       avaliação de toda outra mudança ({@code API-04}): um cliente que arquivou, perdeu a
+ *       resposta e repete com a tag antiga recebe {@code 412}, lê o projeto e o vê arquivado.
+ *   <li>Um projeto já arquivado termina aqui (UC-PRJ-06, A1): nada é gravado, nenhuma vaga é
+ *       devolvida duas vezes, nenhum evento é registrado.
+ *   <li>A situação é gravada com a versão recém-lida e aceita; o banco carimba quando e avança a
+ *       versão uma vez.
+ *   <li>Exatamente uma vaga é devolvida ({@link ReleaseProjectSlotUseCase}); o contador nunca fica
+ *       abaixo de zero.
+ *   <li>O evento de auditoria {@code project.archived}, por último. Qualquer falha desfaz a
+ *       transação inteira: o projeto continua ativo, e a vaga, ocupada.
  * </ol>
  */
 public final class DefaultArchiveProjectUseCase implements ArchiveProjectUseCase {

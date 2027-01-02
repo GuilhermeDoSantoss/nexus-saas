@@ -15,17 +15,18 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The versioned Keycloak realm grants each client the least it needs ({@code IAM-01}).
+ * O realm versionado do Keycloak concede a cada cliente o mínimo de que ele precisa ({@code
+ * IAM-01}).
  *
- * <p>The realm file is imported as written on every start of the local environment, so a widened
- * client (a password grant, a service account on the browser client, a default scope that puts
- * roles or the caller's address in every token) would reach every developer and every smoke test
- * without anyone deciding it. These checks turn each such change into a failed build. The same
- * rules are proven against the real Keycloak by the smoke test; this test makes them reviewable
- * without starting it.
+ * <p>O arquivo do realm é importado como está escrito em todo início do ambiente local, então um
+ * cliente ampliado (um fluxo de senha, uma conta de serviço no cliente do navegador, um scope
+ * padrão que ponha papéis ou o endereço de quem chama em todo token) chegaria a toda pessoa que
+ * desenvolve e a todo teste de fumaça sem ninguém decidir isso. Estas conferências transformam cada
+ * mudança dessas num build reprovado. As mesmas regras são provadas contra o Keycloak real pelo
+ * teste de fumaça; este permite revisá-las sem iniciá-lo.
  *
- * <p>The scope names are compared with {@link IntegrationScope}, so the identity provider and the
- * resource server can never disagree on what a capability is called.
+ * <p>Os nomes dos scopes são comparados com {@link IntegrationScope}, então o provedor de
+ * identidade e o resource server nunca podem discordar de como uma capacidade se chama.
  */
 class KeycloakRealmConfigurationTest {
 
@@ -44,10 +45,10 @@ class KeycloakRealmConfigurationTest {
   }
 
   /**
-   * Declaring the client scopes replaces Keycloak's built-in set (profile, email, roles, web
-   * origins, acr...). Only the subject scope, the display name scope of the browser login ({@code
-   * GOV-27}) and the integration capabilities exist, so no token of this realm can carry roles,
-   * e-mail or network data by default.
+   * Declarar os client scopes substitui o conjunto embutido do Keycloak (profile, email, roles, web
+   * origins, acr...). Só existem o scope do subject, os do login do navegador para o nome de
+   * exibição ({@code GOV-27}) e para o e-mail verificado ({@code GOV-30}) e as capacidades de
+   * integração, então nenhum token deste realm leva, por padrão, papéis, e-mail ou dados de rede.
    */
   @Test
   void theRealmDeclaresOnlyTheSubjectScopeAndTheIntegrationCapabilities() {
@@ -66,8 +67,8 @@ class KeycloakRealmConfigurationTest {
   }
 
   /**
-   * The integration capabilities appear in the token's scope claim; the subject scope does not. The
-   * display name scope is checked on its own below.
+   * As capacidades de integração aparecem na claim scope do token; o scope do subject, não. O do
+   * nome de exibição é conferido à parte, abaixo.
    */
   @Test
   void capabilityScopesAreIssuedInTheScopeClaim() {
@@ -99,10 +100,10 @@ class KeycloakRealmConfigurationTest {
   }
 
   /**
-   * The display name scope ({@code GOV-27}, ADR-015) adds exactly one claim, {@code name}, to the
-   * ID token of the browser login, and nothing to access tokens or the user-info endpoint. It is
-   * not the standard {@code profile} scope, which would also bring the username, given and family
-   * names, picture, birthdate and more.
+   * O scope do nome de exibição ({@code GOV-27}, ADR-015) acrescenta exatamente uma claim, {@code
+   * name}, ao ID token do login do navegador, e nada aos access tokens nem ao endpoint de dados do
+   * usuário. Não é o scope padrão {@code profile}, que traria também o nome de usuário, nome e
+   * sobrenome, foto, data de nascimento e mais.
    */
   @Test
   void theDisplayNameScopeAddsOnlyTheNameClaimToTheIdToken() {
@@ -129,9 +130,9 @@ class KeycloakRealmConfigurationTest {
   }
 
   /**
-   * The verified e-mail scope ({@code GOV-30}, {@code ACC-04}) adds exactly two claims, {@code
-   * email} and {@code email_verified}, to the ID token only, never to access tokens, user-info or
-   * introspection, and only the browser client may request it.
+   * O scope do e-mail verificado ({@code GOV-30}, {@code ACC-04}) acrescenta exatamente duas
+   * claims, {@code email} e {@code email_verified}, só ao ID token, nunca aos access tokens, aos
+   * dados do usuário ou à introspecção, e só o cliente do navegador pode pedi-lo.
    */
   @Test
   void theVerifiedEmailScopeAddsOnlyTheAddressAndItsVerificationToTheIdToken() {
@@ -161,7 +162,10 @@ class KeycloakRealmConfigurationTest {
     }
   }
 
-  /** Exact addresses only: a wildcard would let a code or a logout return anywhere it matches. */
+  /**
+   * Só endereços exatos: um curinga deixaria um código ou uma saída voltar a qualquer lugar que ele
+   * alcance.
+   */
   @Test
   void theBrowserClientRedirectsOnlyToExactRegisteredAddresses() {
     JsonNode bff = client(BFF);
@@ -185,8 +189,8 @@ class KeycloakRealmConfigurationTest {
   }
 
   /**
-   * Capabilities are optional scopes: a token carries one only if the client asked for it, and the
-   * provider refuses a scope that is not assigned ({@code invalid_scope}).
+   * As capacidades são scopes opcionais: um token só leva uma se o cliente a pediu, e o provedor
+   * recusa um scope que não foi atribuído ({@code invalid_scope}).
    */
   @Test
   void theIntegrationClientMayRequestTheReadCapabilitiesAndNothingElse() {
@@ -200,7 +204,7 @@ class KeycloakRealmConfigurationTest {
                 .toArray(String[]::new));
   }
 
-  /** The resource server accepts only tokens for this audience; nothing else is mapped in. */
+  /** O resource server só aceita tokens para esta audiência; nenhuma outra é acrescentada. */
   @Test
   void theIntegrationClientTokensCarryTheApiAudience() {
     JsonNode mappers = client(INTEGRATION).get("protocolMappers");
@@ -214,8 +218,8 @@ class KeycloakRealmConfigurationTest {
   }
 
   /**
-   * Without this, every realm role of the service account (and of the user, on the browser client)
-   * is copied into the token.
+   * Sem isto, todo papel de realm da conta de serviço (e da pessoa, no cliente do navegador) é
+   * copiado para o token.
    */
   @Test
   void noClientCopiesEveryRoleIntoItsTokens() {
@@ -226,7 +230,9 @@ class KeycloakRealmConfigurationTest {
     }
   }
 
-  /** A capability on a client that signs people in would let a user token reach the API. */
+  /**
+   * Uma capacidade num cliente pelo qual pessoas entram deixaria um token de usuário chegar à API.
+   */
   @Test
   void onlyServiceAccountClientsCanRequestIntegrationCapabilities() {
     Set<String> capabilities = new TreeSet<>(names(realm.get("clientScopes")));
@@ -243,9 +249,7 @@ class KeycloakRealmConfigurationTest {
     }
   }
 
-  /**
-   * Secrets and passwords are injected from the local environment at import time, never versioned.
-   */
+  /** Segredos e senhas são injetados do ambiente local na importação, nunca versionados. */
   @Test
   void everyCredentialIsAPlaceholder() {
     for (JsonNode client : realm.get("clients")) {

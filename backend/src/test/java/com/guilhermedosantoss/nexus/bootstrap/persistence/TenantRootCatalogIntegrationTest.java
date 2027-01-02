@@ -37,18 +37,19 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * The tenant root rule of {@link TenantIsolationCatalog} ({@code ORG-01}): the one nominal
- * exception to "a table without {@code tenant_id} is global".
+ * A regra da raiz do tenant em {@link TenantIsolationCatalog} ({@code ORG-01}): a única exceção
+ * nominal a "uma tabela sem {@code tenant_id} é global".
  *
- * <p>The exception is only safe if it is narrow. These tests prove that it accepts exactly the
- * declared table in exactly the declared shape, and reports every deviation: Row-Level Security off
- * or not forced, another owner, a {@code tenant_id} column, a key other than {@code (id uuid)}, a
- * missing, incomplete, extra, public or semantically different policy, any runtime privilege not
- * declared, any privilege for PUBLIC or another role, a root also declared global, a declared root
- * that does not exist, and a second table that copies the root's shape without being declared.
+ * <p>A exceção só é segura se for estreita. Estes testes provam que ela aceita exatamente a tabela
+ * declarada, exatamente na forma declarada, e aponta todo desvio: Row-Level Security desligado ou
+ * não forçado, outra dona, uma coluna {@code tenant_id}, uma chave que não seja {@code (id uuid)},
+ * uma política ausente, incompleta, a mais, pública ou com outro significado, qualquer privilégio
+ * de runtime não declarado, qualquer privilégio para PUBLIC ou outra role, uma raiz também
+ * declarada global, uma raiz declarada que não existe, e uma segunda tabela que copia a forma da
+ * raiz sem ser declarada.
  *
- * <p>Every candidate lives in one fixture schema. Each case declares one table as the root and
- * reads only that table's violations, so the cases cannot hide each other.
+ * <p>Todo candidato fica num schema de teste só. Cada caso declara uma tabela como a raiz e lê só
+ * as violações dela, então os casos não podem esconder uns aos outros.
  */
 @IntegrationTest
 class TenantRootCatalogIntegrationTest {
@@ -113,7 +114,7 @@ class TenantRootCatalogIntegrationTest {
     sql.add("grant select on root_granted_to_public to public");
     sql.add("grant select (id) on root_granted_to_lookup to nexus_lookup");
 
-    // Shapes that cannot be produced by altering the compliant table.
+    // Formas que não podem ser produzidas alterando a tabela em conformidade.
     sql.addAll(
         List.of(
             "create table root_with_tenant_id (id uuid primary key, tenant_id uuid not null,"
@@ -127,10 +128,10 @@ class TenantRootCatalogIntegrationTest {
     for (String name : List.of("root_with_tenant_id", "root_composite_key", "root_other_key")) {
       sql.addAll(protection(name, ROOT));
     }
-    // The canonical comparison cannot even be created on a text column.
+    // A comparação canônica nem pode ser criada sobre uma coluna de texto.
     sql.addAll(protection("root_text_key", "id = current_setting('app.tenant_id', true)"));
 
-    // A tenant-scoped table that copies the root's policy instead of using tenant_id.
+    // Uma tabela restrita à organização que copia a política da raiz, em vez de usar tenant_id.
     sql.add(
         "create table scoped_with_root_policy (tenant_id uuid not null, id uuid not null,"
             + " slug text not null, name text not null, primary key (tenant_id, id))");
@@ -144,7 +145,7 @@ class TenantRootCatalogIntegrationTest {
     }
   }
 
-  /** The exact shape of the application's tenant root, on a fixture table. */
+  /** A forma exata da raiz do tenant da aplicação, numa tabela de teste. */
   private static List<String> compliantRoot(String name) {
     List<String> sql = new ArrayList<>();
     sql.add(
@@ -199,7 +200,10 @@ class TenantRootCatalogIntegrationTest {
     assertThat(reported).containsExactlyEntriesOf(expected);
   }
 
-  /** The tenant root may never also be global: the global check would not require its policy. */
+  /**
+   * A raiz do tenant nunca pode ser também global: a conferência das globais não exigiria a
+   * política dela.
+   */
   @Test
   void aRootThatIsAlsoDeclaredGlobalIsReported() throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
@@ -208,7 +212,9 @@ class TenantRootCatalogIntegrationTest {
     }
   }
 
-  /** A declaration that no longer matches the schema is a violation, not a silent pass. */
+  /**
+   * Uma declaração que não corresponde mais ao schema é uma violação, e não uma aprovação calada.
+   */
   @Test
   void aDeclaredRootThatDoesNotExistIsReported() throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
@@ -217,8 +223,9 @@ class TenantRootCatalogIntegrationTest {
   }
 
   /**
-   * The exception is nominal: with {@code root_compliant} declared, an identical table is still an
-   * undeclared global table, and a tenant-scoped table cannot borrow the root's policy.
+   * A exceção é nominal: com {@code root_compliant} declarada, uma tabela idêntica continua sendo
+   * uma global não declarada, e uma tabela restrita à organização não pode tomar emprestada a
+   * política da raiz.
    */
   @Test
   void onlyTheDeclaredTableMayUseTheTenantRootException() throws SQLException {
@@ -239,8 +246,8 @@ class TenantRootCatalogIntegrationTest {
   }
 
   /**
-   * The application's {@code tenants} passes only because it is declared: without the declaration
-   * the same catalog reports it, and declaring it global instead is reported too.
+   * A {@code tenants} da aplicação só passa porque está declarada: sem a declaração, o mesmo
+   * catálogo a aponta, e declará-la como global também é apontado.
    */
   @Test
   void theApplicationTenantsTableIsAcceptedOnlyThroughItsDeclaration() throws SQLException {

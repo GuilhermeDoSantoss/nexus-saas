@@ -22,10 +22,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 /**
- * Session limits of the browser surface end to end ({@code IAM-06}): real login, real filter chain,
- * real session store; only the clock is moved by the test, so no test waits.
+ * Os limites de sessão da superfície do navegador de ponta a ponta ({@code IAM-06}): login real,
+ * cadeia de filtros real, armazenamento de sessões real; o teste só move o relógio, então nenhum
+ * espera.
  *
- * <p>The limits are the configured defaults: 30 minutes idle, 8 hours absolute.
+ * <p>Os limites são os padrões configurados: 30 minutos de inatividade e 8 horas no total.
  */
 @IntegrationTest
 class BrowserSessionLifetimeIntegrationTest {
@@ -47,8 +48,8 @@ class BrowserSessionLifetimeIntegrationTest {
   }
 
   /**
-   * Each request renews the idle limit; thirty minutes without one end the session. The old cookie
-   * is then dropped and, replayed, no longer authenticates.
+   * Cada requisição renova o limite de inatividade; trinta minutos sem uma encerram a sessão. O
+   * cookie antigo é então descartado e, reapresentado, não autentica mais.
    */
   @Test
   void aSessionEndsAfterThirtyMinutesWithoutARequest() {
@@ -68,8 +69,9 @@ class BrowserSessionLifetimeIntegrationTest {
     assertThat(expired.statusCode()).isEqualTo(401);
     assertThat(ProblemDocument.of(expired).code()).isEqualTo("auth.session_expired");
     assertThat(expired.body()).doesNotContain("identityId");
-    // The expiry answer is written by the lifetime filter itself; it still carries the security
-    // headers of every other answer (the filter runs after the header writer).
+    // A resposta do vencimento é escrita pelo próprio filtro de duração; mesmo assim leva os
+    // cabeçalhos de segurança de toda outra resposta (o filtro roda depois do que escreve os
+    // cabeçalhos).
     assertThat(expired.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
     assertThat(expired.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
     assertThat(browser.cookie(BrowserSession.SESSION_COOKIE)).as("cookie dropped").isEmpty();
@@ -80,7 +82,7 @@ class BrowserSessionLifetimeIntegrationTest {
     assertThat(ProblemDocument.of(replayed).code()).isEqualTo("auth.authentication_required");
   }
 
-  /** A request every 25 minutes keeps the session alive only until eight hours after sign-in. */
+  /** Uma requisição a cada 25 minutos só mantém a sessão viva até oito horas depois do login. */
   @Test
   void anActiveSessionEndsEightHoursAfterSignIn() {
     BrowserSession browser = signedIn("absolute");
@@ -99,8 +101,8 @@ class BrowserSessionLifetimeIntegrationTest {
   }
 
   /**
-   * A mutation sent on an expired session, with a valid CSRF token, is answered 401 before CSRF and
-   * before any controller: nothing is created.
+   * Uma mudança enviada numa sessão vencida, com um token de CSRF válido, é respondida com 401
+   * antes do CSRF e antes de qualquer controller: nada é criado.
    */
   @Test
   void aMutationOnAnExpiredSessionChangesNothing() throws SQLException {
@@ -122,7 +124,7 @@ class BrowserSessionLifetimeIntegrationTest {
     assertThat(organizationsWithSlug(slug)).isZero();
   }
 
-  /** A session expired by time cannot be logged out of either: it no longer exists. */
+  /** Também não se sai de uma sessão que venceu pelo tempo: ela não existe mais. */
   @Test
   void logoutOfAnExpiredSessionIsAnsweredAsExpired() {
     BrowserSession browser = signedIn("logout");

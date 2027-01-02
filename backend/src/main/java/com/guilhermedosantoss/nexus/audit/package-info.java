@@ -1,6 +1,6 @@
 /**
- * Audit module: append-only trail of business actions.
+ * Módulo de auditoria: a trilha das ações de negócio, que só recebe acréscimos.
  *
- * <p>Records what happened; it never decides whether an action is allowed.
+ * <p>Registra o que aconteceu; nunca decide se uma ação é permitida.
  */
 package com.guilhermedosantoss.nexus.audit;

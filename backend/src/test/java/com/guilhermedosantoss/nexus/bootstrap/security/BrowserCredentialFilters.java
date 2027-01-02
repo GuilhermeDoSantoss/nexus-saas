@@ -10,23 +10,24 @@ import org.springframework.security.web.authentication.www.DigestAuthenticationF
 import org.springframework.security.web.csrf.CsrfFilter;
 
 /**
- * Finds filters that authenticate a request with a credential the browser sends on its own, in a
- * filter chain that has no CSRF protection.
+ * Encontra filtros que autenticam uma requisição com uma credencial que o navegador envia sozinho,
+ * numa cadeia de filtros sem proteção de CSRF.
  *
- * <p>Covered: every redirect or form based login ({@link AbstractAuthenticationProcessingFilter}:
- * form login, OAuth2 login, SAML), HTTP Basic and Digest (browsers cache and resend them),
- * remember-me cookies and pre-authentication such as client certificates. The bearer token filter
- * is deliberately absent: a page on another site cannot set the {@code Authorization} header.
+ * <p>Cobertos: todo login por redirecionamento ou formulário ({@link
+ * AbstractAuthenticationProcessingFilter}: formulário, OAuth2, SAML), HTTP Basic e Digest (os
+ * navegadores os guardam e reenviam), cookies de permanência e pré-autenticação, como certificados
+ * de cliente. O filtro do bearer token fica de fora de propósito: uma página de outro site não pode
+ * definir o cabeçalho {@code Authorization}.
  *
- * <p>Test support only; never used by production code.
+ * <p>Só apoio de teste; nunca usado pelo código de produção.
  */
 final class BrowserCredentialFilters {
 
   private BrowserCredentialFilters() {}
 
   /**
-   * Simple names of the browser-credential filters in the chain, or an empty list when the chain
-   * has none or is protected by a {@link CsrfFilter}.
+   * Os nomes simples dos filtros da cadeia que usam credencial do navegador, ou uma lista vazia
+   * quando ela não tem nenhum ou é protegida por um {@link CsrfFilter}.
    */
   static List<String> violations(List<Filter> filters) {
     if (filters.stream().anyMatch(CsrfFilter.class::isInstance)) {

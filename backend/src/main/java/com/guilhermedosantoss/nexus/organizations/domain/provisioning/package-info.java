@@ -1,6 +1,6 @@
 /**
- * Provisioning of an organization ({@code ORG-02}): what a request to create one asked for, in the
- * form that is compared when the request is repeated. The key of the attempt and the fingerprint
- * itself are of {@code shared.domain.idempotency}.
+ * A criação de uma organização ({@code ORG-02}): o que uma requisição pediu para criar, na forma
+ * que é comparada quando ela se repete. A chave da tentativa e a própria impressão digital são de
+ * {@code shared.domain.idempotency}.
  */
 package com.guilhermedosantoss.nexus.organizations.domain.provisioning;

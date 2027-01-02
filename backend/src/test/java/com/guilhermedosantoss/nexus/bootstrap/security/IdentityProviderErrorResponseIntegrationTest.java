@@ -24,13 +24,14 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Key retrieval when the provider answers with an error ({@code SEC-06}).
+ * A busca de chaves quando o provedor responde com um erro ({@code SEC-06}).
  *
- * <p>The body of that answer is written by a system the application does not control. It may carry
- * internal host names, stack traces or, behind a misconfigured proxy, request data. It must reach
- * neither the caller nor the log: the failure is described by its kind (connection, timeout, HTTP
- * status, invalid document), never by what the provider sent. Before the fix the HTTP client's
- * exception, logged as the cause of the 503, quoted the body verbatim.
+ * <p>O corpo dessa resposta é escrito por um sistema que a aplicação não controla. Pode levar nomes
+ * internos de hosts, pilhas de chamadas ou, atrás de um proxy mal configurado, dados de
+ * requisições. Não pode chegar a quem chama nem ao log: a falha é descrita pelo tipo dela (conexão,
+ * tempo esgotado, status HTTP, documento inválido), nunca pelo que o provedor enviou. Antes da
+ * correção, a exceção do cliente HTTP, registrada como a causa do 503, citava o corpo ao pé da
+ * letra.
  */
 @IntegrationTest
 class IdentityProviderErrorResponseIntegrationTest {
@@ -82,7 +83,9 @@ class IdentityProviderErrorResponseIntegrationTest {
         .noneMatch(text -> text.contains(ScriptedIdentityProvider.ERROR_BODY_MARKER));
   }
 
-  /** Formatted messages plus every message in every exception chain, suppressed ones included. */
+  /**
+   * As mensagens formatadas mais toda mensagem de toda cadeia de exceções, inclusive as suprimidas.
+   */
   private List<String> everythingLogged() {
     List<String> texts = new ArrayList<>();
     for (ILoggingEvent event : log.list) {

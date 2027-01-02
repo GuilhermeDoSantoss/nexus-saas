@@ -1,5 +1,5 @@
 /**
- * Browser API of the {@code entitlements} module (ENT-05): the blueprint's {@code usage} and {@code
- * subscription} reads. Reads only; nothing here creates, changes or pays for a plan.
+ * API do navegador do módulo {@code entitlements} (ENT-05): as leituras {@code usage} e {@code
+ * subscription} do blueprint. São só leituras; nada aqui cria, altera ou paga um plano.
  */
 package com.guilhermedosantoss.nexus.entitlements.adapter.inbound.web;

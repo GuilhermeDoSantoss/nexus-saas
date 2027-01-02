@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The transport form of every pagination cursor ({@code API-02}): strict, bounded and bound. */
+/**
+ * A forma de transporte de todo cursor de paginação ({@code API-02}): estrita, limitada e amarrada.
+ */
 class OpaqueCursorTest {
 
   @Test
@@ -22,7 +24,7 @@ class OpaqueCursorTest {
         .contains(List.of("1700000000000000", "a-b_c.d"));
   }
 
-  /** Another kind or another number of fields is not this list's cursor. */
+  /** Outro tipo, ou outra quantidade de campos, não é o cursor desta lista. */
   @Test
   void aCursorIsBoundToItsKindAndShape() {
     String cursor = OpaqueCursor.encode("member-active", List.of("x"));
@@ -32,7 +34,9 @@ class OpaqueCursorTest {
     assertThat(OpaqueCursor.decode(cursor, "member-active", 2)).isEmpty();
   }
 
-  /** Untrusted input: anything but what encode produces is refused, never interpreted. */
+  /**
+   * Entrada não confiável: tudo o que não for o que encode produz é recusado, nunca interpretado.
+   */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -63,7 +67,7 @@ class OpaqueCursorTest {
     assertThat(OpaqueCursor.decode(null, "invitation", 2)).isEmpty();
   }
 
-  /** A field may not carry the separator or anything outside the safe alphabet. */
+  /** Um campo não pode levar o separador nem nada fora do alfabeto seguro. */
   @Test
   void encodingRefusesFieldsTheFormatReserves() {
     for (List<String> fields :

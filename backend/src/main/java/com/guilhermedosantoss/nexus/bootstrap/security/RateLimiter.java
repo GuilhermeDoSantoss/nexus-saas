@@ -7,25 +7,27 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 
 /**
- * One named rate limit applied separately to each key (a client address, a person, a service
- * principal), with a bounded number of keys in memory (SEC-02, ADR-019).
+ * Um limite de frequência nomeado, aplicado separadamente a cada chave (o endereço de um cliente,
+ * uma pessoa, um service principal), com uma quantidade limitada de chaves em memória (SEC-02,
+ * ADR-019).
  *
- * <p>Memory bound: at most {@code maxKeys} buckets are kept. When the map is full, buckets that
- * have refilled completely are dropped (a full bucket is indistinguishable from an absent one, see
- * {@link TokenBucket#isFull}). That sweep runs at most once per second, so a flood of new keys
- * cannot turn it into a CPU cost per request. If the map is still full after the sweep (many
- * distinct callers all drained at the same time, which only a distributed attack produces), a new
- * key is refused instead of evicting a caller that is being limited: evicting it would hand that
- * caller a fresh bucket. Existing keys keep working normally in that state.
+ * <p>Limite de memória: no máximo {@code maxKeys} baldes são guardados. Quando o mapa está cheio,
+ * os baldes que se encheram por completo são descartados (um balde cheio é indistinguível de um
+ * ausente, ver {@link TokenBucket#isFull}). Essa varredura roda no máximo uma vez por segundo,
+ * então uma enxurrada de chaves novas não consegue transformá-la num custo de CPU por requisição.
+ * Se o mapa continuar cheio depois dela (muitos clientes distintos, todos esgotados ao mesmo tempo,
+ * o que só um ataque distribuído produz), uma chave nova é recusada, em vez de se remover alguém
+ * que está sendo limitado: removê-lo lhe daria um balde cheio. As chaves que já existem seguem
+ * funcionando normalmente nesse estado.
  *
- * <p>The counters live in this instance only. That is correct for the single instance of the P0
- * deployment; with several instances each one limits on its own, and a shared store is the
- * documented evolution (ADR-019).
+ * <p>Os contadores vivem só nesta instância. Isso é correto para a instância única da implantação
+ * do P0; com várias, cada uma limita por conta própria, e um armazenamento comum é a evolução
+ * documentada (ADR-019).
  *
- * <p>Race left on purpose: a request that read a bucket just before the sweep dropped it spends a
- * token of the dropped bucket, so the caller's next request starts from a full one. The bucket was
- * full when dropped, so this grants at most one extra request in a rare interleaving; making it
- * exact would require a lock on every request.
+ * <p>Uma corrida é deixada de propósito: uma requisição que leu um balde logo antes de a varredura
+ * descartá-lo gasta uma ficha do balde descartado, então a próxima do mesmo cliente começa de um
+ * cheio. O balde estava cheio quando foi descartado, e por isso o efeito é no máximo uma requisição
+ * a mais, num entrelaçamento raro; torná-lo exato exigiria uma trava em toda requisição.
  */
 final class RateLimiter {
 
@@ -39,12 +41,12 @@ final class RateLimiter {
   private final AtomicLong lastSweep;
 
   /**
-   * Creates the limiter.
+   * Cria o limitador.
    *
-   * @param name stable name, used in logs and documentation, never a key
-   * @param limit limit applied to each key
-   * @param maxKeys most keys held in memory at once
-   * @param nanoClock current time in nanoseconds
+   * @param name nome estável, usado nos logs e na documentação, nunca uma chave
+   * @param limit limite aplicado a cada chave
+   * @param maxKeys máximo de chaves em memória ao mesmo tempo
+   * @param nanoClock horário atual em nanossegundos
    */
   RateLimiter(String name, RateLimit limit, int maxKeys, LongSupplier nanoClock) {
     this.name = Objects.requireNonNull(name, "name");
@@ -58,9 +60,9 @@ final class RateLimiter {
   }
 
   /**
-   * Admits or refuses one request of {@code key}.
+   * Aceita ou recusa uma requisição de {@code key}.
    *
-   * @return {@link Duration#ZERO} when admitted; otherwise how long the caller should wait
+   * @return {@link Duration#ZERO} quando é aceita; nos demais casos, quanto quem chama deve esperar
    */
   Duration acquire(String key) {
     long now = nanoClock.getAsLong();
@@ -82,12 +84,12 @@ final class RateLimiter {
     return name;
   }
 
-  /** Number of keys currently held; for tests of the memory bound. */
+  /** Quantidade de chaves guardadas agora; serve aos testes do limite de memória. */
   int trackedKeys() {
     return buckets.size();
   }
 
-  // One thread wins the right to sweep per interval; the others go on without waiting.
+  // Uma thread ganha o direito de varrer a cada intervalo; as outras seguem sem esperar.
   private void sweep(long now) {
     long previous = lastSweep.get();
     if (now - previous < SWEEP_INTERVAL_NANOS || !lastSweep.compareAndSet(previous, now)) {
@@ -96,7 +98,7 @@ final class RateLimiter {
     buckets.values().removeIf(bucket -> bucket.isFull(now));
   }
 
-  // What a refused new key is told to wait: the time one token takes to accrue.
+  // O que se manda uma chave nova recusada esperar: o tempo que uma ficha leva para se formar.
   private Duration timeForOneToken() {
     return Duration.ofNanos(Math.max(1L, (long) Math.ceil(1 / limit.tokensPerNanosecond())));
   }

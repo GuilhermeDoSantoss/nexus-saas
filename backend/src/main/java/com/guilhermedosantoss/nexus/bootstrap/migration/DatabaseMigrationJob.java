@@ -4,14 +4,14 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * The migration job: a short-lived process that applies the changelog and exits, run before the
- * application starts (the {@code migrate} service of Compose; an init container or a release step
- * elsewhere). Exit status 0 when every changeset is applied, 1 otherwise, so the platform can keep
- * the application from starting after a failed migration.
+ * O job de migração: um processo de vida curta que aplica o changelog e termina, rodado antes de a
+ * aplicação subir (o serviço {@code migrate} do Compose; um init container ou um passo de release
+ * em outros ambientes). O status de saída é 0 quando todo changeset está aplicado e 1 nos demais
+ * casos, para a plataforma poder impedir a aplicação de subir depois de uma migração que falhou.
  *
- * <p>Reads the same variables an operator sets for the database: {@code NEXUS_DB_URL}, {@code
- * NEXUS_DB_MIGRATOR_USERNAME} (default {@code nexus_migrator}) and {@code
- * NEXUS_DB_MIGRATOR_PASSWORD}. Prints one line per outcome and never the password.
+ * <p>Lê as mesmas variáveis que quem opera define para o banco: {@code NEXUS_DB_URL}, {@code
+ * NEXUS_DB_MIGRATOR_USERNAME} (padrão {@code nexus_migrator}) e {@code NEXUS_DB_MIGRATOR_PASSWORD}.
+ * Imprime uma linha por desfecho, e nunca a senha.
  */
 public final class DatabaseMigrationJob {
 
@@ -22,10 +22,10 @@ public final class DatabaseMigrationJob {
   }
 
   /**
-   * Runs the job with {@code environment}; returns the exit status.
+   * Roda o job com {@code environment} e devolve o status de saída.
    *
-   * @param out where the outcome is written
-   * @param err where a failure is written
+   * @param out onde o desfecho é escrito
+   * @param err onde uma falha é escrita
    */
   static int run(Map<String, String> environment, Consumer<String> out, Consumer<String> err) {
     String url = environment.get("NEXUS_DB_URL");

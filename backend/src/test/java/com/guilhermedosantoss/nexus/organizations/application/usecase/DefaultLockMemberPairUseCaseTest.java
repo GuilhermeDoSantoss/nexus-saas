@@ -19,9 +19,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The pair lock (PRJ-05): both identities in one call, only active memberships yield a role, and a
- * caller acting on itself is one identity, not a duplicate. The SQL lock is proven in PostgreSQL by
- * the project participant tests.
+ * O lock do par (PRJ-05): as duas identidades numa chamada só, só memberships ativas produzem um
+ * papel, e quem age sobre si mesmo é uma identidade, e não uma duplicata. O lock em SQL está
+ * provado no PostgreSQL pelos testes de participantes do projeto.
  */
 class DefaultLockMemberPairUseCaseTest {
 

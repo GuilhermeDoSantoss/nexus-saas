@@ -91,8 +91,9 @@ class RuntimeQueryPlansIntegrationTest {
   private static UUID participantOfLarge;
 
   /**
-   * Semeado pelo superusuário e analisado pela dona das tabelas. O parâmetro do data source faz o
-   * contexto da aplicação (e portanto as migrations) começar antes da semeadura.
+   * Semeado pelo superusuário e analisado pela dona das tabelas. O parâmetro do data source inicia
+   * o contexto da aplicação antes da semeadura; as tabelas não dependem dele, porque o banco
+   * compartilhado já chega migrado (GOV-36).
    */
   @BeforeAll
   static void seedOrganizationsOfDifferentSizes(@Autowired DataSource migratedApplicationDatabase)

@@ -34,8 +34,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * The payment history (PAY-10): only an OWNER, decided before any connection is taken, and one
- * read-only transaction for the page. What is read is proven over HTTP and PostgreSQL.
+ * O histórico de pagamentos (PAY-10): só um OWNER, decidido antes de qualquer conexão ser obtida, e
+ * uma transação só de leitura para a página. O que é lido está provado por HTTP e com o PostgreSQL.
  */
 class DefaultListPaymentsUseCaseTest {
 
@@ -74,7 +74,7 @@ class DefaultListPaymentsUseCaseTest {
     assertThat(events).containsExactly("read-only", "page " + CONTEXT.tenantId() + " 2");
   }
 
-  /** The row read beyond the page only says that there is another one. */
+  /** A linha lida além da página só diz que existe outra. */
   @Test
   void anotherPageStartsAfterTheLastPaymentShown() {
     stored = payments(3);
@@ -109,7 +109,7 @@ class DefaultListPaymentsUseCaseTest {
         .toList();
   }
 
-  /** Says which kind of transaction was asked for, and runs the work. */
+  /** Diz que tipo de transação foi pedido e executa o trabalho. */
   private final class RecordingRunner implements TenantTransactionRunner {
 
     @Override

@@ -9,20 +9,24 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * The secret that lets the recipient accept an invitation ({@code ACC-03}).
+ * O segredo que permite ao destinatário aceitar um convite ({@code ACC-03}).
  *
- * <p>256 bits from {@link SecureRandom}, encoded as 43 URL-safe Base64 characters without padding.
- * Only its SHA-256 is ever stored ({@link #hash()}): a token this random needs no slow hash (those
- * exist for low-entropy passwords), and an exact hash is what lets acceptance find the invitation.
- * The token itself exists in memory between creation and the creation response, and nowhere else:
- * not in the database, logs, audit, metrics, exception messages or later responses. It cannot be
- * recovered; a lost token means revoking the invitation and inviting again.
+ * <p>São 256 bits de {@link SecureRandom}, em 43 caracteres Base64 próprios para URL, sem
+ * preenchimento. Só o SHA-256 dele é gravado ({@link #hash()}): um token aleatório assim não
+ * precisa de um hash lento (que existe para senhas de baixa entropia), e é um hash exato que
+ * permite à aceitação encontrar o convite. O próprio token existe em memória entre a criação e a
+ * resposta dela, e em mais lugar nenhum: nem no banco, nem em logs, auditoria, métricas, mensagens
+ * de exceção ou respostas posteriores. Ele não pode ser recuperado; perder um token significa
+ * revogar o convite e convidar de novo.
  */
 public final class InvitationToken {
 
   private static final int BYTES = 32;
 
-  /** Shape of a token as it travels: 256 random bits, base64url without padding (43 characters). */
+  /**
+   * O formato de um token em trânsito: 256 bits aleatórios, base64url sem preenchimento (43
+   * caracteres).
+   */
   public static final String SHAPE_PATTERN = "[A-Za-z0-9_-]{43}";
 
   private static final Pattern SHAPE = Pattern.compile(SHAPE_PATTERN);
@@ -34,7 +38,7 @@ public final class InvitationToken {
     this.value = value;
   }
 
-  /** A new, unpredictable token. */
+  /** Um token novo e imprevisível. */
   public static InvitationToken generate() {
     byte[] bytes = new byte[BYTES];
     RANDOM.nextBytes(bytes);
@@ -42,9 +46,9 @@ public final class InvitationToken {
   }
 
   /**
-   * The token a person presents to accept an invitation ({@code ACC-04}), if it has the shape of
-   * one: exactly 43 URL-safe Base64 characters. Anything else is no token at all, and the caller
-   * answers exactly as for a token no invitation carries.
+   * O token que uma pessoa apresenta para aceitar um convite ({@code ACC-04}), se tem o formato de
+   * um: exatamente 43 caracteres Base64 próprios para URL. Qualquer outra coisa não é token nenhum,
+   * e quem chama responde exatamente como a um token que nenhum convite tem.
    */
   public static Optional<InvitationToken> parse(String text) {
     return text != null && SHAPE.matcher(text).matches()
@@ -52,22 +56,22 @@ public final class InvitationToken {
         : Optional.empty();
   }
 
-  /** The text given once to the inviter, to be passed to the recipient. */
+  /** O texto entregue uma vez a quem convida, para passar ao destinatário. */
   public String value() {
     return value;
   }
 
-  /** SHA-256 of the token text: the only form ever stored. */
+  /** O SHA-256 do texto do token: a única forma que é gravada. */
   public byte[] hash() {
     try {
       return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.US_ASCII));
     } catch (NoSuchAlgorithmException impossible) {
-      // Every Java platform must provide SHA-256.
+      // Toda plataforma Java é obrigada a oferecer SHA-256.
       throw new IllegalStateException(impossible);
     }
   }
 
-  /** Never prints the secret. */
+  /** Nunca imprime o segredo. */
   @Override
   public String toString() {
     return "InvitationToken[<redacted>]";

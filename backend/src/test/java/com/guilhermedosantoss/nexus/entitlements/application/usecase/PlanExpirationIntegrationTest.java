@@ -46,13 +46,13 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The end of a paid period in the audit trail, on PostgreSQL and as the runtime role (PAY-06,
- * ADR-012, decision D2): written once, whoever tries and however many times, only for what really
- * ended, and never without its event. That the plan changes at the exact instant without any of
- * this is proven in {@code PlanValidityIntegrationTest}, where no routine runs.
+ * O fim de um período pago na trilha de auditoria, no PostgreSQL e como a role de runtime (PAY-06,
+ * ADR-012, decisão D2): gravado uma vez, tente quem tentar e quantas vezes for, só para o que de
+ * fato terminou, e nunca sem o evento dele. Que o plano muda no instante exato sem nada disto está
+ * provado em {@code PlanValidityIntegrationTest}, onde nenhuma rotina roda.
  *
- * <p>The lookup answers about the whole platform, and the database is shared with the other test
- * classes: each test begins with nothing left to record, so that what is found is its own.
+ * <p>A consulta responde sobre a plataforma inteira, e o banco é compartilhado com as outras
+ * classes de teste: cada teste começa sem nada por registrar, para o que for encontrado ser dele.
  */
 @IntegrationTest
 class PlanExpirationIntegrationTest {
@@ -82,9 +82,9 @@ class PlanExpirationIntegrationTest {
     now = Instant.now();
   }
 
-  // ------------------------------------------------------------------------------- what is written
+  // ------------------------------------------------------------------------------- o que é gravado
 
-  /** By the platform, about the period, a moment after the end, and only the first time. */
+  /** Pela plataforma, sobre o período, um instante depois do fim, e só na primeira vez. */
   @Test
   void aPeriodThatEndedIsRecordedOnce() throws SQLException {
     UUID period = period(a, "ACTIVE", now.minus(Duration.ofDays(30)), now.minusSeconds(1));
@@ -96,7 +96,9 @@ class PlanExpirationIntegrationTest {
     assertThat(recorded(period)).isTrue();
   }
 
-  /** What an application that was stopped for long finds: each period has its own event. */
+  /**
+   * O que encontra uma aplicação que ficou muito tempo parada: cada período tem o próprio evento.
+   */
   @Test
   void everyPeriodThatEndedIsRecorded() throws SQLException {
     UUID first =
@@ -109,7 +111,7 @@ class PlanExpirationIntegrationTest {
     assertThat(trail(a)).containsExactlyInAnyOrder(EXPIRED + first, EXPIRED + second);
   }
 
-  /** Nothing ended: not the period in force, nor the next one, nor FREE, which never ends. */
+  /** Nada terminou: nem o período em vigor, nem o próximo, nem o FREE, que nunca termina. */
   @Test
   void whatDidNotEndIsNotRecorded() throws SQLException {
     period(a, "ACTIVE", now.minus(Duration.ofDays(1)), now.plus(Duration.ofDays(29)));
@@ -122,8 +124,8 @@ class PlanExpirationIntegrationTest {
   }
 
   /**
-   * The clock is read when the record is made, and not when the transaction began: a purchase that
-   * waited for its turn until after the end would otherwise leave it out.
+   * O relógio é lido quando o registro é feito, e não quando a transação começou: uma compra que
+   * esperou a vez até depois do fim o deixaria de fora.
    */
   @Test
   void aPeriodThatEndsWhileTheTransactionIsOpenIsRecorded() throws SQLException {
@@ -148,7 +150,7 @@ class PlanExpirationIntegrationTest {
     assertThat(trail(a)).containsExactly(EXPIRED + period);
   }
 
-  /** Its end was recorded when it was interrupted, and it has only one. */
+  /** O fim dele foi registrado quando foi interrompido, e ele só tem um. */
   @Test
   void anInterruptedPeriodDoesNotEndAgain() throws SQLException {
     period(a, "SUSPENDED", now.minus(Duration.ofDays(30)), now.minusSeconds(1));
@@ -159,7 +161,7 @@ class PlanExpirationIntegrationTest {
     assertThat(found()).isEmpty();
   }
 
-  /** The suspension stops the people, and not the clock of what they contracted (GOV-14). */
+  /** A suspensão para as pessoas, e não o relógio do que elas contrataram (GOV-14). */
   @Test
   void thePeriodOfASuspendedOrganizationIsRecordedToo() throws SQLException {
     UUID period = period(a, "ACTIVE", now.minus(Duration.ofDays(30)), now.minusSeconds(1));
@@ -171,9 +173,9 @@ class PlanExpirationIntegrationTest {
     assertThat(trail(a)).contains(EXPIRED + period);
   }
 
-  // --------------------------------------------------------------------------- once, or not at all
+  // --------------------------------------------------------------------------- uma vez, ou nenhuma
 
-  /** Several instances find the same period: one of them writes its end. */
+  /** Várias instâncias encontram o mesmo período: uma delas grava o fim dele. */
   @Test
   void simultaneousRoundsRecordOneEvent() throws Exception {
     UUID period = period(a, "ACTIVE", now.minus(Duration.ofDays(30)), now.minusSeconds(1));
@@ -189,9 +191,9 @@ class PlanExpirationIntegrationTest {
   }
 
   /**
-   * The narrowest of those races, step by step: this one is already waiting for the row when the
-   * other commits. What it then finds is a period that is recorded, or one that an operator has
-   * just interrupted, whose end is already in the trail as that.
+   * A mais estreita dessas corridas, passo a passo: esta já está esperando a linha quando a outra
+   * confirma. O que ela encontra então é um período registrado, ou um que um operador acabou de
+   * interromper, cujo fim já está na trilha como interrupção.
    */
   @ParameterizedTest
   @ValueSource(strings = {"expiration_recorded_at = now()", "status = 'SUSPENDED'"})
@@ -212,7 +214,10 @@ class PlanExpirationIntegrationTest {
     assertThat(trail(a)).isEmpty();
   }
 
-  /** A period that somebody holds for too long is left for the next round, as any passing fault. */
+  /**
+   * Um período que alguém segura por tempo demais fica para a próxima rodada, como qualquer falha
+   * passageira.
+   */
   @Test
   void theWaitForAPeriodIsBounded() throws SQLException {
     UUID period = period(a, "ACTIVE", now.minus(Duration.ofDays(30)), now.minusSeconds(1));
@@ -228,7 +233,7 @@ class PlanExpirationIntegrationTest {
     assertThat(trail(a)).containsExactly(EXPIRED + period);
   }
 
-  /** Whoever creates a project holds the counter, and neither of the two makes the other wait. */
+  /** Quem cria um projeto segura o contador, e nenhum dos dois faz o outro esperar. */
   @Test
   void theRoutineDoesNotWaitForTheQuota() throws SQLException {
     UUID period = period(a, "ACTIVE", now.minus(Duration.ofDays(30)), now.minusSeconds(1));
@@ -242,7 +247,9 @@ class PlanExpirationIntegrationTest {
     assertThat(trail(a)).containsExactly(EXPIRED + period);
   }
 
-  /** An end marked and not in the trail would be lost for ever: the next round finds it again. */
+  /**
+   * Um fim marcado e fora da trilha se perderia para sempre: a próxima rodada o encontra de novo.
+   */
   @Test
   void aFailureOfTheTrailLeavesThePeriodToBeRecorded() throws SQLException {
     UUID period = period(a, "ACTIVE", now.minus(Duration.ofDays(30)), now.minusSeconds(1));
@@ -260,9 +267,9 @@ class PlanExpirationIntegrationTest {
     assertThat(trail(a)).containsExactly(EXPIRED + period);
   }
 
-  // ------------------------------------------------------------------------------ one organization
+  // ------------------------------------------------------------------------------- uma organização
 
-  /** Only the rows of the organization of the transaction, and only inside one. */
+  /** Só as linhas da organização da transação, e só dentro de uma. */
   @Test
   void anotherOrganizationIsNotTouched() throws SQLException {
     TenantId b = organization("Outra que terminou");
@@ -274,7 +281,7 @@ class PlanExpirationIntegrationTest {
         .isInstanceOf(TenantTransactionViolationException.class);
     assertThatThrownBy(() -> transactions.run(context(a), () -> records.record(b)))
         .isInstanceOf(TenantTransactionViolationException.class);
-    // Whatever the statement says, Row-Level Security shows it the periods of A alone.
+    // Diga o comando o que disser, o Row-Level Security só lhe mostra os períodos de A.
     transactions.run(
         context(a),
         () ->
@@ -292,7 +299,7 @@ class PlanExpirationIntegrationTest {
     assertThat(found()).containsExactly(b);
   }
 
-  /** The one that ended first is found first, and never more than what was asked for. */
+  /** O que terminou primeiro é encontrado primeiro, e nunca mais do que foi pedido. */
   @Test
   void theOrganizationsAreFoundInTheOrderThatTheirPeriodsEnded() throws SQLException {
     TenantId b = organization("Terminou antes");
@@ -307,7 +314,7 @@ class PlanExpirationIntegrationTest {
     assertThat(found()).isEmpty();
   }
 
-  /** The bound is of the function, and not of who calls it. */
+  /** O limite é da função, e não de quem a chama. */
   @Test
   void noMoreThanAHundredAreEverListed() throws SQLException {
     for (int each = 0; each < 101; each++) {
@@ -317,12 +324,11 @@ class PlanExpirationIntegrationTest {
     assertThat(records.organizationsToRecord(1000)).hasSize(100);
   }
 
-  // --------------------------------------------------------------------- what the database refuses
+  // -------------------------------------------------------------------------- o que o banco recusa
 
   /**
-   * A mark earlier than the end, or on FREE, which has none, whatever the application does. The
-   * constraint knows nothing about the clock: that the end has already come is up to the statement
-   * that marks it.
+   * Uma marca anterior ao fim, ou no FREE, que não tem um, faça a aplicação o que fizer. A
+   * constraint não sabe nada do relógio: que o fim já chegou é tarefa do comando que o marca.
    */
   @ParameterizedTest
   @CsvSource({"PRO, now()", "PRO, ends_at - interval '1 microsecond'", "FREE, now()"})
@@ -345,9 +351,9 @@ class PlanExpirationIntegrationTest {
     assertThat(constraintIn(failure)).isEqualTo("subscriptions_expiration_recorded_after_the_end");
   }
 
-  // --------------------------------------------------------------------------------------- helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
-  /** Runs {@code statement} in the open transaction of {@code connection}, which keeps the row. */
+  /** Executa {@code statement} na transação aberta de {@code connection}, que segura a linha. */
   private static void hold(Connection connection, String statement, UUID row) throws SQLException {
     try (PreparedStatement holding = connection.prepareStatement(statement)) {
       holding.setObject(1, row);
@@ -381,7 +387,7 @@ class PlanExpirationIntegrationTest {
     return new TenantContext(tenant, new IdentityId(UUID.randomUUID()));
   }
 
-  /** The events about plans of {@code tenant}: {@code action author period}. */
+  /** Os eventos sobre planos de {@code tenant}: {@code action author period}. */
   private static List<String> trail(TenantId tenant) throws SQLException {
     return PaymentFixture.texts(
         "select concat_ws(' ', action, actor_kind, resource_id) from public.audit_events"
@@ -389,7 +395,7 @@ class PlanExpirationIntegrationTest {
         tenant.value());
   }
 
-  /** Whether the end of {@code period} is marked, and marked after it happened. */
+  /** Se o fim de {@code period} está marcado, e marcado depois de ter acontecido. */
   private static boolean recorded(UUID period) throws SQLException {
     return !PaymentFixture.texts(
             "select id from public.subscriptions where id = ? and expiration_recorded_at >= ends_at"
