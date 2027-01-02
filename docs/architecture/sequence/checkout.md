@@ -12,7 +12,7 @@ Status: desenho conciliado em 2026-12-29 com o contrato do provedor
 ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e com as decisões financeiras `GOV-38` e
 `GOV-39`. **Implementado no `PAY-03` com o provedor simulado** ([pagamentos](../PAYMENTS.md), seção 2) **e com o adapter do
 PagBank para o Pix (`PAY-07`) e o cartão de crédito (`PAY-08`)** (seções 2.7 e 2.8), que ainda não fez nenhuma chamada ao
-PagBank. Ainda não existem a página de checkout, que carrega o SDK, nem o débito. A repetição da chamada com a mesma chave só entra se o sandbox provar que ela é segura.
+PagBank. A página que o conduz também existe (`WEB-09`; [interface](../WEB_FRONTEND.md), seção 3.11). Falta o débito. A repetição da chamada com a mesma chave só entra se o sandbox provar que ela é segura.
 
 ```mermaid
 sequenceDiagram
@@ -153,8 +153,8 @@ sequenceDiagram
   ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md), seção 10).
 - **Política de conteúdo do checkout** (decisão `GOV-20`, 2026-12-20): só a rota de checkout
   recebe uma política dedicada e mínima, com as origens do provedor listadas por diretiva, sem
-  fonte curinga, `unsafe-inline` ou `unsafe-eval`. Ainda não implementada: a lista de origens é
-  validada em sandbox ([ADR-010](../../adr/ADR-010-framework-free-frontend.md); ADR-007,
+  fonte curinga, `unsafe-inline` ou `unsafe-eval`. Implementada no `WEB-09` com um só acréscimo, o
+  arquivo da biblioteca que cifra o cartão; o sandbox ainda precisa confirmar que ele basta ([ADR-010](../../adr/ADR-010-framework-free-frontend.md); ADR-007,
   seção 11).
 - **Retomada após recarregar a página:** o estado vem sempre do `GET` do pagamento; o QR Code
   e o Pix Copia e Cola de uma cobrança ainda válida podem ser reexibidos.

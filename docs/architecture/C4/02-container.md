@@ -130,9 +130,9 @@ flowchart TB
   notificação financeira foram conferidos na documentação oficial do PagBank; falta a prova em
   sandbox.
 - A página de checkout é a única que carrega script de terceiro (o SDK do provedor). A política
-  de conteúdo dedicada e mínima dessa rota foi decidida em 2026-12-20 (`GOV-20`) e ainda não
-  está implementada: a documentação do provedor confirma só a origem do script; as origens de
-  conexão e de quadros do desafio 3DS serão observadas em sandbox
+  de conteúdo dedicada e mínima dessa rota (`GOV-20`) está implementada para o Pix e o cartão de
+  crédito: libera só o arquivo do SDK, e só quando o provedor em uso precisa dele. As origens de
+  conexão e de quadros do desafio 3DS, do débito, serão observadas em sandbox
   ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md), seção 11).
 - A sessão do BFF fica na memória da instância, com uma única instância no P0 (decidido no
   ADR-004); assim a aplicação não escala horizontalmente sem afinidade.

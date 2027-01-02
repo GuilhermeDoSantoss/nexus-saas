@@ -159,8 +159,8 @@ anônimo, que um único carregamento de página esgotaria
 
 O que continua para o `WEB-11`:
 
-- a política dedicada e mínima da rota de checkout (`GOV-20`), que precisa carregar o SDK do
-  PagBank e depende de `GOV-22`;
+- a parte do débito com 3DS na política da rota de checkout, que depende de `GOV-22`. A do cartão de
+  crédito foi entregue no `WEB-09` (`GOV-20`);
 - `Permissions-Policy` e `Cross-Origin-Opener-Policy`, que só têm efeito em documentos;
 - revisão de segurança e de acessibilidade do conjunto de telas.
 

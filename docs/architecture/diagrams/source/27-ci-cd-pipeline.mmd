@@ -10,10 +10,9 @@ flowchart TB
     workflow CI tem oito jobs: gate de nomenclatura, build e testes do backend (que incluem
     o contrato OpenAPI), lint, testes e build do frontend, varredura de secrets, autoteste
     do gate pré-push, varredura de dependências e configuração, varredura das imagens de
-    PostgreSQL e Keycloak, e a imagem de container com varredura e smoke test, que depende
-    dos jobs de backend e de frontend e leva o que eles aprovaram. O job de testes de
-    navegador contra a aplicação real, com Keycloak, está planejado. Nenhuma imagem é
-    publicada e não há deploy.
+    PostgreSQL e Keycloak, e a imagem de container com varredura, smoke test e as jornadas
+    de navegador contra a aplicação real, com Keycloak. Esse job depende dos de backend e de
+    frontend e leva o que eles aprovaram. Nenhuma imagem é publicada e não há deploy.
   }
 
   subgraph triggers["Gatilhos"]
@@ -27,7 +26,7 @@ flowchart TB
     frontendJob["`**Frontend lint, tests and build**<br/>npm ci, lint, Vitest, build,<br/>npm audit, Playwright`"]
     secrets["`**Secret scan (Gitleaks)**<br/>histórico completo`"]
     prePush["`**Pre-push gate self-test**<br/>o hook local barra<br/>o que deve barrar`"]
-    image["`**Container image, vulnerability**<br/>**scan and smoke test**<br/>build, Trivy, compose, smoke`"]
+    image["`**Container image, vulnerability**<br/>**scan and smoke test**<br/>build, Trivy, compose, smoke<br/>e jornadas com Keycloak real`"]
     dependencies["`**Dependency and**<br/>**configuration scan (Trivy)**<br/>HIGH e CRITICAL`"]
     infraImages["`**Infrastructure image scan**<br/>**(PostgreSQL, Keycloak)**<br/>Trivy nos digests fixados`"]
     backend -->|"needs"| image
@@ -42,28 +41,20 @@ flowchart TB
     analyzeJs["`**Analyze (javascript-typescript)**<br/>security-extended`"]
   end
 
-  subgraph plannedJobs["Job planejado do CI"]
-    e2e["`**e2e**<br/>Playwright contra a aplicação<br/>real, com Keycloak`"]
-  end
-
   noteDelivery["Sem deploy: a imagem recebe a tag do commit e não é publicada.<br/>Não existe ambiente de produção."]
 
-  subgraph legend["Legenda · seta contínua: existe hoje<br/>seta tracejada: previsto"]
-    direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"]
+  subgraph legend["Legenda"]
+    legendImplemented["Implementado"]
   end
 
   triggers --> ci
   triggers --> codeql
-  ci -.-> plannedJobs
-  plannedJobs ~~~ noteDelivery
+  ci ~~~ noteDelivery
   noteDelivery ~~~ legend
 
   class naming,backend,frontendJob,secrets,prePush,dependencies,infraImages,image implemented
   class analyze,analyzeJs,legendImplemented implemented
-  class e2e,legendPlanned planned
   class events,schedule neutral
   class noteDelivery note
   class triggers,ci,codeql boundary
-  class plannedJobs boundaryPlanned
   class legend legendBox

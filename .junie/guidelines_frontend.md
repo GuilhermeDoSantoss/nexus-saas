@@ -196,8 +196,9 @@ frontend/
   um teste do backend falha se as duas divergirem ou se alguma origem externa aparecer. Mudar a
   política é mudar os dois arquivos, com justificativa no PR. O código precisa
   funcionar sob essa política (por isso, sem estilos/handlers inline gerados em runtime). A
-  página de checkout recebe uma política própria e mínima, com as origens do provedor listadas
-  uma a uma (`GOV-20`); nenhuma outra página carrega script ou frame de terceiros.
+  página de checkout recebe uma política própria e mínima (`GOV-20`): libera o arquivo exato da
+  biblioteca de cartões, e não o host, e só quando o provedor em uso precisa dela. Nenhuma outra
+  página carrega script ou frame de terceiros.
 - **Autorização**: esconder botão por role é só UX. Toda ação precisa funcionar corretamente
   quando o backend responde `403`/`404`.
 - O `tenantId` usado nas rotas vem do endereço da página, conferido pela forma (UUID v4, uma

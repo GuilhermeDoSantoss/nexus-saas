@@ -2,7 +2,8 @@
 
 - **Status:** Aceito em 2026-12-27 pelo responsável. Fundação implementada no `WEB-01` e cliente
   HTTP no `WEB-02`, com dois refinamentos registrados na seção "Implementação". A política do
-  checkout (item 8) continua dependendo de `GOV-22`.
+  checkout (item 8) está implementada para o Pix e o cartão de crédito (`WEB-09`); a parte do débito
+  com 3DS continua dependendo de `GOV-22`.
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Web Frontend, Payment Processing (checkout)
 - **Prioridade:** P0
@@ -46,10 +47,11 @@ aplicação sem um framework.
      `frame-src` e `form-action` **não estão documentadas**, e a página do 3DS orienta a não
      restringir domínios, o que colide com esta política. O detalhe, as referências e o conflito
      estão na [seção 11 do ADR-007](ADR-007-payment-integration-strategy.md);
-   - a política **não está implementada**: a lista final é validada em sandbox, primeiro em modo
-     somente-relatório (`Content-Security-Policy-Report-Only`), na capacidade de checkout. Se o
-     débito com 3DS não couber na política, a saída é nova decisão do responsável pelo projeto,
-     nunca um afrouxamento silencioso.
+   - a política **está implementada para o Pix e o cartão de crédito** (`WEB-09`), já imposta: libera
+     em `script-src` só o arquivo da biblioteca, e só quando o provedor em uso precisa dele. As
+     origens do débito com 3DS serão observadas em sandbox, primeiro em modo somente-relatório
+     (`Content-Security-Policy-Report-Only`). Se o débito não couber na política, a saída é nova
+     decisão do responsável pelo projeto, nunca um afrouxamento silencioso.
 9. **Armazenamento**: nenhum token ou dado sensível em `localStorage` ou `sessionStorage`.
 10. **Qualidade**: ESLint, Stylelint, html-validate, testes de módulos com Vitest, Playwright em
     viewport desktop e mobile.
@@ -111,10 +113,10 @@ do servidor de desenvolvimento e rejeita qualquer origem externa.
 
 - ~~Compatibilidade do Vitest 5 com Vite 7~~: verificada no `WEB-01` (Vitest 5.1.2 com Vite 7.3.8,
   148 testes de módulos executados).
-- Política de conteúdo do checkout: a regra foi decidida (`GOV-20`, item 8), mas a lista de
-  origens não está fechada. A documentação oficial só confirma a origem do script do SDK; as
-  origens de conexão, de quadros e de formulário do 3DS precisam ser observadas em sandbox
-  (ADR-007, seção 11).
+- Política de conteúdo do checkout: está implementada para o Pix e o crédito (item 8), mas a
+  biblioteca do PagBank ainda não foi executada sob ela: isso só o sandbox mostra (`EXT-03`). Para o
+  débito, a lista de origens não está fechada: as de conexão, de quadros e de formulário do 3DS
+  precisam ser observadas em sandbox (ADR-007, seção 11).
 - ~~Forma de incluir os assets no artefato~~: resolvida no `WEB-01` pelo estágio `web` da imagem
   (seção "Implementação"). O tempo do build da interface na máquina de 4 GB não foi medido
   (`FND-10`); na sessão remota o `vite build` leva cerca de 1 s.

@@ -430,8 +430,12 @@ preservada:
 4. A lista de origens usa **somente o que a documentação oficial afirma**. O que ela não afirma
    é observado em sandbox com a política em modo somente-relatório
    (`Content-Security-Policy-Report-Only`) antes de ser imposto.
-5. A política **não está implementada**. A lista final é validada em sandbox na capacidade de
-   checkout, junto com a implementação financeira.
+5. A política **está implementada para o Pix e o cartão de crédito** (`WEB-09`). O acréscimo é um só,
+   em `script-src`, e é mais estreito do que a origem: o **arquivo exato** da biblioteca, e não o host,
+   para que outro script do mesmo endereço continue bloqueado. Ele só existe quando o provedor em uso
+   precisa da biblioteca; com o provedor simulado, `/checkout` recebe a política de todas as páginas. Se
+   a biblioteca carrega outros arquivos, só o sandbox mostra (`EXT-03`): nesse caso o navegador os
+   bloqueia e o cartão fica indisponível, sem afrouxar nada. O 3DS do débito continua fora (`GOV-22`).
 
 O que a documentação oficial confirma e o que ela não diz (consulta de 2026-12-20; além das
 páginas referenciadas, busca textual por `Content-Security-Policy`, `CSP`, `script-src`,

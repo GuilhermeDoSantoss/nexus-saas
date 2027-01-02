@@ -4,14 +4,15 @@
 > (membership validation + PostgreSQL RLS), server-side sessions for browsers, validated JWTs for
 > integrations, deny-by-default contextual RBAC, payment activation only on authenticated
 > provider confirmation, and a DevSecOps pipeline. The controls of the current backend and of the web
-> pages are implemented and tested; the financial ones are proven with a simulated provider only. The
-> checkout page, its dedicated policy and the real provider integration do not exist yet.
+> pages are implemented and tested, the checkout page and its dedicated policy included; the financial
+> ones are proven with a simulated provider and with a local server that answers as the documentation of
+> PagBank says. Nothing has been proven in the sandbox of the provider yet.
 
 Status: **controles do backend atual implementados e testados** (prova de cada um no modelo de
 ameaças), inclusive a política de conteúdo das páginas (`WEB-01`) e os controles financeiros, estes
-**sem nenhum provedor homologado**: o simulado e o adaptador do Pix pelo PagBank, que só aceita o sandbox
-([pagamentos](../architecture/PAYMENTS.md), seção 2.7). **Ainda não existem:** a página de checkout, com a política
-dedicada dela, e os cartões.
+**sem nenhum provedor homologado**: o simulado e o adaptador do PagBank para o Pix e o cartão de crédito, que só
+aceita o sandbox ([pagamentos](../architecture/PAYMENTS.md), seções 2.7 e 2.8). A página de contratação e a política
+dedicada dela existem (`WEB-09`). **Ainda não existe:** o cartão de débito com 3DS.
 Regras operacionais: [`.junie/guidelines_security.md`](../../.junie/guidelines_security.md).
 Modelo de ameaças: [`threat-model/`](threat-model/README.md).
 
@@ -49,7 +50,9 @@ listada explicitamente, por diretiva (`script-src`, `connect-src`, `frame-src`, 
 e somente a partir do que a documentação oficial afirma. Hoje ela confirma uma origem
 (`https://assets.pagseguro.com.br`, script do SDK); as origens de conexão, de quadros e de
 formulário do desafio 3DS não estão documentadas e serão observadas em sandbox, com a política
-em modo somente-relatório, antes de serem impostas. A política **não está implementada**; o
+em modo somente-relatório, antes de serem impostas. Para o Pix e o cartão de crédito a política
+**está implementada** (`WEB-09`): libera o arquivo da biblioteca, e não o host, só em `/checkout` e
+só quando o provedor em uso precisa dela; o
 detalhe, as referências e o conflito com a orientação do provedor estão no
 [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 11, e no
 [ADR-010](../adr/ADR-010-framework-free-frontend.md).
@@ -128,7 +131,7 @@ risco residual.
 | Integração com o provedor de pagamento verificada só na documentação, não em sandbox | Aberto — depende de conta e token de sandbox (`EXT-03`) |
 | Estorno e chargeback sem tratamento automatizado | Aceito para o P0; impede declarar prontidão financeira para produção |
 | Lista de origens da política de conteúdo do checkout incompleta: a documentação do provedor só confirma a origem do script do SDK e orienta não restringir domínios no desafio 3DS, o que colide com a política decidida (`GOV-20`) | Aberto — observar em sandbox com a política em modo somente-relatório; se as origens dos emissores não forem enumeráveis, o débito com 3DS exige nova decisão do responsável (ADR-007, seção 11) |
-| Script do SDK do provedor sem versão fixa nem hash de integridade publicados | Aberto — risco de cadeia de suprimentos; a política dedicada restringe o alcance à rota de checkout |
+| Script do SDK do provedor sem versão fixa nem hash de integridade publicados | Aberto — risco de cadeia de suprimentos. A política dedicada o restringe a um arquivo, na rota de checkout, e a página só o pede de quem escolhe o cartão |
 | Prazo de retenção do registro de pagamento (sem dado do pagador) não definido | Aberto — nada é apagado durante a homologação; definir antes de produção (`GOV-39`) |
 | Sessão e contadores de limite de taxa em memória | Aceito para o P0 com instância única; revisão obrigatória antes de escalar (ADR-019) |
 | Alertas sem canal de notificação | Aberto — escolher o canal é decisão do responsável |

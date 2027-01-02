@@ -27,11 +27,14 @@
 > progress of the tasks, the usage of the plan, the latest activity for owners and administrators,
 > shortcuts and the first steps of a new organization. `WEB-08` delivered the page of the plan: the
 > plan in force and its period, the usage of its limit, FREE and PRO side by side, and who contracts
-> PRO, which is not possible yet and the page says so. `WEB-10` delivered the audit trail, with its
+> PRO. `WEB-10` delivered the audit trail, with its
 > filters and the history of one item, and the settings of an organization, where the owner changes
 > its name. Its second part gave a page to the three moments in which the person had nowhere to go: a
-> sign-in that failed, an address that does not exist and an application that cannot answer. The
-> payment screens come in the next deliveries.
+> sign-in that failed, an address that does not exist and an application that cannot answer. `WEB-09`
+> delivered the checkout: one page where the owner contracts PRO with Pix or credit card and follows
+> the charge until the backend confirms it with the provider, picking it up again after a reload, and
+> the history of payments on the page of the plan. No real money moves in this version, and the page
+> says so before any field.
 
 Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de código:
 [`guidelines_frontend.md`](../../.junie/guidelines_frontend.md). Sessão e login:
@@ -49,7 +52,8 @@ Decisão: [ADR-010](../adr/ADR-010-framework-free-frontend.md). Regras de códig
 | `/overview?organization=<id>` | `frontend/overview.html` | Dashboard de uma organização (seção 3.6): projetos ativos, tarefas pendentes, atrasadas e o andamento delas, membros, uso do plano, atividades recentes para quem pode lê-las, atalhos e, numa organização nova, os primeiros passos; e ainda nome, identificador, situação e o papel da pessoa. Organização suspensa e organização que não é da pessoa têm estado próprio | Idem; quem não participa da organização recebe "não encontrada" |
 | `/members?organization=<id>` | `frontend/members.html` | Membros e convites de uma organização (seção 3.3): quem participa e com que papel, alteração de papel, remoção, criação de convite com o link mostrado uma única vez, lista de convites e revogação | Idem; o que a página oferece segue o papel da pessoa, e quem decide cada pedido é a API |
 | `/projects?organization=<id>` | `frontend/projects.html` | Projetos de uma organização (seção 3.4): a lista, com a situação de cada um, o uso do plano (quantos projetos ativos de quantos o plano permite) e a criação | Idem; proprietário e administrador veem todos os projetos, os demais papéis só aqueles de que participam |
-| `/plan?organization=<id>` | `frontend/plan.html` | Plano e consumo de uma organização (seção 3.7): o plano em vigor e até quando, o limite, o que está em uso e as vagas, FREE e PRO lado a lado e quem contrata o PRO. Só leitura; a contratação ainda não existe | Idem; todos os papéis leem |
+| `/plan?organization=<id>` | `frontend/plan.html` | Plano e consumo de uma organização (seção 3.7): o plano em vigor e até quando, o limite, o que está em uso e as vagas, FREE e PRO lado a lado e quem contrata o PRO; para o proprietário, o caminho até a contratação e o histórico de pagamentos | Idem; todos os papéis leem, e só o proprietário vê o que é financeiro |
+| `/checkout?organization=<id>` | `frontend/checkout.html` | Contratação do PRO (seção 3.11): o resumo, o meio de pagamento, o envio e o acompanhamento da cobrança até o desfecho, retomado de onde estava em qualquer visita | Idem; só o proprietário contrata. Os demais papéis leem de quem é a página |
 | `/audit?organization=<id>` | `frontend/audit.html` | O histórico de auditoria de uma organização (seção 3.8): quem fez o quê, em qual item e quando, com filtros por recurso, ação e período, e o histórico de um item. Só leitura | Idem; proprietário e administrador. Os demais papéis leem de quem é a página |
 | `/settings?organization=<id>` | `frontend/settings.html` | Os dados que identificam uma organização e a alteração do nome (seção 3.9) | Idem; proprietário e administrador. Só o proprietário altera |
 | `/project?organization=<id>&project=<id>` | `frontend/project.html` | Um projeto (seção 3.4): dados, edição, arquivamento, participantes e histórico; e as suas tarefas (seção 3.5), em quadro ou em lista, com filtros, criação, edição e mudança de situação. Uma edição que encontra o projeto ou a tarefa alterados por outra pessoa mantém o que foi digitado e mostra a versão atual | Idem; projeto inexistente, de outra organização ou que o papel não lê recebe o mesmo "não encontramos este projeto" |
@@ -61,11 +65,12 @@ Quem entra hoje cria uma organização, alterna entre as de que participa, aceit
 recebido por link (seção 3.2), acompanha o andamento do trabalho no dashboard (seção 3.6), convida
 pessoas, administra os membros (seção 3.3), conduz projetos (seção 3.4) e as suas tarefas (seção 3.5),
 consulta o plano e o consumo (seção 3.7) e, como proprietário ou administrador, a auditoria (seção 3.8) e
-as configurações (seção 3.9). Os pagamentos ainda não têm tela.
+as configurações (seção 3.9). O proprietário contrata o PRO e acompanha os pagamentos (seção 3.11), em
+ambiente de testes.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Em construção', que diz que hoje a pessoa entra com a sua conta, cria organizações, alterna entre elas, convida pessoas, administra os membros, aceita um convite recebido, conduz projetos com participantes e tarefas, acompanha o plano e o consumo e consulta a auditoria da organização, e que a contratação do PRO ainda está sendo construída; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo.'."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Ambiente de demonstração', que diz que nenhum dinheiro real é cobrado nesta versão, que a contratação do PRO usa um provedor de pagamento de testes e que os dados devem ser fictícios; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo.'."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-creation.light.png" alt="Formulário de primeiro acesso em 1440 px, depois do login pelo Keycloak: cabeçalho com a marca, o seletor 'Organizações' e o menu da conta com o nome da pessoa sintética; título 'Crie sua organização' com as boas-vindas; campo 'Nome da organização' preenchido com Agência Lume Digital; campo 'Identificador' com agencia-lume-digital, derivado do nome, e a ajuda de que ele é único na plataforma e não pode ser alterado depois; botão 'Criar organização'; quadro 'O que acontece ao criar': a pessoa passa a ser a proprietária, a organização começa no plano FREE com até 5 projetos ativos, e a criação fica na trilha de auditoria."><br><sub>Primeiro acesso: quem não participa de nenhuma organização chega direto ao formulário.</sub></td>
   </tr>
   <tr>
@@ -94,7 +99,7 @@ as configurações (seção 3.9). Os pagamentos ainda não têm tela.
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-details.light.png" alt="Página do projeto Portal do cliente em 1440 px, vista pela proprietária: o caminho de volta para os projetos da organização, o nome, a situação 'Ativo', a data de criação e os botões 'Editar' e 'Arquivar'; o cartão 'Descrição'; a seção 'Tarefas', com o botão 'Nova tarefa', o filtro por responsável, a escolha entre quadro e lista e as cinco colunas do quadro, ainda sem nenhuma tarefa; e o começo do cartão 'Participantes', com o botão 'Adicionar participantes' e as pessoas com a data desde que participam."><br><sub>Página de um projeto. <a href="../assets/screenshots/web-project-archived-mobile.light.png">Um projeto arquivado, em 390 px</a>: só consulta, sem nenhum botão de alteração.</sub></td>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation-plan-limit.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px, depois de uma criação recusada: o aviso 'O plano não tem vaga para outro projeto ativo' diz que nada foi criado, que arquivar um projeto que não esteja mais em uso libera uma vaga, e que o plano PRO permite até 50 projetos ativos, com a contratação pelo Nexus ainda não disponível. O campo 'Nome' continua com 'Central de relatórios'. Atrás do diálogo, a lista de projetos e o cartão de uso do plano com o medidor cheio, em cor de atenção."><br><sub>O sexto projeto no plano FREE: a API recusa, e a tela diz o que libera uma vaga e quem contrata o PRO (seção 3.4).</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation-plan-limit.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px, depois de uma criação recusada: o aviso 'O plano não tem vaga para outro projeto ativo' diz que nada foi criado, que arquivar um projeto que não esteja mais em uso libera uma vaga, e que o plano PRO permite até 50 projetos ativos, e manda ver em Plano e consumo o que está em vigor e como contratar. O campo 'Nome' continua com 'Central de relatórios'. Atrás do diálogo, a lista de projetos e o cartão de uso do plano com o medidor cheio, em cor de atenção."><br><sub>O sexto projeto no plano FREE: a API recusa, e a tela diz o que libera uma vaga e quem contrata o PRO (seção 3.4).</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px: campo 'Nome' preenchido com Portal do cliente e com o anel de foco, campo 'Descrição (opcional)' preenchido, a ajuda de cada campo com o limite de caracteres e os botões 'Criar projeto' e 'Cancelar'. No canto, três avisos 'Projeto criado', um de cada projeto criado logo antes."><br><sub>Criação de projeto.</sub></td>
@@ -104,7 +109,18 @@ as configurações (seção 3.9). Os pagamentos ainda não têm tela.
     <td valign="top" colspan="2"><img src="../assets/screenshots/web-project-history.light.png" alt="Fim da página do projeto em 1440 px, vista pela proprietária: o cartão 'Participantes' com três pessoas e, abaixo dele, o cartão 'Histórico', com a explicação de que vai do mais antigo ao mais recente e de que as mudanças nas tarefas não aparecem ali. Quatro registros, cada um com ícone, data e hora: 'Você criou o projeto', 'Você adicionou Bruno Synthetic ao projeto', 'Você adicionou Carla Synthetic ao projeto' e 'Carla Synthetic editou o nome ou a descrição'."><br><sub>Histórico do projeto, no fim da página dele (<a href="../assets/screenshots/web-project-history-mobile.light.png">em 390 px</a>): só para os papéis a que a API responde.</sub></td>
   </tr>
   <tr>
-    <td colspan="2" valign="top" align="center"><img src="../assets/screenshots/web-plan-and-usage.light.png" width="720" alt="Página 'Plano e consumo' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', 'Membros', 'Plano', esta marcada, 'Auditoria' e 'Configurações'. No cartão 'Consumo', três números: limite do plano, 5; em uso, 5, na organização inteira; vagas disponíveis, 0, com um sinal de atenção e 'Nenhum projeto novo pode ser criado'; abaixo, o medidor cheio e o aviso de que arquivar um projeto que não esteja mais em uso libera a vaga. Ao lado, 'Plano em vigor': FREE, validade 'Sem prazo'. O cartão 'FREE e PRO' compara os dois numa tabela, com a coluna do FREE marcada 'Em vigor': até 5 e até 50 projetos ativos; sem custo e R$ 49,90; pagamento único, sem renovação automática, no PRO; sem prazo e 30 dias a partir da confirmação do pagamento; e, no fim do período, a volta ao FREE com projetos, dados e histórico preservados. Por fim, 'Contratação do PRO', com o selo 'Ainda não disponível', diz que só o Proprietário contrata, que a contratação pelo Nexus ainda não está disponível e que nenhuma cobrança é feita nesta versão."><br><sub>Plano e consumo, com o FREE no limite. <a href="../assets/screenshots/web-plan-mobile.light.png">Para quem é Membro, em 390 px</a>.</sub></td>
+    <td colspan="2" valign="top" align="center"><img src="../assets/screenshots/web-plan-and-usage.light.png" width="720" alt="Página 'Plano e consumo' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', 'Membros', 'Plano', esta marcada, 'Auditoria' e 'Configurações'. No cartão 'Consumo', três números: limite do plano, 5; em uso, 5, na organização inteira; vagas disponíveis, 0, com um sinal de atenção e 'Nenhum projeto novo pode ser criado'; abaixo, o medidor cheio e o aviso de que arquivar um projeto que não esteja mais em uso libera a vaga. Ao lado, 'Plano em vigor': FREE, validade 'Sem prazo'. O cartão 'FREE e PRO' compara os dois numa tabela, com a coluna do FREE marcada 'Em vigor': até 5 e até 50 projetos ativos; sem custo e R$ 49,90; pagamento único, sem renovação automática, no PRO; sem prazo e 30 dias a partir da confirmação do pagamento; e, no fim do período, a volta ao FREE com projetos, dados e histórico preservados. Em seguida, 'Contratação do PRO' diz que o pagamento é único, de R$ 49,90, e que os 30 dias começam na confirmação, com o botão 'Contratar o PRO' e a nota de que nenhum dinheiro real é cobrado nesta versão. Por fim, o cartão 'Pagamentos', visível apenas para o Proprietário, ainda sem nenhum."><br><sub>Plano e consumo, com o FREE no limite. <a href="../assets/screenshots/web-plan-mobile.light.png">Para quem é Membro, em 390 px</a>.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-checkout-purchase.light.png" alt="Página 'Contratar o PRO' da Agência Lume Digital em 1440 px, vista pela proprietária: o caminho de volta para Plano e consumo, o título e a faixa 'Ambiente de demonstração', que diz que nenhum dinheiro se move e pede que não se informem dados verdadeiros. No cartão 'Pagamento', os meios que o provedor simulado oferece, Pix, este marcado, cartão de débito e cartão de crédito, cada um com uma frase; o campo 'CPF ou CNPJ de quem paga', vazio, com a explicação de que o Nexus não guarda o dado e um exemplo fictício para usar; o botão 'Gerar Pix de R$ 49,90'; e o aviso de que sair da página não cancela a cobrança. Ao lado, o 'Resumo': organização, plano, período de 30 dias a partir da confirmação, cobrança única e o total de R$ 49,90."><br><sub>Contratação do PRO com o provedor simulado (seção 3.11).</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-checkout-credit-card.light.png" alt="A mesma página com o cartão de crédito escolhido, em 1440 px, na aplicação configurada para o PagBank: a faixa 'Ambiente de testes do PagBank' pede que não se use um cartão verdadeiro. Os meios são Pix e cartão de crédito. Abaixo, 'Dados do cartão', com os campos vazios: número, validade, código de segurança e nome impresso; a frase de que o cartão é cifrado neste navegador e de que o Nexus não recebe nem guarda o número; o campo 'CPF ou CNPJ de quem paga'; e o botão 'Pagar R$ 49,90 com cartão de crédito'."><br><sub>Cartão de crédito, com um servidor local no lugar do PagBank. Não é homologação.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-checkout-pix.light.png" alt="A mesma página depois de gerar o Pix, em 1440 px: o cartão 'Aguardando o pagamento' diz que, neste ambiente, o resultado é definido pelo provedor de testes e que a página se atualiza sozinha. O QR Code tem a legenda 'Demonstração: não pode ser pago.'; ao lado, 'Pix Copia e Cola' com um código que começa por 'PIX SIMULADO - SEM VALOR', o botão 'Copiar código' e o prazo, com a hora e a contagem de 30 minutos. Abaixo, plano, valor, meio, data e código da cobrança, os botões 'Verificar agora' e 'Voltar a Plano e consumo', e o quadro 'Quer pagar de outra forma?', que explica por que outro meio só é liberado depois de cerca de 32 minutos."><br><sub>Pix simulado à espera do pagamento. <a href="../assets/screenshots/web-checkout-pix-mobile.light.png">Em 390 px</a>.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-checkout-confirmed.light.png" alt="A mesma página depois da confirmação, em 1440 px: o cartão 'Pagamento confirmado', com um sinal verde, diz até quando o PRO está em vigor, e o QR Code não está mais na tela. Abaixo, plano, valor de R$ 49,90, meio, data e código da cobrança, e os botões 'Ver plano e consumo' e 'Ir para projetos'."><br><sub>O desfecho, dito só depois que a API o confirma.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top" align="center"><img src="../assets/screenshots/web-plan-pro-and-payments.light.png" width="720" alt="Página 'Plano e consumo' depois da contratação, em 1440 px: limite de 50 projetos ativos, 5 em uso e 45 vagas; 'Plano em vigor' com PRO, as datas de início e de fim e a nota de que não há renovação automática; a tabela com a coluna do PRO marcada 'Em vigor'; o texto de que uma nova contratação só é possível depois do fim do período; e, no cartão 'Pagamentos', uma linha: PRO por 30 dias, R$ 49,90, Pix, com as datas da contratação e da confirmação e o selo 'Pago'."><br><sub>O PRO em vigor e o histórico de pagamentos.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-audit-trail.light.png" alt="Página 'Auditoria' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', 'Membros', 'Plano', 'Auditoria', esta marcada, e 'Configurações'; o texto 'O que foi feito nesta organização, por quem e quando. A aplicação não altera nem apaga nenhum registro.'. No cartão 'Histórico', a nota de que só proprietários e administradores veem, de que os nomes das pessoas são os atuais e de que projetos, tarefas e convites aparecem pelo final do identificador; os filtros 'Recurso', 'Ação', 'De' e 'Até', com os botões 'Filtrar' e 'Limpar filtros'; e os cinco primeiros eventos: 'Você concluiu uma tarefa', 'Você mudou a situação de uma tarefa' e três vezes 'Você criou uma tarefa', cada um com data, hora, o final do identificador e o link 'Histórico desta tarefa'."><br><sub>Auditoria, com filtros por recurso, ação e período. <a href="../assets/screenshots/web-audit-project-history-mobile.light.png">O histórico de um só projeto, em 390 px</a>.</sub></td>
@@ -154,10 +170,10 @@ frontend/
 ├── index.html, home.html,         páginas do produto (entradas do build)
 │   organizations.html, new-organization.html,
 │   overview.html, projects.html, project.html,
-│   members.html, plan.html, audit.html,
-│   settings.html, invitation.html
+│   members.html, plan.html, checkout.html,
+│   audit.html, settings.html, invitation.html
 ├── styleguide.html                referência do Design System (só desenvolvimento)
-├── content-security-policy.js     política dos documentos, espelho da que o backend envia
+├── content-security-policy.js     políticas dos documentos, espelho das que o backend envia
 ├── src/
 │   ├── features/                  uma pasta por tela ou capacidade
 │   │   ├── entry/                 landing page: módulo, estilos e, à parte, os das ilustrações
@@ -167,14 +183,17 @@ frontend/
 │   │   ├── members/               membros e convites de uma organização; aceite de convite
 │   │   ├── projects/              lista de projetos com o uso do plano; página de um projeto, com
 │   │   │                          as suas tarefas em quadro ou em lista
-│   │   ├── plan/                  plano em vigor, consumo e comparação dos planos
+│   │   ├── plan/                  plano em vigor, consumo, comparação dos planos e pagamentos
+│   │   ├── checkout/              contratação do PRO: meio de pagamento, cartão cifrado, QR Code e
+│   │   │                          acompanhamento da cobrança
 │   │   ├── audit/                 histórico de auditoria, com os filtros
 │   │   └── styleguide/            referência do Design System
 │   └── shared/
 │       ├── api/                   cliente HTTP, CSRF, Problem Details, mensagens de erro, sessão,
 │       │                          organizações, membros e nomes das pessoas de uma organização, uso
-│       │                          do plano, trilha de auditoria, escopo de organização, paginação
-│       │                          por cursor, idempotência, caminho de um recurso
+│       │                          do plano, assinatura, pagamentos, trilha de auditoria, escopo de
+│       │                          organização, paginação por cursor, idempotência, caminho de um
+│       │                          recurso
 │       ├── components/            início comum das páginas internas, cabeçalho com seletor de
 │       │                          organização, navegação e estados de uma organização, avatar,
 │       │                          botão ocupado, confirmação, diálogo, campos, estado vazio,
@@ -183,15 +202,16 @@ frontend/
 │       │                          com versão, o que as partes de uma página pedem a ela, Tab retido
 │       │                          enquanto um modal abre, linha de detalhes de um item, item de uma
 │       │                          pessoa, retorno do foco, região que lê os próprios dados, uso do
-│       │                          plano, barra de proporção, números em destaque, página que o papel
-│       │                          não abre
+│       │                          plano, barra de proporção, números em destaque, campo com botão de
+│       │                          copiar, página que o papel não abre
 │       ├── styles/                tokens, tema do Bootstrap, base, layout, componentes, fontes
 │       ├── brand/                 símbolo do Nexus (também é o favicon)
 │       └── utils/                 construção segura de DOM, cancelamento, página restaurada,
 │                                  endereços das páginas, identificadores, papéis, permissões por
 │                                  papel, datas, nomes digitados, valores em reais, o que cada plano
-│                                  oferece, mescla de versões, nomes das situações de uma tarefa,
-│                                  textos dos eventos de auditoria
+│                                  oferece, situações de um pagamento, hora do servidor, mescla de
+│                                  versões, nomes das situações de uma tarefa, textos dos eventos de
+│                                  auditoria
 └── tests/
     ├── unit/                      Vitest + jsdom
     └── e2e/                       Playwright: pages/ (backend simulado) e runtime/ (aplicação real)
@@ -318,12 +338,12 @@ de entrada quando o navegador já tem sessão e mostra o aviso de sessão encerr
 
 | Bloco | Âncora | O que traz |
 |---|---|---|
-| Aviso de disponibilidade | — | "Em construção": o que funciona hoje (a entrada com a conta, a criação de organizações, a troca entre elas, os convites, a administração de membros, o aceite de um convite recebido, os projetos com participantes e tarefas, o acompanhamento do plano e do consumo e a consulta da auditoria) e que a contratação do PRO ainda está sendo construída |
+| Aviso do ambiente | — | "Ambiente de demonstração": nenhum dinheiro real é cobrado nesta versão, a contratação do PRO usa um provedor de pagamento de testes, e os dados informados devem ser fictícios |
 | Apresentação | — | Título, resumo, "Entrar", "Conhecer os recursos", o limite do FREE e a ilustração de um projeto |
 | Recursos | `#features` | Projetos com participantes, tarefas com responsável, prazo e situação, arquivamento e uso do plano aberto à equipe |
 | Colaboração | `#collaboration` | Três passos (criação da organização, convite por link, aceite pela pessoa convidada), a ilustração da lista de membros e o que cada um dos cinco papéis pode fazer |
 | Segurança | `#security` | Separação por organização no banco, permissões conferidas no servidor, auditoria que a aplicação não edita, senha que não passa pela aplicação |
-| Planos | `#plans` | FREE e PRO lado a lado: limite, preço e período. O PRO traz o aviso "Contratação ainda não disponível" e nenhum botão de compra. Abaixo, o que acontece no fim do período e a nota de que o valor é o da homologação e nenhuma cobrança é feita |
+| Planos | `#plans` | FREE e PRO lado a lado: limite, preço e período. O PRO traz o aviso "Contratação em ambiente de testes" e nenhum botão de compra, porque o plano é contratado dentro de uma organização. Abaixo, o que acontece no fim do período e a nota de que o valor é o da homologação e nenhum dinheiro real é cobrado |
 | Perguntas | `#faq` | Sete perguntas e respostas. A primeira diz o que já funciona nesta versão |
 | Chamada final e rodapé | — | "Entrar", com o que a entrada dá hoje, e os mesmos links das seções |
 
@@ -334,16 +354,12 @@ rodapé os repete em qualquer largura. Não há menu que dependa de script.
 Regras da página, que valem para qualquer texto público do produto:
 
 - **Só afirma o que o backend já impõe.** Cada número e cada regra tem uma fonte no repositório
-  (tabela abaixo). O que ainda não existe é dito como tal: a contratação do PRO, o cadastro aberto
-  e desfazer um arquivamento.
-- **Diz o que funciona hoje.** As regras descritas já são aplicadas pelo servidor, mas quem entra
-  ainda não encontra todas as telas. Por isso o aviso "Em construção" é a primeira coisa do
-  conteúdo, os passos da colaboração são descritos, e não escritos como ações que a página
-  oferece, e a chamada final promete só o que existe: a entrada, a criação da organização, os
-  convites, a administração de membros, os projetos, as tarefas e a auditoria, e diz que o PRO ainda
-  não pode ser contratado. O aviso acompanha cada tela entregue (mudou com `WEB-04`, com `WEB-06`, com
-  as duas partes do `WEB-07`, com o `WEB-08` e com o `WEB-10`; o `WEB-05` não o mudou, porque ele não
-  citava o dashboard; falta o `WEB-09`) e sai com a última; a revisão `WEB-11` confere.
+  (tabela abaixo). O que não existe é dito como tal: o cadastro aberto e desfazer um arquivamento.
+- **Diz em que ambiente a pessoa está.** Tudo o que a página descreve tem tela, mas o pagamento passa
+  por um provedor de testes. Por isso o aviso "Ambiente de demonstração" é a primeira coisa do
+  conteúdo, os passos da colaboração são descritos, e não escritos como ações que a página oferece, e a
+  chamada final promete só o que existe. O aviso sai quando houver autorização para cobrar de verdade; a
+  revisão `WEB-11` confere o texto inteiro.
 - **Não promete mais do que a aplicação garante.** A senha fica no provedor de identidade, que faz
   parte do produto: a página diz que a aplicação não a recebe, e não que ela não é guardada. A
   auditoria é imutável para a aplicação; quem administra o banco está fora dessa garantia
@@ -778,11 +794,11 @@ página do plano (seção 3.7). O que ele diz embaixo dos números (`usageGuidan
 | Acima do limite (um período PRO terminou com mais projetos ativos do que o FREE permite) | Nada foi apagado, os projetos existentes continuam funcionando, e as criações voltam quando o número de ativos ficar abaixo do limite | Idem, sem a orientação de arquivar |
 
 No plano FREE, no limite ou acima dele, o cartão acrescenta, **só para o proprietário**, que o PRO
-permite até 50 projetos ativos e que a contratação ainda não está disponível pelo Nexus (`WEB-09`).
+permite até 50 projetos ativos e que a contratação é feita em "Plano e consumo".
 Neste cartão, os demais papéis não leem nada sobre o PRO nem sobre contratação, que não cabe a eles; a
 comparação dos planos, para todos, está na página do plano.
-Nenhum botão de contratação existe ainda, porque nada o atenderia. Uma falha na leitura do uso
-aparece dentro do cartão, com nova tentativa, e nunca substitui a lista.
+O cartão não tem botão de contratação: o caminho até ela é um só, a página do plano. Uma falha na
+leitura do uso aparece dentro do cartão, com nova tentativa, e nunca substitui a lista.
 
 **Criar.** Um diálogo com nome (até 150 caracteres) e descrição opcional (até 2.000), conferidos
 na tela só para uma resposta imediata. **A página nunca decide que uma criação será recusada**: o
@@ -790,8 +806,8 @@ limite é imposto pelo backend, sob um lock, no instante da criação, e os núm
 estar velhos. O botão é sempre oferecido a quem cria, e a recusa
 `409 entitlements.quota_exceeded` é explicada no diálogo, com o que foi digitado mantido: "O plano
 não tem vaga para outro projeto ativo", o que libera uma vaga e o limite do PRO, de 50 projetos
-ativos. Sobre o PRO, o proprietário lê também que a contratação ainda não está disponível; os demais
-papéis que criam projetos, quem o contrata. A rota não aceita chave de idempotência; por isso, quando
+ativos. Sobre o PRO, o proprietário lê onde o contrata; os demais papéis que criam projetos, quem o
+contrata. A rota não aceita chave de idempotência; por isso, quando
 a resposta de uma criação se perde, o diálogo procura na lista um projeto com o mesmo nome e diz o que
 encontrou, com a data e a hora, antes de a pessoa decidir se cria de novo
 ([resultado desconhecido](#resultado-desconhecido-r-19)). Depois de criar, a lista e o uso são lidos de
@@ -1151,7 +1167,8 @@ porque nunca citaram o dashboard entre as telas que faltam.
 
 A página `/plan?organization=<id>` responde a quatro perguntas: qual plano está em vigor e até quando,
 quanto dele está em uso, o que cada plano oferece e quem contrata o PRO. Ela só lê. Usa as duas rotas que
-o backend já publicava ([planos e limites](ENTITLEMENTS.md), seção 3.4), sem nenhuma mudança nelas.
+o backend já publicava ([planos e limites](ENTITLEMENTS.md), seção 3.4), sem nenhuma mudança nelas, e,
+para o proprietário, a do histórico de pagamentos (seção 3.11).
 
 **Quem encontra o quê.** Todo papel lê a página, como na [matriz](../product/ACCESS_CONTROL_MATRIX.md):
 quem tem uma criação recusada por falta de vaga precisa conseguir ver por quê. "Plano" é uma seção da
@@ -1162,7 +1179,8 @@ leva até ela.
 |---|---|---|
 | Plano em vigor, período e consumo | Sim | Sim |
 | Comparação FREE e PRO | Sim | Sim |
-| Contratação do PRO | Lê que ela cabe ao seu papel e ainda não está disponível. Com um PRO em vigor, até quando ele vai e que uma nova contratação só é possível depois | Lê que quem contrata é o proprietário, e que ela ainda não está disponível |
+| Contratação do PRO | "Contratar o PRO", que leva à página de contratação. Com um PRO em vigor, até quando ele vai e que uma nova contratação só é possível depois | Lê que quem contrata é o proprietário |
+| Histórico de pagamentos | Sim | Não aparece, e a rota não é chamada |
 | Quando não há vaga | Que arquivar um projeto libera uma | Gestor e administrador leem o mesmo; membro e leitor, que o arquivamento libera, sem a orientação de fazê-lo |
 
 **Plano em vigor.** O FREE não tem prazo, e a página diz isso. O PRO mostra o início e o fim com a hora,
@@ -1185,11 +1203,11 @@ pagamento, validade e o que acontece no fim. Ela não espera o backend e continu
 vigor não pôde ser lido; só não marca qual dos dois é o atual. A marca é um selo com texto, e não só a cor
 da coluna. Em 360 px as três colunas cabem sem rolagem e sem quebrar palavra ao meio.
 
-**Nada é prometido.** O PRO ainda não pode ser contratado pelo Nexus, então não existe botão desabilitado
-nem link sem destino: o lugar da contratação diz a todos os papéis que ela ainda não está disponível, que
-o valor é o definido para a homologação e que nenhuma cobrança é feita nesta versão. Quem lesse só "peça ao
-proprietário" iria atrás do que não existe. O `WEB-09` põe ali o caminho para o checkout, para o
-proprietário. Nenhuma ação da página, nem o endereço dela, ativa um plano.
+**O caminho para contratar.** "Contratar o PRO" só aparece para o proprietário, sem PRO em vigor e com o
+plano lido: enquanto não se sabe qual está em vigor, não se oferece contratar outro. Não há botão
+desabilitado para os demais papéis, que leem a quem recorrer. Todos leem que o valor é o definido para a
+homologação e que nenhum dinheiro real é cobrado nesta versão. Nenhuma ação da página, nem o endereço dela,
+ativa um plano.
 
 **De onde vêm os números da oferta.** O limite em vigor vem sempre do backend. O que cada plano oferece
 (limites, preço e período) está escrito uma vez nos scripts, em `shared/utils/plans.js`, porque a API não
@@ -1356,6 +1374,81 @@ aplicação real, com o limite de produção esgotado.
 | Escolha do formato e da página | `ProblemRepresentation` e `BrowserNavigation` (backend, `bootstrap/error`) |
 | O código de suporte | A marca `{{supportCode}}` no HTML, trocada pelo backend no envio. É o único texto que o servidor escreve num documento da interface |
 
+### 3.11 Contratação e pagamentos (`WEB-09`)
+
+A página `/checkout?organization=<id>` contrata o PRO e acompanha a cobrança até o desfecho. Só o
+proprietário a usa; os demais papéis leem de quem ela é, e nenhuma rota financeira é chamada por eles.
+**Nada nela ativa um plano**: ela mostra o que o backend confirmou com o provedor
+([pagamentos](PAYMENTS.md)).
+
+| Estado | Quando | O que mostra |
+|---|---|---|
+| Contratação | Nenhum PRO em vigor e nenhuma cobrança em aberto | Resumo, meio de pagamento, documento de quem paga e envio. Se a última contratação não deu certo, como ela terminou |
+| Acompanhamento | Há uma cobrança em aberto, desta visita ou de outra | A situação dela e o que fazer |
+| Em vigor | Já existe um período PRO | Até quando ele vai |
+| Indisponível | Nenhum meio de pagamento no ambiente | Que não há o que contratar agora |
+| Sem acesso, suspensa, não encontrada | Como nas outras páginas de uma organização | Idem |
+
+**O ambiente vem antes de qualquer campo.** A API diz se o provedor é o simulado ou o de testes do
+PagBank, e a página abre com um aviso correspondente: ninguém deve descobrir depois de digitar um cartão
+verdadeiro que ali não se usa um. Nenhum texto manda pagar o código em um banco.
+
+**Só aparece o meio que se pode usar agora.** A lista vem de `GET /payment-options`. Um meio que o produto
+prevê e o ambiente não oferece não é mostrado nem desabilitado. Com o PagBank, hoje são o Pix e o cartão
+de crédito à vista. O provedor simulado oferece também o débito, sem 3DS, e nenhum dos cartões dele pede
+dados de cartão.
+
+**Pix.** O QR Code é desenhado na própria página a partir do código Copia e Cola (`uqr`). A imagem pronta
+que o provedor oferece não é usada: pedi-la contaria a um servidor de fora quem está pagando e quando, e a
+política de conteúdo não permite. A tela mostra o código com o botão de copiar, a hora em que ele vence e
+a contagem regressiva, pela hora do servidor. No fim do prazo o código sai da tela, e a situação vira
+"Conferindo o pagamento": quem pagou no último minuto pode estar certo, e só a consulta ao provedor
+responde.
+
+**Cartão de crédito.** A página cifra o cartão no navegador com a biblioteca oficial do PagBank e a chave
+pública que a API informou; o Nexus recebe só o texto cifrado e o nome impresso. A biblioteca só é pedida
+quando a pessoa escolhe o cartão, e sem ela não há compra com cartão: não existe um caminho que envie o
+cartão em claro. Trocar de meio retira da página os campos do cartão, e o código de segurança é apagado depois
+de cada envio. Número, validade, código e documento não entram em endereço, armazenamento do navegador,
+mensagem de erro nem registro.
+
+**O que recarregar mantém.** O meio escolhido fica no endereço (`&method=CREDIT_CARD`): quem recarrega,
+ou vai ao plano e volta pelo navegador, encontra o mesmo meio. Trocar de meio não cria uma entrada no
+histórico do navegador. O resto do formulário não é guardado em lugar nenhum e volta vazio, porque são o
+documento e o cartão de quem paga.
+
+**Acompanhar e retomar.** A página pergunta à API com espera crescente, de 5 a 30 segundos, só enquanto
+está à vista, e na hora em que a pessoa volta a ela. A cobrança em aberto vem do histórico, e não do
+endereço nem da memória da página: recarregar, fechar o navegador ou abrir em outro aparelho retoma do
+mesmo ponto. A tela só é redesenhada quando algo mudou, para o foco e o leitor de tela ficarem onde
+estavam.
+
+**Trocar de meio.** O PagBank não documenta como cancelar um Pix ainda não pago, e com duas cobranças
+abertas a pessoa poderia pagar as duas. A tela explica a espera, de cerca de 32 minutos no total, em vez
+de oferecer um botão que não teria efeito (`R-20`).
+
+**Resposta perdida.** O envio leva uma `Idempotency-Key`, a mesma enquanto o plano e o meio forem os
+mesmos, e a página nunca envia de novo sozinha. Ela lê o histórico: se a cobrança existe, passa a
+acompanhá-la; se não, diz que não sabe e deixa a decisão com a pessoa. Repetir com a mesma chave não cria
+outra cobrança.
+
+**Histórico.** A página do plano ganhou, para o proprietário, o cartão "Pagamentos": o que foi cobrado,
+por qual meio, quando e como terminou. O que a situação sozinha esconderia vem por extenso: um valor que
+chegou fora do prazo e não ativou o PRO, um pagamento em duplicidade, uma devolução. O código do Pix não
+está no histórico; uma cobrança em aberto tem ali o caminho até a tela que a acompanha.
+
+| Módulo | O que faz |
+|---|---|
+| `features/checkout/checkout-page.js` | Escolhe o estado da página |
+| `features/checkout/purchase-form.js`, `payer-document.js` | O formulário, o envio e as recusas; a conferência do CPF e do CNPJ, inclusive o alfanumérico |
+| `features/checkout/card-fields.js`, `card-data.js`, `card-library.js` | Os campos do cartão, a conferência deles e a biblioteca que os cifra |
+| `features/checkout/payment-tracking.js`, `pix-qr-code.js` | O acompanhamento e o desenho do QR Code |
+| `features/plan/payment-history.js` | O histórico, na página do plano |
+| `shared/api/payments-api.js`, `subscription-api.js` | As rotas financeiras e a da assinatura |
+| `shared/utils/payments.js` | O nome, o tom e a explicação de cada situação, iguais nas duas páginas |
+| `shared/utils/server-clock.js` | A hora do servidor, pela diferença medida em uma resposta |
+| `shared/components/copy-field.js` | Um valor com botão de copiar |
+
 ## 4. Como a aplicação entrega a interface
 
 O jar não contém a interface e a imagem não contém Node.js. O build do frontend (`dist/`) é
@@ -1385,8 +1478,26 @@ Sem `unsafe-inline`, sem `unsafe-eval`, sem curinga e sem nenhuma outra origem. 
 desenvolvimento do Vite envia o mesmo texto (`frontend/content-security-policy.js`), e
 `PageContentSecurityPolicyTest` reprova o build se os dois divergirem: uma página escrita em
 desenvolvimento já roda sob a política de produção. As respostas da API continuam com a política
-mais restrita de sempre (`default-src 'none'`). A página de checkout terá política própria
-(`GOV-20`, `WEB-09`); `Permissions-Policy` e `Cross-Origin-Opener-Policy` ficam para `WEB-11`.
+mais restrita de sempre (`default-src 'none'`). `Permissions-Policy` e `Cross-Origin-Opener-Policy`
+ficam para `WEB-11`.
+
+**A exceção da página de contratação** (`GOV-20`). Quem cifra o cartão é a biblioteca oficial do
+PagBank, servida do endereço dele. `/checkout` recebe a política acima com um acréscimo em
+`script-src`, e mais nada:
+
+```
+script-src 'self' https://assets.pagseguro.com.br/checkout-sdk-js/rc/dist/browser/pagseguro.min.js
+```
+
+- **É um arquivo, e não o host.** Outro script do mesmo endereço é bloqueado pelo navegador.
+- **Depende do provedor em uso.** O adaptador do provedor declara se precisa de uma biblioteca
+  (`ProviderCardLibrary`). Com o provedor simulado, `/checkout` recebe a política de todas as páginas.
+- **Vale só para esse endereço.** As outras páginas, os arquivos e os erros não mudam.
+- O servidor de desenvolvimento e o `vite preview` enviam sempre a versão com a exceção em `/checkout`,
+  para os testes de navegador exercitarem o cartão; o espelho é conferido pelo mesmo
+  `PageContentSecurityPolicyTest`, e o smoke confere na imagem a que corresponde ao provedor em uso.
+
+A autenticação 3DS do cartão de débito precisa de outras origens e não está nesta política (`GOV-22`).
 
 O que a página **não** é: controle de acesso. Os documentos das páginas internas são públicos e
 não têm dado algum; quem não tem sessão recebe `401` da API e é levado à entrada. O servidor
@@ -1489,8 +1600,8 @@ sem corpo, é o mesmo caso. A tela então não sabe se algo mudou, e segue cinco
 
 "Até agora" é parte do texto de propósito: o pedido ainda pode estar a caminho do servidor quando a
 leitura termina. Quando nem a leitura funciona, o formulário oferece "Verificar de novo", que só lê. A
-contratação do PRO segue a mesma regra pela `Idempotency-Key`, e a tela dela é a do `WEB-09`
-([pagamentos](PAYMENTS.md), seção 2.2).
+contratação do PRO segue a mesma regra pela `Idempotency-Key` (seção 3.11;
+[pagamentos](PAYMENTS.md), seção 2.2).
 
 ### 5.2 Organização, listas e versões
 
@@ -1635,17 +1746,16 @@ depender de um arquivo para ser entendida (seção 3.10).
 
 | Camada | O que prova | Onde | Quantidade |
 |---|---|---|---|
-| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário; datas, o que cada papel pode pedir na tela de membros, as regras da troca de papel, API de membros e convites, diálogo de formulário que não fecha com o pedido em curso, lista paginada e a apresentação de pessoas e convites; endereço e caminho de um projeto, API de projetos, o que o cartão de uso diz a cada papel, o diretório de nomes, a mescla de versões depois de um `412`, a página que perde a organização ou o projeto, Tab retido enquanto um modal abre e o retorno do foco; ciclo de vida e atraso de uma tarefa, a mudança de situação sobre um cartão desatualizado, os filtros lidos do endereço, quem pode receber uma tarefa, dias do calendário em três fusos e o diálogo que não aceita entrada enquanto fecha; os números do dashboard conforme o papel, o primeiro acesso, as frases dos eventos de auditoria comparadas com o catálogo do contrato, as larguras da barra de andamento e a distinção das cores dela; o plano em vigor e o seu período, o que os números dizem em cada situação do limite, as duas respostas que discordam, a comparação dos planos, quem lê o quê sobre a contratação, e preço, período e limites iguais na landing e nas telas; os filtros da auditoria lidos do endereço, os dias do período convertidos em instantes em três fusos e na mudança de horário, as ações e os recursos comparados com o contrato, o item de cada evento, e o nome e a leitura da organização | `frontend/tests/unit/` | 1.817 em 71 arquivos |
-| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 360 a 1440 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 1.366 aprovados nos projetos desktop e mobile; 232 pulados num dos dois, de propósito (teclado, arrastar com o mouse, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
-| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as páginas internas devolvendo o visitante sem sessão à entrada. A jornada de membros e convites, numa organização criada para ela: convite emitido na tela com o link lido uma única vez; o único proprietário sem poder se rebaixar nem sair; aceite pela pessoa convidada, que passa a ler os membros com o papel recebido; troca de papel refletida na página de quem mudou; remoção com perda imediata do acesso; convite revogado na tela, cujo link passa a ser recusado. A jornada de projetos: criação pela tela, uso do plano até o limite do FREE e a recusa do sexto projeto, participantes adicionados e removidos, o mesmo projeto editado em duas abas (a segunda recebe `412`, mantém o que digitou e só salva num segundo envio), arquivamento que devolve a vaga, e quem não participa sem ver o projeto. A jornada de tarefas: criação para uma pessoa que a inicia e conclui na própria sessão, a mesma tarefa editada em duas abas, o cartão desatualizado que não vira reabertura, o cartão arrastado, as tarefas abertas que saem de quem passa a leitor e o projeto arquivado só para consulta. A jornada do dashboard: os números conferidos com o trabalho que a própria jornada criou, os de quem é Membro só dos projetos dele, e o atalho que cria um projeto. A jornada do plano: a tela mostra o limite que a aplicação devolve, o consumo acompanha os projetos criados e arquivados, e quem é Membro lê os números da organização inteira. A jornada da administração: o nome alterado em duas abas (a segunda recebe `412` e só salva num segundo envio), as duas alterações na trilha sem o nome nelas, os filtros, o período e as páginas que a aplicação responde, e o que cada papel encontra nas duas páginas. As recusas a quem navega: um endereço que não existe e um retorno de login que nenhum pedido espera respondem com a página e o status da recusa, e dela a pessoa chega à entrada ou a um login novo; nenhuma das duas encerra a sessão de quem já tinha entrado. A contratação do PRO, que ainda não tem página, pelo contrato e com a sessão do navegador (`payments.spec.js`): o preço do servidor e a repetição que é a mesma cobrança; o pagamento que a aplicação descobre sozinha e o PRO de 30 dias na página do plano, com a segunda contratação recusada; e quem é Administrador sem contratar, sem ler a cobrança, e achando na trilha só a mudança de plano. A criação de organizações e a contratação respeitam os limites de produção: com eles esgotados, os cenários que dependem deles se declaram pulados, com o motivo | `frontend/tests/e2e/runtime/` | 54 |
-| Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 136 |
+| Módulos (Vitest, jsdom) | Cliente HTTP (CSRF, limite de tempo, cancelamento, versões, idempotência, sessão perdida), Problem Details, mensagens de erro, escopo de organização, paginação por cursor, sessão, construção de DOM sem interpretar marcação, componentes (formulário, estado de erro, paginação, sessão encerrada, diálogo de confirmação, avisos), recarga de página restaurada pelo histórico, contraste dos tokens, regras de lint; destino de quem entra, endereços das páginas e organização lida do endereço, identificadores, papéis, identificador derivado do nome, token do convite, cabeçalho com o seletor, API de organizações e o limite do FREE igual na landing e no formulário; datas, o que cada papel pode pedir na tela de membros, as regras da troca de papel, API de membros e convites, diálogo de formulário que não fecha com o pedido em curso, lista paginada e a apresentação de pessoas e convites; endereço e caminho de um projeto, API de projetos, o que o cartão de uso diz a cada papel, o diretório de nomes, a mescla de versões depois de um `412`, a página que perde a organização ou o projeto, Tab retido enquanto um modal abre e o retorno do foco; ciclo de vida e atraso de uma tarefa, a mudança de situação sobre um cartão desatualizado, os filtros lidos do endereço, quem pode receber uma tarefa, dias do calendário em três fusos e o diálogo que não aceita entrada enquanto fecha; os números do dashboard conforme o papel, o primeiro acesso, as frases dos eventos de auditoria comparadas com o catálogo do contrato, as larguras da barra de andamento e a distinção das cores dela; o plano em vigor e o seu período, o que os números dizem em cada situação do limite, as duas respostas que discordam, a comparação dos planos, quem lê o quê sobre a contratação, e preço, período e limites iguais na landing e nas telas; os filtros da auditoria lidos do endereço, os dias do período convertidos em instantes em três fusos e na mudança de horário, as ações e os recursos comparados com o contrato, o item de cada evento, e o nome e a leitura da organização; o CPF e o CNPJ de quem paga, inclusive o alfanumérico, a conferência do cartão pela hora do servidor, a biblioteca que o cifra (a que não chega, a que chega depois de a pessoa desistir e a que recusa), o envio sem resposta, a cobrança acompanhada até o desfecho, com as perguntas que param e as que continuam, o QR Code lido de volta por outro leitor, e o que o histórico diz de cada movimento de dinheiro | `frontend/tests/unit/` | 2.237 em 87 arquivos |
+| Navegador, backend simulado (Playwright, Chromium) | O que cada tela faz com cada resposta, sobre o build (`vite preview` servindo o `dist/` que vai para a imagem) e sob a política de conteúdo de produção: estados, teclado, foco, acessibilidade (axe), console sem erro, larguras de 320 a 1920 px sem rolagem horizontal. A referência do Design System não entra no build e é aberta no servidor de desenvolvimento, onde os quatro componentes que trabalham com a API são operados de verdade | `frontend/tests/e2e/pages/` | 1.665 aprovados nos projetos desktop e mobile; 313 pulados num dos dois, de propósito (teclado, arrastar com o mouse, iteração de larguras e os dois testes do próprio verificador de acessibilidade rodam no desktop) |
+| Navegador, aplicação real (Playwright) | A entrega: páginas e arquivos da imagem sob a política que a aplicação envia, login no Keycloak, sessão, cookie `HttpOnly`, nada em web storage, saída nas duas pontas. O contrato de que o cliente depende: token CSRF aceito, `ETag` devolvido, `412` para versão antiga e `428` sem versão, lista real percorrida por cursor, cursor recusado, `404` para organização alheia, sessão perdida anunciada uma vez e retomada por login em outra aba. A jornada de onboarding: organização criada pelo formulário, troca pelo seletor com duas abas em organizações diferentes, convite recusado para a conta errada e ainda válido, aceite pela pessoa convidada depois de entrar em outra aba, sessão perdida fechando as páginas; e as páginas internas devolvendo o visitante sem sessão à entrada. A jornada de membros e convites, numa organização criada para ela: convite emitido na tela com o link lido uma única vez; o único proprietário sem poder se rebaixar nem sair; aceite pela pessoa convidada, que passa a ler os membros com o papel recebido; troca de papel refletida na página de quem mudou; remoção com perda imediata do acesso; convite revogado na tela, cujo link passa a ser recusado. A jornada de projetos: criação pela tela, uso do plano até o limite do FREE e a recusa do sexto projeto, participantes adicionados e removidos, o mesmo projeto editado em duas abas (a segunda recebe `412`, mantém o que digitou e só salva num segundo envio), arquivamento que devolve a vaga, e quem não participa sem ver o projeto. A jornada de tarefas: criação para uma pessoa que a inicia e conclui na própria sessão, a mesma tarefa editada em duas abas, o cartão desatualizado que não vira reabertura, o cartão arrastado, as tarefas abertas que saem de quem passa a leitor e o projeto arquivado só para consulta. A jornada do dashboard: os números conferidos com o trabalho que a própria jornada criou, os de quem é Membro só dos projetos dele, e o atalho que cria um projeto. A jornada do plano: a tela mostra o limite que a aplicação devolve, o consumo acompanha os projetos criados e arquivados, e quem é Membro lê os números da organização inteira. A jornada da administração: o nome alterado em duas abas (a segunda recebe `412` e só salva num segundo envio), as duas alterações na trilha sem o nome nelas, os filtros, o período e as páginas que a aplicação responde, e o que cada papel encontra nas duas páginas. As recusas a quem navega: um endereço que não existe e um retorno de login que nenhum pedido espera respondem com a página e o status da recusa, e dela a pessoa chega à entrada ou a um login novo; nenhuma das duas encerra a sessão de quem já tinha entrado. A contratação do PRO, da página do plano ao período pago, com o provedor simulado (`payments.spec.js`): o Pix pedido pela tela ao preço do servidor, e a repetição que é a mesma cobrança; outro navegador que encontra a cobrança aberta e mostra o PRO de 30 dias quando a aplicação a descobre paga, com a segunda contratação recusada; e quem é Administrador sem contratar, sem ler a cobrança, e achando na trilha só a mudança de plano. A criação de organizações e a contratação respeitam os limites de produção: com eles esgotados, os cenários que dependem deles se declaram pulados, com o motivo | `frontend/tests/e2e/runtime/` | 56 |
+| Entrega pelo backend (integração, PostgreSQL real) | Catálogo fechado, cabeçalhos, cache, `304`, compressão, métodos recusados, travessia de diretório, destino do login, sessão não renovada por página | `StaticPageDeliveryIntegrationTest` | 145 |
 | Backend, unidade | Configuração obrigatória, entity tag, integridade do build na subida, documentos de erro e o código de suporte escapado, espelho da política | `bootstrap/web/*Test` | 43 |
-| Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada; e duas recusas a quem navega, com a página certa | `scripts/smoke-test.sh`, seção "Interface" | 30 verificações (as doze páginas do catálogo e duas de erro) |
+| Smoke do ambiente | Páginas, política, cache e todos os arquivos referenciados, na imagem empacotada; e duas recusas a quem navega, com a página certa | `scripts/smoke-test.sh`, seção "Interface" | 32 verificações (as treze páginas do catálogo e duas de erro) |
 
 Resposta simulada prova a tela, não a integração; o projeto `runtime` prova a integração dos
-fluxos que cobre. Nenhum substitui o outro. Os testes de navegador contra a aplicação real ainda
-não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte ponta a ponta
-(`WEB-12`).
+fluxos que cobre. Nenhum substitui o outro. No pipeline, o projeto `runtime` roda no job da imagem,
+contra o ambiente do Compose que ele acabou de subir (`.github/workflows/ci.yml`).
 
 ## 8. Pipeline, imagem e observabilidade
 
@@ -1675,7 +1785,15 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
 
 ## 9. Limitações conhecidas
 
-- Existem a landing e as onze páginas de quem entrou (seção 1). Falta a do checkout (`WEB-09`).
+- **A biblioteca oficial do PagBank não é exercitada pelos testes.** Eles servem, no endereço oficial,
+  uma substituta que cifra de verdade com a chave recebida. Que a biblioteca real carregue e funcione sob
+  a política da página só o sandbox prova (`EXT-03`): se ela pedir um segundo arquivo, o navegador o
+  bloqueia, e a tela diz que o cartão está indisponível.
+- Com o PagBank, o cartão de débito não aparece na contratação: depende da autenticação 3DS (`GOV-22`). O
+  provedor simulado o oferece, sem autenticação e sem pedir dados de cartão, o que não prova o débito. O
+  boleto não aparece em nenhum dos dois: depende da aprovação do prazo de vencimento (`PAY-12`).
+- Quem abriu a contratação antes de uma mudança de preço lê o preço antigo no resumo. O cobrado é sempre o
+  que o backend calcula, e é o que a tela de acompanhamento mostra.
 - A auditoria não tem filtro por autor: a rota não recebe um, e filtrar só a página carregada esconderia
   eventos sem avisar. O histórico de um membro mostra o que foi feito com ele, e não o que ele fez. Fica
   como extensão a decidir, no backend primeiro.
@@ -1692,9 +1810,9 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   os números de ontem, e a página não se atualiza sozinha: o que outra pessoa fez aparece ao recarregar.
 - O dashboard não lista as tarefas atrasadas: diz quantas são. Encontrá-las exige abrir os projetos,
   pelo mesmo motivo do item seguinte.
-- A landing descreve uma capacidade cuja tela ainda não existe na interface (a contratação do PRO, no
-  `WEB-09`), e diz isso no aviso "Em construção" e na primeira pergunta. Esses textos saem com ela; o
-  texto todo volta a ser conferido contra o produto na revisão `WEB-11`.
+- A landing diz que o pagamento usa um provedor de testes, no aviso do topo, nos planos e nas perguntas.
+  Esses textos mudam com a autorização para cobrar de verdade; o texto todo volta a ser conferido contra
+  o produto na revisão `WEB-11`.
 - As tarefas não têm filtro de atrasadas nem de "sem responsável", nem busca ou ordenação por prazo:
   `GET /projects/{projectId}/tasks` só recebe situação, responsável e paginação, sempre das mais
   recentes às mais antigas. Filtrar só as páginas carregadas esconderia tarefas sem avisar. A marca
@@ -1724,10 +1842,8 @@ não rodam no pipeline: dependem do ambiente do Compose e entram com a suíte po
   participantes que o diálogo de adição marca como "Já participa", até mil por projeto. Acima
   disso a tela continua correta e fica menos informativa: aparece o final do identificador, e
   ninguém é marcado.
-- A contratação do PRO ainda não existe na interface (`WEB-09`): no limite do plano, a tela orienta a
-  arquivar e diz ao proprietário que a contratação ainda não está disponível.
-- O PRO em vigor na página do plano é conferido na aplicação real, contratado pela API e pago no provedor
-  de pagamento simulado do laboratório (`runtime/payments.spec.js`), numa organização sem nenhum
+- O PRO em vigor na página do plano é conferido na aplicação real, contratado pela página e pago no
+  provedor de pagamento simulado do laboratório (`runtime/payments.spec.js`), numa organização sem nenhum
   projeto. Com projetos em uso, só é visto com resposta simulada.
 - A página do plano mostra o momento da leitura. Não há histórico de planos nem aviso de que um período
   está perto do fim, e um período que termina com a página aberta só aparece ao recarregar.

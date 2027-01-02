@@ -272,9 +272,9 @@ select payment_id, provider_reference, received_at
    A rotina volta sozinha na rodada seguinte, sem reiniciar a aplicação, e nenhuma pergunta se perde.
 2. **Rotina desligada por configuração.** Remova a variável e recrie a aplicação.
 3. **Provedor sem responder.** Não há o que fazer na aplicação. Acompanhe o provedor. Quando ele voltar, a próxima
-   pergunta pode estar a até uma hora de distância. Para antecipar, **peça ao Proprietário que consulte o
-   pagamento**: isso faz a rotina perguntar na rodada seguinte. Hoje a consulta é
-   `GET /app/api/v1/organizations/{id}/payments/{paymentId}`; a página é do `WEB-09`.
+   pergunta pode estar a até uma hora de distância. Para antecipar, **peça ao Proprietário que abra o
+   acompanhamento da cobrança** (**Plano e consumo** → **Acompanhar cobrança**): isso faz a rotina perguntar na
+   rodada seguinte. A página usa `GET /app/api/v1/organizations/{id}/payments/{paymentId}`.
 4. **Cartão sem referência.** Um operador de pagamentos procura a cobrança no painel do provedor e registra o que
    achou: [cartão cuja resposta se perdeu](payment-treatment.md#cartão-cuja-resposta-se-perdeu). Com mais de um caso,
    um novo se distingue pela **quantidade** no painel "Pagamentos sem resultado", porque o alerta já

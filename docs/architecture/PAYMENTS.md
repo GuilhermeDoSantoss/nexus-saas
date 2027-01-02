@@ -967,7 +967,7 @@ apontada é apagada ou troca de chave, e memberships e planos não fazem nem uma
 
 ### 11.1 Estado de cada capacidade
 
-Em 2026-12-31. **Nada foi homologado no sandbox:** nenhuma chamada saiu daqui para o PagBank. "Simulado" quer dizer que o
+Em 2027-01-02. **Nada foi homologado no sandbox:** nenhuma chamada saiu daqui para o PagBank. "Simulado" quer dizer que o
 fluxo inteiro roda contra o provedor simulado, que não move dinheiro; "adaptador pronto", que o código que fala com o
 PagBank existe e foi testado contra um servidor local que responde como a documentação dele.
 
@@ -980,15 +980,15 @@ PagBank existe e foi testado contra um servidor local que responde como a docume
 | Confirmação e ativação (`PAY-04`) | Implementado | Sim | Adaptador pronto para Pix e crédito | Não | `EXT-03` |
 | Notificações (`PAY-05`) | Implementado | Sim, com chaves próprias | Não | Não | Nenhuma mensagem verdadeira: `EXT-03`, `EXT-04` |
 | Reconciliação e tratamento por operador (`PAY-06`) | Implementado | Sim | Adaptador pronto para Pix e crédito | Não | `EXT-03` |
-| Pix (`PAY-07`) | Implementado, sem tela | Sim, com servidor local | Adaptador pronto | Não | Homologação: `EXT-03`; tela: `WEB-09` |
-| Cartão de crédito (`PAY-08`) | Implementado, sem tela | Sim, com servidor local | Adaptador pronto | Não | Homologação: `EXT-03`; a cifragem na página, com a tela: `WEB-09` |
+| Pix (`PAY-07`) | Implementado, com tela | Sim, com servidor local | Adaptador pronto | Não | Homologação: `EXT-03` |
+| Cartão de crédito (`PAY-08`) | Implementado, com tela | Sim, com servidor local e uma biblioteca substituta que cifra de verdade | Adaptador pronto | Não | Homologação, com a biblioteca oficial: `EXT-03` |
 | Cartão de débito com 3DS (`PAY-09`) | Não iniciado | — | Não | Não | Política de conteúdo do desafio (`GOV-22`), que só o sandbox decide |
-| Histórico (`PAY-10`) | Implementado, sem tela | Sim | Não se aplica | Não se aplica | A tela, com `WEB-09` |
+| Histórico (`PAY-10`) | Implementado, com tela | Sim | Não se aplica | Não se aplica | — |
 | Homologação (`PAY-11`) | Não iniciado | — | Não | Não | `EXT-03`, `EXT-04` |
 | Boleto (`PAY-12`) | Não iniciado | — | Não | Não | Prazo de vencimento a aprovar (`GOV-44`) |
-| Tela de contratação (`WEB-09`) | Não iniciado | — | Não | Não | Depende do que o adaptador devolve |
-| Resultado desconhecido (`R-19`) | Implementado, somente simulado | Sim | Não | Não | O texto na tela de contratação, com `WEB-09` |
-| Troca de meio (`R-20`) | Implementado, somente simulado | Sim | Não | Não | Boleto, com `PAY-12`; prazo na tela, com `WEB-09` |
+| Tela de contratação (`WEB-09`) | Implementada para Pix e crédito ([interface](WEB_FRONTEND.md), seção 3.11) | Sim, com os dois provedores | Não se aplica | Não | Débito, com `PAY-09`; boleto, com `PAY-12`; homologação, com `PAY-11` |
+| Resultado desconhecido (`R-19`) | Implementado, somente simulado | Sim | Não | Não | — |
+| Troca de meio (`R-20`) | Implementado, somente simulado | Sim | Não | Não | Boleto, com `PAY-12` |
 | Observabilidade financeira | Implementado: indicadores, painel próprio e sete alertas, com disparo e recuperação medidos | Sim, com o provedor simulado | Não | Não | Entrega do alerta a alguém fora do Prometheus e do Grafana; os limites, com o volume real |
 | Segurança e privacidade financeira | Implementado: isolamento, só o Proprietário, prova de origem, nenhum dado de cartão em claro aceito, dados de quem paga procurados em todos os canais, também com as respostas do PagBank (seção 8.1) | Sim | Adaptador pronto para Pix e crédito | Não | Repetir com as respostas do sandbox (`EXT-03`) |
 
@@ -997,7 +997,6 @@ PagBank existe e foi testado contra um servidor local que responde como a docume
 | Falta | Entra com |
 |---|---|
 | Cartão de débito no adaptador do PagBank | `PAY-09` |
-| Cifrar o cartão na página, com a biblioteca do PagBank e a política de conteúdo que ela pede | `WEB-09` |
 | Repetir a criação com a mesma chave de idempotência, se o sandbox provar que é seguro | `EXT-03` |
 | Prova, em sandbox, de qual mecanismo de autenticidade acompanha as notificações, e do reenvio delas | `EXT-03`, `EXT-04` |
 
