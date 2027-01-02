@@ -10,7 +10,7 @@
 > cursor pagination, organization scope, session recovery) and the shared components that use it
 > (form, error state, pagination, session notice). `WEB-03` delivered the landing page at `/`: a
 > static document, complete without scripts, that states only what the backend already enforces
-> and labels its two product pictures as illustrations. `WEB-04` delivered the first product
+> and shows screens of the product itself, filled with example data. `WEB-04` delivered the first product
 > screens: the start router, the list of the person's organizations, the creation form, the page
 > of one organization and the acceptance of an invitation, with a header that names the
 > organization on screen and switches to another. The organization is part of the address, so two
@@ -70,7 +70,7 @@ ambiente de testes.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links das seções e o botão Entrar; a faixa 'Ambiente de demonstração', que diz que nenhum dinheiro real é cobrado nesta versão, que a contratação do PRO usa um provedor de pagamento de testes e que os dados devem ser fictícios; título 'Projetos e tarefas da sua empresa em um só lugar'; botões Entrar e Conhecer os recursos; à direita, a ilustração de um projeto com quatro tarefas e o uso do plano, com a legenda 'Ilustração com dados de exemplo.'."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-entry-page.light.png" alt="Primeira tela da landing page do Nexus em 1440 px, servida pela aplicação: cabeçalho com a marca, os links Recursos, Colaboração, Segurança, Planos e Perguntas e o botão Entrar; logo abaixo, a faixa 'Ambiente de demonstração', que diz que nenhum dinheiro real é cobrado nesta versão, que a contratação do PRO usa um provedor de pagamento de testes e que os dados devem ser fictícios; título 'Projetos e tarefas da sua empresa em um só lugar', botões Entrar e Conhecer os recursos e a nota de que toda organização começa no plano FREE, com até 5 projetos ativos. Abaixo, o dashboard de uma organização de exemplo no computador e a lista de projetos dela no telefone."><br><sub>Landing page: o que o visitante vê ao abrir.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-creation.light.png" alt="Formulário de primeiro acesso em 1440 px, depois do login pelo Keycloak: cabeçalho com a marca, o seletor 'Organizações' e o menu da conta com o nome da pessoa sintética; título 'Crie sua organização' com as boas-vindas; campo 'Nome da organização' preenchido com Agência Lume Digital; campo 'Identificador' com agencia-lume-digital, derivado do nome, e a ajuda de que ele é único na plataforma e não pode ser alterado depois; botão 'Criar organização'; quadro 'O que acontece ao criar': a pessoa passa a ser a proprietária, a organização começa no plano FREE com até 5 projetos ativos, e a criação fica na trilha de auditoria."><br><sub>Primeiro acesso: quem não participa de nenhuma organização chega direto ao formulário.</sub></td>
   </tr>
   <tr>
@@ -82,23 +82,23 @@ ambiente de testes.
     <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-switcher.light.png" alt="Página de uma organização em 1440 px com o seletor do cabeçalho aberto: sob 'Suas organizações', Agência Lume Digital com o papel Proprietário e a marca de atual, e Vértice Serviços Empresariais com o papel Gestor; abaixo, 'Ver todas as organizações' e 'Nova organização'. Atrás do menu, o dashboard da organização: os números, o andamento das tarefas, o começo das atividades recentes, o uso do plano e o papel da pessoa."><br><sub>Seletor de organização: trocar é seguir um link, e a organização da tela é sempre a do endereço.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-suspended.light.png" alt="Página de uma organização suspensa em 1440 px: o seletor do cabeçalho mostra Vértice Serviços Empresariais; no lugar dos dados, um aviso com o título 'Vértice Serviços Empresariais está suspensa', a explicação de que os dados estão preservados mas nada pode ser consultado ou alterado até a reativação, e de que só a equipe que opera o Nexus suspende e reativa; abaixo, o botão 'Ver suas organizações'."><br><sub>Organização suspensa: continua visível, com explicação e sem acesso aos dados.</sub></td>
-    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-organization-overview-mobile.light.png" width="260" alt="O dashboard da Agência Lume Digital em 390 px, visto pela proprietária: o cabeçalho com o seletor abreviado, a navegação da organização, os botões 'Convidar pessoa' e 'Novo projeto', os quatro números em duas colunas (5 projetos ativos, 7 tarefas pendentes, 1 atrasada com o sinal de atenção e 3 membros ativos) e o começo do andamento das tarefas, com a barra e a lista em uma coluna."><br><sub>O dashboard em 390 px.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-organization-suspended.light.png" alt="Página de uma organização suspensa em 1440 px: o seletor do cabeçalho mostra Vértice Serviços Empresariais. No lugar dos dados, um cartão com o sinal de pausa nas cores de atenção, o título 'Vértice Serviços Empresariais está suspensa', a explicação de que os dados estão preservados mas nada pode ser consultado ou alterado até a reativação, a de que só a equipe que opera o Nexus suspende e reativa uma organização, e o botão 'Ver suas organizações'."><br><sub>Organização suspensa: continua visível, com explicação e sem acesso aos dados.</sub></td>
+    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-organization-overview-mobile.light.png" width="260" alt="O dashboard da Agência Lume Digital em 390 px, visto pela proprietária: o cabeçalho com o símbolo da marca e o seletor, a navegação da organização em uma fileira que rola para o lado, a faixa com o nome da organização e os botões 'Convidar pessoa' e 'Novo projeto', e os quatro números em duas colunas: 5 projetos ativos, 7 tarefas pendentes, 1 atrasada, com o sinal de atenção, e 3 membros ativos."><br><sub>O dashboard em 390 px.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-and-invitations.light.png" alt="Página de membros da Agência Lume Digital em 1440 px, vista pela proprietária: cabeçalho com o seletor da organização e o menu da conta; navegação da organização com 'Visão geral', 'Projetos', 'Membros', esta marcada, 'Plano', 'Auditoria' e 'Configurações'; título 'Membros', o texto 'Quem participa desta organização, com qual papel, e quem foi convidado.' e o botão 'Convidar pessoa'. No cartão 'Pessoas da organização', o filtro com Ativos e Removidos e três pessoas, cada uma com a data em que entrou, o papel e os botões 'Alterar papel' e 'Remover': Bruno Synthetic, Administrador; Carla Synthetic, Gestor; e Ana Synthetic, com a marca 'Você', Proprietário, e 'Sair da organização' no lugar de 'Remover'. No cartão 'Convites', a nota de que o Nexus não envia e-mail, de que o link aparece uma única vez e vale por 7 dias, e quatro convites para endereços sintéticos, cada um com a data de criação e quem criou: um pendente para Membro, com a data e a hora em que vence e o botão 'Revogar'; um revogado para Leitor; e dois aceitos, para Gestor e para Administrador."><br><sub>Membros e convites, como a proprietária vê (seção 3.3). <a href="../assets/screenshots/web-members-mobile.light.png">Em 390 px</a>.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-and-invitations.light.png" alt="Página de membros da Agência Lume Digital em 1440 px, vista pela proprietária: cabeçalho com o seletor da organização e o menu da conta; navegação da organização com 'Visão geral', 'Projetos', 'Membros', esta marcada, 'Plano', 'Auditoria' e 'Configurações'; título 'Membros', o texto 'Quem participa desta organização, com qual papel, e quem foi convidado.' e o botão 'Convidar pessoa'. No cartão 'Pessoas da organização', o filtro com Ativos e Removidos e três pessoas, cada uma com a data em que entrou, o papel e os botões 'Alterar papel' e 'Remover': Bruno Synthetic, Administrador; Ana Synthetic, com a marca 'Você', Proprietário, e 'Sair da organização' no lugar de 'Remover'; e Carla Synthetic, Gestor. No cartão 'Convites', a nota de que o Nexus não envia e-mail, de que o link aparece uma única vez e vale por 7 dias, e quatro convites para endereços sintéticos, cada um com a data de criação e quem criou: um pendente para Membro, com a data e a hora em que vence e o botão 'Revogar'; um revogado para Leitor; e dois aceitos, para Gestor e para Administrador."><br><sub>Membros e convites, como a proprietária vê (seção 3.3). <a href="../assets/screenshots/web-members-mobile.light.png">Em 390 px</a>.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-invitation-creation.light.png" alt="Diálogo 'Convidar pessoa' sobre a página de membros de Vértice Serviços Empresariais, em 1440 px: campo 'E-mail da pessoa' preenchido com um endereço sintético e a ajuda de que, para aceitar, a pessoa precisa entrar no Nexus com esse e-mail, já verificado; grupo 'Papel na organização' com os cinco papéis e a descrição de cada um, Gestor escolhido e com o anel de foco; a nota de que o Nexus não envia e-mail e de que no próximo passo o link do convite aparece uma única vez; botões 'Criar convite' e 'Cancelar'."><br><sub>Criação de convite. O passo seguinte, que mostra o link uma única vez, não é capturado: o link carrega o token.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-member-role-change.light.png" alt="Diálogo 'Alterar o papel de Carla Synthetic' sobre a página de membros, em 1440 px: grupo 'Novo papel' com os cinco papéis e a descrição de cada um, Leitor escolhido; quadro 'O que mais muda', que avisa que as tarefas abertas atribuídas a essa pessoa em projetos ativos ficam sem responsável e que voltar a outro papel depois não as devolve; botões 'Salvar papel' e 'Cancelar'."><br><sub>Alteração de papel: o que mais muda é dito antes de salvar.</sub></td>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-manager-view.light.png" alt="A página de membros da Agência Lume Digital vista por quem é Gestor, em 1440 px: o texto sob o título é 'Quem participa desta organização e com qual papel.' e não há botão 'Convidar pessoa'; o cartão 'Pessoas da organização' lista Carla Synthetic, com a marca 'Você', Gestor, Bruno Synthetic, Administrador, e Ana Synthetic, Proprietário, sem nenhum botão de alteração; o cartão 'Convites' diz que quem é proprietário ou administrador convida novas pessoas e altera papéis e que, com o papel dela, a pessoa consulta a lista de membros."><br><sub>A mesma página para quem é Gestor: só a lista de membros.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-members-manager-view.light.png" alt="A página de membros da Agência Lume Digital vista por quem é Gestor, em 1440 px: o texto sob o título é 'Quem participa desta organização e com qual papel.' e não há botão 'Convidar pessoa'; o cartão 'Pessoas da organização' lista Bruno Synthetic, Administrador, Ana Synthetic, Proprietário, e Carla Synthetic, com a marca 'Você', Gestor, sem nenhum botão de alteração; o cartão 'Convites' diz que quem é proprietário ou administrador convida novas pessoas e altera papéis e que, com o papel dela, a pessoa consulta a lista de membros."><br><sub>A mesma página para quem é Gestor: só a lista de membros.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-projects-and-plan-usage.light.png" alt="Página 'Projetos' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', esta marcada, 'Membros', 'Plano', 'Auditoria' e 'Configurações'; o texto 'Todos os projetos desta organização, dos mais recentes aos mais antigos.' e o botão 'Novo projeto'. No cartão 'Projetos da organização', quatro projetos com nome, descrição, data de criação e situação: Portal do cliente, Campanha de lançamento e Integração com o ERP, ativos, e Site institucional 2026, arquivado. Ao lado, o cartão 'Uso do plano', com o selo 'Plano FREE', a frase '3 de 5 projetos ativos', um medidor preenchido até três quintos e a nota de que restam 2 vagas e de que projetos arquivados não contam no limite, e o link 'Ver plano e consumo'."><br><sub>Projetos de uma organização e o uso do plano. O medidor informa; quem decide se cabe mais um projeto é a API. <a href="../assets/screenshots/web-projects-mobile.light.png">Em 390 px, no limite do plano</a>.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-projects-and-plan-usage.light.png" alt="Página 'Projetos' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', esta marcada, 'Membros', 'Plano', 'Auditoria' e 'Configurações'; o texto 'Todos os projetos desta organização, dos mais recentes aos mais antigos.' e o botão 'Novo projeto'. Sob 'Projetos da organização', quatro cartões, um por projeto, com nome, descrição, data de criação e situação: Portal do cliente, Campanha de lançamento e Integração com o ERP, ativos, e Site institucional 2026, arquivado. Ao lado, o cartão 'Uso do plano', com o selo 'Plano FREE', a frase '3 de 5 projetos ativos', um medidor preenchido até três quintos e a nota de que restam 2 vagas e de que projetos arquivados não contam no limite, e o link 'Ver plano e consumo'."><br><sub>Projetos de uma organização e o uso do plano. O medidor informa; quem decide se cabe mais um projeto é a API. <a href="../assets/screenshots/web-projects-mobile.light.png">Em 390 px, no limite do plano</a>.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-version-conflict.light.png" alt="Diálogo 'Editar projeto' sobre a página do projeto, em 1440 px, depois de um salvamento recusado porque outra pessoa alterou o projeto. No topo, o aviso 'O projeto mudou enquanto você editava', que diz que as alterações ainda não foram salvas. Abaixo, um quadro diz que outra pessoa alterou o mesmo campo, mostra o nome atual, 'Portal de autoatendimento', avisa que salvar de novo substitui a versão atual e oferece o botão 'Usar a versão atual'. O campo 'Nome' continua com o que a pessoa tinha digitado, 'Portal do cliente e de parceiros'. No fim, os botões 'Salvar alterações' e 'Cancelar'."><br><sub>Duas pessoas editaram o mesmo projeto. O que foi digitado fica, a versão atual aparece no mesmo diálogo, e só um segundo envio, feito pela pessoa, a substitui.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-details.light.png" alt="Página do projeto Portal do cliente em 1440 px, vista pela proprietária: o caminho de volta para os projetos da organização, o nome, a situação 'Ativo', a data de criação e os botões 'Editar' e 'Arquivar'; o cartão 'Descrição'; a seção 'Tarefas', com o botão 'Nova tarefa', o filtro por responsável, a escolha entre quadro e lista e as cinco colunas do quadro, ainda sem nenhuma tarefa; e o começo do cartão 'Participantes', com o botão 'Adicionar participantes' e as pessoas com a data desde que participam."><br><sub>Página de um projeto. <a href="../assets/screenshots/web-project-archived-mobile.light.png">Um projeto arquivado, em 390 px</a>: só consulta, sem nenhum botão de alteração.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-project-details.light.png" alt="Página do projeto Portal do cliente em 1440 px, vista pela proprietária: o caminho de volta para os projetos da organização, o nome, a situação 'Ativo', a data de criação e os botões 'Editar' e 'Arquivar'; o cartão 'Descrição'; a seção 'Tarefas', com o botão 'Nova tarefa', o filtro por responsável, a escolha entre quadro e lista e as cinco colunas do quadro, ainda sem nenhuma tarefa; e o cartão 'Participantes', com o botão 'Adicionar participantes' e três pessoas, cada uma com a data desde que participa."><br><sub>Página de um projeto. <a href="../assets/screenshots/web-project-archived-mobile.light.png">Um projeto arquivado, em 390 px</a>: só consulta, sem nenhum botão de alteração.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-project-creation-plan-limit.light.png" alt="Diálogo 'Novo projeto' sobre a página de projetos, em 1440 px, depois de uma criação recusada: o aviso 'O plano não tem vaga para outro projeto ativo' diz que nada foi criado, que arquivar um projeto que não esteja mais em uso libera uma vaga, e que o plano PRO permite até 50 projetos ativos, e manda ver em Plano e consumo o que está em vigor e como contratar. O campo 'Nome' continua com 'Central de relatórios'. Atrás do diálogo, a lista de projetos e o cartão de uso do plano com o medidor cheio, em cor de atenção."><br><sub>O sexto projeto no plano FREE: a API recusa, e a tela diz o que libera uma vaga e quem contrata o PRO (seção 3.4).</sub></td>
   </tr>
   <tr>
@@ -123,19 +123,19 @@ ambiente de testes.
     <td colspan="2" valign="top" align="center"><img src="../assets/screenshots/web-plan-pro-and-payments.light.png" width="720" alt="Página 'Plano e consumo' depois da contratação, em 1440 px: limite de 50 projetos ativos, 5 em uso e 45 vagas; 'Plano em vigor' com PRO, as datas de início e de fim e a nota de que não há renovação automática; a tabela com a coluna do PRO marcada 'Em vigor'; o texto de que uma nova contratação só é possível depois do fim do período; e, no cartão 'Pagamentos', uma linha: PRO por 30 dias, R$ 49,90, Pix, com as datas da contratação e da confirmação e o selo 'Pago'."><br><sub>O PRO em vigor e o histórico de pagamentos.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-audit-trail.light.png" alt="Página 'Auditoria' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', 'Membros', 'Plano', 'Auditoria', esta marcada, e 'Configurações'; o texto 'O que foi feito nesta organização, por quem e quando. A aplicação não altera nem apaga nenhum registro.'. No cartão 'Histórico', a nota de que só proprietários e administradores veem, de que os nomes das pessoas são os atuais e de que projetos, tarefas e convites aparecem pelo final do identificador; os filtros 'Recurso', 'Ação', 'De' e 'Até', com os botões 'Filtrar' e 'Limpar filtros'; e os cinco primeiros eventos: 'Você concluiu uma tarefa', 'Você mudou a situação de uma tarefa' e três vezes 'Você criou uma tarefa', cada um com data, hora, o final do identificador e o link 'Histórico desta tarefa'."><br><sub>Auditoria, com filtros por recurso, ação e período. <a href="../assets/screenshots/web-audit-project-history-mobile.light.png">O histórico de um só projeto, em 390 px</a>.</sub></td>
+    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-audit-trail.light.png" alt="Página 'Auditoria' da Agência Lume Digital em 1440 px, vista pela proprietária: navegação da organização com 'Visão geral', 'Projetos', 'Membros', 'Plano', 'Auditoria', esta marcada, e 'Configurações'; o texto 'O que foi feito nesta organização, por quem e quando. A aplicação não altera nem apaga nenhum registro.'. No cartão 'Histórico', a nota de que só proprietários e administradores veem, de que os nomes das pessoas são os atuais e de que projetos, tarefas e convites aparecem pelo final do identificador; os filtros 'Recurso', 'Ação', 'De' e 'Até', com os botões 'Filtrar' e 'Limpar filtros'; e os sete primeiros eventos, em uma linha do tempo: 'Você concluiu uma tarefa', 'Você mudou a situação de uma tarefa', três vezes 'Você criou uma tarefa', 'Você alterou o papel de uma pessoa, de Administrador para Membro' e 'Carla Synthetic editou uma tarefa', cada um com data, hora, de quem ou do que trata e o link para o histórico dele."><br><sub>Auditoria, com filtros por recurso, ação e período. <a href="../assets/screenshots/web-audit-project-history-mobile.light.png">O histórico de um só projeto, em 390 px</a>.</sub></td>
     <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-organization-settings.light.png" alt="Página 'Configurações' da Agência Lume Digital em 1440 px, vista pela proprietária: na navegação da organização, 'Configurações' marcada. No cartão 'Dados da organização', o botão 'Alterar nome' e os dados: nome, identificador agencia-lume-digital, situação Ativa, papel Proprietário e o código para integrações. Ao lado, a nota 'O que pode mudar': só quem é proprietário altera o nome, e a mudança fica registrada na auditoria; o identificador não muda; e só a equipe que opera o Nexus suspende ou reativa uma organização."><br><sub>Configurações: os dados da organização. Só quem é Proprietário altera o nome.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-tasks-board.light.png" alt="Seção 'Tarefas' da página de um projeto em 1440 px, vista pela proprietária, no quadro: o botão 'Nova tarefa', o filtro 'Responsável' em 'Todos os responsáveis' e a escolha entre 'Quadro', marcado, e 'Lista'. Cinco colunas, cada uma com o número de tarefas: A fazer, 2; Em andamento, 2; Bloqueadas, 1; Concluídas, 1; Canceladas, 1. Cada cartão traz o título, o prazo, quando há, o responsável ou 'Sem responsável' e um botão com o passo mais comum: Iniciar, Concluir, Retomar ou Reabrir; a tarefa cancelada não tem botão. 'Aprovar o orçamento de mídia', em andamento e com prazo em 27 de dezembro de 2026, tem a marca 'Atrasada'. Abaixo começa o cartão 'Participantes'."><br><sub>Tarefas de um projeto em quadro. O cartão oferece o passo mais comum; as outras mudanças ficam no diálogo da tarefa, e arrastar é um extra para o mouse.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-tasks-board.light.png" alt="Seção 'Tarefas' da página de um projeto em 1440 px, vista pela proprietária, no quadro: o botão 'Nova tarefa', o filtro 'Responsável' em 'Todos os responsáveis' e a escolha entre 'Quadro', marcado, e 'Lista'. Cinco colunas, cada uma com o número de tarefas: A fazer, 2; Em andamento, 2; Bloqueadas, 1; Concluídas, 1; Canceladas, 1. Cada cartão traz o título, o prazo, quando há, o responsável ou 'Sem responsável' e um botão com o passo mais comum: Iniciar, Concluir, Retomar ou Reabrir; a tarefa cancelada não tem botão. 'Aprovar o orçamento de mídia', em andamento e com prazo em 1 de janeiro de 2027, tem a marca 'Atrasada'. Abaixo começa o cartão 'Participantes'."><br><sub>Tarefas de um projeto em quadro. O cartão oferece o passo mais comum; as outras mudanças ficam no diálogo da tarefa, e arrastar é um extra para o mouse.</sub></td>
     <td width="50%" valign="top"><img src="../assets/screenshots/web-tasks-list.light.png" alt="A mesma seção em 1440 px, na lista: os filtros 'Responsável' e 'Situação' e a escolha entre 'Quadro' e 'Lista', esta marcada. As mesmas sete tarefas, uma por linha, com o título, o prazo, quando há, o responsável ou 'Sem responsável', a situação em um selo e o mesmo botão que o cartão do quadro oferece; a cancelada não tem botão. 'Aprovar o orçamento de mídia' tem a marca 'Atrasada' ao lado do prazo."><br><sub>As mesmas tarefas em lista, com os mesmos botões. A vista e os filtros ficam no endereço: recarregar ou compartilhar o link mantém a escolha.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-task-details.light.png" alt="Diálogo de uma tarefa, 'Aprovar o orçamento de mídia', sobre o quadro, em 1440 px: situação 'Em andamento' com a marca 'Atrasada', responsável Carla Synthetic, prazo em 27 de dezembro de 2026, quando e por quem foi criada, quando foi atualizada e a frase 'Esta tarefa não tem descrição.'. Sob 'Mudar a situação', os botões 'Concluir', 'Bloquear', 'Voltar para A fazer' e 'Cancelar tarefa'; separado deles, o botão 'Editar tarefa'."><br><sub>Uma tarefa: só aparecem as mudanças que o ciclo de vida permite a partir da situação atual.</sub></td>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-task-creation.light.png" alt="Diálogo 'Nova tarefa' sobre a página do projeto, em 1440 px: campo 'Título' preenchido com Produzir as peças para redes sociais e com o anel de foco, campo 'Descrição (opcional)' preenchido, campo 'Responsável' com Bruno Synthetic e a ajuda de que podem receber tarefas os participantes do projeto, menos quem tem o papel de leitor, e campo 'Prazo (opcional)' com 05/01/2027 e a ajuda de que é o último dia para concluir e de que não há lembrete automático; botões 'Criar tarefa' e 'Cancelar'."><br><sub>Criação de tarefa: responsável e prazo são opcionais.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-task-details.light.png" alt="Diálogo de uma tarefa, 'Aprovar o orçamento de mídia', sobre o quadro, em 1440 px: situação 'Em andamento' com a marca 'Atrasada', responsável Carla Synthetic, prazo em 1 de janeiro de 2027, quando e por quem foi criada, quando foi atualizada e a frase 'Esta tarefa não tem descrição.'. Sob 'Mudar a situação', os botões 'Concluir', 'Bloquear', 'Voltar para A fazer' e 'Cancelar tarefa'; separado deles, o botão 'Editar tarefa'."><br><sub>Uma tarefa: só aparecem as mudanças que o ciclo de vida permite a partir da situação atual.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-task-creation.light.png" alt="Diálogo 'Nova tarefa' sobre a página do projeto, em 1440 px: campo 'Título' preenchido com Produzir as peças para redes sociais e com o anel de foco, campo 'Descrição (opcional)' preenchido, campo 'Responsável' com Bruno Synthetic e a ajuda de que podem receber tarefas os participantes do projeto, menos quem tem o papel de leitor, e campo 'Prazo (opcional)' com 09/01/2027 e a ajuda de que é o último dia para concluir e de que não há lembrete automático; botões 'Criar tarefa' e 'Cancelar'."><br><sub>Criação de tarefa: responsável e prazo são opcionais.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="../assets/screenshots/web-task-version-conflict.light.png" alt="Diálogo 'Editar tarefa' sobre o quadro, em 1440 px, depois de um salvamento recusado porque outra pessoa alterou a tarefa. No topo, o aviso 'A tarefa mudou enquanto você editava', que diz que as alterações ainda não foram salvas. Abaixo, um quadro diz que outra pessoa alterou o mesmo e que o que foi escrito continua nos campos, mostra o prazo atual, 1 de janeiro de 2027, avisa que salvar de novo substitui a versão atual e oferece o botão 'Usar a versão atual'. Seguem os campos 'Título', 'Descrição' e 'Responsável'; o campo 'Prazo' começa no fim da área visível."><br><sub>Duas pessoas mudaram o prazo da mesma tarefa: o mesmo tratamento do projeto, com a versão atual no próprio diálogo.</sub></td>
+    <td width="50%" valign="top"><img src="../assets/screenshots/web-task-version-conflict.light.png" alt="Diálogo 'Editar tarefa' sobre o quadro, em 1440 px, depois de um salvamento recusado porque outra pessoa alterou a tarefa. No topo, o aviso 'A tarefa mudou enquanto você editava', que diz que as alterações ainda não foram salvas. Abaixo, um quadro diz que outra pessoa alterou o mesmo e que o que foi escrito continua nos campos, mostra o prazo atual, 6 de janeiro de 2027, avisa que salvar de novo substitui a versão atual e oferece o botão 'Usar a versão atual'. Seguem os campos 'Título', 'Descrição' e 'Responsável'; o campo 'Prazo' começa no fim da área visível."><br><sub>Duas pessoas mudaram o prazo da mesma tarefa: o mesmo tratamento do projeto, com a versão atual no próprio diálogo.</sub></td>
     <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-tasks-mobile.light.png" width="260" alt="Tarefas de um projeto em 390 px, vistas por Bruno Synthetic, que é Membro: o filtro 'Responsável' em 'Minhas tarefas', o filtro 'Situação', a lista marcada e a nota de que, com o papel de membro, a pessoa muda a situação das tarefas atribuídas a ela e as demais alterações ficam com quem administra o projeto. Três tarefas atribuídas a ele, uma abaixo da outra, com prazo, situação e o botão do próximo passo: Iniciar, Concluir e Reabrir. Não há botão 'Nova tarefa'."><br><sub>Quem é Membro, no telefone: as próprias tarefas, e só a situação delas para mudar.</sub></td>
   </tr>
   <tr>
@@ -147,14 +147,14 @@ ambiente de testes.
   </tr>
   <tr>
     <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-acceptance-mobile.light.png" width="260" alt="Aceite de convite em 390 px, para quem já tem sessão: título 'Aceitar convite'; o texto diz com que conta a pessoa entrou e que, ao aceitar, ela passa a participar da organização que enviou o convite, com o papel definido por quem convidou; a nota diz que o convite vale para o e-mail que o recebeu e só pode ser usado uma vez; botões 'Aceitar convite' e 'Agora não'."><br><sub>Convite aberto pelo link, em 390 px: abrir não aceita nada.</sub></td>
-    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-accepted-mobile.light.png" width="260" alt="Depois do aceite, em 390 px: página de Vértice Serviços Empresariais com a navegação da organização (Visão geral, Projetos, Membros e Plano), o botão 'Novo projeto' e o cartão 'Primeiros passos', '0 de 2 feitos': criar um projeto, com a orientação de pedir para participar se ele já existe, e escrever as primeiras tarefas. Sobre o fim da página, o aviso 'Convite aceito', que diz que a pessoa agora participa de Vértice Serviços Empresariais como Gestor."><br><sub>Depois do aceite: a pessoa chega à organização que convidou, com o papel recebido.</sub></td>
+    <td width="50%" valign="top" align="center"><img src="../assets/screenshots/web-invitation-accepted-mobile.light.png" width="260" alt="Depois do aceite, em 390 px: página de Vértice Serviços Empresariais com a navegação da organização, em uma fileira que rola para o lado (Visão geral, Projetos e Membros à vista), o botão 'Novo projeto' e o cartão 'Primeiros passos', '0 de 2 feitos': criar um projeto, com a orientação de pedir para participar se ele já existe, e escrever as primeiras tarefas. Sobre o fim da página, o aviso 'Convite aceito', que diz que a pessoa agora participa de Vértice Serviços Empresariais como Gestor."><br><sub>Depois do aceite: a pessoa chega à organização que convidou, com o papel recebido.</sub></td>
   </tr>
 </table>
 
 Capturas reais do ambiente do Compose (imagem da aplicação e Keycloak), com as pessoas sintéticas
 do realm local e as duas organizações fictícias do projeto. Os endereços de e-mail dos convites
-são sintéticos (`example.test` não resolve para lugar nenhum). A figura que aparece dentro da landing
-é uma ilustração da própria página, rotulada como tal (seção 3.1). Origem de cada captura:
+são sintéticos (`example.test` não resolve para lugar nenhum). As telas que aparecem dentro da landing
+são da própria interface, com dados de exemplo (seção 3.1). Origem de cada captura:
 [capturas](../assets/screenshots/README.md).
 
 ## 2. Arquitetura
@@ -176,7 +176,7 @@ frontend/
 ├── content-security-policy.js     políticas dos documentos, espelho das que o backend envia
 ├── src/
 │   ├── features/                  uma pasta por tela ou capacidade
-│   │   ├── entry/                 landing page: módulo, estilos e, à parte, os das ilustrações
+│   │   ├── entry/                 landing page: módulo, estilos e as imagens das telas que ela mostra
 │   │   ├── home/                  início de quem entrou: para onde cada pessoa segue
 │   │   ├── organizations/         lista e criação de organizações; configurações de uma delas
 │   │   ├── dashboard/             página de uma organização: números, primeiro acesso, atividades
@@ -240,19 +240,29 @@ uma regra desligada por engano falha o teste.
 
 ## 3. Direção visual e Design System
 
-Identidade própria, de produto empresarial: clareza e densidade moderada, pouca decoração. Azul
-profundo e índigo como cor da marca e da ação principal; violeta e azul mais vivos só como
-destaque; superfícies neutras claras; verde, âmbar e vermelho reservados a sucesso, atenção e
-erro ou ação destrutiva.
+Identidade própria, de produto empresarial: áreas de trabalho claras e limpas dentro de uma moldura
+azul profunda. A ideia é a do nome: um nexo é o que liga as partes. Ela aparece na marca (um N com um
+ponto aceso), na malha de pontos ligados das faixas escuras e na barra do andamento. Cada cor forte
+tem um papel, e as telas não usam todas ao mesmo tempo:
+
+| Cor | Para que serve |
+|---|---|
+| Azul profundo | A moldura da aplicação (cabeçalho e navegação) e as faixas escuras da landing |
+| Azul elétrico | A ação principal, os links, a seleção e o foco |
+| Violeta | Só o plano PRO |
+| Ciano | O ponto aceso da marca e o foco, os ícones e os rótulos sobre o azul profundo |
+| Verde, âmbar e vermelho | Sucesso, atenção e erro ou ação destrutiva; nunca decoração |
 
 | Elemento | Decisão | Onde |
 |---|---|---|
-| Tokens | Dois níveis: primitivos (escalas de cor, espaço, tipo) e semânticos (texto, superfície, borda, ação, perigo). Componentes usam só os semânticos | `shared/styles/tokens.css` |
-| Cor | Escala índigo de 50 a 950 (ação principal em 600), neutros frios de 0 a 900, pares de status | idem |
-| Tipografia | Inter variável, servida pela própria aplicação (licença SIL OFL 1.1, pacote `@fontsource-variable/inter`); nenhuma fonte vem de terceiros | `shared/styles/fonts.css` |
-| Escalas | Tipo de 12 a 48 px (texto padrão em 15 px), espaço em múltiplos de 4 px, raios e sombras discretos | `tokens.css` |
+| Tokens | Dois níveis: primitivos (escalas de cor, espaço, tipo) e semânticos (texto, superfície, borda, ação, plano PRO, perigo). Componentes usam só os semânticos | `shared/styles/tokens.css` |
+| Cor | Azul de 50 a 950 (ação principal em 600, moldura em 950), violeta, ciano, neutros frios de 0 a 900 e as cores de situação | idem |
+| Gradientes | Três, com uso medido: a ação principal, as faixas escuras e o plano PRO. Toda parada é opaca, para o contraste do texto em cima ser mensurável | idem |
+| Tipografia | Inter variável no texto e Sora variável em títulos, marca e números grandes. As duas são servidas pela própria aplicação (licença SIL OFL 1.1, pacotes `@fontsource-variable/inter` e `@fontsource-variable/sora`); nenhuma fonte vem de terceiros | `shared/styles/fonts.css` |
+| Escalas | Tipo de 12 a 60 px (texto padrão em 15 px), espaço em múltiplos de 4 px | `tokens.css` |
 | Ícones | Lucide (licença ISC), importados um a um como dados e desenhados em SVG pelo componente `icon`; nenhum emoji como ícone | `shared/components/icon.js` |
-| Marca | Símbolo próprio (um N desenhado como a ligação entre dois pontos, com um nó aceso) e logotipo em texto | `shared/brand/nexus-mark.svg` |
+| Movimento | Animações curtas, que respondem a algo que aconteceu (seção 3.12) | `shared/styles/motion.css` |
+| Marca | Símbolo próprio (um N com um ponto aceso, sobre um quadro azul), logotipo em texto e a malha de pontos ligados das faixas escuras | `shared/brand/` |
 | Bootstrap | 5.3, usado como base de grade e de comportamento (modal, dropdown, offcanvas, tooltip, toast), com as variáveis redefinidas pelos tokens. O CSS do Bootstrap entra numa camada de cascata abaixo da do projeto | `shared/styles/bootstrap-theme.css`, `main.css` |
 | Tema | Claro. Não há tema escuro nesta entrega | — |
 
@@ -275,7 +285,7 @@ código que uma tela executa, sem servidor.
 
 <table>
   <tr>
-    <td width="50%"><img src="../assets/screenshots/web-design-system-tokens.light.png" alt="Referência do Design System: a marca nas versões clara e escura, as escalas de cor índigo e neutra com os destaques e as cores de sucesso, atenção e erro, e a escala tipográfica com a fonte Inter."></td>
+    <td width="50%"><img src="../assets/screenshots/web-design-system-tokens.light.png" alt="Referência do Design System: a marca nas versões clara e escura; as escalas de azul, violeta, ciano e neutra, as cores de sucesso, atenção e erro e os três gradientes; e a escala tipográfica, com Sora nos títulos e Inter no texto."></td>
     <td width="50%"><img src="../assets/screenshots/web-design-system-components.light.png" alt="Referência do Design System: botões em todas as variações e estados, campos de formulário com validação de erro e de sucesso, um formulário com envio simulado, badges de situação de tarefa, avatares, os quatro tipos de alerta, uma tabela de tarefas com trilha de navegação e uma lista paginada."></td>
   </tr>
 </table>
@@ -334,14 +344,15 @@ um aviso está para aparecer.
 A página `/` é um documento estático: tudo o que o visitante lê está no HTML, então ela está
 completa antes de qualquer script e para quem navega sem JavaScript. A navegação entre seções usa
 âncoras e as perguntas usam `<details>` nativo. O único script (`entry-page.js`) adapta os botões
-de entrada quando o navegador já tem sessão e mostra o aviso de sessão encerrada.
+de entrada quando o navegador já tem sessão, mostra o aviso de sessão encerrada e dá movimento aos
+blocos que entram na tela.
 
 | Bloco | Âncora | O que traz |
 |---|---|---|
 | Aviso do ambiente | — | "Ambiente de demonstração": nenhum dinheiro real é cobrado nesta versão, a contratação do PRO usa um provedor de pagamento de testes, e os dados informados devem ser fictícios |
-| Apresentação | — | Título, resumo, "Entrar", "Conhecer os recursos", o limite do FREE e a ilustração de um projeto |
-| Recursos | `#features` | Projetos com participantes, tarefas com responsável, prazo e situação, arquivamento e uso do plano aberto à equipe |
-| Colaboração | `#collaboration` | Três passos (criação da organização, convite por link, aceite pela pessoa convidada), a ilustração da lista de membros e o que cada um dos cinco papéis pode fazer |
+| Apresentação | — | Título, resumo, "Entrar", "Conhecer os recursos", o limite do FREE e duas telas do produto: o dashboard no computador e a lista de projetos no telefone |
+| Recursos | `#features` | Projetos com participantes, uso do plano e arquivamento; tarefas com responsável, prazo e situação. Cada um ao lado da sua tela |
+| Colaboração | `#collaboration` | Três passos (criação da organização, convite por link, aceite pela pessoa convidada), a tela de membros e o que cada um dos cinco papéis pode fazer |
 | Segurança | `#security` | Separação por organização no banco, permissões conferidas no servidor, auditoria que a aplicação não edita, senha que não passa pela aplicação |
 | Planos | `#plans` | FREE e PRO lado a lado: limite, preço e período. O PRO traz o aviso "Contratação em ambiente de testes" e nenhum botão de compra, porque o plano é contratado dentro de uma organização. Abaixo, o que acontece no fim do período e a nota de que o valor é o da homologação e nenhum dinheiro real é cobrado |
 | Perguntas | `#faq` | Sete perguntas e respostas. A primeira diz o que já funciona nesta versão |
@@ -367,16 +378,16 @@ Regras da página, que valem para qualquer texto público do produto:
   desenvolvimento e homologação (`GOV-38`), e a página diz isso ao lado dele.
 - **Nada inventado.** Nenhum cliente, depoimento, número de usuários, certificação ou resultado
   comercial.
-- **Ilustração é rotulada.** As duas figuras do produto são desenhadas com os componentes do
-  Design System e dados de exemplo. Cada uma é uma imagem única para tecnologia assistiva
-  (`role="img"` com descrição) e traz a legenda "Ilustração com dados de exemplo.". As telas que
-  elas representam já existem (a lista de membros, seção 3.3; o projeto com as suas tarefas, seções
-  3.4 e 3.5), e as figuras continuam sendo desenhos, e não capturas: o desenho acompanha a largura da
-  página, e as capturas reais ficam na documentação (seção 1). A descrição diz o que cada figura
-  mostra, inclusive a tarefa sem responsável. O CSS delas fica num arquivo à parte
-  (`entry-illustrations.css`).
+- **As telas são do produto.** As figuras são capturas da própria interface, refeitas por
+  `npm run images:landing` (`tests/captures/landing-images.js`): o script abre as páginas de verdade,
+  com as respostas do backend simuladas e uma organização de exemplo, e grava só os arquivos que a
+  página usa. A legenda diz que os dados são de exemplo, e a descrição diz o que cada tela mostra. Quem
+  muda uma dessas telas roda o comando na mesma entrega; nada refaz as imagens sozinho. Os arquivos são
+  WebP, em duas larguras, e o telefone recebe uma captura feita em telefone, e não a do computador
+  reduzida até ficar ilegível. `landing-images.test.js` confere que cada arquivo citado existe, que
+  nenhum sobra e que as medidas escritas na página são as do arquivo.
 - **Um número, um só valor.** O limite do FREE e a validade do convite aparecem em mais de um
-  lugar (texto, figura e descrição da figura). Um teste confere que todos dizem o mesmo e que
+  lugar (texto e descrição das figuras). Um teste confere que todos dizem o mesmo e que
   nenhum outro prazo ou limite escrito em algarismos aparece na página.
 - **Papéis em português.** Proprietário (`OWNER`), Administrador (`ADMIN`), Gestor (`MANAGER`),
   Membro (`MEMBER`) e Leitor (`VIEWER`). É o vocabulário das próximas telas.
@@ -396,7 +407,7 @@ Regras da página, que valem para qualquer texto público do produto:
 
 ### 3.2 Autenticação, onboarding e organizações (`WEB-04`)
 
-As primeiras telas do produto. O login continua sendo o do provedor de identidade (Keycloak),
+As primeiras telas do produto. O login é o do provedor de identidade (Keycloak, seção 3.13),
 iniciado no backend: a interface não tem formulário de senha nem autenticação própria. O que esta
 entrega acrescenta é o caminho de quem entrou: a primeira organização, a lista, a troca entre
 organizações e o aceite de um convite.
@@ -1463,6 +1474,56 @@ está no histórico; uma cobrança em aberto tem ali o caminho até a tela que a
 | `shared/utils/server-clock.js` | A hora do servidor, pela diferença medida em uma resposta |
 | `shared/components/copy-field.js` | Um valor com botão de copiar |
 
+### 3.12 Movimento
+
+As animações da interface ficam em um arquivo só (`shared/styles/motion.css`), e as transições de um
+componente entre dois estados (ponteiro, foco, escolha) ficam com ele. São CSS nativo: nenhuma
+biblioteca de animação entrou no projeto.
+
+| O que se move | Quando |
+|---|---|
+| As partes de uma página interna sobem um pouco ao substituir o esqueleto | Na chegada da página, em um terço de segundo. Uma lista relida depois não se anima de novo |
+| As medidas (andamento das tarefas, uso do plano) crescem até o valor | Na chegada. O número ao lado já é o final desde o início |
+| O cartão de uma tarefa ganha um anel que se abre e some, no lugar novo dela | Quando a tarefa muda de situação; em verde, quando é concluída |
+| O sinal de um pagamento confirmado e o de um código copiado | Quando o resultado chega |
+| Avisos, menus e diálogos | Ao abrir |
+| Os blocos da landing | Ao entrarem na tela, uma vez (`revealOnScroll`, em `entry-page.js`). Sem script, ou sem suporte a `IntersectionObserver`, aparecem prontos |
+
+Regras:
+
+- **Responde a algo que aconteceu.** Nada se move só para chamar atenção. Só os sinais de espera (o
+  indicador de carregamento e o esqueleto de uma lista) se repetem, e param quando a espera acaba.
+- **Não atrasa ninguém.** O conteúdo já está no lugar e já aceita clique e teclado enquanto a animação
+  acontece. Duas ideias foram testadas e retiradas por isso: o botão que encolhe ao ser pressionado
+  perdia cliques, e a transição entre documentos era interrompida pelo navegador, com um erro no
+  console.
+- **Só `transform` e `opacity`** (ou `translate`), que o navegador compõe sem refazer o layout.
+- **Termina no estilo normal do elemento.** Se a animação não rodar, o que se vê é o estado final.
+- **Quem pediu menos movimento ao sistema não recebe nenhum.** O bloco de `prefers-reduced-motion` é o
+  único lugar da interface com `!important`: o seletor universal tem peso zero, e sem ele qualquer
+  classe com animação própria venceria a preferência da pessoa. Um teste de navegador confere.
+
+### 3.13 Tela de login (Keycloak)
+
+A senha é pedida pelo provedor de identidade, em um endereço dele. Para a pessoa, é a mesma entrada: a
+página usa o tema `nexus`, com a marca, as cores, as fontes e os textos do produto, em português.
+
+- **Onde fica:** `infra/keycloak/themes/nexus/login/`. O Compose monta a pasta no contêiner, só para
+  leitura, e o realm escolhe o tema (`loginTheme`) e o idioma (`pt-BR`, o único).
+- **Nenhum modelo de página é copiado.** O tema herda o `keycloak.v2` da própria versão do Keycloak e
+  acrescenta uma folha de estilo, textos e imagens. Formulário, mensagens, proteções e correções de
+  segurança continuam vindo do provedor, e uma atualização dele não encontra uma cópia antiga de
+  página para trás.
+- **Nenhum script e nada de fora.** Fontes e imagens saem do próprio tema.
+- **Os valores são os do Design System.** O tema não consegue importar `tokens.css`, que é de outra
+  aplicação; ele repete só os que usa, e `login-theme.test.js` falha se um deles ficar diferente do
+  original, se aparecer uma cor fora dos tokens, se a marca ou as fontes deixarem de ser as mesmas, ou se
+  um modelo de página entrar na pasta.
+- **Conferida na página real:** um cenário do projeto `runtime` abre a tela servida pelo Keycloak do
+  Compose e confere idioma, título, foco, fontes carregadas, nenhum arquivo recusado e acessibilidade.
+  A tela que confirma a saída foi conferida à parte e tem uma violação que vem do modelo do Keycloak: o
+  botão traz `tabindex="7"`. Há um controle só na página, então a ordem do teclado não muda.
+
 ## 4. Como a aplicação entrega a interface
 
 O jar não contém a interface e a imagem não contém Node.js. O build do frontend (`dist/`) é
@@ -1921,9 +1982,8 @@ contra o ambiente do Compose que ele acabou de subir (`.github/workflows/ci.yml`
   exige um operador da plataforma cadastrado no banco.
 - A recusa `auth.session_expired` não é reproduzida contra a aplicação real: exigiria esperar o
   limite de 30 minutos. Está coberta com resposta simulada e nos testes do backend.
-- As duas figuras da landing são ilustrações rotuladas, e não capturas, mesmo com as telas entregues:
-  uma captura dentro da landing não acompanha a largura da página e envelhece a cada mudança da tela;
-  as capturas reais estão na seção 1 e no README.
+- As telas mostradas na landing só mudam quando alguém roda `npm run images:landing`: nenhum teste
+  compara a imagem com a interface atual, porque a renderização do texto varia entre máquinas.
 - O preço, o período e o limite do PRO que a interface mostra estão escritos nela (decisão `GOV-38`):
   uma vez nos scripts, em `plans.js`, e na landing. Testes as mantêm iguais entre si e ao catálogo do
   banco (seção 3.7), mas quem mudar o catálogo ainda precisa mudar as duas cópias no mesmo PR.
@@ -1935,7 +1995,8 @@ contra o ambiente do Compose que ele acabou de subir (`.github/workflows/ci.yml`
   8 KB) responde JSON também a quem navega ([catálogo de erros](../api/ERROR_CATALOG.md), seção 7).
 - Com a aplicação fora do ar por completo não há página do Nexus: quem responde é o navegador ou, numa
   implantação, o proxy à frente dela.
-- A tela de login é a do Keycloak, sem a identidade visual do Nexus.
+- O tema da tela de login é montado no Keycloak do ambiente local. Um provedor de identidade de outro
+  ambiente precisa recebê-lo na implantação; sem ele, o realm não encontra o tema `nexus`.
 - Abrir `/home` sem sessão registra no console do navegador o `401` da consulta de sessão antes do
   redirecionamento; é o comportamento esperado do navegador para uma resposta `401`.
 - Das peças de `shared/api`, as telas já usam o cliente, a sessão, as organizações, o escopo e a

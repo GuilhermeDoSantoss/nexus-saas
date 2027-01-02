@@ -86,6 +86,7 @@ Limites, declarados para não superestimar a evidência:
 | Vitest | — | 5.1.2; `engines`: `^22.12.0 \|\| ^24 \|\| >=26` | Em uso: 5.1.2, com jsdom 31.3.0. **Compatível com Vite 7.3.8**: 587 testes executados (`WEB-02`) |
 | Prettier | — | — | Em uso: 3.10.3 (formatação de JavaScript, CSS, HTML e JSON) |
 | Fonte Inter | — | — | Em uso: `@fontsource-variable/inter` 6.0.1 (SIL OFL 1.1), servida pela aplicação |
+| Fonte Sora | — | — | Em uso: `@fontsource-variable/sora` 6.0.2 (SIL OFL 1.1), servida pela aplicação, em títulos, marca e números grandes |
 | Ícones | — | — | Em uso: `lucide` 1.96.0 (ISC), importados um a um |
 | QR Code do Pix | — | — | Em uso: `uqr` 0.1.3 (MIT), sem dependências; o desenho é feito na página (`WEB-09`) |
 | Leitura do QR Code em teste | — | — | Em uso: `jsqr` 1.4.0 (Apache-2.0), só nos testes de navegador |
@@ -100,8 +101,9 @@ o CI usam Node 22 ≥ 22.22.2, fixado em `frontend/.nvmrc` e no campo `engines`
 hash de integridade conferido por pacote), lint, 148 testes de módulos, build de produção e
 testes de navegador, na sessão e dentro das imagens fixadas que o pipeline usa. `npm audit
 --audit-level=high` sem achados; Trivy sobre `frontend/package-lock.json` sem achados HIGH ou
-CRITICAL. As quatro dependências de runtime (Bootstrap, Popper, Inter e Lucide) são as únicas
-que chegam ao navegador; todo o resto é ferramenta de desenvolvimento. Versões em uso:
+CRITICAL. As dependências de runtime (Bootstrap, Popper, Inter e Lucide desde o início; `uqr` desde o
+`WEB-09`; Sora desde o refinamento visual) são as únicas que chegam ao navegador; todo o resto é
+ferramenta de desenvolvimento. Versões em uso:
 `versions.lock`, seções `[frontend-runtime]` e `[frontend-tooling]`. Como a interface é
 construída e servida: [interface web](WEB_FRONTEND.md).
 

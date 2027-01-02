@@ -221,6 +221,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | GOV-43 | `R-20` aprovado com garantias. Antes de trocar o meio de um pagamento pendente (Pix ou boleto): consultar o provedor, conferir o estado real, preservar o identificador original e verificar se já há confirmação. Pagamento confirmado conclui a ativação. Resultado desconhecido bloqueia nova cobrança e vai para a reconciliação. Pendente: usar o cancelamento oficial, se existir; se não, só liberar com condição segura. **"Pendente" não garante que a cobrança nunca será paga** | 2026-12-30 | **Implementada**, integrada no PR 119 (merge `6ad266b`) ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)); [ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 5 | A documentação do PagBank não descreve o cancelamento de um Pix não pago, então vale a alternativa autorizada: esperar o vencimento confirmado. No boleto essa espera seria de dias: a política é decisão comercial a tomar antes do `PAY-12` |
 | GOV-44 | **Boleto acrescentado ao escopo**, como quarto meio de pagamento: linha digitável, vencimento, visualização protegida, consulta, confirmação, reconciliação, retomada, vencido, pago com atraso e histórico. Sem juros, multa ou desconto inventados; só o Proprietário; ver ou baixar o boleto nunca conta como pagamento | 2026-12-30 | `PAY-12`; completa a `GOV-38` | **Amplia o escopo original do blueprint, que prevê três meios.** Antes do código: conferir na documentação oficial a identificação do pagador, o endereço, o vencimento e o sandbox. O impacto no percentual é apresentado à parte |
 | GOV-45 | A API de integração (M2M) continua **só de leitura** para projetos e tarefas durante o P0. Nenhuma criação, alteração ou exclusão por ela | 2026-12-30 | Confirma a `GOV-34`. A criação esperada no discovery simulado (`VERT-FR-07`) segue marcada como não atendida em [`docs/fde/`](fde/REQUIREMENTS_TRACEABILITY.md) | Nenhum scope de escrita existe. Se um dia for aprovada, exige scopes novos, `Idempotency-Key` na criação, `If-Match` na alteração e a integração como autora na trilha de auditoria |
+| GOV-47 | Refinamento visual completo da interface: identidade, marca, favicon, tipografia, paleta, gradientes controlados, componentes, ícones, animações úteis e responsividade, com inspeção visual de todas as telas. Preserva o Bootstrap personalizado e a arquitetura do ADR-010, respeita `prefers-reduced-motion` e não usa números, clientes ou depoimentos inventados | 2026-12-30 | Entregue para revisão ([registro](#refinamento-visual-da-interface-gov-47)); refina a identidade da `GOV-37` | A paleta passou de índigo para azul elétrico sobre azul profundo, com o violeta só no PRO. Entra uma segunda fonte, servida pela aplicação, e um tema para a tela de login do Keycloak |
 
 ## Pendências e bloqueios externos
 
@@ -1279,12 +1280,12 @@ Leitura dos resultados:
 | Reaproveitamento indevido de resultado de teste observado no CI | Só o mecanismo foi confirmado (build cache restaurado em toda execução); o defeito foi reproduzido localmente (`UP-TO-DATE`) | Encerrado por `FND-11` (o gate não usa mais o build cache) |
 | Verificação dos diagramas no CI | `scripts/render-diagrams.sh --check` instala o mermaid-cli pelo npm sem lockfile e precisa de um navegador; colocar isso no pipeline é uma decisão de cadeia de suprimentos ainda não tomada. Hoje a verificação é local | `DOC-03` |
 | Renderização dos diagramas em outra máquina ou sistema operacional | Só a sessão remota (Linux) foi usada; fontes diferentes podem deslocar rótulos | `DOC-03`, junto com `FND-10` |
-| Capturas de tela das telas de produto | Existem cinquenta e cinco capturas: landing (cinco), primeiras telas de produto (oito, do `WEB-04`: criação de organização, organização criada, seletor, lista com a suspensa, organização suspensa, convite, convite aceito e a página da organização no telefone), membros e convites (cinco, do `WEB-06`: a página de quem administra, a criação de convite, a troca de papel, a visão do gestor e a página no telefone), projetos (oito, da primeira parte do `WEB-07`), tarefas (seis, da segunda), dashboard (duas, do `WEB-05`), Design System (duas) e componentes de dados (três), plano e consumo (duas, do `WEB-08`), auditoria e configurações (três, do `WEB-10`), páginas de erro (três, também do `WEB-10`), histórico do projeto (duas, do `PRJ-06`), contratação (cinco) e o PRO em vigor com os pagamentos (uma, do `WEB-09`). Nenhuma mostra o sandbox do PagBank. As duas figuras de produto dentro da landing são ilustrações rotuladas; os dashboards são conferidos por laboratório, não por imagem | `PAY-11` |
+| Capturas de tela das telas de produto | Existem cinquenta e oito capturas: landing (cinco), entrada pelo Keycloak (duas, do refinamento visual), primeiras telas de produto (nove, do `WEB-04`: criação de organização, organização criada, seletor, lista de organizações, lista com a suspensa, organização suspensa, convite, convite aceito e a página da organização no telefone), membros e convites (cinco, do `WEB-06`: a página de quem administra, a criação de convite, a troca de papel, a visão do gestor e a página no telefone), projetos (oito, da primeira parte do `WEB-07`), tarefas (seis, da segunda), dashboard (duas, do `WEB-05`), Design System (duas) e componentes de dados (três), plano e consumo (duas, do `WEB-08`), auditoria e configurações (três, do `WEB-10`), páginas de erro (três, também do `WEB-10`), histórico do projeto (duas, do `PRJ-06`), contratação (cinco) e o PRO em vigor com os pagamentos (uma, do `WEB-09`). Nenhuma mostra o sandbox do PagBank. As telas dentro da landing vêm da própria interface, com dados de exemplo (`npm run images:landing`); os dashboards são conferidos por laboratório, não por imagem | `PAY-11` |
 | `docker compose up --build` durante a validação dos runbooks | O build pelo Compose na sessão remota exige argumentos de proxy que o `compose.yaml` não carrega; toda subida usou `--no-build` sobre imagem construída antes. O build pelo Compose roda no CI | Job `Container image, vulnerability scan and smoke test` |
 | Mensagem do HikariCP numa saturação real do pool, recusa por `readinessState`, recuperação de um erro de SQL em changeset novo | O laboratório de alertas mede a saturação, não a mensagem; os demais exigem uma janela curta de inicialização ou publicar uma correção | Seção "Não validado em runtime" de cada [runbook](operations/runbooks/README.md) |
 | Execução em arm64 | Só `linux/amd64` disponível | A definir |
 | Chamadas ao sandbox do PagBank | Sem credencial e sem autorização | `PAY-00`, `PAY-11` |
-| E2E de navegador das jornadas de produto | A fundação, os componentes, a landing, o onboarding, a tela de membros e convites, as telas de projetos e tarefas, o dashboard, as páginas do plano, da auditoria e das configurações e as páginas de erro são exercitados (1.366 testes sobre o build, 51 contra o ambiente real). As 24 jornadas positivas e as 16 negativas dependem das demais telas | `WEB-12`, `VAL-01` |
+| E2E de navegador das jornadas de produto | A fundação, os componentes, a landing, o onboarding, a tela de membros e convites, as telas de projetos e tarefas, o dashboard, as páginas do plano, da auditoria e das configurações, a contratação e as páginas de erro são exercitados (1.687 testes sobre o build, 57 contra o ambiente real). As 24 jornadas positivas e as 16 negativas dependem das demais telas | `WEB-12`, `VAL-01` |
 | Tela de membros com leitor de tela e em `forced-colors` | A lista fora da região que anuncia o conteúdo e a borda que marca a vista escolhida do filtro foram conferidas pela árvore de acessibilidade e pelo contraste medido no Chromium, não com tecnologia assistiva | `WEB-11` |
 | Convite vencido contra a aplicação real | Exigiria esperar os 7 dias de validade; a situação é coberta com resposta simulada e nos testes do backend | `WEB-12` |
 | Diálogos da tela de membros na varredura de larguras | A varredura mede a página; os diálogos foram lidos nas capturas de desktop e são exercitados no projeto de telefone, sem medição de rolagem | `WEB-11` |
@@ -1350,6 +1351,50 @@ Keycloak, sem a identidade visual; tema escuro não existe; a direção das depe
 histórico tem teste de módulo, mas não foi observada em navegador (no Chromium dos testes a página
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
+
+### Refinamento visual da interface (`GOV-47`)
+
+Branch `feat/visual-identity-refinement`. Seção 13 da autorização de 2026-12-30.
+
+**O que muda para quem usa:** o produto tem cara própria, da entrada à contratação. Nenhuma regra, rota ou texto de negócio muda; o
+backend não foi tocado.
+
+| Pedido | Como ficou |
+|---|---|
+| Identidade, logotipo e favicon | A ideia é a do nome: um nexo liga as partes. A marca é um N com um ponto aceso; a malha de pontos ligados volta nas faixas escuras, no lugar da navegação e nos estados vazios. O banner do repositório usa a mesma marca |
+| Cores e gradientes | Cada cor forte tem um papel: azul profundo na moldura, azul elétrico na ação, violeta só no PRO, ciano no que está aceso, verde no que deu certo. São três gradientes, todos medidos para o texto em cima continuar legível |
+| Tipografia | Sora em títulos, marca e números grandes; Inter no texto. As duas saem da própria aplicação |
+| Landing page | Composição nova, com telas do próprio produto no lugar das ilustrações. `npm run images:landing` refaz as imagens, para não envelhecerem caladas |
+| Navegação | Coluna lateral no computador; fileira que rola no tablet e no telefone. No telefone, a marca vira só o símbolo, e o nome da organização cabe |
+| Telas internas | Dashboard, projetos em cartões, quadro de tarefas, membros, convites, auditoria, configurações, plano, contratação e histórico revistos um a um, com ícones e estados vazios no mesmo desenho |
+| Animações | Respondem a algo que aconteceu: a chegada da página, a tarefa que mudou de lugar, o código copiado, o pagamento confirmado. Nenhuma biblioteca entrou, e quem pediu menos movimento ao sistema não recebe nenhuma ([interface web](architecture/WEB_FRONTEND.md), seção 3.12) |
+| Entrada | A tela de login do Keycloak usa a mesma marca, as mesmas cores e fontes, em português, sem copiar nenhum modelo de página dele (seção 3.13) |
+| Responsividade | Conferida no navegador em 1920, 1440, 1366, 1024, 768, 390, 360 e 320 px |
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gate completo do backend | `./gradlew clean check --no-build-cache` | 4.881 testes (2.718 de unidade e 2.163 de integração), nenhuma falha e nenhum pulado |
+| Módulos da interface | `npm run lint` e `npm test` | Lint sem avisos; 2.358 aprovados em 91 arquivos |
+| Navegador sobre o build, computador e celular | `npm run e2e` | 1.687 aprovados e nenhuma falha; 313 pulados em um dos dois projetos, de propósito |
+| Imagem em volume vazio, com o Keycloak real | `scripts/smoke-test.sh` e `npm run e2e:runtime` | Smoke test com 67 de 67 verificações; 57 de 57 jornadas de navegador |
+| Contraste | `design-tokens.test.js` e o verificador de acessibilidade em cada página | Texto com 4,5:1 ou mais, bordas de controle com 3:1 ou mais, também sobre os gradientes. As quatro cores da barra de andamento se distinguem em visão comum e nas três formas de daltonismo |
+| Inspeção visual | Leitura de cada tela capturada do ambiente real, e dos estados em todas as larguras acima | 58 capturas, todas refeitas no mesmo commit ([origem](assets/screenshots/README.md)) |
+
+**O que a revisão e a inspeção acharam, e foi corrigido:**
+
+| Severidade | Defeito | Correção |
+|---|---|---|
+| Média | No telefone, o seletor mostrava uma ou duas letras do nome da organização, porque o nome do produto ocupava o lugar | Só o símbolo da marca divide a linha com o seletor. Um teste de navegador confere em 320 px |
+| Média | Nas telas novas, páginas curtas deixavam uma faixa escura abaixo do conteúdo, e um título escuro caiu sobre fundo escuro | O conteúdo ocupa a altura da tela, e os títulos dentro de uma faixa escura usam a cor dela |
+| Baixa | Duas tarefas movidas uma logo depois da outra: só a segunda recebia o destaque | A página guarda todas as que estão chegando. O teste falha com o código anterior |
+| Baixa | A entrada animada de cada página durava tempo demais e atrasava o primeiro clique | Um terço de segundo ao todo |
+| Baixa | No convite, o ícone ficava espremido em telas de 360 px ou menos | O ícone não encolhe |
+| Baixa | A página de uma organização suspensa era um aviso largo em uma tela vazia, diferente das outras telas de estado | Mesmo desenho das demais, com as cores de atenção e o anúncio para leitor de tela preservado |
+| Baixa | O smoke test lia as várias imagens de um `srcset` como um endereço só | Cada endereço é conferido. A verificação ficou maior, não menor |
+
+**Limitações:** não há tema escuro; só o Chromium é exercitado, e leitor de tela e alto contraste do sistema continuam no `WEB-11`.
+O provedor de identidade de outro ambiente precisa receber o tema junto com a implantação. A tela de saída do Keycloak tem um
+`tabindex` que vem do modelo dele.
 
 ### Comentários em português (`GOV-42`)
 

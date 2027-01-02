@@ -282,6 +282,7 @@ salvo os da interface, que rodam em `frontend/`.
 | Interface: instalar, lint, testes de módulos e build (em `frontend/`, Node.js 22) | `npm ci && npm run lint && npm test && npm run build` | Não |
 | Interface: testes de navegador sobre o build (em `frontend/`) | `npm run e2e` | Não |
 | Interface: testes de navegador contra o ambiente em execução, com o Keycloak real (em `frontend/`) | `npm run e2e:runtime` | Sim |
+| Interface: refazer as telas mostradas na landing, depois de mudar uma delas (em `frontend/`) | `npm run images:landing` | Não |
 | Interface: servidor de desenvolvimento em `localhost:5173`, com proxy para a aplicação em `localhost:8080` (em `frontend/`) | `npm run dev` | Não |
 | Medição de carga (k6, 50 req/s por 10 min; ambiente em execução) | `scripts/performance/load-test.sh` | Sim |
 | Subir também a observabilidade (collector, Prometheus, Tempo, Loki, Grafana; `NEXUS_OTLP_ENABLED=true` no `.env`) | `docker compose --profile observability up --detach --wait` | Sim |
