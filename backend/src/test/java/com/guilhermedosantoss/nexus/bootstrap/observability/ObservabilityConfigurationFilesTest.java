@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.guilhermedosantoss.nexus.bootstrap.web.StaticPage;
 import com.guilhermedosantoss.nexus.testsupport.RepositoryFiles;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -11,6 +12,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -28,7 +31,9 @@ import tools.jackson.databind.json.JsonMapper;
  *       multiplicaria as séries por cliente e mostraria quem é quem em uma ferramenta
  *       compartilhada;
  *   <li>a taxa de erro e a latência das leituras deixam de fora toda página da interface e os
- *       arquivos delas, qualquer que seja o conteúdo do catálogo de páginas.
+ *       arquivos delas, qualquer que seja o conteúdo do catálogo de páginas;
+ *   <li>todo número de um painel diz em que valor muda de cor, e os de erro e de latência ficam
+ *       vermelhos no mesmo valor em que o alerta dispara.
  * </ul>
  */
 class ObservabilityConfigurationFilesTest {
@@ -56,17 +61,12 @@ class ObservabilityConfigurationFilesTest {
   private static final Pattern INTERFACE_EXCLUSION = Pattern.compile("uri!~\"([^\"]*)\"");
 
   @Test
-  @SuppressWarnings("unchecked")
   void everyAlertNamesARunbookThatExists() {
-    Map<String, Object> rules = new Yaml().load(RepositoryFiles.read(ALERTS));
-    List<Map<String, Object>> alerts = new ArrayList<>();
-    for (Map<String, Object> group : (List<Map<String, Object>>) rules.get("groups")) {
-      alerts.addAll((List<Map<String, Object>>) group.get("rules"));
-    }
+    List<Map<String, Object>> alerts = alerts();
 
     assertThat(alerts).isNotEmpty();
     for (Map<String, Object> alert : alerts) {
-      Map<String, Object> annotations = (Map<String, Object>) alert.get("annotations");
+      Map<?, ?> annotations = (Map<?, ?>) alert.get("annotations");
       String runbook = (String) annotations.get("runbook_url");
       assertThat(runbook).as("runbook of %s", alert.get("alert")).isNotBlank();
       assertThat(RepositoryFiles.read(runbook)).as("runbook %s", runbook).isNotBlank();
@@ -101,6 +101,62 @@ class ObservabilityConfigurationFilesTest {
       }
     }
     assertThat(uids).hasSize(DASHBOARDS.size());
+  }
+
+  /**
+   * Sem faixas declaradas, o Grafana usa as dele: verde até 80 e vermelho daí em diante, na unidade
+   * que for. Um tempo no ar de dois minutos apareceria como problema, e metade das requisições com
+   * erro, como normal.
+   */
+  @Test
+  void everyNumberSaysWhereItsColorChanges() {
+    JsonMapper json = JsonMapper.builder().build();
+    int numbers = 0;
+    for (String path : DASHBOARDS) {
+      for (JsonNode panel : json.readTree(RepositoryFiles.read(path)).get("panels")) {
+        if (panel.get("type").asString().equals("stat")) {
+          numbers++;
+          assertThat(panel.at("/fieldConfig/defaults/thresholds/steps"))
+              .as("colors of %s", panel.get("title").asString())
+              .isNotEmpty();
+        }
+      }
+    }
+    assertThat(numbers).isPositive();
+  }
+
+  /**
+   * O painel e o alerta mostram o mesmo número: um vermelho sem aviso, ou o contrário, confunde.
+   */
+  @ParameterizedTest
+  @CsvSource({"Erros 5xx (%), NexusServerErrors, 100", "p95 das leituras, NexusReadLatencyHigh, 1"})
+  void aNumberWithAnAlertTurnsRedWhereTheAlertFires(String title, String alert, BigDecimal scale) {
+    JsonNode overview =
+        JsonMapper.builder().build().readTree(RepositoryFiles.read(DASHBOARDS.getFirst()));
+    List<BigDecimal> red = new ArrayList<>();
+    for (JsonNode panel : overview.get("panels")) {
+      if (panel.get("title").asString().equals(title)) {
+        for (JsonNode step : panel.at("/fieldConfig/defaults/thresholds/steps")) {
+          if (step.get("color").asString().equals("red")) {
+            red.add(step.get("value").decimalValue());
+          }
+        }
+      }
+    }
+
+    assertThat(red).hasSize(1);
+    assertThat(red.getFirst()).isEqualByComparingTo(limitOf(alert).multiply(scale));
+  }
+
+  /** O valor no fim da regra, depois do último sinal de maior. */
+  private static BigDecimal limitOf(String alert) {
+    String expression =
+        alerts().stream()
+            .filter(rule -> alert.equals(rule.get("alert")))
+            .map(rule -> (String) rule.get("expr"))
+            .findFirst()
+            .orElseThrow();
+    return new BigDecimal(expression.substring(expression.lastIndexOf('>') + 1).strip());
   }
 
   /**
@@ -154,6 +210,16 @@ class ObservabilityConfigurationFilesTest {
                 "REDIRECTION",
                 ""))
         .noneMatch(address -> exclusion.matcher(address).matches());
+  }
+
+  @SuppressWarnings("unchecked")
+  private static List<Map<String, Object>> alerts() {
+    Map<String, Object> rules = new Yaml().load(RepositoryFiles.read(ALERTS));
+    List<Map<String, Object>> alerts = new ArrayList<>();
+    for (Map<String, Object> group : (List<Map<String, Object>>) rules.get("groups")) {
+      alerts.addAll((List<Map<String, Object>>) group.get("rules"));
+    }
+    return alerts;
   }
 
   private static List<String> interfaceExclusions(String text) {

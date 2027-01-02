@@ -369,6 +369,13 @@ management:
       # calculados no Prometheus (histogram_quantile), em vez de pré-calculados em cada instância.
       percentiles-histogram:
         http.server.requests: true
+      # As faixas dos dois tempos do pool que têm painel de p95. São declaradas uma a uma porque uma
+      # conexão livre é entregue em microssegundos, e as faixas automáticas do Micrometer começam em
+      # 1 ms: todo p95 saudável pareceria ter quase 1 ms. Cada lista termina no limite que encerra a
+      # espera: o connection-timeout do pool e, para o uso, um pouco além do statement_timeout.
+      slo:
+        hikaricp.connections.acquire: 50us, 100us, 250us, 500us, 1ms, 5ms, 25ms, 100ms, 500ms, 1s, 3s
+        hikaricp.connections.usage: 1ms, 2ms, 5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 5s, 10s
   tracing:
     sampling:
       # Parcela dos traces novos que é gravada. A produção amostraria; o laboratório grava tudo (o

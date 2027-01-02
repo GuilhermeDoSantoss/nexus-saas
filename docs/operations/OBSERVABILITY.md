@@ -61,7 +61,7 @@ Sem o profile, o conjunto core sobe como antes e nada é exportado.
 | Métrica (Prometheus) | Origem | Rótulos | Para quê |
 |---|---|---|---|
 | `http_server_requests_seconds_{count,sum,bucket}` | Micrometer, filtro HTTP | `method`, `uri` (template), `status`, `outcome`, `exception` | RED por rota; p50, p95 e p99 pelo histograma |
-| `hikaricp_connections_{active,idle,pending,max}`, `..._acquire_seconds_*`, `..._usage_seconds_*`, `..._timeout_total` | HikariCP | `pool` | Saturação do pool de runtime (8) |
+| `hikaricp_connections_{active,idle,pending,max}`, `..._acquire_seconds_*`, `..._usage_seconds_*`, `..._timeout_total` | HikariCP | `pool` | Saturação do pool de runtime (8); p95 da espera e do uso de uma conexão, pelas faixas declaradas no `application.yaml` |
 | `jvm_memory_used_bytes`, `process_cpu_usage`, `system_cpu_usage`, `process_uptime_seconds`, `process_start_time_seconds` | Micrometer | `area`, `id` | JVM, CPU, reinícios |
 | `nexus_http_problems_total` | `ProblemLogger` | `status`, `code` | Recusas por motivo: autenticação, autorização, tenant, quota, limitação, 5xx |
 | `nexus_rate_limit_refused_total` | `RateLimitPolicy` | `limit` (10 valores) | Qual limite está recusando, sem identificar o chamador |
@@ -144,7 +144,12 @@ sair do processo.
 Cada painel tem descrição; o teste `ObservabilityConfigurationFilesTest` cobra a descrição, ids
 únicos, `editable: false` e nenhum rótulo de alta cardinalidade nas consultas. `SignalNamesIntegrationTest` cobra que
 toda série da aplicação citada num painel ou numa regra exista de verdade, com os rótulos e os valores que a consulta
-usa.
+usa, e que todo percentil tenha faixas de onde ser calculado: sem elas o painel fica vazio, e nada mais avisa.
+
+Cada número isolado declara onde muda de cor. Sem isso, o Grafana usa as faixas dele, verde até 80 e vermelho depois,
+em qualquer unidade: 50% de erros ficaria verde, e uma aplicação no ar há dois minutos, vermelha. Azul só informa. Nos
+erros 5xx e no p95 das leituras, o vermelho começa no mesmo valor em que o alerta dispara, o que
+`ObservabilityConfigurationFilesTest` confere.
 
 ## 5. Alertas (`infra/observability/prometheus/alerts.yml`)
 
@@ -289,12 +294,12 @@ depois da recuperação, menos `NexusPaymentChecksFailing`, que olha três horas
 | Redação | `SensitiveDataRedactorTest` (71) | Cada padrão removido, em cada forma em que se escreve; identificadores (20 mil sorteados), rotas, durações e códigos preservados; textos de 400 mil caracteres preparados para travar os padrões; aplicada a valores aninhados pelo customizador |
 | Medidores | `TelemetryIntegrationTest` (5) | Problema contado por status e código; provisionamento contado uma vez, por ação; ação depois do commit roda no commit e nunca no rollback, com o gerenciador de transações real; nenhum medidor da suíte tem rótulo de tenant ou identidade, nem valor com identificador |
 | Indicadores financeiros | `PaymentIndicatorsIntegrationTest`, `PaymentOutcomeMetersTest` | Cada desfecho contado uma vez, por meio, com o tempo desde a criação, só depois do commit; toda combinação possível em zero desde a subida |
-| Nomes dos sinais | `SignalNamesIntegrationTest` (2) | Toda série, todo rótulo e todo valor citado nos painéis e nas regras existe nos medidores da aplicação |
+| Nomes dos sinais | `SignalNamesIntegrationTest` (3) | Toda série, todo rótulo e todo valor citado nos painéis e nas regras existe nos medidores da aplicação, e todo percentil tem faixas de onde ser calculado |
 | Dados de pagamento em todos os canais | `FinancialDataPrivacyIntegrationTest`, `PublishedContentPrivacyTest` | [Pagamentos, seção 8](../architecture/PAYMENTS.md#8-dados-do-pagador-gov-19) |
 | Regras de alerta | `AlertRulesIntegrationTest` (3), `promtool test rules` | 36 cenários sintéticos: cada regra tem ao menos um em que dispara e um em que fica em silêncio; configuração do Prometheus e do collector validada com as imagens fixadas do Compose |
 | Disparo real | `scripts/observability-alerts-demo.sh` | Falhas reais, tempos na seção 5.1 |
-| Configuração | `ObservabilityConfigurationFilesTest` (3), `promtool check rules`, `otelcol validate` | 17 regras válidas, cada uma com runbook existente; configuração do collector válida; as regras e os painéis de erro e latência deixam fora do total exatamente as páginas do catálogo da interface. Mutações: rótulo `tenant_id` num painel, runbook inexistente num alerta e página fora do filtro, todas reprovadas |
-| Ponta a ponta | `scripts/observability-demo.sh` (35 verificações; cria a própria pessoa e a própria organização, sem depender de outro laboratório) | Métricas no Prometheus, `401` achado no Tempo pelo correlation id, linha de log achada no Loki pelo correlation id, nenhuma credencial, JWT ou e-mail na última hora de logs do Loki, nada do que os pagamentos da execução carregaram em rótulo, span ou linha de log, 5 dashboards e 3 fontes de dados provisionados, seis alvos no ar, contadores de recusa desde a subida, lock de migração livre, 17 regras com runbook, e toda série citada nos painéis e nas regras presente no Prometheus com aquele nome |
+| Configuração | `ObservabilityConfigurationFilesTest` (5), `promtool check rules`, `otelcol validate` | 17 regras válidas, cada uma com runbook existente; configuração do collector válida; as regras e os painéis de erro e latência deixam fora do total exatamente as páginas do catálogo da interface. Mutações: rótulo `tenant_id` num painel, runbook inexistente num alerta e página fora do filtro, todas reprovadas |
+| Ponta a ponta | `scripts/observability-demo.sh` (36 verificações; cria a própria pessoa e a própria organização, sem depender de outro laboratório) | Métricas no Prometheus, `401` achado no Tempo pelo correlation id, linha de log achada no Loki pelo correlation id, nenhuma credencial, JWT ou e-mail na última hora de logs do Loki, nada do que os pagamentos da execução carregaram em rótulo, span ou linha de log, 5 dashboards e 3 fontes de dados provisionados, seis alvos no ar, contadores de recusa desde a subida, lock de migração livre, 17 regras com runbook, toda série da aplicação e do framework citada nos painéis e nas regras presente no Prometheus com aquele nome, e faixas em todo tempo de que um painel calcula percentil |
 | Recusas por limite | [Vizinho barulhento](runbooks/noisy-neighbor.md), validação em runtime | Aumento da métrica igual ao número de recusas de cada cenário do laboratório de abuso; `NexusRateLimitRefusals` em `firing` |
 
 **Memória medida** neste ambiente, com a pilha inteira em execução depois dos laboratórios:

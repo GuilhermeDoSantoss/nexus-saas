@@ -1,12 +1,12 @@
 # Capturas de tela
 
 Capturas reais do sistema em execução. Esta pasta guarda as imagens, as regras que toda captura
-precisa cumprir e a origem de cada uma. Todas são da interface web: a landing page, as primeiras
-telas do produto (criação de organização, lista e seletor de organizações, dashboard, membros e
-convites, aceite de convite, organização suspensa, projetos e tarefas, plano e consumo, contratação do
-PRO com pagamento de testes, auditoria e configurações), as páginas de erro, a referência do Design
-System e os estados dos componentes que conversam com a API. As demais telas entram conforme forem
-entregues.
+precisa cumprir e a origem de cada uma: a landing page, o login, as telas do produto (criação de
+organização, lista e seletor de organizações, dashboard, membros e convites, aceite de convite,
+organização suspensa, projetos e tarefas, plano e consumo, contratação do PRO com pagamento de testes,
+auditoria e configurações), as páginas de erro, a referência do Design System, os estados dos
+componentes que conversam com a API e a observabilidade. Para vê-las por jornada, abra
+[o Nexus em telas](../../product/VISUAL_TOUR.md).
 
 As capturas da landing page são da página real. As telas do produto que aparecem dentro dela são
 capturas da própria interface, com dados de exemplo e as respostas do backend simuladas, refeitas por
@@ -15,7 +15,7 @@ pasta são outras: vêm do sistema em execução, com o backend, o banco e o Key
 
 > **English summary:** Real captures of the running system, with the policy each one must follow:
 > synthetic data only, no secret or personal data, and a recorded origin (commit, how it was
-> produced, date) for each image. They show the landing page, the first product screens
+> produced, date) for each image. They show the landing page, sign-in, the product screens
 > (organization creation, list and switcher, dashboard, members and invitations, invitation acceptance,
 > suspended organization, projects, tasks, plan and usage, purchase of the PRO plan with a test payment
 > provider, audit trail, settings), the error pages, the Design System reference and the states of the
@@ -26,7 +26,8 @@ pasta são outras: vêm do sistema em execução, com o backend, o banco e o Key
 1. **Só captura real.** A imagem mostra o sistema em execução, no commit registrado. Não se usa
    maquete, montagem, imagem gerada por modelo de IA nem captura de outro produto.
 2. **Só dados sintéticos.** As organizações são as fictícias do projeto (Agência Lume Digital e
-   Vértice Serviços Empresariais) ou dados gerados para a demonstração.
+   Vértice Serviços Empresariais) ou as da massa de demonstração (Aurora Digital, Horizonte Tecnologia
+   e Atlas Engenharia), criada por [`scripts/demo-data.sh`](../../../scripts/demo-data.sh).
 3. **Nada sensível na imagem.** Antes de versionar, confira que não aparecem token, cookie,
    senha, chave, valor do `.env`, e-mail real, nome de pessoa real, endereço interno ou dado de
    pagamento. Na dúvida, refaça a captura; não se borra uma imagem para aproveitá-la.
@@ -34,7 +35,8 @@ pasta são outras: vêm do sistema em execução, com o backend, o banco e o Key
    jornada que a produziu e a data. Resultado de teste ou de pipeline só é capturado de uma
    execução real, com o identificador da execução.
 5. **Tema claro e escuro quando a tela tiver os dois.** Nome do arquivo:
-   `<capacidade>-<o-que-mostra>.<light|dark>.png`, em minúsculas e com hífen.
+   `<capacidade>-<o-que-mostra>.<light|dark>.png`, em minúsculas e com hífen. As da massa de
+   demonstração começam por `demo-`, são WebP e não levam o tema no nome: a interface tem um só.
 6. **Texto alternativo obrigatório** onde a imagem for usada, descrevendo o que ela demonstra.
 7. **Captura desatualizada é defeito de documentação.** Mudou a tela, refaz a captura na mesma
    entrega.
@@ -47,7 +49,6 @@ identificadores são os do [checklist](../../PROJECT_CHECKLIST.md).
 | Captura | Depende de |
 |---|---|
 | Contratação no sandbox do PagBank | `PAY-11` |
-| Dashboards do Grafana | `OBS-04` |
 | Traces de uma requisição | `OBS-03` |
 | Execução do pipeline no GitHub Actions | `FND-08` (pode ser capturada desde já; ainda não foi) |
 | Teste de concorrência de quota | `ENT-03` |
@@ -119,6 +120,21 @@ seguinte, de documentação.
 | `web-form-unknown-outcome.light.png` | Formulário depois de uma alteração que terminou sem confirmação: a mensagem manda conferir antes de repetir e o conteúdo digitado continua no campo | `937bf4a` | Servidor de desenvolvimento, `styleguide.html`, seção do formulário com envio, em 1440 px. A resposta é simulada pela própria página ("Sem resposta: resultado desconhecido"); nenhum servidor foi chamado | 2027-01-02 |
 | `web-session-ended.light.png` | Aviso de sessão encerrada como diálogo, com a entrada em outra aba e a ida para a página de entrada | `937bf4a` | Servidor de desenvolvimento, `styleguide.html`, botão "Simular sessão encerrada", viewport de 1440 × 900. A perda de sessão é simulada pela página | 2027-01-02 |
 | `web-session-ended-inside-dialog-mobile.light.png` | O mesmo aviso desenhado dentro de um diálogo da página que já estava aberto, entre o título e o corpo, com o campo ainda preenchido | `937bf4a` | Idem, com o diálogo "Novo projeto" aberto e viewport de 390 × 844. O nome digitado é fictício | 2027-01-02 |
+| `demo-dashboard.webp` | Visão geral da Aurora Digital, como a proprietária vê: projetos, tarefas, atrasos, membros, andamento e uso do PRO | `937bf4a` | Ambiente do Compose com volume novo, massa de `scripts/demo-data.sh` e `npm run images:demo` (em `frontend/`); viewport de 1440 × 900, gravada com 1920 de largura | 2027-01-02 |
+| `demo-dashboard-member.webp` | A mesma página para uma pessoa com papel de Membro: só os projetos de que participa e uma navegação menor | `937bf4a` | Idem | 2027-01-02 |
+| `demo-projects.webp` | Projetos da Aurora Digital e o uso do plano PRO | `937bf4a` | Idem | 2027-01-02 |
+| `demo-projects-free-limit.webp` | Projetos da Horizonte Tecnologia, com o FREE no limite: 5 de 5 e o aviso que diz como liberar uma vaga | `937bf4a` | Idem | 2027-01-02 |
+| `demo-board.webp` | Quadro de tarefas de um projeto, com as cinco situações, uma tarefa atrasada e o próximo passo em cada cartão | `937bf4a` | Idem | 2027-01-02 |
+| `demo-members.webp` | Membros da Aurora Digital, com os cinco papéis, e o começo da lista de convites. Nenhum link de convite aparece | `937bf4a` | Idem | 2027-01-02 |
+| `demo-plan.webp` | Plano e consumo com o PRO em vigor, depois de um Pix confirmado pelo provedor simulado. Nenhum dinheiro se moveu | `937bf4a` | Idem | 2027-01-02 |
+| `demo-audit.webp` | Auditoria da Aurora Digital: filtros e os eventos que a própria massa de demonstração gerou | `937bf4a` | Idem | 2027-01-02 |
+| `demo-dashboard-phone.webp` | Visão geral no telefone | `937bf4a` | Idem, viewport de 390 × 844 | 2027-01-02 |
+| `demo-projects-phone.webp` | Projetos no telefone | `937bf4a` | Idem, viewport de 390 × 844 | 2027-01-02 |
+| `demo-board-phone.webp` | Tarefas no telefone, que abrem em lista | `937bf4a` | Idem, viewport de 390 × 844 | 2027-01-02 |
+| `demo-plan-phone.webp` | Plano e consumo no telefone | `937bf4a` | Idem, viewport de 390 × 844 | 2027-01-02 |
+| `demo-tour.gif` | Animação de 23 segundos com onze telas: landing page, login, organizações, visão geral, projetos, quadro, uma tarefa iniciada e concluída, membros, plano e auditoria. A senha não aparece | `937bf4a` | O mesmo ambiente, percorrido por um roteiro automático em 1280 × 800. As onze capturas foram reduzidas a 1200 de largura e unidas com uma transição curta; nenhuma foi montada ou retocada | 2027-01-02 |
+| `demo-observability.webp` | Painel "Saúde e RED por rota" do Grafana: tráfego, erros, latência e a própria pilha de observabilidade | Esta entrega, antes do commit | Compose com o profile `observability` e volume novo, massa de `scripts/demo-data.sh`, `scripts/observability-demo.sh` e 20 requisições por segundo do k6; Grafana em modo quiosque, últimos 10 minutos, reduzida a 1920 de largura e cortada no fim do último painel | 2027-01-02 |
+| `demo-observability-payments.webp` | Painel "Pagamentos" do Grafana: desfechos, tempo até a confirmação e o que espera tratamento. O provedor é o simulado, e nenhum dinheiro se moveu | Esta entrega, antes do commit | Idem, cortada antes da última linha de painéis | 2027-01-02 |
 
 A interface tem só o tema claro; por isso não há variante `.dark` dessas capturas (regra 5).
 
@@ -135,7 +151,12 @@ conduz a jornada e o token fica no fragmento do endereço, que a captura do acei
 convites aceitos não valem mais; o que ficou pendente existe só no banco local e descartável da
 captura, e o link dele não foi guardado.
 
+As capturas `demo-` são outras: saem de `npm run images:demo`, que entra pelo Keycloak com as pessoas da
+massa de demonstração e só lê. Os dados vêm da própria API, e não de uma carga direta no banco, então
+cada número da tela é o que o backend calculou. Para refazê-las com os mesmos textos, comece de um
+volume vazio.
+
 As telas são capturadas no Chromium do Playwright sem janela (`headless shell`), que não traz os textos
 em português do próprio navegador e escreveria "dd/mm/yyyy" num campo de data vazio. As duas capturas
-da auditoria, as únicas com esse campo vazio, usam o Chromium completo da mesma versão, que escreve
-"dd/mm/aaaa", como uma pessoa com o navegador em português vê.
+`web-` da auditoria, as únicas desse conjunto com o campo vazio, e todas as `demo-` usam o Chromium
+completo da mesma versão, que escreve "dd/mm/aaaa", como uma pessoa com o navegador em português vê.

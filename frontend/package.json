@@ -20,7 +20,8 @@
     "test": "vitest run",
     "e2e": "npm run build && playwright test --project=desktop --project=mobile",
     "e2e:runtime": "playwright test --project=runtime",
-    "images:landing": "node tests/captures/landing-images.js"
+    "images:landing": "node tests/captures/landing-images.js",
+    "images:demo": "node tests/captures/demo-tour.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",

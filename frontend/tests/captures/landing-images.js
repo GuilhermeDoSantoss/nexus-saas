@@ -28,12 +28,12 @@ import {
 import { simulateOverview } from '../e2e/support/overview.js';
 import { ANA, BRUNO, CARLA, DAVI, ELISA, simulatePeople } from '../e2e/support/people.js';
 import { simulateWorkspace } from '../e2e/support/workspace.js';
+import { toWebp } from './webp.js';
 
 const DESTINATION = fileURLToPath(new URL('../../src/features/entry/images/', import.meta.url));
 
 /** Capturas com o dobro dos pontos da tela, que é o que uma tela de alta densidade mostra. */
 const SCALE = 2;
-const WEBP_QUALITY = 0.84;
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse('2027-01-20T14:20:00Z');
@@ -253,38 +253,6 @@ async function capture(browser, baseURL, { path, prepare, width, height, from })
   } finally {
     await context.close();
   }
-}
-
-/**
- * Converte um PNG para WebP com o codificador do próprio navegador, na largura pedida: nenhuma
- * dependência de imagem entra no projeto por causa disto.
- *
- * @param {import('@playwright/test').Page} page uma página em branco
- * @param {Buffer} png
- * @param {number} ratio 1 mantém a largura; 0,5 fica com a metade
- * @returns {Promise<{ bytes: Buffer, width: number, height: number }>}
- */
-async function toWebp(page, png, ratio) {
-  const { data, width, height } = await page.evaluate(
-    async ([base64, scale, quality]) => {
-      const image = new Image();
-      image.src = `data:image/png;base64,${base64}`;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(image.naturalWidth * scale);
-      canvas.height = Math.round(image.naturalHeight * scale);
-      const drawing = canvas.getContext('2d');
-      drawing.imageSmoothingQuality = 'high';
-      drawing.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return {
-        data: canvas.toDataURL('image/webp', quality).split(',')[1],
-        width: canvas.width,
-        height: canvas.height,
-      };
-    },
-    [png.toString('base64'), ratio, WEBP_QUALITY],
-  );
-  return { bytes: Buffer.from(data, 'base64'), width, height };
 }
 
 const server = await createServer({

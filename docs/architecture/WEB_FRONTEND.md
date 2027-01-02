@@ -154,7 +154,8 @@ ambiente de testes.
 Capturas reais do ambiente do Compose (imagem da aplicação e Keycloak), com as pessoas sintéticas
 do realm local e as duas organizações fictícias do projeto. Os endereços de e-mail dos convites
 são sintéticos (`example.test` não resolve para lugar nenhum). As telas que aparecem dentro da landing
-são da própria interface, com dados de exemplo (seção 3.1). Origem de cada captura:
+são da própria interface, com dados de exemplo (seção 3.1). Todas as telas, por jornada:
+[o Nexus em telas](../product/VISUAL_TOUR.md). Origem de cada captura:
 [capturas](../assets/screenshots/README.md).
 
 ## 2. Arquitetura
@@ -1982,8 +1983,9 @@ contra o ambiente do Compose que ele acabou de subir (`.github/workflows/ci.yml`
   exige um operador da plataforma cadastrado no banco.
 - A recusa `auth.session_expired` não é reproduzida contra a aplicação real: exigiria esperar o
   limite de 30 minutos. Está coberta com resposta simulada e nos testes do backend.
-- As telas mostradas na landing só mudam quando alguém roda `npm run images:landing`: nenhum teste
-  compara a imagem com a interface atual, porque a renderização do texto varia entre máquinas.
+- As telas mostradas na landing só mudam quando alguém roda `npm run images:landing`, e as da galeria
+  com a massa de demonstração, `npm run images:demo`: nenhum teste compara a imagem com a interface
+  atual, porque a renderização do texto varia entre máquinas.
 - O preço, o período e o limite do PRO que a interface mostra estão escritos nela (decisão `GOV-38`):
   uma vez nos scripts, em `plans.js`, e na landing. Testes as mantêm iguais entre si e ao catálogo do
   banco (seção 3.7), mas quem mudar o catálogo ainda precisa mudar as duas cópias no mesmo PR.

@@ -19,7 +19,15 @@ class PublishedContentPrivacyTest {
 
   @ParameterizedTest
   @ValueSource(
-      strings = {"openapi/nexus-api.yaml", "README.md", "docs/assets/screenshots/README.md"})
+      strings = {
+        "openapi/nexus-api.yaml",
+        "README.md",
+        "docs/product/CAPABILITIES.md",
+        "docs/product/VISUAL_TOUR.md",
+        "docs/architecture/VISUAL_GUIDE.md",
+        "docs/assets/screenshots/README.md",
+        "scripts/demo-data.sh",
+      })
   void nothingPublishedLooksLikeASecretOrThePayerOfACharge(String file) {
     List<String> suspicious =
         RepositoryFiles.read(file)

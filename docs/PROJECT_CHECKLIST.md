@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`ca45aeb`, pull requests up to 127 merged) holds the whole backend planned before payments
+> (`5169268`, pull requests up to 128 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -70,12 +70,13 @@
 > request 125 (2027-01-02, pipeline green after one rerun); its formal acceptance is not recorded. The debit card
 > authenticated by the bank (`PAY-09`), switched off by default, was merged in pull request 126
 > (2027-01-02, pipeline green); its formal acceptance is not recorded. The translation of the technical
-> comments (`GOV-42`) was merged in pull request 127, on the same day (pipeline green). `main` is the default branch
+> comments (`GOV-42`) was merged in pull request 127, and the visual identity of the interface (`GOV-47`) in pull
+> request 128, both on the same day (pipeline green). `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `ca45aeb` (PRs até o 127
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-127)).
+**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `5169268` (PRs até o 128
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-128)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -152,8 +153,8 @@ O histórico do projeto (`PRJ-06`), lacuna do P0 achada na auditoria, foi integr
 formal não foi registrado. A privacidade e a observabilidade financeira, autorizadas na mesma mensagem, foram integradas
 no PR 122, em 2026-12-31 UTC ([registro](#privacidade-e-observabilidade-financeira)). Em 2027-01-02 entraram o Pix (`PAY-07`, PR 123),
 o cartão de crédito (`PAY-08`, PR 124), a tela de contratação (`WEB-09`, PR 125) e o cartão de débito, desligado por padrão
-(`PAY-09`, PR 126), e os comentários técnicos ficaram todos em português (`GOV-42`, PR 127). O aceite formal dessas entregas
-não foi registrado.
+(`PAY-09`, PR 126). No mesmo dia, os comentários técnicos ficaram todos em português (`GOV-42`, PR 127) e a interface ganhou
+identidade visual própria (`GOV-47`, PR 128). O aceite formal dessas entregas não foi registrado.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -229,7 +230,8 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | GOV-43 | `R-20` aprovado com garantias. Antes de trocar o meio de um pagamento pendente (Pix ou boleto): consultar o provedor, conferir o estado real, preservar o identificador original e verificar se já há confirmação. Pagamento confirmado conclui a ativação. Resultado desconhecido bloqueia nova cobrança e vai para a reconciliação. Pendente: usar o cancelamento oficial, se existir; se não, só liberar com condição segura. **"Pendente" não garante que a cobrança nunca será paga** | 2026-12-30 | **Implementada**, integrada no PR 119 (merge `6ad266b`) ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)); [ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 5 | A documentação do PagBank não descreve o cancelamento de um Pix não pago, então vale a alternativa autorizada: esperar o vencimento confirmado. No boleto essa espera seria de dias: a política é decisão comercial a tomar antes do `PAY-12` |
 | GOV-44 | **Boleto acrescentado ao escopo**, como quarto meio de pagamento: linha digitável, vencimento, visualização protegida, consulta, confirmação, reconciliação, retomada, vencido, pago com atraso e histórico. Sem juros, multa ou desconto inventados; só o Proprietário; ver ou baixar o boleto nunca conta como pagamento | 2026-12-30 | `PAY-12`; completa a `GOV-38` | **Amplia o escopo original do blueprint, que prevê três meios.** Antes do código: conferir na documentação oficial a identificação do pagador, o endereço, o vencimento e o sandbox. O impacto no percentual é apresentado à parte |
 | GOV-45 | A API de integração (M2M) continua **só de leitura** para projetos e tarefas durante o P0. Nenhuma criação, alteração ou exclusão por ela | 2026-12-30 | Confirma a `GOV-34`. A criação esperada no discovery simulado (`VERT-FR-07`) segue marcada como não atendida em [`docs/fde/`](fde/REQUIREMENTS_TRACEABILITY.md) | Nenhum scope de escrita existe. Se um dia for aprovada, exige scopes novos, `Idempotency-Key` na criação, `If-Match` na alteração e a integração como autora na trilha de auditoria |
-| GOV-47 | Refinamento visual completo da interface: identidade, marca, favicon, tipografia, paleta, gradientes controlados, componentes, ícones, animações úteis e responsividade, com inspeção visual de todas as telas. Preserva o Bootstrap personalizado e a arquitetura do ADR-010, respeita `prefers-reduced-motion` e não usa números, clientes ou depoimentos inventados | 2026-12-30 | Entregue para revisão ([registro](#refinamento-visual-da-interface-gov-47)); refina a identidade da `GOV-37` | A paleta passou de índigo para azul elétrico sobre azul profundo, com o violeta só no PRO. Entra uma segunda fonte, servida pela aplicação, e um tema para a tela de login do Keycloak |
+| GOV-47 | Refinamento visual completo da interface: identidade, marca, favicon, tipografia, paleta, gradientes controlados, componentes, ícones, animações úteis e responsividade, com inspeção visual de todas as telas. Preserva o Bootstrap personalizado e a arquitetura do ADR-010, respeita `prefers-reduced-motion` e não usa números, clientes ou depoimentos inventados | 2026-12-30 | Integrado na `main` em 2027-01-02, aceite formal não registrado ([registro](#refinamento-visual-da-interface-gov-47)); refina a identidade da `GOV-37` | A paleta passou de índigo para azul elétrico sobre azul profundo, com o violeta só no PRO. Entra uma segunda fonte, servida pela aplicação, e um tema para a tela de login do Keycloak |
+| GOV-48 | Demonstração visual do produto: README refeito como apresentação, massa de dados sintéticos criada pela própria API, capturas e animação da aplicação em execução, galeria por jornada. Linguagem no presente, sem números, clientes ou funcionalidades inventados; pagamento simulado nunca é apresentado como homologado | 2026-12-30 | Entregue para revisão ([registro](#readme-e-demonstração-gov-48)) | O estado de cada capacidade sai do README e vai para [capacidades e situação](product/CAPABILITIES.md). Nenhum diagrama ou registro de auditoria foi removido |
 
 ## Pendências e bloqueios externos
 
@@ -440,8 +442,8 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 |---|---|---|---|---|---|
 | DOC-01 | Consolidação de produto | Métricas com dados medidos (tempo de onboarding, sucesso de convite, tarefas concluídas, adoção, consumo); modelo de custos com custo por tenant e por plano; MRR, ARR e churn apenas com dataset hipotético declarado; plano de adoção | VAL-01 | `Pendente` | — |
 | DOC-02 | Entregáveis de cliente | Troubleshooting, handoff operacional, plano e relato do piloto, feedback registrado, retrospectiva; nada apresentado como experiência com cliente real | VAL-04 | `Pendente` | — |
-| DOC-03 | Documentação visual | Diagramas com fonte versionada e imagem renderizada (SVG e PNG, tema claro e escuro); estado de cada elemento marcado como implementado, planejado, em validação ou futuro; README com seleção, legenda e índice; cada visão prevista entra na mesma entrega da capacidade que a implementa; capturas de tela só reais | — | `Em andamento` | 13 das 34 visões do [índice](architecture/diagrams/README.md) disponíveis; [README](../README.md) visual; [política de capturas](assets/screenshots/README.md), com as cinco primeiras capturas reais, da fundação da interface (`WEB-01`). **Pendência registrada em 2026-12-27:** sete visões foram corrigidas no `WEB-01` (01, 03, 04, 05, 08, 27 e 31); as fontes 06, 12, 17, 29, 34, 35 e 36 ainda marcam como planejado código de negócio que já existe, o runbook `keycloak-unavailable.md` ainda diz que o login de navegador não existe, e `C4/02-container.md` não foi reconferido. Corrigir no próximo commit documental, sem PR próprio |
-| REL-01 | README de portfólio | PT-BR com resumo em inglês; evidências reais; limitações | VAL-01 | `Pendente` | — |
+| DOC-03 | Documentação visual | Diagramas com fonte versionada e imagem renderizada (SVG e PNG, tema claro e escuro); estado de cada elemento marcado como implementado, planejado, em validação ou futuro; README com seleção, legenda e índice; cada visão prevista entra na mesma entrega da capacidade que a implementa; capturas de tela só reais | — | `Em andamento` | 41 das 51 visões do [índice](architecture/diagrams/README.md) disponíveis; [README](../README.md) por jornada, com [todas as telas](product/VISUAL_TOUR.md) e o [guia da arquitetura](architecture/VISUAL_GUIDE.md) em documentos próprios (`GOV-48`); [política de capturas](assets/screenshots/README.md). Falta desenhar as dez visões ainda previstas. A pendência de 2026-12-27, sete fontes que marcavam código existente como planejado, foi conferida e não existe mais |
+| REL-01 | README de portfólio | PT-BR com resumo em inglês; evidências reais; limitações | VAL-01 | `Em andamento` | O README já tem a forma final (`GOV-48`). Falta revisá-lo com as evidências da validação final, que dependem do `VAL-01` |
 | REL-02 | Estudo de caso técnico | Decisões, trade-offs, resultados reais | REL-01 | `Pendente` | — |
 | REL-03 | Roteiro e vídeo de demonstração | Vídeo de aproximadamente quatro minutos na ordem problema → decisão → demo → evidência → limites; roteiro de entrevista com os 12 pontos da narrativa | REL-01 | `Pendente` | — |
 | REL-04 | Release | Revisões, smoke, E2E, tag mediante autorização e sem prometer produção, riscos residuais | VAL-02, VAL-03 | `Pendente` | — |
@@ -1288,7 +1290,7 @@ Leitura dos resultados:
 | Reaproveitamento indevido de resultado de teste observado no CI | Só o mecanismo foi confirmado (build cache restaurado em toda execução); o defeito foi reproduzido localmente (`UP-TO-DATE`) | Encerrado por `FND-11` (o gate não usa mais o build cache) |
 | Verificação dos diagramas no CI | `scripts/render-diagrams.sh --check` instala o mermaid-cli pelo npm sem lockfile e precisa de um navegador; colocar isso no pipeline é uma decisão de cadeia de suprimentos ainda não tomada. Hoje a verificação é local | `DOC-03` |
 | Renderização dos diagramas em outra máquina ou sistema operacional | Só a sessão remota (Linux) foi usada; fontes diferentes podem deslocar rótulos | `DOC-03`, junto com `FND-10` |
-| Capturas de tela das telas de produto | Existem cinquenta e oito capturas: landing (cinco), entrada pelo Keycloak (duas, do refinamento visual), primeiras telas de produto (nove, do `WEB-04`: criação de organização, organização criada, seletor, lista de organizações, lista com a suspensa, organização suspensa, convite, convite aceito e a página da organização no telefone), membros e convites (cinco, do `WEB-06`: a página de quem administra, a criação de convite, a troca de papel, a visão do gestor e a página no telefone), projetos (oito, da primeira parte do `WEB-07`), tarefas (seis, da segunda), dashboard (duas, do `WEB-05`), Design System (duas) e componentes de dados (três), plano e consumo (duas, do `WEB-08`), auditoria e configurações (três, do `WEB-10`), páginas de erro (três, também do `WEB-10`), histórico do projeto (duas, do `PRJ-06`), contratação (cinco) e o PRO em vigor com os pagamentos (uma, do `WEB-09`). Nenhuma mostra o sandbox do PagBank. As telas dentro da landing vêm da própria interface, com dados de exemplo (`npm run images:landing`); os dashboards são conferidos por laboratório, não por imagem | `PAY-11` |
+| Capturas de tela das telas de produto | Existem setenta e três imagens. Doze telas, uma animação e dois painéis do Grafana com a massa de demonstração (`demo-`, do `GOV-48`), e cinquenta e oito capturas dos estados: landing (cinco), entrada pelo Keycloak (duas, do refinamento visual), primeiras telas de produto (nove, do `WEB-04`: criação de organização, organização criada, seletor, lista de organizações, lista com a suspensa, organização suspensa, convite, convite aceito e a página da organização no telefone), membros e convites (cinco, do `WEB-06`: a página de quem administra, a criação de convite, a troca de papel, a visão do gestor e a página no telefone), projetos (oito, da primeira parte do `WEB-07`), tarefas (seis, da segunda), dashboard (duas, do `WEB-05`), Design System (duas) e componentes de dados (três), plano e consumo (duas, do `WEB-08`), auditoria e configurações (três, do `WEB-10`), páginas de erro (três, também do `WEB-10`), histórico do projeto (duas, do `PRJ-06`), contratação (cinco) e o PRO em vigor com os pagamentos (uma, do `WEB-09`). Nenhuma mostra o sandbox do PagBank. As telas dentro da landing vêm da própria interface, com dados de exemplo (`npm run images:landing`); os dashboards são conferidos por laboratório, e dois deles têm captura | `PAY-11` |
 | `docker compose up --build` durante a validação dos runbooks | O build pelo Compose na sessão remota exige argumentos de proxy que o `compose.yaml` não carrega; toda subida usou `--no-build` sobre imagem construída antes. O build pelo Compose roda no CI | Job `Container image, vulnerability scan and smoke test` |
 | Mensagem do HikariCP numa saturação real do pool, recusa por `readinessState`, recuperação de um erro de SQL em changeset novo | O laboratório de alertas mede a saturação, não a mensagem; os demais exigem uma janela curta de inicialização ou publicar uma correção | Seção "Não validado em runtime" de cada [runbook](operations/runbooks/README.md) |
 | Execução em arm64 | Só `linux/amd64` disponível | A definir |
@@ -1360,9 +1362,47 @@ histórico tem teste de módulo, mas não foi observada em navegador (no Chromiu
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
 
+### README e demonstração (`GOV-48`)
+
+Branch `docs/readme-product-showcase`. Seção 14 da autorização de 2026-12-30.
+
+**O que muda para quem chega ao repositório:** o produto aparece primeiro, com telas reais e dados que fazem sentido juntos. Os
+números, as decisões e as limitações continuam a um clique.
+
+| Pedido | Como ficou |
+|---|---|
+| Massa reproduzível | `scripts/demo-data.sh` cria três empresas fictícias com pessoas nos cinco papéis, convites, projetos, tarefas nas cinco situações e um PRO pago no provedor simulado. Tudo passa pela API, com as mesmas permissões e limites de quem usa o produto, e por isso a auditoria também é real |
+| Telas | `npm run images:demo` entra pelo Keycloak com cada pessoa e refaz as doze capturas. A animação percorre onze telas, da landing page à auditoria |
+| README | Visão do produto, demonstração, funcionalidades, arquitetura, isolamento, segurança, pagamentos, observabilidade, testes e execução local, em metade do tamanho anterior. Cada seção aponta para o documento que aprofunda |
+| Galeria | [O Nexus em telas](product/VISUAL_TOUR.md), por jornada. Os diagramas explicados estão no [guia visual da arquitetura](architecture/VISUAL_GUIDE.md) |
+| Honestidade | Toda imagem da demonstração diz "Ambiente de demonstração com dados sintéticos". O PagBank aparece como integração ainda não provada, e a situação de cada item fica em [capacidades e situação](product/CAPABILITIES.md) |
+| Privacidade | O teste que procura documento de pessoa, cartão e código de pagamento no que é publicado passou a ler os quatro arquivos novos |
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gate completo do backend | `./gradlew clean check --no-build-cache` | 4.889 testes (2.725 de unidade e 2.164 de integração), nenhuma falha e nenhum pulado |
+| Módulos da interface | `npm run lint` e `npm test` | Lint limpo; 2.358 aprovados em 91 arquivos |
+| Navegador sobre o build, computador e celular | `npm run e2e` | 1.687 aprovados e nenhuma falha; 313 pulados em um dos dois projetos, de propósito |
+| Massa em volume vazio | `scripts/demo-data.sh` | Concluída sem erro: três organizações, 14 projetos e 26 tarefas, com o PRO confirmado pelo provedor simulado |
+| Painéis com dados | `scripts/observability-demo.sh` | 36 de 36 verificações, com os dois percentis do pool enfim com valor |
+| README e galeria como o GitHub os mostra | Folha de estilo do GitHub, claro, escuro e 390 px, fora do repositório | Nenhuma imagem ou endereço quebrado; lidos por inteiro nos dois temas. A conferência no próprio GitHub é feita no PR |
+
+**Defeitos achados no caminho, e corrigidos:**
+
+| Severidade | Defeito | Correção |
+|---|---|---|
+| Média | Dois painéis do pool de conexões, "Tempo para obter conexão (p95)" e "Tempo de uso da conexão (p95)", nunca tiveram valor desde o `OBS-04`. A aplicação publicava esses tempos sem faixas, e sem elas não há percentil. O laboratório e o teste só conferiam as métricas com o nome do produto | As faixas estão declaradas. Um teste e uma verificação do laboratório reprovam qualquer percentil sem faixas; os dois foram vistos falhando com a configuração anterior |
+| Baixa | O número "Tempo no ar" ficava vermelho depois de 80 segundos, e 50% de erros ficariam verdes: sem faixas de cor declaradas, o Grafana usa as dele, iguais para qualquer unidade | Cada número diz onde muda de cor. Erros e latência ficam vermelhos no mesmo valor em que o alerta dispara, conferido por teste |
+| Baixa | A primeira forma da verificação dos percentis nunca reprovaria: o PromQL ignora o nome da série ao comparar | Comparação explícita pelo nome. Achado ao rodá-la contra o defeito antes de confiar nela |
+| Baixa | Nas capturas, os campos de data da auditoria apareciam em inglês, porque o Chromium reduzido ignora o idioma | As capturas usam o Chromium completo em português |
+
+**Limitações:** as imagens mostram o provedor simulado; nenhuma mostra o sandbox do PagBank. A massa roda uma vez por volume, e o
+script foi executado só no Linux. As capturas não se refazem sozinhas: mudar uma tela exige rodar `npm run images:demo` de novo.
+
 ### Refinamento visual da interface (`GOV-47`)
 
-Branch `feat/visual-identity-refinement`. Seção 13 da autorização de 2026-12-30.
+Branch `feat/visual-identity-refinement`. Seção 13 da autorização de 2026-12-30. **Integrada em 2027-01-02** pelo responsável
+(PR 128, merge `5169268`).
 
 **O que muda para quem usa:** o produto tem cara própria, da entrada à contratação. Nenhuma regra, rota ou texto de negócio muda; o
 backend não foi tocado.
@@ -3429,6 +3469,17 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 128
+
+Sobre `5169268`, merge do refinamento visual (`feat/visual-identity-refinement`, `GOV-47`) feito pelo responsável em 2027-01-02, às
+17:22 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 8afd0a2 5169268` | Vazio: a `main` é igual ao último commit revisado no PR 128 |
+| Pipeline de `5169268` | GitHub Actions, check runs do commit | 10 de 10 com sucesso na primeira execução, o último concluído às 17:43 UTC |
+| PRs abertos | `GET /pulls?state=open` | Nenhum às 17:43 UTC |
 
 ### Verificação da `main` depois do PR 127
 
