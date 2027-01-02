@@ -11,6 +11,7 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.IsPaidPlanI
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.LockProPlanOfferUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEndedPeriodsUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
@@ -23,8 +24,9 @@ import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
+import com.guilhermedosantoss.nexus.payments.domain.payment.EncryptedCard;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
@@ -65,6 +67,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Início de uma compra (PAY-03) com a matriz de permissões e o agregado reais, e com dublês que
@@ -97,9 +100,13 @@ class DefaultCreatePaymentUseCaseTest {
   private Function<Payment, ChargeOutcome> provider =
       payment -> new ChargeOutcome.AwaitingPayer(REFERENCE, CODE, PROVIDER_DEADLINE);
   private Payment asked;
+  private Payer payer;
 
   /** Por quais meios o provedor deste ambiente cobra. */
   private Set<PaymentMethod> methods = EnumSet.allOf(PaymentMethod.class);
+
+  /** Em quais deles ele exige o cartão cifrado. */
+  private Set<PaymentMethod> withCard = Set.of();
 
   /** Quando o provedor anunciou cada cobrança pela qual ainda não respondeu. */
   private final List<Instant> announced = new ArrayList<>();
@@ -204,6 +211,73 @@ class DefaultCreatePaymentUseCaseTest {
 
     create.execute(command(KEY, PaymentMethod.PIX));
     assertThat(asked.method()).isEqualTo(PaymentMethod.PIX);
+  }
+
+  /**
+   * PAY-08: sem o cartão o provedor recusaria, e um pagamento sem cobrança ocuparia a organização.
+   */
+  @Test
+  void aPurchaseWithoutTheCardThatItNeedsIsRefusedBeforeAnythingIsStored() {
+    withCard = EnumSet.of(PaymentMethod.CREDIT_CARD);
+
+    assertThatThrownBy(() -> create.execute(command(KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(CardRequiredException.class);
+    assertThat(events)
+        .containsExactly("begin", "lock plan state", "find by key", "find open", "rolled back");
+    assertThat(asked).isNull();
+    assertThat(store.payments).isEmpty();
+
+    create.execute(command(KEY, PaymentMethod.PIX));
+    assertThat(asked.method()).isEqualTo(PaymentMethod.PIX);
+  }
+
+  /**
+   * Depois de recarregar a página não há mais cartão para mandar, e não é preciso um: a cobrança já
+   * foi pedida, e a resposta é ela (ADR-007, seção 5).
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {KEY, ANOTHER_KEY})
+  void anOpenCardPurchaseIsResumedWithoutTheCard(String key) {
+    withCard = EnumSet.of(PaymentMethod.CREDIT_CARD);
+    provider = payment -> new ChargeOutcome.InProgress(REFERENCE);
+    PaymentDetails bought = create.execute(withCard(SyntheticPayer.WITH_CARD));
+    startOver();
+
+    assertThat(create.execute(command(key, PaymentMethod.CREDIT_CARD)).id()).isEqualTo(bought.id());
+    assertThat(asked).isNull();
+  }
+
+  /** O Pix que espera não é incomodado por uma compra que, sem o cartão, não existirá. */
+  @Test
+  void aPurchaseWithoutTheCardDoesNotDisturbTheOpenCharge() {
+    withCard = EnumSet.of(PaymentMethod.CREDIT_CARD);
+    create.execute(command(KEY, PaymentMethod.PIX));
+    startOver();
+    asking =
+        question -> {
+          throw new AssertionError("The open charge is asked about for nothing");
+        };
+
+    assertThatThrownBy(() -> create.execute(command(ANOTHER_KEY, PaymentMethod.CREDIT_CARD)))
+        .isInstanceOf(CardRequiredException.class);
+    assertThat(store.only().payment().status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+  }
+
+  /** O cartão vai para o provedor como veio, e não faz parte do que identifica a compra. */
+  @Test
+  void theCardGoesToTheProviderAndDoesNotIdentifyThePurchase() {
+    withCard = EnumSet.of(PaymentMethod.CREDIT_CARD);
+    provider = payment -> new ChargeOutcome.InProgress(REFERENCE);
+    PaymentDetails bought = create.execute(withCard(SyntheticPayer.WITH_CARD));
+    assertThat(payer).isEqualTo(SyntheticPayer.WITH_CARD);
+    startOver();
+
+    Payer sameCardEncryptedAgain =
+        new Payer(
+            SyntheticPayer.PAYER.document(),
+            Optional.of(new EncryptedCard("A".repeat(344), SyntheticPayer.CARD_HOLDER)));
+    assertThat(create.execute(withCard(sameCardEncryptedAgain)).id()).isEqualTo(bought.id());
+    assertThat(asked).isNull();
   }
 
   /** O que já foi comprado por um meio que deixou de ser oferecido continua a ser respondido. */
@@ -1017,7 +1091,16 @@ class DefaultCreatePaymentUseCaseTest {
         key,
         PaidPlan.PRO,
         method,
-        SyntheticPayer.DOCUMENT);
+        SyntheticPayer.PAYER);
+  }
+
+  private static CreatePaymentCommand withCard(Payer payer) {
+    return new CreatePaymentCommand(
+        new TenantAccess(new TenantContext(TENANT, CALLER), TenantRole.OWNER),
+        KEY,
+        PaidPlan.PRO,
+        PaymentMethod.CREDIT_CARD,
+        payer);
   }
 
   private CreatePaymentUseCase useCase(Optional<PaymentGateway> gateway) {
@@ -1122,11 +1205,22 @@ class DefaultCreatePaymentUseCaseTest {
     }
 
     @Override
-    public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
-      assertThat(payer).isEqualTo(SyntheticPayer.DOCUMENT);
+    public boolean needsCard(PaymentMethod method) {
+      return withCard.contains(method);
+    }
+
+    @Override
+    public Optional<CardPublicKey> cardPublicKey() {
+      throw new AssertionError("A purchase brings its card already encrypted");
+    }
+
+    @Override
+    public ChargeOutcome requestCharge(Payment payment, Payer payer) {
+      assertThat(payer.document()).isEqualTo(SyntheticPayer.PAYER.document());
       assertThat(events).last().as("no transaction is open").isEqualTo("commit");
       events.add("ask provider");
       asked = payment;
+      DefaultCreatePaymentUseCaseTest.this.payer = payer;
       return provider.apply(payment);
     }
 

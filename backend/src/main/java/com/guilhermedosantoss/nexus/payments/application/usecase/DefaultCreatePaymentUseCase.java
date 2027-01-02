@@ -67,7 +67,8 @@ import org.slf4j.LoggerFactory;
  * <ol>
  *   <li>O estado do plano da organização é bloqueado e o preço é lido ({@code entitlements}). Daqui
  *       em diante, as compras da mesma organização acontecem uma depois da outra.
- *   <li>A chave e, depois, a cobrança aberta: o que já existe é respondido, ou está no caminho.
+ *   <li>A chave e, depois, a cobrança aberta: o que já existe é respondido, ou está no caminho. Uma
+ *       compra nova que o provedor não faria, por outro meio ou sem o cartão, é recusada aqui.
  *   <li>O novo pagamento é guardado.
  *   <li>Só agora: há um período pago em vigor? Toda espera que uma confirmação poderia encerrar já
  *       ficou para trás, então a resposta não está velha quando é usada ({@link
@@ -175,7 +176,6 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     guard.require(command.access(), Permission.PLAN_SUBSCRIBE, ResourceFacts.none());
     IdempotencyKey key = IdempotencyKey.of(command.idempotencyKey());
     PaymentGateway provider = gateway.orElseThrow(PurchasesUnavailableException::new);
-
     TenantContext context = command.access().context();
     Supplier<Purchase> decision =
         () -> transactions.execute(context, () -> start(command, key, provider));
@@ -262,6 +262,10 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     // recusada antes de se perguntar por outra cobrança por causa de uma que não será feita.
     if (!sameMethod && !from.methods().contains(command.method())) {
       throw new PaymentMethodUnavailableException();
+    }
+    // Pelo mesmo motivo. A que já existe não precisa do cartão, que a página perdeu ao recarregar.
+    if (!sameMethod && from.needsCard(command.method()) && command.payer().card().isEmpty()) {
+      throw new CardRequiredException();
     }
     if (open.isPresent()) {
       // Antes de qualquer resposta sobre a cobrança, e antes de se perguntar por ela ao provedor.

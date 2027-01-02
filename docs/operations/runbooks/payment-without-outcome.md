@@ -159,6 +159,7 @@ curl -sS 'http://127.0.0.1:9090/api/v1/query' --data-urlencode \
 | `not_created` | O provedor nem chegou a receber o pedido. Nada foi cobrado: fora do ar, rede ou endereço errado |
 | `unknown` | O pedido saiu e a resposta não voltou. Em `request_charge`, ninguém sabe se há cobrança |
 | `failed` | A chamada quebrou do nosso lado, com o motivo no log. Se começou depois de uma versão nova, é a primeira suspeita |
+| `unknown` só em `find_card_key` | O provedor não entregou a chave que cifra cartões. Não acende este alerta. A última chave conhecida serve por um dia; sem nenhuma, o cartão some da tela de contratação, e o Pix continua. Se o log mostra um status `4xx` que não é de credencial, a chave provavelmente nunca foi criada na conta: [passo a passo](../PAGBANK_SANDBOX.md#21-criar-a-chave-dos-cartões) |
 
 Um cartão recusado é uma resposta, e não conta aqui.
 
@@ -176,6 +177,9 @@ linha. Não use `docker compose logs` para isso: ele perde o que veio antes de o
 | `No charge was made for payment …` | Certeza de que nada foi cobrado. A linha anterior diz o motivo, se o provedor deu um |
 | `The provider refused the charge of payment …: [40002 customer.tax_id]` | Recusa do PagBank antes de cobrar: o código de erro dele, ou o nome do motivo quando o código não vem, e o campo que ele aponta |
 | `The provider answered HTTP … for the charge of payment …: […]` | Uma resposta que não prova se houve cobrança, com os motivos que o PagBank deu. `?` no lugar do motivo é um texto que não tem a forma de um código. Conferir no painel do provedor |
+| `Charge … was declined at the provider, reason 10002` | O banco recusou o cartão. O número é o motivo da [tabela do PagBank](https://developer.pagbank.com.br/reference/motivos-de-compra-negada); quem comprou não o vê, para não ajudar quem testa cartões roubados |
+| `The provider answered HTTP … when asked for the key that protects cards` | A chave dos cartões não veio. Outra pergunta é feita um minuto depois. Se ninguém a conseguir por um dia, o cartão sai da tela |
+| `The provider answered a key that cannot protect a card` | `ERROR`. O que veio não é uma chave RSA de pelo menos 2.048 bits, e não é usado. A última chave boa serve por um dia; sem nenhuma, o cartão não é oferecido |
 | `The provider refused the credential of this installation: HTTP …` | `ERROR`. O token foi revogado, ou a conta perdeu a permissão. Nenhuma compra passa e nenhum pagamento é confirmado até corrigir ([credencial](../PAGBANK_SANDBOX.md)) |
 | `The provider answered HTTP … when asked about charge …` | O motivo de uma consulta sem resposta. `404` não prova que a cobrança não existe: o PagBank também o usa quando está sem sincronia |
 | `The provider answered the charge of payment … with order …, which does not prove to be of it` | `ERROR`. O pedido devolvido não é deste pagamento. Conferir no painel do provedor se há uma cobrança dele |

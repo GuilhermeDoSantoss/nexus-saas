@@ -65,8 +65,8 @@ import tools.jackson.databind.json.JsonMapper;
  * que ele respondeu, ou quando alguém anota num span o corpo de uma requisição.
  *
  * <p>O provedor aqui é controlado pelo teste, para falhar e citar o que quiser. Com as respostas do
- * PagBank, a mesma procura está em {@link PagBankPixIntegrationTest}. O contexto é fechado no fim,
- * porque a rotina que confirma pagamentos fica ligada nele.
+ * PagBank, a mesma procura está em {@link PagBankPurchaseIntegrationTest}. O contexto é fechado no
+ * fim, porque a rotina que confirma pagamentos fica ligada nele.
  */
 @IntegrationTest
 @Import({FinancialDataPrivacyIntegrationTest.Provider.class, PlatformWrites.Spans.class})

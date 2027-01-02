@@ -323,6 +323,14 @@ o próprio artefato. Não se alega certificação PCI DSS.
   em 2026-12-20 (`GOV-20`) e está na seção 11, com o que a documentação confirma e o que ela
   deixa sem resposta.
 
+**Como ficou o crédito (`PAY-08`, 2026-12-31).** O backend entrega à página a chave pública da conta, que lê do provedor e
+guarda por uma hora, ou por um dia se ele parar de entregá-la. Recebe da página o cartão cifrado com o nome do portador. O
+que tem forma de cartão em claro é recusado sem ser repetido. O pedido vai à vista, com captura imediata e sem guardar o
+cartão no provedor. Criar a chave é uma mudança na conta e não é feito pela aplicação: está no
+[passo a passo do sandbox](../operations/PAGBANK_SANDBOX.md). A documentação põe o nome do portador em dois lugares;
+seguimos a referência da API (`card.holder.name`), a provar no sandbox. O nome que aparece na fatura (`soft_descriptor`)
+não é enviado, porque não foi definido. Desenho em [pagamentos](../architecture/PAYMENTS.md), seção 2.8.
+
 ### 10. Dados do pagador — minimização (decidido em 2026-12-20, `GOV-19`)
 
 O Nexus coleta do pagador **somente** os campos que o contrato oficial do provedor exige para o

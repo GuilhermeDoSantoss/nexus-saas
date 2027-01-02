@@ -3,7 +3,6 @@ package com.guilhermedosantoss.nexus.payments.application.dto;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
@@ -19,7 +18,7 @@ class CreatePaymentCommandTest {
 
   private static final String KEY = "chave-da-tentativa-0001";
 
-  /** A chave repete a compra e o documento é de quem paga; o resto serve ao diagnóstico. */
+  /** A chave repete a compra, e o documento e o cartão são de quem paga; o resto é diagnóstico. */
   @Test
   void theTextHidesTheKeyAndWhoPays() {
     CreatePaymentCommand command =
@@ -30,12 +29,14 @@ class CreatePaymentCommandTest {
                 TenantRole.OWNER),
             KEY,
             PaidPlan.PRO,
-            PaymentMethod.PIX,
-            new PayerDocument(SyntheticPayer.CPF));
+            PaymentMethod.CREDIT_CARD,
+            SyntheticPayer.WITH_CARD);
 
     assertThat(command.toString())
-        .contains("PRO", "PIX")
+        .contains("PRO", "CREDIT_CARD")
         .doesNotContain(KEY)
-        .doesNotContain(SyntheticPayer.CPF);
+        .doesNotContain(SyntheticPayer.CPF)
+        .doesNotContain(SyntheticPayer.ENCRYPTED_CARD)
+        .doesNotContain(SyntheticPayer.CARD_HOLDER);
   }
 }

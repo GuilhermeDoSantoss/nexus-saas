@@ -5,8 +5,9 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * O corpo tem um campo que uma compra não aceita (PAY-03, {@code GOV-19}). O detalhe não diz qual:
- * um nome também pode carregar o que nunca deveria ter sido enviado.
+ * O corpo tem um campo que uma compra não aceita, ou um cartão numa compra por um meio que não o
+ * usa (PAY-03, {@code GOV-19}). O detalhe não diz qual: um nome também pode carregar o que nunca
+ * deveria ter sido enviado.
  */
 final class UnexpectedPaymentFieldException extends NexusException {
 
@@ -20,6 +21,7 @@ final class UnexpectedPaymentFieldException extends NexusException {
         CODE,
         ErrorCategory.INVALID_INPUT,
         "The request has a field that a purchase does not accept. Send only the plan, the"
-            + " method and the document of the payer, and never the data of a card.");
+            + " method, the document of the payer and, when paying by card, the card encrypted by"
+            + " the page: never its number, expiry or security code.");
   }
 }

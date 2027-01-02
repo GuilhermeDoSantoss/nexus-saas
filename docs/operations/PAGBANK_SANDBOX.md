@@ -17,9 +17,10 @@ documentação oficial, conferida em 2026-12-30. **Nenhum foi executado por este
 | 1. Criar a conta | [Portal do Desenvolvedor](https://portaldev.pagbank.com.br/) | Conta de sandbox. Toda conta nova nasce nele, e produção exige homologação ([fonte][conta]) |
 | 2. Copiar o token | No portal, aba **Tokens** ([fonte][token]) | Um token de sandbox, guardado em um gerenciador de senhas |
 | 3. Conferir a chave Pix | Na conta | Pelo menos uma chave Pix ativa. Sem ela o QR Code não é gerado: erro `pix_key_not_found` ([fonte][pix]) |
-| 4. Conferir o token | No terminal, seção 2 | `200` |
-| 5. Entregar o token ao ambiente | Seção 3 | A variável existe, e o valor não aparece em lugar nenhum |
-| 6. Liberar a rede | Seção 4 | O ambiente alcança os três endereços |
+| 4. Conferir o token | No terminal, seção 2 | Qualquer resposta que não seja `401` nem `403` |
+| 5. Criar a chave dos cartões | No terminal, seção 2.1 | `200` na conferência. Sem ela, o cartão não é oferecido, e o Pix continua |
+| 6. Entregar o token ao ambiente | Seção 3 | A variável existe, e o valor não aparece em lugar nenhum |
+| 7. Liberar a rede | Seção 4 | O ambiente alcança os três endereços |
 
 **Não é preciso** gerar certificado digital (mTLS) nem passar pelo *Connect challenge*: a documentação os reserva às APIs de
 Transferência e Pix Bacen. A API Connect serve para agir em nome de outras contas, e o Nexus vende em nome próprio.
@@ -41,11 +42,32 @@ printf 'Authorization: Bearer %s' "$NEXUS_PAGBANK_TOKEN" |
     --header @- https://sandbox.api.pagseguro.com/public-keys/card
 ```
 
+| Resposta | O que quer dizer | O que fazer |
+|---|---|---|
+| `200` | O token vale, e a chave dos cartões já existe | Seguir para a seção 3 |
+| `401` ou `403` | O token não foi aceito | Copiá-lo de novo e conferir se é o do sandbox, e não o de produção |
+| Outro número entre `400` e `499` | O mais provável é a chave dos cartões ainda não existir: a documentação só cita `400`, sem dizer a causa | Seção 2.1 |
+
+### 2.1 Criar a chave dos cartões
+
+O navegador cifra o cartão com uma chave pública da conta, que precisa ser criada uma vez ([fonte][chave]). A aplicação só a lê: criar é
+uma mudança na conta, e por isso fica com o responsável. Com o token ainda na variável:
+
+```bash
+printf 'Authorization: Bearer %s' "$NEXUS_PAGBANK_TOKEN" |
+  curl --silent --show-error --output /dev/null --write-out '%{http_code}\n' \
+    --header @- --header 'Content-Type: application/json' \
+    --data '{"type": "card"}' https://sandbox.api.pagseguro.com/public-keys
+```
+
+`201` é a chave criada. Repita a conferência acima, que agora responde `200`, e apague o token do terminal:
+
 ```bash
 unset NEXUS_PAGBANK_TOKEN
 ```
 
-`200` prova que o token vale. Outro número: copie o token de novo e confira se ele é o do sandbox, e não o de produção.
+A chave é pública e não expira; no sandbox, é a mesma para todas as contas. Se for trocada, a anterior vale por mais sete dias, e a
+aplicação passa a usar a nova em até uma hora.
 
 ## 3. Entregar o token ao ambiente
 
@@ -62,7 +84,7 @@ Configurar o token **não liga nada sozinho**: o provedor continua simulado, e a
 | `NEXUS_PAGBANK_TOKEN` | Chamar a API e conferir notificações com `x-authenticity-token` | O token do passo 2 |
 | `NEXUS_PAGBANK_NOTIFICATION_PROOF` | Qual cabeçalho prova que a notificação é do PagBank | `x-authenticity-token`, `x-payload-signature` ou `none` (padrão) |
 | `NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS` | Chaves para `x-payload-signature` | Separadas por vírgula. Precisam ser criadas antes, e a documentação dá dois caminhos para lê-las ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)) |
-| `NEXUS_PAYMENTS_PROVIDER` | Passar a cobrar pelo sandbox do PagBank em vez do provedor simulado | `pagbank`. Só o Pix é cobrado por ele (`PAY-07`): cartão responde `422 payment.method_unavailable` |
+| `NEXUS_PAYMENTS_PROVIDER` | Passar a cobrar pelo sandbox do PagBank em vez do provedor simulado | `pagbank`. Cobra por Pix (`PAY-07`) e por cartão de crédito (`PAY-08`): o débito responde `422 payment.method_unavailable` |
 | `NEXUS_PAGBANK_NOTIFICATION_URL` | Pedir ao PagBank que avise das mudanças | O endereço da seção 5. Em branco (padrão), ele não avisa, e a reconciliação pergunta sozinha |
 
 **A aplicação não sobe** com `NEXUS_PAYMENTS_PROVIDER=pagbank` se faltar o token ou ele tiver um caractere invisível, comum ao
@@ -108,7 +130,7 @@ O resultado depende do **valor** da cobrança, e o PRO custa sempre R$ 49,90:
 |---|---|---|
 | Pix ([fonte][simulador]) | Pago na hora | Pago em 5 minutos: de R$ 100,01 a R$ 200,00. Aguardando: de R$ 200,01 a R$ 300,00. Recusado: de R$ 300,01 a R$ 400,00 |
 | Boleto ([fonte][simulador]) | Pago na hora | Pago em 5 minutos: de R$ 100,01 a R$ 200,00. Cancelado por expiração em 5 minutos: de R$ 200,01 a R$ 300,00; na hora: de R$ 300,01 a R$ 400,00 |
-| Crédito ([fonte][cartoes]) | Depende do cartão de teste | Outro cartão da lista oficial |
+| Crédito ([fonte][cartoes]) | Depende do cartão de teste | Outro cartão da lista oficial: um aprovado e um negado para cada bandeira |
 | Débito com 3DS ([fonte][3ds]) | **Não documentado** | Cada caso é um par de cartão e valor. Por exemplo, um valor de R$ 27,01 para o Visa autenticado sem desafio |
 
 **Consequência para a homologação.** Pela tela, com o preço real, só o caminho feliz do Pix e do boleto acontece. Recusa, espera,
@@ -127,6 +149,7 @@ provas do `PAY-07` (Pix) e, em seguida, crédito, débito e boleto, com o result
 
 [conta]: https://developer.pagbank.com.br/docs/crie-sua-conta-pagbank
 [token]: https://developer.pagbank.com.br/docs/token-de-autenticacao
+[chave]: https://developer.pagbank.com.br/reference/criar-chave-publica
 [pix]: https://developer.pagbank.com.br/reference/criar-pedido-com-qr-code-pix-v2
 [3ds]: https://developer.pagbank.com.br/reference/criar-pagar-pedido-com-3ds-validacao-pagbank
 [webhooks]: https://developer.pagbank.com.br/reference/webhooks

@@ -423,6 +423,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
           Request.read(path(OrganizationSummaryAPI.SUMMARY_PATH, tenant) + "?today=2026-12-28");
       case USAGE_READ -> Request.read(path(EntitlementAPI.USAGE_PATH, tenant));
       case SUBSCRIPTION_READ -> Request.read(path(EntitlementAPI.SUBSCRIPTION_PATH, tenant));
+      case PAYMENT_OPTIONS -> Request.read(path(PaymentAPI.PAYMENT_OPTIONS_PATH, tenant));
       case PAYMENT_CREATE -> {
         String key = "acc05-" + UUID.randomUUID();
         yield new Request(

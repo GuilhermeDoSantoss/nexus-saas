@@ -42,7 +42,7 @@ class SimulatedPaymentGatewayTest {
 
     ChargeOutcome.AwaitingPayer waiting =
         (ChargeOutcome.AwaitingPayer)
-            gateway(SimulatedScenario.APPROVED).requestCharge(payment, SyntheticPayer.DOCUMENT);
+            gateway(SimulatedScenario.APPROVED).requestCharge(payment, SyntheticPayer.PAYER);
 
     assertThat(waiting.deadline()).isEqualTo(WHOLE_SECONDS);
     assertThat(waiting.code().value())
@@ -61,7 +61,7 @@ class SimulatedPaymentGatewayTest {
     Payment payment = payment(method);
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.APPROVED);
 
-    ChargeOutcome outcome = gateway.requestCharge(payment, SyntheticPayer.DOCUMENT);
+    ChargeOutcome outcome = gateway.requestCharge(payment, SyntheticPayer.PAYER);
 
     ProviderReference reference = ((ChargeOutcome.InProgress) outcome).reference();
     assertThat(gateway.findCharge(reference)).isEqualTo(paid(payment, reference));
@@ -73,7 +73,7 @@ class SimulatedPaymentGatewayTest {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.DECLINED);
 
     Payment payment = payment(method);
-    ChargeOutcome outcome = gateway.requestCharge(payment, SyntheticPayer.DOCUMENT);
+    ChargeOutcome outcome = gateway.requestCharge(payment, SyntheticPayer.PAYER);
 
     ProviderReference reference = ((ChargeOutcome.Declined) outcome).reference().orElseThrow();
     assertThat(gateway.findCharge(reference))
@@ -87,10 +87,10 @@ class SimulatedPaymentGatewayTest {
     Payment pixPayment = payment(PaymentMethod.PIX);
     Payment cardPayment = payment(PaymentMethod.CREDIT_CARD);
     ProviderReference pix =
-        ((ChargeOutcome.AwaitingPayer) gateway.requestCharge(pixPayment, SyntheticPayer.DOCUMENT))
+        ((ChargeOutcome.AwaitingPayer) gateway.requestCharge(pixPayment, SyntheticPayer.PAYER))
             .reference();
     ProviderReference card =
-        ((ChargeOutcome.InProgress) gateway.requestCharge(cardPayment, SyntheticPayer.DOCUMENT))
+        ((ChargeOutcome.InProgress) gateway.requestCharge(cardPayment, SyntheticPayer.PAYER))
             .reference();
 
     SimulatedPaymentGateway before =
@@ -106,7 +106,7 @@ class SimulatedPaymentGatewayTest {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.CANCELED);
 
     Payment payment = payment(PaymentMethod.PIX);
-    ChargeOutcome outcome = gateway.requestCharge(payment, SyntheticPayer.DOCUMENT);
+    ChargeOutcome outcome = gateway.requestCharge(payment, SyntheticPayer.PAYER);
 
     assertThat(gateway.findCharge(((ChargeOutcome.AwaitingPayer) outcome).reference()))
         .isEqualTo(new ChargeObservation.Canceled(payment.id()));
@@ -117,8 +117,7 @@ class SimulatedPaymentGatewayTest {
   void anUnrecognizedStatusSaysNothing() {
     SimulatedPaymentGateway gateway = gateway(SimulatedScenario.UNRECOGNIZED);
 
-    ChargeOutcome outcome =
-        gateway.requestCharge(payment(PaymentMethod.PIX), SyntheticPayer.DOCUMENT);
+    ChargeOutcome outcome = gateway.requestCharge(payment(PaymentMethod.PIX), SyntheticPayer.PAYER);
 
     assertThat(gateway.findCharge(((ChargeOutcome.InProgress) outcome).reference()))
         .isEqualTo(new ChargeObservation.Unknown());
@@ -131,10 +130,9 @@ class SimulatedPaymentGatewayTest {
   void noAnswerIsADoubtAndNoConnectionIsNot() {
     Payment payment = payment(PaymentMethod.CREDIT_CARD);
 
-    assertThat(gateway(SimulatedScenario.TIMEOUT).requestCharge(payment, SyntheticPayer.DOCUMENT))
+    assertThat(gateway(SimulatedScenario.TIMEOUT).requestCharge(payment, SyntheticPayer.PAYER))
         .isEqualTo(new ChargeOutcome.Unknown());
-    assertThat(
-            gateway(SimulatedScenario.UNAVAILABLE).requestCharge(payment, SyntheticPayer.DOCUMENT))
+    assertThat(gateway(SimulatedScenario.UNAVAILABLE).requestCharge(payment, SyntheticPayer.PAYER))
         .isEqualTo(new ChargeOutcome.NotCreated());
   }
 
@@ -146,7 +144,7 @@ class SimulatedPaymentGatewayTest {
   void aProviderThatDoesNotAnswerKnowsNothingAboutAnOldCharge(SimulatedScenario scenario) {
     ChargeOutcome accepted =
         gateway(SimulatedScenario.APPROVED)
-            .requestCharge(payment(PaymentMethod.PIX), SyntheticPayer.DOCUMENT);
+            .requestCharge(payment(PaymentMethod.PIX), SyntheticPayer.PAYER);
     ProviderReference reference = ((ChargeOutcome.AwaitingPayer) accepted).reference();
 
     assertThat(gateway(scenario).findCharge(reference)).isEqualTo(new ChargeObservation.Unknown());
@@ -160,9 +158,9 @@ class SimulatedPaymentGatewayTest {
   void theSamePaymentIsTheSameChargeForEveryInstance() {
     Payment payment = payment(PaymentMethod.PIX);
     ChargeOutcome first =
-        gateway(SimulatedScenario.APPROVED).requestCharge(payment, SyntheticPayer.DOCUMENT);
+        gateway(SimulatedScenario.APPROVED).requestCharge(payment, SyntheticPayer.PAYER);
 
-    assertThat(gateway(SimulatedScenario.APPROVED).requestCharge(payment, SyntheticPayer.DOCUMENT))
+    assertThat(gateway(SimulatedScenario.APPROVED).requestCharge(payment, SyntheticPayer.PAYER))
         .isEqualTo(first);
     ProviderReference reference = ((ChargeOutcome.AwaitingPayer) first).reference();
     assertThat(gateway(SimulatedScenario.DECLINED).findCharge(reference))
@@ -170,7 +168,7 @@ class SimulatedPaymentGatewayTest {
         .isEqualTo(paid(payment, reference));
     assertThat(
             gateway(SimulatedScenario.APPROVED)
-                .requestCharge(payment(PaymentMethod.PIX), SyntheticPayer.DOCUMENT))
+                .requestCharge(payment(PaymentMethod.PIX), SyntheticPayer.PAYER))
         .isNotEqualTo(first);
   }
 

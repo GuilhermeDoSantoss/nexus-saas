@@ -20,6 +20,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdenti
 import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
@@ -30,7 +31,7 @@ import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
@@ -461,7 +462,7 @@ class PaymentCreationIntegrationTest {
 
     ChargeOutcome simulated(Payment payment) {
       return new SimulatedPaymentGateway(scenario, Clock.systemUTC())
-          .requestCharge(payment, SyntheticPayer.DOCUMENT);
+          .requestCharge(payment, SyntheticPayer.PAYER);
     }
 
     int charges() {
@@ -479,7 +480,17 @@ class PaymentCreationIntegrationTest {
     }
 
     @Override
-    public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
+    public boolean needsCard(PaymentMethod method) {
+      return false;
+    }
+
+    @Override
+    public Optional<CardPublicKey> cardPublicKey() {
+      return Optional.empty();
+    }
+
+    @Override
+    public ChargeOutcome requestCharge(Payment payment, Payer payer) {
       charges.incrementAndGet();
       return answer.apply(payment);
     }
@@ -512,7 +523,7 @@ class PaymentCreationIntegrationTest {
 
   private static CreatePaymentCommand command(TenantAccess buyer, PaymentMethod method) {
     return new CreatePaymentCommand(
-        buyer, "compra-" + UUID.randomUUID(), PaidPlan.PRO, method, SyntheticPayer.DOCUMENT);
+        buyer, "compra-" + UUID.randomUUID(), PaidPlan.PRO, method, SyntheticPayer.PAYER);
   }
 
   private AuthenticatedIdentity owner(TenantId tenant) {

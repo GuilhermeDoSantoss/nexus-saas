@@ -13,8 +13,8 @@ flowchart TB
     chaves do Keycloak. Um job de migração, com a mesma imagem, aplica as migrations antes de
     a aplicação iniciar; só ele recebe a credencial de migrations. A observabilidade existe
     como profile opcional do Compose. A cobrança pelo PagBank está em validação: o adaptador
-    do Pix existe e ainda não chamou o sandbox, e os cartões estão planejados. Worker,
-    RabbitMQ e Redis são evoluções futuras de prioridade P1.
+    do Pix e do cartão de crédito existe e ainda não chamou o sandbox, e o débito está
+    planejado. Worker, RabbitMQ e Redis são evoluções futuras de prioridade P1.
   }
 
   people["`**Pessoas**<br/>no navegador`"]

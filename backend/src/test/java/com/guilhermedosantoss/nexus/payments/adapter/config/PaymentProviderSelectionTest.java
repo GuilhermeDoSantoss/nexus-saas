@@ -12,7 +12,9 @@ import com.guilhermedosantoss.nexus.entitlements.application.usecase.RecordEnded
 import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMembershipRoleUseCase;
 import com.guilhermedosantoss.nexus.payments.adapter.inbound.notification.PagBankAuthenticity;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.RememberedCardPublicKey;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
+import com.guilhermedosantoss.nexus.payments.application.port.CardPublicKeys;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
@@ -160,9 +162,7 @@ class PaymentProviderSelectionTest {
           assertThat(context.getBean(PaymentSettings.class).simulatedScenario())
               .isEqualTo(SimulatedScenario.TIMEOUT);
           assertThat(
-                  context
-                      .getBean(PaymentGateway.class)
-                      .requestCharge(card(), SyntheticPayer.DOCUMENT))
+                  context.getBean(PaymentGateway.class).requestCharge(card(), SyntheticPayer.PAYER))
               .isEqualTo(new ChargeOutcome.Unknown());
         });
   }
@@ -336,7 +336,7 @@ class PaymentProviderSelectionTest {
         });
   }
 
-  /** O PagBank é medido como qualquer outro, cobra só por Pix, e o log diz que é o de testes. */
+  /** O PagBank é medido como qualquer outro, e o log diz que é o de testes. */
   @ParameterizedTest
   @ValueSource(strings = {"https://sandbox.api.pagseguro.com", "http://localhost:9099"})
   void pagBankIsUsedAtItsSandboxOrInALaboratory(String address, CapturedOutput output) {
@@ -347,11 +347,23 @@ class PaymentProviderSelectionTest {
           PaymentGateway gateway = context.getBean(PaymentGateway.class);
           assertThat(gateway).isInstanceOf(ObservedPaymentGateway.class);
           assertThat(gateway.provider()).isEqualTo(PaymentProvider.PAGBANK);
-          assertThat(gateway.methods()).containsExactly(PaymentMethod.PIX);
+          assertThat(gateway.methods())
+              .containsExactlyInAnyOrder(PaymentMethod.PIX, PaymentMethod.CREDIT_CARD);
         });
     assertThat(output)
         .contains("WARN", "Payments go to PagBank at " + URI.create(address).getHost())
         .doesNotContain("synthetic-account");
+  }
+
+  /** PAY-08: a chave é guardada entre uma tela e outra, e onde não há provedor não há nenhuma. */
+  @Test
+  void theKeyOfTheCardsIsRememberedWhereThereIsAProvider() {
+    pagBank()
+        .run(context ->
+            assertThat(context.getBean(CardPublicKeys.class))
+                .isInstanceOf(RememberedCardPublicKey.class));
+    provider("none", "https://nexus.example.com")
+        .run(context -> assertThat(context.getBean(CardPublicKeys.class).current()).isEmpty());
   }
 
   /** O token iria junto com um redirecionamento, e uma conexão que não abre tem fim. */

@@ -4,21 +4,25 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Corpo de {@code POST .../payments} (PAY-03): o que comprar, como pagar e o CPF ou CNPJ de quem
- * paga, e mais nada.
+ * Corpo de {@code POST .../payments} (PAY-03): o que comprar, como pagar, o CPF ou CNPJ de quem
+ * paga e, numa compra por cartão, o cartão já cifrado ({@link EncryptedCardRequest}). Mais nada.
  *
- * <p>O documento é o único dado pessoal que se pede, porque o provedor não cria cobrança sem ele
- * ({@code PAY-07}). Ele vai para o provedor e não é gravado, nem registrado em log, nem devolvido.
+ * <p>O documento e o nome no cartão são os únicos dados pessoais que se pedem, porque o provedor
+ * não cria a cobrança sem eles ({@code PAY-07}, {@code PAY-08}). Vão para o provedor e não são
+ * gravados, nem registrados em log, nem devolvidos.
  *
  * <p><b>Por que este corpo, diferente dos outros, recusa o que não conhece.</b> Um campo ignorado
  * em silêncio não faz mal num projeto. Aqui ele poderia ser o número de um cartão, enviado por uma
@@ -50,16 +54,20 @@ public final class CreatePaymentRequest {
   @Size(max = 32)
   private final String payerDocument;
 
+  @Valid private final EncryptedCardRequest card;
+
   private boolean unexpectedField;
 
   @JsonCreator
   public CreatePaymentRequest(
       @JsonProperty("plan") String plan,
       @JsonProperty("method") String method,
-      @JsonProperty("payerDocument") String payerDocument) {
+      @JsonProperty("payerDocument") String payerDocument,
+      @JsonProperty("card") EncryptedCardRequest card) {
     this.plan = plan;
     this.method = method;
     this.payerDocument = payerDocument;
+    this.card = card;
   }
 
   @JsonAnySetter
@@ -89,6 +97,10 @@ public final class CreatePaymentRequest {
     return payerDocument;
   }
 
+  public EncryptedCardRequest getCard() {
+    return card;
+  }
+
   /** O plano a comprar; quem chama já conferiu {@link #requireOnlyKnownFields()}. */
   PaidPlan paidPlan() {
     return constant(PaidPlan.values(), plan, InvalidPurchasePlanException::new);
@@ -98,8 +110,17 @@ public final class CreatePaymentRequest {
     return constant(PaymentMethod.values(), method, InvalidPaymentMethodException::new);
   }
 
-  PayerDocument payer() {
-    return PayerDocument.parse(payerDocument).orElseThrow(InvalidPayerDocumentException::new);
+  /** Quem paga. Um cartão numa compra por Pix é recusado: a página se enganou de meio. */
+  Payer payer() {
+    PayerDocument document =
+        PayerDocument.parse(payerDocument).orElseThrow(InvalidPayerDocumentException::new);
+    if (card == null) {
+      return Payer.identifiedBy(document);
+    }
+    if (!paymentMethod().usesCard()) {
+      throw new UnexpectedPaymentFieldException();
+    }
+    return new Payer(document, Optional.of(card.card()));
   }
 
   /**
@@ -108,7 +129,7 @@ public final class CreatePaymentRequest {
    * validação do corpo, e os dados de cartão dela também não foram lidos.
    */
   void requireOnlyKnownFields() {
-    if (unexpectedField) {
+    if (unexpectedField || (card != null && card.hasUnexpectedField())) {
       throw new UnexpectedPaymentFieldException();
     }
   }

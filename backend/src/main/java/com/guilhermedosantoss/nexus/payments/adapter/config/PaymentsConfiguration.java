@@ -10,7 +10,9 @@ import com.guilhermedosantoss.nexus.organizations.application.usecase.LockMember
 import com.guilhermedosantoss.nexus.payments.adapter.inbound.notification.PagBankAuthenticity;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.ObservedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.PagBankPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.RememberedCardPublicKey;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
+import com.guilhermedosantoss.nexus.payments.application.port.CardPublicKeys;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
@@ -25,11 +27,13 @@ import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultConfirmP
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultCreatePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultFindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultGetPaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultListPaymentOptionsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultListPaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.DefaultReconcilePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.FindDuePaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentOptionsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReceivePaymentNotificationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ReconcilePaymentUseCase;
@@ -167,6 +171,20 @@ class PaymentsConfiguration {
   ListPaymentsUseCase listPaymentsUseCase(
       PermissionGuard guard, TenantTransactionRunner transactions, PaymentHistoryQueries history) {
     return new DefaultListPaymentsUseCase(guard, transactions, history);
+  }
+
+  /** Um só para a aplicação: é ele que guarda a chave entre uma tela aberta e outra. */
+  @Bean
+  CardPublicKeys cardPublicKeys(Optional<PaymentGateway> gateway, Clock clock) {
+    return gateway
+        .<CardPublicKeys>map(provider -> new RememberedCardPublicKey(provider, clock))
+        .orElse(Optional::empty);
+  }
+
+  @Bean
+  ListPaymentOptionsUseCase listPaymentOptionsUseCase(
+      PermissionGuard guard, Optional<PaymentGateway> gateway, CardPublicKeys cardPublicKeys) {
+    return new DefaultListPaymentOptionsUseCase(guard, gateway, cardPublicKeys);
   }
 
   @Bean

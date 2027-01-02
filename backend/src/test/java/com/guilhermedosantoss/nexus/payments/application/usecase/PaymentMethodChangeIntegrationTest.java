@@ -486,7 +486,7 @@ class PaymentMethodChangeIntegrationTest extends PaymentJourney {
             "compra-" + UUID.randomUUID(),
             PaidPlan.PRO,
             PaymentMethod.CREDIT_CARD,
-            SyntheticPayer.DOCUMENT);
+            SyntheticPayer.PAYER);
     try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
       holder.setAutoCommit(false);
       CreatePaymentUseCase interrupted =

@@ -1,7 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.application.dto;
 
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
@@ -14,14 +14,10 @@ import java.util.Objects;
  * @param idempotencyKey a chave desta tentativa, como veio; quem a valida é o caso de uso
  * @param plan o que comprar
  * @param method como é pago
- * @param payer o documento de quem paga: vai ao provedor e não é guardado
+ * @param payer quem paga: vai ao provedor e não é guardado
  */
 public record CreatePaymentCommand(
-    TenantAccess access,
-    String idempotencyKey,
-    PaidPlan plan,
-    PaymentMethod method,
-    PayerDocument payer) {
+    TenantAccess access, String idempotencyKey, PaidPlan plan, PaymentMethod method, Payer payer) {
 
   public CreatePaymentCommand {
     Objects.requireNonNull(access, "access");
@@ -32,7 +28,7 @@ public record CreatePaymentCommand(
 
   /**
    * A chave é o segredo do cliente para esta tentativa e nunca chega a uma linha de log; o
-   * documento já se esconde sozinho.
+   * documento e o cartão já se escondem sozinhos.
    */
   @Override
   public String toString() {

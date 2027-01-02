@@ -7,6 +7,7 @@ import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
@@ -18,6 +19,8 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
 import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticCardKey;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -46,7 +49,6 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -71,9 +73,10 @@ class PagBankPaymentGatewayTest {
   private static final String CODE =
       "00020101021226850014br.gov.bcb.pix2563api-h.pagseguro.com/pix/v2/SINTETICO-0F63EB5F";
 
-  private static final PayerDocument PAYER = new PayerDocument("12345678909");
+  private static final Payer PAYER = Payer.identifiedBy(new PayerDocument("12345678909"));
   private static final Instant DEADLINE = Instant.parse("2026-12-31T15:00:00Z");
   private static final Payment PIX = payment(PaymentMethod.PIX, 4990);
+  private static final Payment CARD = payment(PaymentMethod.CREDIT_CARD, 4990);
 
   private static final Duration PATIENCE = Duration.ofSeconds(5);
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -191,20 +194,73 @@ class PagBankPaymentGatewayTest {
   }
 
   /**
-   * Só o Pix: um cartão que chegasse até aqui seria um defeito de quem chama. O motivo é conferido
-   * porque um cartão também não tem prazo, e por isso seria recusado mais adiante por acaso.
+   * PAY-08, campo a campo: à vista, cobrado na hora, sem guardar o cartão no provedor, e com o nome
+   * do portador onde a referência do endpoint o declara.
    */
-  @ParameterizedTest
-  @EnumSource(
-      value = PaymentMethod.class,
-      names = {"CREDIT_CARD", "DEBIT_CARD"})
-  void aCardIsNotAskedFor(PaymentMethod method) {
+  @Test
+  void aCreditCardIsChargedInTheDocumentedForm() {
+    answers(201, orderOf(CARD, charge(CARD.id(), "PAID", 4990, 4990, 0)));
+
+    gateway().requestCharge(CARD, SyntheticPayer.WITH_CARD);
+
+    assertThat(requests).hasSize(1);
+    Request sent = requests.getFirst();
+    assertThat(sent.path()).isEqualTo("/orders");
+    assertThat(sent.key()).isEqualTo(keyOf(CARD));
+    assertThat(JSON.readTree(sent.body()))
+        .isEqualTo(
+            JSON.readTree(
+                """
+                {
+                  "reference_id": "%1$s",
+                  "customer": {"tax_id": "%2$s"},
+                  "charges": [
+                    {
+                      "reference_id": "%1$s",
+                      "description": "Nexus PRO, 30 dias",
+                      "amount": {"value": 4990, "currency": "BRL"},
+                      "payment_method": {
+                        "type": "CREDIT_CARD",
+                        "installments": 1,
+                        "capture": true,
+                        "card": {
+                          "encrypted": "%3$s",
+                          "store": false,
+                          "holder": {"name": "%4$s"}
+                        }
+                      }
+                    }
+                  ]
+                }
+                """
+                    .formatted(
+                        CARD.id(),
+                        SyntheticPayer.CPF,
+                        SyntheticPayer.ENCRYPTED_CARD,
+                        SyntheticPayer.CARD_HOLDER)));
+  }
+
+  /**
+   * O débito que chegasse até aqui seria um defeito de quem chama: ele exige que o portador se
+   * autentique antes. O motivo é conferido porque ele também seria recusado mais adiante.
+   */
+  @Test
+  void aDebitCardIsNotChargedAndNoCardIsChargedWithoutOne() {
     PagBankPaymentGateway gateway = gateway();
 
-    assertThat(gateway.methods()).containsExactly(PaymentMethod.PIX);
+    assertThat(gateway.methods())
+        .containsExactlyInAnyOrder(PaymentMethod.PIX, PaymentMethod.CREDIT_CARD);
+    assertThat(gateway.needsCard(PaymentMethod.CREDIT_CARD)).isTrue();
+    assertThat(gateway.needsCard(PaymentMethod.DEBIT_CARD)).isTrue();
+    assertThat(gateway.needsCard(PaymentMethod.PIX)).isFalse();
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> gateway.requestCharge(payment(method, 4990), PAYER))
+        .isThrownBy(() ->
+            gateway.requestCharge(
+                payment(PaymentMethod.DEBIT_CARD, 4990), SyntheticPayer.WITH_CARD))
         .withMessageContaining("does not charge by this method");
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> gateway.requestCharge(CARD, PAYER))
+        .withMessage("There is no card to charge");
     assertThat(requests).isEmpty();
   }
 
@@ -213,8 +269,7 @@ class PagBankPaymentGatewayTest {
     assertThat(gateway().provider()).isEqualTo(PaymentProvider.PAGBANK);
   }
 
-  // -------------------------------------------------------------------------------- o pedido
-  // criado
+  // ------------------------------------------------------------------------ o pedido criado
 
   /** A resposta documentada. O prazo vale o mesmo com Z ou com o deslocamento de Brasília. */
   @ParameterizedTest
@@ -278,6 +333,131 @@ class PagBankPaymentGatewayTest {
       assertThat(gateway().requestCharge(PIX, PAYER)).isEqualTo(inProgress());
     }
     assertThat(output).contains("asks for another amount for payment " + PIX.id());
+  }
+
+  // ------------------------------------------------------------------------- o cartão de crédito
+
+  /**
+   * Nem aprovado ele confirma nada daqui: a resposta de uma criação só diz que a cobrança existe, e
+   * quem confirma é a consulta. Em análise, idem.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"PAID", "AUTHORIZED", "IN_ANALYSIS", "WAITING", "SOMETHING_NEW"})
+  void anAcceptedCardIsConfirmedLater(String status) {
+    answers(201, orderOf(CARD, charge(CARD.id(), status, 4990, 4990, 0)));
+
+    assertThat(gateway().requestCharge(CARD, SyntheticPayer.WITH_CARD)).isEqualTo(inProgress());
+  }
+
+  /**
+   * O motivo do banco fica no log, pelo código, e não sai dele: numa resposta, serviria a quem
+   * testa cartões roubados. O texto que o acompanha não é repetido nem ali.
+   */
+  @Test
+  void aRefusedCardIsDeclinedAndTheReasonStaysInTheLog(CapturedOutput output) {
+    answers(
+        201,
+        orderOf(CARD, charge(CARD.id(), "DECLINED", 4990, 0, 0))
+            .replace("\"20000\"", "\"10002\"")
+            .replace("SUCESSO", "texto livre do banco"));
+
+    assertThat(gateway().requestCharge(CARD, SyntheticPayer.WITH_CARD))
+        .isEqualTo(new ChargeOutcome.Declined(Optional.of(new ProviderReference(ORDER))));
+    assertThat(output)
+        .contains("INFO", "Charge " + ORDER + " was declined at the provider, reason 10002")
+        .doesNotContain("texto livre do banco");
+  }
+
+  /** Um código sem a forma documentada poderia trazer qualquer coisa. */
+  @ParameterizedTest
+  @ValueSource(strings = {"\"Jose Silva\"", "10002", "null", "\"100021\"", "\"1000\"", "{}"})
+  void aReasonWithoutTheDocumentedFormIsNotRepeated(String code, CapturedOutput output) {
+    answers(
+        200, orderOf(CARD, charge(CARD.id(), "DECLINED", 4990, 0, 0)).replace("\"20000\"", code));
+
+    assertThat(find()).isEqualTo(new ChargeObservation.Declined(CARD.id()));
+    assertThat(output)
+        .contains("Charge " + ORDER + " was declined at the provider, reason unknown")
+        .doesNotContain("Jose Silva");
+  }
+
+  /** A consulta de uma cobrança por cartão, com o que o provedor devolve dele. */
+  @Test
+  void aPaidCardIsConfirmedByAsking() {
+    answers(200, orderOf(CARD, charge(CARD.id(), "PAID", 4990, 4990, 0)));
+
+    assertThat(find())
+        .isEqualTo(
+            new ChargeObservation.Paid(
+                new ReceivedMoney(CARD.id(), new ProviderReference(ORDER), Money.brl(4990))));
+  }
+
+  // --------------------------------------------------------------------- a chave dos cartões
+
+  @Test
+  void theKeyOfTheCardsIsReadFromTheAccount(CapturedOutput output) {
+    answers(200, key(SyntheticCardKey.KEY.value()));
+
+    assertThat(gateway().cardPublicKey()).contains(SyntheticCardKey.KEY);
+    assertThat(requests).hasSize(1);
+    Request sent = requests.getFirst();
+    assertThat(sent.method()).isEqualTo("GET");
+    assertThat(sent.path()).isEqualTo("/public-keys/card");
+    assertThat(sent.token()).isEqualTo("Bearer " + TOKEN);
+    assertThat(output).doesNotContain("WARN").doesNotContain("ERROR");
+  }
+
+  /** Um cartão cifrado com uma chave fraca ou errada seria recusado, ou poderia ser aberto. */
+  @Test
+  void aKeyThatCannotProtectACardIsNotUsed(CapturedOutput output) {
+    for (String answer :
+        List.of(
+            "",
+            "{}",
+            "[]",
+            "{\"public_key\": null}",
+            key("nao-e-uma-chave"),
+            key(SyntheticCardKey.ofBits("RSA", 1024)),
+            key(SyntheticCardKey.KEY.value()) + "{}")) {
+      answers(200, answer);
+      assertThat(gateway().cardPublicKey()).as(answer).isEmpty();
+    }
+    assertThat(output.getOut().split("The provider answered a key that cannot protect a card", -1))
+        .hasSize(8);
+    assertThat(output).contains("ERROR").doesNotContain("nao-e-uma-chave");
+  }
+
+  /** Uma conta em que ninguém criou a chave responde 404, e só alguém pode criá-la. */
+  @ParameterizedTest
+  @ValueSource(ints = {302, 404, 409, 500, 503})
+  void withoutAnAnswerThereIsNoKey(int status, CapturedOutput output) {
+    answers(status, key(SyntheticCardKey.KEY.value()));
+
+    assertThat(gateway().cardPublicKey()).isEmpty();
+    assertThat(output)
+        .contains("WARN")
+        .contains(
+            "The provider answered HTTP " + status + " when asked for the key that protects cards")
+        .doesNotContain("ERROR");
+  }
+
+  @Test
+  void aRefusedCredentialAlsoHidesTheKey(CapturedOutput output) {
+    answers(401, "");
+
+    assertThat(gateway().cardPublicKey()).isEmpty();
+    assertThat(output)
+        .contains("ERROR", "The provider refused the credential of this installation: HTTP 401")
+        .doesNotContain("when asked for the key");
+  }
+
+  @Test
+  void aSilentProviderHasNoKey(CapturedOutput output) {
+    responder = exchange -> pause(Duration.ofSeconds(2));
+
+    assertThat(gateway(address(), Duration.ofMillis(200)).cardPublicKey()).isEmpty();
+    assertThat(output)
+        .contains("WARN", "The provider did not answer when asked for the key that protects cards");
   }
 
   /** O pedido é nosso, mas não mostra a cobrança, ou mostra mais de uma. */
@@ -882,6 +1062,14 @@ class PagBankPaymentGatewayTest {
 
   /** O pedido como a documentação o mostra, com os dados de quem pagou, que ninguém deve ler. */
   private static String order(String charges) {
+    return orderOf(PIX, charges);
+  }
+
+  private static String key(String written) {
+    return "{\"public_key\": \"" + written + "\", \"created_at\": 1735646400000}";
+  }
+
+  private static String orderOf(Payment payment, String charges) {
     return """
     {
       "id": "%s",
@@ -896,7 +1084,7 @@ class PagBankPaymentGatewayTest {
       "links": [{"rel": "SELF", "href": "https://sandbox.api.pagseguro.com/orders/ORDE_X"}]
     }
     """
-        .formatted(ORDER, PIX.id(), charges);
+        .formatted(ORDER, payment.id(), charges);
   }
 
   private static String waiting() {

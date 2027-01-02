@@ -2,16 +2,18 @@ package com.guilhermedosantoss.nexus.testsupport;
 
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
 import java.time.Clock;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -87,7 +89,17 @@ public final class ControlledPaymentGateway implements PaymentGateway {
   }
 
   @Override
-  public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
+  public boolean needsCard(PaymentMethod method) {
+    return gateway().needsCard(method);
+  }
+
+  @Override
+  public Optional<CardPublicKey> cardPublicKey() {
+    return gateway().cardPublicKey();
+  }
+
+  @Override
+  public ChargeOutcome requestCharge(Payment payment, Payer payer) {
     ChargeOutcome outcome = gateway().requestCharge(payment, payer);
     beforeAnswering.accept(outcome);
     return outcome;

@@ -26,11 +26,16 @@ import org.springframework.web.bind.annotation.RequestParam;
  * Pagamentos de uma organização, API do navegador ({@code PAY-03}, ADR-007). Exige sessão, e só um
  * OWNER: todo outro papel recebe {@code 403 authorization.permission_denied} em todas as rotas.
  *
- * <p><b>Iniciar uma compra</b>: {@code POST .../payments} com {@code plan}, {@code method} e {@code
- * payerDocument}, o token CSRF e uma {@code Idempotency-Key}. O preço, a moeda e o período vêm do
- * catálogo. O documento de quem paga é exigido pelo provedor: segue para ele e não é guardado aqui.
- * A resposta é um pagamento, novo ou o que já existia ({@code CreatePaymentUseCase} diz quando),
- * com um {@code Location}:
+ * <p><b>Saber como se pode pagar</b> ({@code PAY-08}): {@code GET .../payment-options}: {@code 200
+ * {methods}}, só com os meios que funcionam agora. Um cartão vem com a chave pública com que a
+ * página o cifra; sem ela, ele não está na lista.
+ *
+ * <p><b>Iniciar uma compra</b>: {@code POST .../payments} com {@code plan}, {@code method}, {@code
+ * payerDocument} e, por cartão, {@code card} ({@link EncryptedCardRequest}), o token CSRF e uma
+ * {@code Idempotency-Key}. O preço, a moeda e o período vêm do catálogo. O documento de quem paga e
+ * o cartão cifrado são exigidos pelo provedor: seguem para ele e não são guardados aqui. A resposta
+ * é um pagamento, novo ou o que já existia ({@code CreatePaymentUseCase} diz quando), com um {@code
+ * Location}:
  *
  * <ul>
  *   <li>{@code 201} quando se sabe o que aconteceu: o Pix pode ser pago, ou a cobrança foi recusada
@@ -40,8 +45,8 @@ import org.springframework.web.bind.annotation.RequestParam;
  *       inicia outra compra para descobrir</strong>;
  *   <li>{@code 400 provisioning.invalid_idempotency_key}, {@code payment.invalid_plan}, {@code
  *       payment.invalid_method}, {@code payment.invalid_payer_document}, {@code
- *       payment.unexpected_field} (veja {@link CreatePaymentRequest}) ou {@code
- *       request.validation_failed};
+ *       payment.card_required}, {@code payment.invalid_card}, {@code payment.unexpected_field}
+ *       (veja {@link CreatePaymentRequest}) ou {@code request.validation_failed};
  *   <li>{@code 409 payment.idempotency_key_reused}, {@code payment.in_progress} ou {@code
  *       payment.plan_already_in_force}; nada foi cobrado por esta requisição;
  *   <li>{@code 422 payment.method_unavailable}: o provedor em uso não cobra por esse meio. Nada foi
@@ -76,6 +81,8 @@ public interface PaymentAPI {
 
   String PAYMENT_PATH = PAYMENTS_PATH + "/{paymentId}";
 
+  String PAYMENT_OPTIONS_PATH = "/app/api/v1/organizations/{tenantId}/payment-options";
+
   String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 
   @Tag(name = "Pagamentos")
@@ -88,7 +95,8 @@ public interface PaymentAPI {
               + " método, devolve essa cobrança. Com uma de outro método, consulta o provedor sobre"
               + " ela: só cria a nova se aquela terminou sem dinheiro, e responde `409` se ela foi"
               + " paga ou ainda pode ser. Não ativa o plano: isso depende da confirmação do"
-              + " provedor. O documento de quem paga é repassado ao provedor e não é guardado.")
+              + " provedor. O documento de quem paga e o cartão cifrado são repassados ao"
+              + " provedor e não são guardados.")
   @ApiResponse(
       responseCode = "201",
       description =
@@ -133,6 +141,8 @@ public interface PaymentAPI {
         "payment.invalid_plan",
         "payment.invalid_method",
         "payment.invalid_payer_document",
+        "payment.card_required",
+        "payment.invalid_card",
         "payment.unexpected_field"
       })
   @ProblemResponse(status = 403, codes = "authorization.permission_denied")
@@ -163,6 +173,31 @@ public interface PaymentAPI {
           @RequestHeader(IDEMPOTENCY_KEY_HEADER)
           String idempotencyKey,
       @Valid @RequestBody CreatePaymentRequest request);
+
+  @Tag(name = "Pagamentos")
+  @Operation(
+      operationId = "listPaymentOptions",
+      summary = "Meios de pagamento disponíveis",
+      description =
+          "Somente OWNER. Os meios pelos quais se pode contratar agora; a lista vem vazia onde não"
+              + " há contratação. Com `cardPublicKey`, a página cifra o cartão com essa chave antes"
+              + " de enviá-lo. Um cartão cuja chave o provedor não informou não aparece, e os"
+              + " outros meios continuam.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Os meios disponíveis",
+      content =
+          @Content(
+              schema = @Schema(implementation = PaymentOptionsResponse.class),
+              examples =
+                  @ExampleObject(
+                      value =
+                          """
+                          {"methods": [{"method": "PIX", "cardPublicKey": null}, {"method": "CREDIT_CARD", "cardPublicKey": "chave-publica-em-base64"}]}
+                          """)))
+  @ProblemResponse(status = 403, codes = "authorization.permission_denied")
+  @GetMapping(path = PAYMENT_OPTIONS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+  PaymentOptionsResponse options(TenantAccess access);
 
   @Tag(name = "Pagamentos")
   @Operation(

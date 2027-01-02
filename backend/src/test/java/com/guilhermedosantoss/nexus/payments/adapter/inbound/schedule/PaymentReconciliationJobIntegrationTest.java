@@ -87,7 +87,7 @@ class PaymentReconciliationJobIntegrationTest {
                     "compra-" + UUID.randomUUID(),
                     PaidPlan.PRO,
                     PaymentMethod.PIX,
-                    SyntheticPayer.DOCUMENT))
+                    SyntheticPayer.PAYER))
             .id();
     double before = activated();
 

@@ -1,10 +1,11 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
@@ -21,7 +22,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * O PagBank, pela API de Pedidos ({@code PAY-07}, ADR-007). Nesta versão, só o Pix.
+ * O PagBank, pela API de Pedidos (ADR-007): o Pix ({@code PAY-07}) e o cartão de crédito à vista
+ * ({@code PAY-08}).
  *
  * <p><b>A cobrança de um pagamento é o pedido</b> ({@code ORDE_…}), e não a cobrança que ele contém
  * ({@code CHAR_…}): o pedido existe desde a criação, é por ele que se pergunta e é ele que uma
@@ -39,6 +41,10 @@ import org.slf4j.LoggerFactory;
  * nele, derivada do pagamento, mas a página do endpoint não a declara; repetir só passa a ser
  * seguro depois de provado no sandbox (ADR-007, seção 3).
  *
+ * <p><b>Um cartão aprovado na criação ainda não é um pagamento confirmado.</b> A resposta só diz
+ * que a cobrança existe; quem confirma é a consulta autenticada, com o valor na mão, como em
+ * qualquer outro meio.
+ *
  * <p>O contrato foi lido na documentação oficial e está provado aqui com respostas iguais às dela.
  * <strong>Isso não é homologação</strong>, que depende do sandbox do provedor.
  */
@@ -47,6 +53,9 @@ public final class PagBankPaymentGateway implements PaymentGateway {
   private static final Logger LOG = LoggerFactory.getLogger(PagBankPaymentGateway.class);
 
   private static final String ORDERS = "/orders";
+
+  /** A chave com que a página cifra cartões; o provedor tem outras, para outros fins. */
+  private static final String CARD_KEY = "/public-keys/card";
 
   private static final int UNAUTHORIZED = 401;
   private static final int FORBIDDEN = 403;
@@ -104,15 +113,48 @@ public final class PagBankPaymentGateway implements PaymentGateway {
 
   @Override
   public Set<PaymentMethod> methods() {
-    return Set.of(PaymentMethod.PIX);
+    return Set.of(PaymentMethod.PIX, PaymentMethod.CREDIT_CARD);
   }
 
   @Override
-  public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
+  public boolean needsCard(PaymentMethod method) {
+    return method.usesCard();
+  }
+
+  /**
+   * Uma conta sem chave é respondida com um erro, e não com uma chave nova: criá-la é uma mudança
+   * na conta, que cabe a quem cuida dela.
+   */
+  @Override
+  public Optional<CardPublicKey> cardPublicKey() {
+    if (!(http.get(CARD_KEY) instanceof PagBankHttp.Received answer)) {
+      LOG.warn("The provider did not answer when asked for the key that protects cards");
+      return Optional.empty();
+    }
+    if (!isSuccess(answer)) {
+      if (!refusedOurCredential(answer.status())) {
+        LOG.warn(
+            "The provider answered HTTP {} when asked for the key that protects cards",
+            answer.status());
+      }
+      return Optional.empty();
+    }
+    Optional<CardPublicKey> key =
+        PagBankJson.parse(answer.body())
+            .flatMap(body -> PagBankJson.text(body.path("public_key")))
+            .flatMap(value -> PagBankJson.accepted(value, CardPublicKey::new));
+    if (key.isEmpty()) {
+      LOG.error("The provider answered a key that cannot protect a card");
+    }
+    return key;
+  }
+
+  @Override
+  public ChargeOutcome requestCharge(Payment payment, Payer payer) {
     if (!methods().contains(payment.method())) {
       throw new IllegalArgumentException("This provider does not charge by this method here");
     }
-    byte[] order = PagBankOrder.pixRequest(payment, payer, notifications);
+    byte[] order = PagBankOrder.request(payment, payer, notifications);
     return switch (http.post(ORDERS, idempotencyKey(payment.id()), order)) {
       case PagBankHttp.NeverSent unsent -> new ChargeOutcome.NotCreated();
       case PagBankHttp.Lost lost -> new ChargeOutcome.Unknown();
@@ -140,7 +182,8 @@ public final class PagBankPaymentGateway implements PaymentGateway {
    */
   private static ChargeOutcome outcome(PagBankOrder order, Payment payment) {
     if (order.payment().filter(payment.id()::equals).isEmpty()) {
-      // Ninguém recebeu o código dele, então ninguém o paga; a referência fica para quem opera.
+      // Num Pix, ninguém recebeu o código e ninguém o paga. Num cartão, pode ter havido cobrança.
+      // Nos dois é uma dúvida, e a referência fica no log para quem opera conferir.
       LOG.error(
           "The provider answered the charge of payment {} with order {}, which does not prove to be"
               + " of it",
@@ -152,16 +195,24 @@ public final class PagBankPaymentGateway implements PaymentGateway {
         .<ChargeOutcome>flatMap(charge ->
             switch (charge.status()) {
               case "WAITING" -> waiting(order.reference(), charge, payment);
-              case "DECLINED" ->
-                  Optional.of(new ChargeOutcome.Declined(Optional.of(order.reference())));
+              case "DECLINED" -> {
+                noticeRefusal(order.reference(), charge);
+                yield Optional.of(new ChargeOutcome.Declined(Optional.of(order.reference())));
+              }
               default -> Optional.empty();
             })
         .orElseGet(() -> new ChargeOutcome.InProgress(order.reference()));
   }
 
-  /** O código só é entregue a quem paga se cobra exatamente o preço da compra. */
+  /**
+   * O código só é entregue a quem paga se cobra exatamente o preço da compra. Um cartão que espera
+   * não espera por quem comprou, e por isso não entrega nada.
+   */
   private static Optional<ChargeOutcome> waiting(
       ProviderReference reference, PagBankOrder.Charge charge, Payment payment) {
+    if (!payment.method().waitsForPayer()) {
+      return Optional.empty();
+    }
     if (charge.asked().filter(payment.terms().price()::equals).isEmpty()) {
       LOG.error("The provider asks for another amount for payment {}", payment.id());
       return Optional.empty();
@@ -175,6 +226,17 @@ public final class PagBankPaymentGateway implements PaymentGateway {
                   noticeAnother(deadline, payment);
                   return new ChargeOutcome.AwaitingPayer(reference, code, deadline);
                 }));
+  }
+
+  /**
+   * Por que o banco recusou o cartão. Fica só no log, para quem atende um cliente: na resposta, um
+   * programa que testa cartões roubados leria nele o que corrigir no próximo.
+   */
+  private static void noticeRefusal(ProviderReference reference, PagBankOrder.Charge charge) {
+    LOG.info(
+        "Charge {} was declined at the provider, reason {}",
+        reference.value(),
+        charge.bankAnswer().orElse("unknown"));
   }
 
   /**
@@ -271,7 +333,10 @@ public final class PagBankPaymentGateway implements PaymentGateway {
             switch (charge.status()) {
               case "PAID" -> paid(order.reference(), payment, charge);
               case "WAITING", "IN_ANALYSIS" -> new ChargeObservation.Pending(payment);
-              case "DECLINED" -> new ChargeObservation.Declined(payment);
+              case "DECLINED" -> {
+                noticeRefusal(order.reference(), charge);
+                yield new ChargeObservation.Declined(payment);
+              }
               case "CANCELED" -> new ChargeObservation.Canceled(payment);
               // Entre eles AUTHORIZED: uma pré-autorização, que esta plataforma nunca pede.
               default -> new ChargeObservation.Unknown();

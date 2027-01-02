@@ -852,7 +852,7 @@ class PaymentConfirmationIntegrationTest {
             method,
             Optional.empty());
     ProviderReference reference =
-        provider.requestCharge(created, SyntheticPayer.DOCUMENT).chargeReference().orElseThrow();
+        provider.requestCharge(created, SyntheticPayer.PAYER).chargeReference().orElseThrow();
     transactions.execute(
         owner.context(),
         () -> {
@@ -900,11 +900,7 @@ class PaymentConfirmationIntegrationTest {
     return create
         .execute(
             new CreatePaymentCommand(
-                buyer,
-                "compra-" + UUID.randomUUID(),
-                PaidPlan.PRO,
-                method,
-                SyntheticPayer.DOCUMENT))
+                buyer, "compra-" + UUID.randomUUID(), PaidPlan.PRO, method, SyntheticPayer.PAYER))
         .id();
   }
 
