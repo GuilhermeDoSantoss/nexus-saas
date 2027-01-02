@@ -8,7 +8,9 @@ import com.guilhermedosantoss.nexus.testsupport.RepositoryFiles;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
+import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.distribution.DistributionStatisticConfig;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -22,6 +24,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.metrics.autoconfigure.PropertiesMeterFilter;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -35,8 +38,9 @@ import tools.jackson.databind.json.JsonMapper;
  * promtool} continuam passando, porque inventam as séries que a regra espera. Aqui a pergunta é
  * feita ao registro de métricas da aplicação em execução.
  *
- * <p>Vale para as métricas próprias ({@code nexus_*}). As do framework são provadas pelo
- * laboratório, contra a pilha em execução.
+ * <p>Os nomes são conferidos para as métricas próprias ({@code nexus_*}); os das métricas do
+ * framework, pelo laboratório ({@code scripts/observability-demo.sh}), contra a pilha em execução.
+ * As faixas de um percentil são conferidas aqui para todas.
  */
 @IntegrationTest
 class SignalNamesIntegrationTest {
@@ -48,6 +52,9 @@ class SignalNamesIntegrationTest {
   private static final Pattern CONDITION =
       Pattern.compile("([a-z_]+)\\s*(?:=~|!~|!=|=)\\s*\"([^\"]*)\"");
 
+  // O tempo de que um painel calcula um percentil, sem o sufixo que o Prometheus acrescenta.
+  private static final Pattern PERCENTILE = Pattern.compile("\\b([a-z_]+)_seconds_bucket\\b");
+
   /**
    * A rotina da reconciliação fica desligada nos testes, e com ela o seu contador. Os valores são
    * os que ela registra ({@code PaymentReconciliationJobTest}).
@@ -55,6 +62,7 @@ class SignalNamesIntegrationTest {
   private static final String CHECKS = "nexus_payments_checks_total";
 
   @Autowired private MeterRegistry meters;
+  @Autowired private PropertiesMeterFilter configuredRanges;
 
   private static final String PROBLEMS = "nexus_http_problems_total";
   private static final String ERROR_CATALOG = "docs/api/ERROR_CATALOG.md";
@@ -81,6 +89,35 @@ class SignalNamesIntegrationTest {
     }
 
     assertThat(assertAnswered(panels(), signals)).isGreaterThan(30);
+  }
+
+  /**
+   * Um percentil só existe se a métrica for publicada em faixas de tempo. As métricas do framework
+   * saem sem faixa nenhuma até o {@code application.yaml} as pedir, e o painel mostraria apenas uma
+   * linha vazia, igual à de um sistema sem tráfego.
+   */
+  @Test
+  void everyPercentileOfAPanelHasRangesToBeCalculatedFrom() {
+    Set<String> measured = new HashSet<>();
+    for (String question : panels()) {
+      Matcher percentile = PERCENTILE.matcher(question);
+      while (percentile.find()) {
+        measured.add(percentile.group(1));
+      }
+    }
+
+    // O servidor HTTP e o pool de conexões; as próprias são conferidas com o nome, acima.
+    measured.removeIf(name -> name.startsWith("nexus_"));
+    assertThat(measured).hasSizeGreaterThanOrEqualTo(3);
+    assertThat(measured).allMatch(this::isPublishedInRanges);
+  }
+
+  private boolean isPublishedInRanges(String inPrometheus) {
+    Meter.Id id =
+        new Meter.Id(inPrometheus.replace('_', '.'), Tags.empty(), null, null, Meter.Type.TIMER);
+    return configuredRanges
+        .configure(id, DistributionStatisticConfig.DEFAULT)
+        .isPublishingHistogram();
   }
 
   /** Quantas vezes uma métrica nossa é perguntada, todas elas com resposta. */

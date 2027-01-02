@@ -148,7 +148,7 @@ check "PROM  problems by status and code" true \
   "$([ "$(series 'nexus_http_problems_total{code="auth.authentication_required"}')" -gt 0 ] && echo true || echo false)"
 check "PROM  the organization is counted as a business event" true \
   "$([ "$(series 'nexus_audit_events_total{action="organization.provisioned"} > 0')" -gt 0 ] && echo true || echo false)"
-check "PROM  a refusal counter for each of the nine limits, from zero" 9 \
+check "PROM  a refusal counter for each of the ten limits, from zero" 10 \
   "$(series 'nexus_rate_limit_refused_total')"
 check "PROM  the migration lock is reported, and free" 1 "$(series 'nexus_migration_lock_held == 0')"
 check "PROM  no payment is without an outcome for too long" 1 "$(series 'nexus_payments_overdue == 0')"
@@ -225,10 +225,11 @@ check "GRAFANA Prometheus, Tempo and Loki data sources" "loki prometheus tempo" 
   "$(get "$GRAFANA/api/datasources" | python3 -c 'import json,sys; print(" ".join(sorted(d["uid"] for d in json.load(sys.stdin))))')"
 
 # O nome final de cada série é o collector que dá, e não a aplicação: um painel que pergunta por
-# outro fica vazio sem erro nenhum. Só aqui os dois lados se encontram. Os comentários das regras
-# ficam de fora, porque também citam nomes.
+# outro fica vazio sem erro nenhum. Só aqui os dois lados se encontram. Vale também para as métricas
+# do framework; as do próprio collector ficam de fora, porque só existem depois de uma perda. Os
+# comentários das regras ficam de fora, porque também citam nomes.
 grep -hv '^ *#' infra/observability/grafana/dashboards/*.json infra/observability/prometheus/alerts.yml \
-  | grep -oE 'nexus_[a-z_]+' | sort -u > "$jars/asked"
+  | grep -oE '\b(nexus|http|hikaricp|jvm|process|system)_[a-z_]+' | sort -u > "$jars/asked"
 get "$PROM/api/v1/label/__name__/values" \
   | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)["data"]))' \
   | sort -u > "$jars/stored"
@@ -236,6 +237,13 @@ check "PROM  the dashboards and the rules ask for series of the application" tru
   "$([ "$(wc -l < "$jars/asked")" -gt 5 ] && echo true || echo false)"
 check "PROM  every one of them exists under that name" "" \
   "$(comm -23 "$jars/asked" "$jars/stored" | paste -sd ' ')"
+# Um tempo publicado sem faixas chega só com a última (+Inf), e o percentil dele nunca tem valor. O
+# on (__name__) é obrigatório: sem ele o PromQL ignora o nome da série ao comparar, e nada sobraria.
+percentiles=$(grep '_bucket$' "$jars/asked" | paste -sd '|')
+check "PROM  every percentile has ranges to be calculated from" "" \
+  "$(prom "count by (__name__) ({__name__=~\"$percentiles\"})
+      unless on (__name__) count by (__name__) ({__name__=~\"$percentiles\", le!=\"+Inf\"})" \
+    | python3 -c 'import json,sys; print(" ".join(r["metric"]["__name__"] for r in json.load(sys.stdin)["data"]["result"]))')"
 
 echo "== PROM  alert rules loaded, each with its runbook"
 check "PROM  seventeen alert rules" 17 \
