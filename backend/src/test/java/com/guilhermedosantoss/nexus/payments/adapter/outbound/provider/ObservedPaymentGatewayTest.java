@@ -9,6 +9,7 @@ import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
@@ -18,12 +19,14 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
 import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -70,7 +73,7 @@ class ObservedPaymentGatewayTest {
         Arguments.of(new ChargeOutcome.Declined(Optional.of(REFERENCE)), "declined", ""),
         Arguments.of(new ChargeOutcome.Declined(Optional.empty()), "declined", ""),
         Arguments.of(
-            new ChargeOutcome.NotCreated(), "not_created", "The provider could not be asked"),
+            new ChargeOutcome.NotCreated(), "not_created", "No charge was made for payment"),
         Arguments.of(
             new ChargeOutcome.Unknown(), "unknown", "Nobody knows whether the charge of payment"));
   }
@@ -79,7 +82,8 @@ class ObservedPaymentGatewayTest {
   @MethodSource("outcomes")
   void aRequestedChargeIsMeasuredByItsOutcome(
       ChargeOutcome outcome, String tag, String warning, CapturedOutput output) {
-    ChargeOutcome answer = observed(() -> outcome, null).requestCharge(PAYMENT);
+    ChargeOutcome answer =
+        observed(() -> outcome, null).requestCharge(PAYMENT, SyntheticPayer.DOCUMENT);
 
     assertThat(answer).isSameAs(outcome);
     assertMeasured("request_charge", tag);
@@ -107,7 +111,7 @@ class ObservedPaymentGatewayTest {
   @MethodSource("answersThatIdentifyTheCharge")
   void theReferenceOfAChargeIsInTheLogBeforeAnybodyStoresIt(
       ChargeOutcome outcome, CapturedOutput output) {
-    observed(() -> outcome, null).requestCharge(PAYMENT);
+    observed(() -> outcome, null).requestCharge(PAYMENT, SyntheticPayer.DOCUMENT);
 
     assertThat(output)
         .contains("INFO", PAYMENT.id().toString(), REFERENCE.value())
@@ -151,7 +155,7 @@ class ObservedPaymentGatewayTest {
                       throw defect;
                     },
                     null)
-                .requestCharge(PAYMENT))
+                .requestCharge(PAYMENT, SyntheticPayer.DOCUMENT))
         .isSameAs(defect);
     assertMeasured("request_charge", "failed");
     // A cobrança pode ter sido feita antes do defeito, e o pagamento fica em dúvida.
@@ -172,7 +176,7 @@ class ObservedPaymentGatewayTest {
             });
     TransactionSynchronizationManager.setActualTransactionActive(true);
     try {
-      assertThatThrownBy(() -> gateway.requestCharge(PAYMENT))
+      assertThatThrownBy(() -> gateway.requestCharge(PAYMENT, SyntheticPayer.DOCUMENT))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("A transaction is open and the payment provider can take seconds");
       assertThatThrownBy(() -> gateway.findCharge(REFERENCE))
@@ -248,8 +252,14 @@ class ObservedPaymentGatewayTest {
           }
 
           @Override
-          public ChargeOutcome requestCharge(Payment payment) {
+          public Set<PaymentMethod> methods() {
+            return Set.of(PaymentMethod.PIX);
+          }
+
+          @Override
+          public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
             assertThat(payment).isSameAs(PAYMENT);
+            assertThat(payer).isSameAs(SyntheticPayer.DOCUMENT);
             return outcome.get();
           }
 

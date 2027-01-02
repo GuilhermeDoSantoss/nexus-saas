@@ -21,6 +21,7 @@ import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
 import com.guilhermedosantoss.nexus.testsupport.ProjectFixture;
 import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.guilhermedosantoss.nexus.testsupport.TaskFixture;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
@@ -416,7 +417,7 @@ class UnknownWriteOutcomeHttpIntegrationTest {
         "POST",
         organization("/payments"),
         Map.of("Idempotency-Key", key + unique),
-        "{\"plan\":\"PRO\",\"method\":\"" + method + "\"}");
+        SyntheticPayer.purchase(method));
   }
 
   /** Quantas cobranças foram pedidas ao provedor por esta aplicação, seja qual for a resposta. */

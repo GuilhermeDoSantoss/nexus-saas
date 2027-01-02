@@ -5,31 +5,31 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
 import java.util.Objects;
 
 /**
- * What the provider shows about one charge when it is asked with our credentials ({@link
- * PaymentGateway#findCharge}). This, and not a notification or the browser, is what a payment is
- * decided on (ADR-007, section 6).
+ * O que o provedor mostra de uma cobrança quando é perguntado com as nossas credenciais ({@link
+ * PaymentGateway#findCharge}). É sobre isto que um pagamento é decidido, e não sobre uma
+ * notificação ou o navegador (ADR-007, seção 6).
  */
 public sealed interface ChargeObservation {
 
   /**
-   * The provider knows the charge and says how it is.
+   * O provedor conhece a cobrança e diz como ela está.
    *
-   * <p>Every answer names the payment of ours that the charge belongs to, as the provider shows it
-   * and not as the caller believed. It is what lets a charge that somebody else pointed at, a
-   * person or a notification, be tied to a payment, and what keeps one customer's refusal from
-   * closing the payment of another.
+   * <p>Toda resposta diz a qual pagamento nosso a cobrança pertence, como o provedor mostra, e não
+   * como quem perguntou acreditava. É o que permite ligar a um pagamento uma cobrança que outra
+   * pessoa ou uma notificação apontou, e o que impede a recusa de um cliente de encerrar o
+   * pagamento de outro.
    */
   sealed interface Answer extends ChargeObservation {
 
-    /** The payment of ours that the provider shows the charge as belonging to. */
+    /** O pagamento nosso a que o provedor mostra que a cobrança pertence. */
     PaymentId payment();
   }
 
   /**
-   * Money was received. Whether it settles the payment is for the domain to say, after comparing
-   * the owner, the charge, the amount and the currency.
+   * O dinheiro foi recebido. Se ele quita o pagamento é o domínio que diz, depois de comparar o
+   * dono, a cobrança, o valor e a moeda.
    *
-   * @param received what the provider shows as received, and for which payment of ours
+   * @param received o que o provedor mostra como recebido, e para qual pagamento nosso
    */
   record Paid(ReceivedMoney received) implements Answer {
 
@@ -43,7 +43,7 @@ public sealed interface ChargeObservation {
     }
   }
 
-  /** Not paid yet: a Pix waits for the payer, or a card is under analysis. */
+  /** Ainda não foi pago: um Pix espera quem vai pagar, ou um cartão está em análise. */
   record Pending(PaymentId payment) implements Answer {
 
     public Pending {
@@ -51,7 +51,7 @@ public sealed interface ChargeObservation {
     }
   }
 
-  /** The provider or the bank refused the charge. */
+  /** O provedor ou o banco recusou a cobrança. */
   record Declined(PaymentId payment) implements Answer {
 
     public Declined {
@@ -59,7 +59,7 @@ public sealed interface ChargeObservation {
     }
   }
 
-  /** The provider closed the charge without money, which is also how an unpaid Pix ends there. */
+  /** O provedor encerrou a cobrança sem dinheiro, que é também como um Pix não pago termina lá. */
   record Canceled(PaymentId payment) implements Answer {
 
     public Canceled {
@@ -68,9 +68,9 @@ public sealed interface ChargeObservation {
   }
 
   /**
-   * Nothing was learned: no answer, an answer that could not be understood, a status that this
-   * platform does not know, a charge that the provider does not find, or one that it does not show
-   * as belonging to a payment of ours. The payment stays as it is; approval is never presumed.
+   * Nada se soube: nenhuma resposta, uma que não pôde ser entendida, um status que esta plataforma
+   * não conhece, uma cobrança que o provedor não encontra, ou uma que ele não mostra como de um
+   * pagamento nosso. O pagamento fica como está; uma aprovação nunca é presumida.
    */
   record Unknown() implements ChargeObservation {}
 }

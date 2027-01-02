@@ -1,21 +1,21 @@
 package com.guilhermedosantoss.nexus.payments.application.dto;
 
 /**
- * What became of a notification of the payment provider ({@code PAY-05}). In none of the cases did
- * a payment change: that only happens when the provider is asked.
+ * O que foi feito de uma notificação do provedor de pagamento ({@code PAY-05}). Em nenhum dos casos
+ * um pagamento mudou: isso só acontece quando o provedor é perguntado.
  */
 public enum NotificationOutcome {
-  /** Written down. The provider is asked about the charge within seconds. */
+  /** Anotada. O provedor é perguntado sobre a cobrança em segundos. */
   RECORDED,
   /**
-   * No payment made with this provider has that charge or that identifier. It is what a sale made
-   * outside this platform, with the same account, looks like. Sending it again would not help.
+   * Nenhum pagamento feito com este provedor tem aquela cobrança ou aquele identificador. É como
+   * aparece uma venda feita fora desta plataforma, com a mesma conta. Enviar de novo não ajudaria.
    */
   UNKNOWN_CHARGE,
   /**
-   * The payment already has as many charges waiting for an answer as are ever asked about, and this
-   * one is new. No legitimate payment gets here: it exists so that whoever knows the identifier of
-   * a payment cannot make the platform ask about charges without end.
+   * O pagamento já tem tantas cobranças esperando resposta quantas se chega a perguntar, e esta é
+   * nova. Nenhum pagamento legítimo chega aqui: isto existe para quem conhece o identificador de um
+   * pagamento não conseguir fazer a plataforma perguntar sobre cobranças sem fim.
    */
   TOO_MANY_CHARGES
 }

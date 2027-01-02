@@ -25,10 +25,12 @@ import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
@@ -49,6 +51,7 @@ import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import com.zaxxer.hikari.HikariDataSource;
@@ -58,8 +61,10 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -96,6 +101,7 @@ class PaymentCreationIntegrationTest {
   @Autowired private LockMembershipRoleUseCase membershipRole;
   @Autowired private PaymentStore store;
   @Autowired private NotifiedCharges announcements;
+  @Autowired private PaymentCheckQueue checks;
   @Autowired private RecordAuditEventUseCase audit;
   @Autowired private ConfirmPaymentUseCase confirmation;
   @Autowired private CreateProjectUseCase createProject;
@@ -265,6 +271,41 @@ class PaymentCreationIntegrationTest {
   }
 
   /**
+   * O provedor fez duas cobranças para a compra, e anunciou a primeira antes de responder com a
+   * segunda. A segunda entra na fila das que se pergunta, agora, e o pagamento não muda de
+   * cobrança.
+   */
+  @Test
+  void aSecondChargeInTheAnswerWaitsToBeAskedAbout() throws SQLException {
+    ProviderReference first = new ProviderReference("FIRST-" + UUID.randomUUID());
+    provider.whenAsked(payment -> {
+      ChargeOutcome.AwaitingPayer answer =
+          (ChargeOutcome.AwaitingPayer) provider.simulated(payment);
+      Payment notified =
+          payment.identifyAs(first).orElseThrow().awaitPayer(answer.deadline()).orElseThrow();
+      transactions.run(
+          access.context(),
+          () -> assertThat(store.update(notified, Optional.empty(), 0)).isPresent());
+      return answer;
+    });
+
+    PaymentDetails pix = create.execute(command(PaymentMethod.PIX));
+
+    assertThat(pix.status()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+    assertThat(pix.pixCode()).isEmpty();
+    assertThat(
+            PaymentFixture.texts(
+                "select p.provider_reference || ' ' || (n.provider_reference like 'SIM-%')"
+                    + " || ' ' || (c.next_check_at <= clock_timestamp())"
+                    + " from public.payments p"
+                    + " join public.payment_notifications n on n.payment_id = p.id"
+                    + " join public.payment_checks c on c.payment_id = p.id"
+                    + " where p.id = ?",
+                pix.id().value()))
+        .containsExactly(first.value() + " true true");
+  }
+
+  /**
    * Alguém segura o pagamento por mais tempo do que a espera limitada do banco, então a resposta
    * não pode ser guardada. A requisição não diz que nada aconteceu, e o pagamento continua
    * bloqueando outra cobrança.
@@ -419,7 +460,8 @@ class PaymentCreationIntegrationTest {
     }
 
     ChargeOutcome simulated(Payment payment) {
-      return new SimulatedPaymentGateway(scenario, Clock.systemUTC()).requestCharge(payment);
+      return new SimulatedPaymentGateway(scenario, Clock.systemUTC())
+          .requestCharge(payment, SyntheticPayer.DOCUMENT);
     }
 
     int charges() {
@@ -432,7 +474,12 @@ class PaymentCreationIntegrationTest {
     }
 
     @Override
-    public ChargeOutcome requestCharge(Payment payment) {
+    public Set<PaymentMethod> methods() {
+      return EnumSet.allOf(PaymentMethod.class);
+    }
+
+    @Override
+    public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
       charges.incrementAndGet();
       return answer.apply(payment);
     }
@@ -453,6 +500,7 @@ class PaymentCreationIntegrationTest {
         membershipRole,
         store,
         announcements,
+        checks,
         Optional.of(provider),
         trail,
         confirmation);
@@ -463,7 +511,8 @@ class PaymentCreationIntegrationTest {
   }
 
   private static CreatePaymentCommand command(TenantAccess buyer, PaymentMethod method) {
-    return new CreatePaymentCommand(buyer, "compra-" + UUID.randomUUID(), PaidPlan.PRO, method);
+    return new CreatePaymentCommand(
+        buyer, "compra-" + UUID.randomUUID(), PaidPlan.PRO, method, SyntheticPayer.DOCUMENT);
   }
 
   private AuthenticatedIdentity owner(TenantId tenant) {

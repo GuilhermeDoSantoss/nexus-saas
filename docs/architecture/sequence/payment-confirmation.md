@@ -11,10 +11,10 @@
 > own identifiers, so a payment whose creation was never answered depends on the notification, or on a
 > person, to learn which charge is its own.
 
-Status: implementado com o provedor simulado, em 2026-12-30. O `PAY-04` fez a transação da seção 3, o `PAY-06` a rotina
+Status: implementado com o provedor simulado, em 2026-12-30, e com o adapter do Pix pelo PagBank, em 2026-12-31. O `PAY-04` fez a transação da seção 3, o `PAY-06` a rotina
 da seção 2 e o `PAY-05` a recepção da seção 1 ([pagamentos](../PAYMENTS.md), seções 4 e 5). As decisões são do
-[ADR-007](../../adr/ADR-007-payment-integration-strategy.md), da `GOV-38` e da `GOV-39`. Falta o adapter do PagBank
-(`PAY-07`): até lá, nenhuma notificação real pode chegar, e sem um mecanismo de prova configurado toda mensagem é recusada.
+[ADR-007](../../adr/ADR-007-payment-integration-strategy.md), da `GOV-38` e da `GOV-39`. Nenhuma chamada foi
+feita ao PagBank e nenhuma notificação real chegou (`EXT-03`, `EXT-04`); sem um mecanismo de prova configurado, toda mensagem é recusada.
 
 ## 1. A notificação provoca a consulta
 

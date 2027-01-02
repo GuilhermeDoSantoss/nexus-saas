@@ -5,14 +5,14 @@ import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Reads one payment of the organization as it is stored now ({@code PAY-03}, UC-PAY-02), including
- * the code of a Pix without an outcome, so that whoever reloads the page can pay it. Past its
- * deadline it can no longer be paid, and the reader learns that from {@code expiresAt}.
+ * Lê um pagamento da organização como ele está gravado agora ({@code PAY-03}, UC-PAY-02), com o
+ * código de um Pix sem desfecho, para quem recarrega a página poder pagá-lo. Depois da validade ele
+ * não pode mais ser pago, e quem lê fica sabendo por {@code expiresAt}.
  *
- * <p>Only an OWNER. It does not ask the provider anything: how often that happens is decided by the
- * platform ({@code PAY-06}), never by a browser that reloads.
+ * <p>Só um OWNER. Ele não pergunta nada ao provedor: com que frequência isso acontece é a
+ * plataforma que decide ({@code PAY-06}), e nunca um navegador que recarrega.
  *
- * @throws PaymentNotFoundException if the organization has no such payment, which is also the
- *     answer for a payment of another organization
+ * @throws PaymentNotFoundException se a organização não tem esse pagamento, que é também a resposta
+ *     para o pagamento de outra organização
  */
 public interface GetPaymentUseCase extends UseCase<GetPaymentQuery, PaymentDetails> {}

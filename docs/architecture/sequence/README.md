@@ -4,8 +4,8 @@
 > machine-to-machine), tenant provisioning, invitations, authorization, quota-enforced project
 > creation, checkout, payment confirmation and the layered tenant-isolation flow.
 
-Status: todos os fluxos estão implementados, exceto a tela de checkout e a integração com o PagBank (os
-pagamentos usam um provedor simulado). O estado de cada um está no próprio documento.
+Status: todos os fluxos estão implementados, exceto a tela de checkout e os pagamentos com cartão pelo PagBank. O
+adapter do Pix existe e ainda não foi provado no sandbox. O estado de cada um está no próprio documento.
 
 | Fluxo | Arquivo | Capacidade |
 |---|---|---|

@@ -1,11 +1,12 @@
 package com.guilhermedosantoss.nexus.payments.domain.payment;
 
 /**
- * The plans that can be bought. FREE is not one of them, so a charge for it cannot even be written.
+ * Os planos que podem ser comprados. FREE não é um deles, então uma cobrança por ele nem pode ser
+ * escrita.
  *
- * <p>An enum of this module, and not the one of {@code entitlements}: a module uses another only
- * through its use cases, and what can be bought is narrower than what exists. The names are the
- * codes of the catalog.
+ * <p>É um enum deste módulo, e não o de {@code entitlements}: um módulo usa outro só pelos casos de
+ * uso dele, e o que se pode comprar é menos do que o que existe. Os nomes são os códigos do
+ * catálogo.
  */
 public enum PaidPlan {
   PRO

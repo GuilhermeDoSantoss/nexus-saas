@@ -7,8 +7,8 @@
 > RabbitMQ, Redis and the worker are P1 additions; the observability stack is an optional
 > profile.
 
-Status: implementado, exceto o worker, o RabbitMQ e o Redis (P1), a integração com o PagBank (os
-pagamentos usam um provedor simulado) e o SDK do provedor no navegador.
+Status: implementado, exceto o worker, o RabbitMQ e o Redis (P1), os cartões pelo
+PagBank e o SDK do provedor no navegador. O adaptador do Pix existe e ainda não fez nenhuma chamada ao PagBank.
 
 ```mermaid
 flowchart TB

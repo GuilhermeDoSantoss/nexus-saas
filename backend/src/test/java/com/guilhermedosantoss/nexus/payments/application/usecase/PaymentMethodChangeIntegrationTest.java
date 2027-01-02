@@ -22,6 +22,7 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -481,7 +482,11 @@ class PaymentMethodChangeIntegrationTest extends PaymentJourney {
     PaymentId pix = buy(PaymentMethod.PIX);
     CreatePaymentCommand card =
         new CreatePaymentCommand(
-            owner, "compra-" + UUID.randomUUID(), PaidPlan.PRO, PaymentMethod.CREDIT_CARD);
+            owner,
+            "compra-" + UUID.randomUUID(),
+            PaidPlan.PRO,
+            PaymentMethod.CREDIT_CARD,
+            SyntheticPayer.DOCUMENT);
     try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
       holder.setAutoCommit(false);
       CreatePaymentUseCase interrupted =

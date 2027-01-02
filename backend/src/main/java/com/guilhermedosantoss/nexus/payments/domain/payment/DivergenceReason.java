@@ -1,26 +1,27 @@
 package com.guilhermedosantoss.nexus.payments.domain.payment;
 
-/** Why money that did arrive does not settle its charge ({@code GOV-39}). */
+/** Por que um dinheiro que chegou não quita a cobrança dele ({@code GOV-39}). */
 public enum DivergenceReason {
   /**
-   * The charge was already closed here without payment ({@link PaymentStatus#DECLINED}, {@link
-   * PaymentStatus#EXPIRED} or {@link PaymentStatus#CANCELED}): for example, a Pix paid after the
-   * organization gave it up for a card. Activating a period that nobody is expecting any more could
-   * give away, or charge twice for, the same days.
+   * A cobrança já tinha sido fechada aqui sem pagamento ({@link PaymentStatus#DECLINED}, {@link
+   * PaymentStatus#EXPIRED} ou {@link PaymentStatus#CANCELED}): por exemplo, um Pix pago depois de a
+   * organização trocá-lo por um cartão. Ativar um período que ninguém mais espera poderia dar de
+   * graça, ou cobrar duas vezes, os mesmos dias.
    */
   LATE_PAYMENT,
-  /** The amount or the currency received is not the one charged, whether less or more. */
+  /** O valor ou a moeda recebida não é a cobrada, para menos ou para mais. */
   AMOUNT_MISMATCH,
   /**
-   * The provider made a second charge for the same payment, and this money is of the one that the
-   * payment does not follow. The creation is repeated with the same idempotency key when its answer
-   * is lost, and it is not proven yet that the provider never makes two (ADR-007, section 3).
+   * O provedor fez uma segunda cobrança para o mesmo pagamento, e este dinheiro é da que o
+   * pagamento não acompanha. A criação é repetida com a mesma chave de idempotência quando a
+   * resposta dela se perde, e ainda não está provado que o provedor nunca faz duas (ADR-007, seção
+   * 3).
    */
   ANOTHER_CHARGE,
   /**
-   * The charge is in order and is confirmed, but the organization already had a paid period in
-   * force. {@link Payment#settle} never answers it, because a payment does not know the plan: the
-   * reason is given by the confirmation, when no period could be started.
+   * A cobrança está em ordem e é confirmada, mas a organização já tinha um período pago em vigor.
+   * {@link Payment#settle} nunca responde isto, porque um pagamento não conhece o plano: o motivo é
+   * dado pela confirmação, quando nenhum período pôde começar.
    */
   DUPLICATE_PAYMENT
 }

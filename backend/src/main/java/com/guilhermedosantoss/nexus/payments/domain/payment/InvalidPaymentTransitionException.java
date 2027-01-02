@@ -5,19 +5,19 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A status change that the payment does not accept ({@link PaymentStatus}, {@code GOV-05}): giving
- * up a charge that is not waiting for the payer, refusing or canceling a confirmed payment, or
- * concluding anything about money or deadlines before the provider was heard. Answered as {@code
- * 409 Conflict}. Nothing changes.
+ * Uma mudança de status que o pagamento não aceita ({@link PaymentStatus}, {@code GOV-05}):
+ * desistir de uma cobrança que não está esperando quem paga, recusar ou cancelar um pagamento
+ * confirmado, ou concluir qualquer coisa sobre dinheiro ou prazo antes de ouvir o provedor.
+ * Respondida como {@code 409 Conflict}. Nada muda.
  */
 public final class InvalidPaymentTransitionException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("payment.invalid_transition");
 
-  /** Only {@link Payment} decides this. */
+  /** Só {@link Payment} decide isto. */
   InvalidPaymentTransitionException() {
     super(
         CODE,

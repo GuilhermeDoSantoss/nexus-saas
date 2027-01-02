@@ -1,18 +1,18 @@
 /**
- * The purchase of a plan, end to end, against the real application with the real identity
- * provider and the simulated payment provider of the laboratory: an owner starts a purchase, the
- * application finds out by itself that it was paid, the plan becomes PRO on the page that shows
- * it, and nobody but an owner sees the payment.
+ * A compra de um plano, de ponta a ponta, contra a aplicação em execução, com o provedor de
+ * identidade real e o provedor de pagamento simulado do laboratório: um Proprietário começa a
+ * compra, a aplicação descobre sozinha que ela foi paga, o plano vira PRO na página que o mostra, e
+ * ninguém além de um Proprietário vê o pagamento.
  *
- * There is no checkout page yet: the purchase speaks the contract with the session of a signed-in
- * browser, as that page will. No money moves, and nothing here claims that the real provider would
- * answer the same.
+ * Ainda não há página de checkout: a compra fala o contrato com a sessão de um navegador
+ * autenticado, como essa página vai fazer. Nenhum dinheiro se move, e nada aqui afirma que o
+ * provedor real responderia o mesmo.
  *
- * Preconditions: the ones of ./overview.spec.js. Data: an organization of its own on every run,
- * because the paid plan lasts thirty days and cannot be bought twice meanwhile, and because the
- * organization that the other files share has to stay on FREE. That spends one of the creations
- * that the application allows to Bruno, and one of his purchases: a run that finds either limit
- * spent is reported as skipped.
+ * Pré-condições: as de ./overview.spec.js. Dados: uma organização própria a cada execução, porque o
+ * plano pago dura trinta dias e não pode ser comprado duas vezes nesse tempo, e porque a
+ * organização que os outros arquivos compartilham precisa continuar no FREE. Isso gasta uma das
+ * criações que a aplicação permite ao Bruno, e uma das compras dele: uma execução que encontra
+ * qualquer um dos dois limites esgotado aparece como ignorada.
  */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
@@ -28,28 +28,29 @@ import { BRUNO, CARLA, signIn } from '../support/sign-in.js';
 
 test.describe.configure({ mode: 'serial' });
 
-/** What distinguishes the data of this run from the data of every other. */
+/** O que distingue os dados desta execução dos de qualquer outra. */
 const RUN = Date.now().toString(36);
 
 const NEEDS_PURCHASE = 'Needs the purchase started by the first scenario of this run.';
 
-/** @type {{ id: string } | undefined} the organization of these scenarios */
+/** @type {{ id: string } | undefined} a organização destes cenários */
 let organization;
 
-/** @type {string | undefined} Carla in the application */
+/** @type {string | undefined} a Carla dentro da aplicação */
 let carlaId;
 
-/** @type {Record<string, any> | undefined} the purchase of these scenarios */
+/** @type {Record<string, any> | undefined} a compra destes cenários */
 let payment;
 
 const apiOf = (id) => `/app/api/v1/organizations/${id}`;
 
-/** Asks for the PRO plan by Pix; the caller decides what it expects. */
+/** Pede o plano PRO por Pix; quem chama decide o que espera. */
 async function buy(page, key) {
   return page.request.post(`${apiOf(organization.id)}/payments`, {
     headers: { ...(await csrfHeader(page)), 'Idempotency-Key': key },
-    // The amount is not a field of the contract: the server charges the price of its catalog.
-    data: { plan: 'PRO', method: 'PIX', amountCents: 1 },
+    // O valor não é um campo do contrato: o servidor cobra o preço do catálogo dele. O documento é
+    // o sintético da documentação do provedor.
+    data: { plan: 'PRO', method: 'PIX', payerDocument: '12345678909', amountCents: 1 },
   });
 }
 
@@ -87,7 +88,7 @@ test('an owner starts a purchase at the price of the server, and repeating it is
   expect((await repeated.json()).id).toBe(bought.id);
   payment = bought;
 
-  // Nobody has asked the provider yet: the purchase alone changes no plan.
+  // Ninguém perguntou ao provedor ainda: a compra sozinha não muda plano nenhum.
   const subscription = await page.request.get(`${apiOf(organization.id)}/subscription`);
   expect((await subscription.json()).plan).toBe('FREE');
 });
@@ -102,15 +103,15 @@ test('the application finds the money by itself, and the plan page shows PRO', a
     return answer.json();
   };
 
-  // Reading never confirms: it only makes the routine of the application ask sooner. The routine
-  // runs every ten seconds, and without anybody reading it would ask a minute after the purchase.
+  // Ler nunca confirma: só faz a rotina da aplicação perguntar antes. Ela roda a cada dez segundos,
+  // e sem ninguém lendo só perguntaria um minuto depois da compra.
   await expect
     .poll(async () => (await read()).status, { timeout: 40_000, intervals: [2_000] })
     .toBe('CONFIRMED');
   const confirmed = await read();
   expect(confirmed).toMatchObject({ id: payment.id, amountCents: 4990, pixCode: null });
 
-  // The same purchase in the history, which has no field for a code that pays.
+  // A mesma compra no histórico, que não tem campo para um código que paga.
   const history = await page.request.get(`${apiOf(organization.id)}/payments`);
   expect(history.status(), await history.text()).toBe(200);
   expect(history.headers()['cache-control']).toContain('no-store');
@@ -164,9 +165,9 @@ test('an administrator learns that the plan changed, and nothing about the payme
     const trail = await carla.request.get(`${apiOf(organization.id)}/audit?limit=100`);
     expect(trail.status(), await trail.text()).toBe(200);
     const events = (await trail.json()).items;
-    // The trail does answer her: the change of her own role is in it.
+    // A trilha responde a ela: a mudança do próprio papel está lá.
     expect(events.map(({ action }) => action)).toContain('membership.role_changed');
-    // Nobody of the organization activated the plan: the application did.
+    // Ninguém da organização ativou o plano: foi a aplicação.
     const activated = events.find(({ action }) => action === 'subscription.activated');
     expect(activated?.actor.kind).toBe('SYSTEM');
     expect(events.filter(({ resourceType }) => resourceType === 'payment')).toEqual([]);

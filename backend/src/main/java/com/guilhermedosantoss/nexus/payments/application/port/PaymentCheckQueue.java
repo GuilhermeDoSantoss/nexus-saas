@@ -11,23 +11,22 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * When each payment is to be asked about at the provider ({@code payment_checks}, {@code PAY-06}).
- * Every payment has its place here from the moment it exists, given by the database.
+ * Quando cada pagamento deve ser perguntado ao provedor ({@code payment_checks}, {@code PAY-06}).
+ * Todo pagamento tem lugar aqui desde o momento em que existe, dado pelo banco.
  *
- * <p>What keeps two workers, in one instance of the application or in several, from answering the
- * same check is {@link #take} followed by {@link #schedule} in the same transaction, and nothing in
- * memory.
+ * <p>O que impede dois workers, numa instância da aplicação ou em várias, de responder à mesma
+ * consulta é {@link #take} seguido de {@link #schedule} na mesma transação, e nada em memória.
  *
- * <p>Except for {@link #due}, every method runs inside a tenant transaction of the payment's
- * organization and fails outside one.
+ * <p>Menos {@link #due}, todo método roda dentro de uma transação da organização do pagamento, e
+ * falha fora de uma.
  */
 public interface PaymentCheckQueue {
 
   /**
-   * A check that belongs to the caller until the transaction ends.
+   * Uma consulta que é de quem chamou até a transação terminar.
    *
-   * @param at the database's time when it was taken
-   * @param located the charge that a person said is the one of the payment, if any
+   * @param at a hora do banco em que ela foi pega
+   * @param located a cobrança que uma pessoa disse ser a do pagamento, se houver
    */
   record TakenCheck(Instant at, Optional<LocatedCharge> located) {
 
@@ -38,13 +37,13 @@ public interface PaymentCheckQueue {
   }
 
   /**
-   * What a platform operator found at the provider: the charge of a payment whose answer was lost,
-   * or something new in the one that the payment already knows ({@code GOV-39}). A claim, and no
-   * more than that: a mistyped one is as possible as a right one, so nothing about the payment
-   * changes before the provider confirms whose charge it is.
+   * O que um operador da plataforma achou no provedor: a cobrança de um pagamento cuja resposta se
+   * perdeu, ou algo novo naquela que o pagamento já conhece ({@code GOV-39}). É uma alegação, e
+   * mais nada: uma com erro de digitação é tão possível quanto uma certa, então nada no pagamento
+   * muda antes de o provedor confirmar de quem é a cobrança.
    *
-   * @param charge the charge, as the operator typed it
-   * @param at when it was said; a later claim replaces it
+   * @param charge a cobrança, como o operador a digitou
+   * @param at quando isso foi dito; uma alegação posterior a substitui
    */
   record LocatedCharge(ProviderReference charge, Instant at) {
 
@@ -55,60 +54,63 @@ public interface PaymentCheckQueue {
   }
 
   /**
-   * The payments that are due now, of any organization, the longest wait first. It runs outside any
-   * tenant transaction, takes nothing, and may answer the same payment to two workers.
+   * Os pagamentos que estão na hora agora, de qualquer organização, o que espera há mais tempo
+   * primeiro. Roda fora de qualquer transação de organização, não pega nada, e pode responder o
+   * mesmo pagamento a dois workers.
    *
-   * @param limit how many at most
+   * @param limit quantos, no máximo
    */
   List<DuePayment> due(int limit);
 
   /**
-   * Takes the check of a payment, if it is still due and nobody else is taking it. Never waits.
-   * Until the transaction ends the check is the caller's, who then says when the next one is.
+   * Pega a consulta de um pagamento, se ainda está na hora e ninguém mais a está pegando. Nunca
+   * espera. Até a transação terminar, a consulta é de quem chamou, que diz então quando é a
+   * próxima.
    *
-   * @return empty when there is nothing to take
+   * @return vazio quando não há o que pegar
    */
   Optional<TakenCheck> take(TenantId tenantId, PaymentId paymentId);
 
   /**
-   * Writes down when the payment is asked about again.
+   * Anota quando o pagamento é perguntado de novo.
    *
-   * @param takenAt when the check was taken ({@link TakenCheck#at})
-   * @param next empty when there is nothing else to find out about the payment
+   * @param takenAt quando a consulta foi pega ({@link TakenCheck#at})
+   * @param next vazio quando não há mais nada a descobrir sobre o pagamento
    */
   void schedule(TenantId tenantId, PaymentId paymentId, Instant takenAt, Optional<Instant> next);
 
   /**
-   * The payment is not asked about before {@code pause} has passed, because its check could not be
-   * taken. Does nothing when the check is no longer due: another worker has already moved it.
+   * O pagamento não é perguntado antes de passar {@code pause}, porque a consulta dele não pôde ser
+   * pega. Não faz nada quando ela já não está na hora: outro worker já a moveu.
    */
   void putOff(TenantId tenantId, PaymentId paymentId, Duration pause);
 
   /**
-   * There is nothing else to find out about the payment. Does nothing when its check is no longer
-   * the one that the caller wrote down: somebody asked for another in the meantime, because there
-   * is something new to find out. Does nothing either when the time of that check has already come:
-   * whoever had something new found the payment due, and had nothing to change.
+   * Não há mais nada a descobrir sobre o pagamento. Não faz nada quando a consulta dele já não é a
+   * que quem chamou anotou: alguém pediu outra nesse meio tempo, porque há algo novo a descobrir.
+   * Também não faz nada quando a hora dessa consulta já chegou: quem tinha algo novo achou o
+   * pagamento na hora, e não teve o que mudar.
    *
-   * @param scheduled the next check, as the caller wrote it with {@link #schedule}
+   * @param scheduled a próxima consulta, como quem chamou a gravou com {@link #schedule}
    */
   void finish(TenantId tenantId, PaymentId paymentId, Instant scheduled);
 
   /**
-   * Somebody is waiting for the payment: its next check comes now, or as soon as {@code pause} has
-   * passed since the last one. Never later than it already was, and never for a payment about which
-   * there is nothing else to find out. Does nothing, and does not wait, while the check is being
-   * taken.
+   * Alguém está esperando pelo pagamento: a próxima consulta dele vem agora, ou assim que passar
+   * {@code pause} desde a última. Nunca mais tarde do que já era, e nunca para um pagamento sobre o
+   * qual não há mais nada a descobrir. Não faz nada, e não espera, enquanto a consulta está sendo
+   * pega.
    */
   void bringForward(TenantId tenantId, PaymentId paymentId, Duration pause);
 
   /**
-   * There is something new to find out about the payment, even if there was nothing left: its next
-   * check comes now, or as soon as {@code pause} has passed since the last one. Never later than it
-   * already was.
+   * Há algo novo a descobrir sobre o pagamento, mesmo que não restasse nada: a próxima consulta
+   * dele vem agora, ou assim que passar {@code pause} desde a última. Nunca mais tarde do que já
+   * era.
    *
-   * <p>Unlike {@link #bringForward}, it waits while the check is being taken. Whoever is taking it
-   * decided what to ask before this was known, and will not ask again soon on its own.
+   * <p>Diferente de {@link #bringForward}, espera enquanto a consulta está sendo pega. Quem a está
+   * pegando decidiu o que perguntar antes de isto ser sabido, e não vai perguntar de novo tão cedo
+   * por conta própria.
    */
   void reopen(TenantId tenantId, PaymentId paymentId, Duration pause);
 }

@@ -5,13 +5,13 @@ import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import java.util.List;
 import java.util.Objects;
 
-/** Default {@link FindDuePaymentsUseCase}, on the restricted lookup of the queue. */
+/** Implementação padrão de {@link FindDuePaymentsUseCase}, sobre a consulta restrita da fila. */
 public final class DefaultFindDuePaymentsUseCase implements FindDuePaymentsUseCase {
 
   /**
-   * How many payments one round treats. They are asked about one after the other, and what was
-   * found at the beginning of a long round would be old by the end of it. Whatever is left is still
-   * due in the next one, a few seconds later.
+   * Quantos pagamentos uma rodada trata. Eles são perguntados um depois do outro, e o que foi
+   * achado no começo de uma rodada longa estaria velho no fim dela. O que sobra continua na hora na
+   * próxima, poucos segundos depois.
    */
   static final int ROUND = 20;
 

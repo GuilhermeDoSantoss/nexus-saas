@@ -1,15 +1,15 @@
 package com.guilhermedosantoss.nexus.payments.application.port;
 
 /**
- * Who made the charge of a payment. Stored with the payment, so that a charge of the simulated
- * provider, used in development and in tests, is never asked of the real one, nor the opposite: an
- * identifier only means something to the provider that gave it.
+ * Quem fez a cobrança de um pagamento. Fica gravado com ele, para uma cobrança do provedor
+ * simulado, usado no desenvolvimento e nos testes, nunca ser perguntada ao de verdade, nem o
+ * contrário: um identificador só quer dizer algo para o provedor que o deu.
  */
 public enum PaymentProvider {
 
-  /** PagBank, the provider adopted by ADR-007. */
+  /** O PagBank, o provedor adotado pelo ADR-007. */
   PAGBANK,
 
-  /** The deterministic provider of the laboratory. It moves no money. */
+  /** O provedor determinístico do laboratório. Não movimenta dinheiro. */
   SIMULATED
 }

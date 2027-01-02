@@ -3,21 +3,22 @@ package com.guilhermedosantoss.nexus.payments.domain.payment;
 import java.util.Objects;
 
 /**
- * What received money does to a payment ({@link Payment#settle}). A closed set, so that a caller
- * that switches over it and forgets one of the answers does not compile. It covers a payment that
- * already heard from the provider; before that, settling is refused.
+ * O que o dinheiro recebido faz com um pagamento ({@link Payment#settle}). É um conjunto fechado,
+ * para quem escolhe entre as respostas e esquece uma não compilar. Vale para um pagamento que já
+ * ouviu o provedor; antes disso, a quitação é recusada.
  *
- * <p>A second <em>payment</em>, paid while the plan is already in force, is not one of the answers:
- * that charge is in order and is confirmed. Whether there is already a period is known by {@code
- * entitlements}, when the period is about to be created ({@code GOV-39}); the confirmation then
- * records the money with {@link DivergenceReason#DUPLICATE_PAYMENT}.
+ * <p>Um segundo <em>pagamento</em>, pago com o plano já em vigor, não é uma das respostas: aquela
+ * cobrança está em ordem e é confirmada. Se já existe um período é {@code entitlements} que sabe,
+ * quando ele está para ser criado ({@code GOV-39}); a confirmação então registra o dinheiro com
+ * {@link DivergenceReason#DUPLICATE_PAYMENT}.
  */
 public sealed interface Settlement {
 
   /**
-   * The exact amount arrived for an open charge: the payment is now confirmed and buys its period.
+   * O valor exato chegou para uma cobrança em aberto: o pagamento está confirmado e compra o
+   * período dele.
    *
-   * @param payment the payment, {@link PaymentStatus#CONFIRMED}
+   * @param payment o pagamento, {@link PaymentStatus#CONFIRMED}
    */
   record Confirmed(Payment payment) implements Settlement {
     public Confirmed {
@@ -26,22 +27,22 @@ public sealed interface Settlement {
   }
 
   /**
-   * The payment had already been confirmed with this money: a repeated notification, or the second
-   * of two confirmations that ran at the same time. Nothing changes and nothing is activated again.
+   * O pagamento já tinha sido confirmado com este dinheiro: uma notificação repetida, ou a segunda
+   * de duas confirmações que rodaram ao mesmo tempo. Nada muda, e nada é ativado de novo.
    */
   record AlreadyConfirmed() implements Settlement {}
 
   /**
-   * Money arrived and does not fit the charge. The status stays as it is and nothing is activated;
-   * the money is recorded with its reason, audited, and treated by a person ({@code GOV-39}).
+   * O dinheiro chegou e não serve à cobrança. O status fica como está e nada é ativado; o dinheiro
+   * é registrado com o motivo, auditado e tratado por uma pessoa ({@code GOV-39}).
    *
-   * <p>The same money is reported again every time the provider is asked, and its reason may change
-   * on the way: an open Pix paid with the wrong amount is late money once it expires. What
-   * identifies it is what {@link ReceivedMoney} holds (payment, charge, amount and currency). The
-   * caller records it once, with the first reason, and does not audit or alert again.
+   * <p>O mesmo dinheiro aparece de novo toda vez que o provedor é perguntado, e o motivo pode mudar
+   * no caminho: um Pix em aberto pago com o valor errado é dinheiro atrasado depois que expira. O
+   * que o identifica é o que {@link ReceivedMoney} guarda (pagamento, cobrança, valor e moeda).
+   * Quem chama o registra uma vez, com o primeiro motivo, e não audita nem alerta de novo.
    *
-   * @param reason why it does not fit
-   * @param received the money, which is never discarded
+   * @param reason por que ele não serve
+   * @param received o dinheiro, que nunca é descartado
    */
   record Divergent(DivergenceReason reason, ReceivedMoney received) implements Settlement {
     public Divergent {

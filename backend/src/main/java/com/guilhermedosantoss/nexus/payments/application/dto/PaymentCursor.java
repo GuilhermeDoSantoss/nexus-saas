@@ -5,14 +5,15 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Position in the payment history ({@code PAY-10}, {@code API-02}): the creation time and the
- * identifier of the last payment of the previous page. Neither ever changes, so a payment that is
- * confirmed or refused between two pages keeps its place.
+ * Posição no histórico de pagamentos ({@code PAY-10}, {@code API-02}): a hora da criação e o
+ * identificador do último pagamento da página anterior. Nenhum dos dois muda, então um pagamento
+ * confirmado ou recusado entre duas páginas mantém o lugar dele.
  *
- * <p>A position, never a permission: who may read is decided again on every page.
+ * <p>É uma posição, e nunca uma permissão: quem pode ler é decidido de novo a cada página.
  *
- * @param createdAt creation time of the last payment shown, at the database's microsecond precision
- * @param id identifier of the last payment shown
+ * @param createdAt a hora da criação do último pagamento mostrado, na precisão de microssegundos do
+ *     banco
+ * @param id o identificador do último pagamento mostrado
  */
 public record PaymentCursor(Instant createdAt, PaymentId id) {
 

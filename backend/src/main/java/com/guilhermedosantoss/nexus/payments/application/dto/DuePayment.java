@@ -5,9 +5,9 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * A payment that is due to be asked about at the provider ({@code PAY-06}). It comes from the
- * platform's own data and from nowhere else: the organization in it is entered without checking who
- * is asking.
+ * Um pagamento que está na hora de ser perguntado ao provedor ({@code PAY-06}). Vem dos dados da
+ * própria plataforma e de nenhum outro lugar: entra-se na organização que ele traz sem conferir
+ * quem está pedindo.
  */
 public record DuePayment(TenantId tenantId, PaymentId paymentId) {
 

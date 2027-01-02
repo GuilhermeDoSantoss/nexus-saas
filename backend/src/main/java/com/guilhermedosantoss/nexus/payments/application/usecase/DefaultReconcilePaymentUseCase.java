@@ -27,50 +27,52 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Default {@link ReconcilePaymentUseCase}: take the check, ask what there is to ask, and nothing
- * more.
+ * Implementação padrão de {@link ReconcilePaymentUseCase}: pega a consulta, pergunta o que há para
+ * perguntar, e mais nada.
  *
- * <p><b>The next check is written down before the provider is asked</b>, in a short transaction of
- * its own. Whatever happens afterwards (the application stops, the provider does not answer, the
- * database refuses the result), the payment is asked about again at that time, and nobody has to
- * release anything. The opposite order would leave a payment that always fails being asked about
- * without a pause, ahead of all the others.
+ * <p><b>A próxima consulta é anotada antes de perguntar ao provedor</b>, numa transação curta só
+ * dela. Aconteça o que acontecer depois (a aplicação para, o provedor não responde, o banco recusa
+ * o resultado), o pagamento volta a ser perguntado naquela hora, e ninguém precisa liberar nada. A
+ * ordem contrária deixaria um pagamento que sempre falha sendo perguntado sem pausa, na frente de
+ * todos os outros.
  *
- * <p>When that transaction itself fails, for example because the stored payment cannot be read,
- * nothing was written down and the payment would come first in every round. It is put off for
- * {@link #PAUSE_AFTER_FAILURE} without being read, and the failure still reaches the caller.
+ * <p>Quando essa própria transação falha, por exemplo porque o pagamento gravado não pode ser lido,
+ * nada foi anotado, e o pagamento viria primeiro em toda rodada. Ele é adiado por {@link
+ * #PAUSE_AFTER_FAILURE} sem ser lido, e a falha ainda chega a quem chamou.
  *
- * <p>It also bounds what two workers can do: the one that arrives second finds the check already
- * moved. A worker still waiting for its answer when the next check comes does not stop another from
- * asking as well: both answers are applied under the locks of the confirmation, and one period
- * begins ({@link ConfirmPaymentUseCase}).
+ * <p>Isso também limita o que dois workers podem fazer: o que chega depois encontra a consulta já
+ * movida. Um worker que ainda espera a resposta quando chega a próxima consulta não impede outro de
+ * perguntar também: as duas respostas são aplicadas sob os locks da confirmação, e um período só
+ * começa ({@link ConfirmPaymentUseCase}).
  *
- * <p><b>One check, more than one question.</b> Each charge that the provider announced ({@code
- * PAY-05}) is asked about, and then the payment's own. The announced ones come first because of a
- * payment that does not know its charge: one of them may be the one that was lost, and asking about
- * the payment without it could give an unpaid Pix as expired with its money on the way. For the
- * same reason, while such a payment has an announced charge without an answer, its own question is
- * asked only if a person said which charge to ask about, and the clock alone decides nothing. This
- * lasts for a day ({@link PaymentCheck#mayBringMoney}).
+ * <p><b>Uma consulta, mais de uma pergunta.</b> Cada cobrança que o provedor anunciou ({@code
+ * PAY-05}) é perguntada, e depois a do próprio pagamento. As anunciadas vêm primeiro por causa de
+ * um pagamento que não conhece a própria cobrança: uma delas pode ser a que se perdeu, e perguntar
+ * sobre o pagamento sem ela poderia dar como expirado um Pix com o dinheiro a caminho. Pelo mesmo
+ * motivo, enquanto um pagamento assim tem uma cobrança anunciada sem resposta, a pergunta dele só é
+ * feita se uma pessoa disse sobre qual cobrança perguntar, e o relógio sozinho não decide nada.
+ * Isso dura um dia ({@link PaymentCheck#mayBringMoney}).
  *
- * <p><b>A question that fails does not silence the ones after it</b>: they are about other money.
- * The first failure reaches the caller when all were asked, and the check is not ended.
+ * <p><b>Uma pergunta que falha não cala as que vêm depois</b>: elas são sobre outro dinheiro. A
+ * primeira falha chega a quem chamou quando todas foram feitas, e a consulta não é encerrada.
  *
- * <p><b>What is written after the answers</b>, and is lost without harm, because the payment is
- * then looked at once more:
+ * <p><b>O que é gravado depois das respostas</b>, e se perde sem prejuízo, porque o pagamento é
+ * olhado mais uma vez:
  *
  * <ul>
- *   <li>that an announced charge was answered about, unless it was announced again meanwhile;
- *   <li>that nothing else is left to find out, for a finished payment whose last look was answered.
- *       It is not written over a check that somebody asked for while we waited: a person may have
- *       just said where the lost charge is, or the provider announced something.
+ *   <li>que uma cobrança anunciada foi respondida, a não ser que tenha sido anunciada de novo nesse
+ *       meio tempo;
+ *   <li>que não resta nada a descobrir, para um pagamento terminado cuja última consulta foi
+ *       respondida. Isso não é gravado por cima de uma consulta que alguém pediu enquanto
+ *       esperávamos: uma pessoa pode ter acabado de dizer onde está a cobrança perdida, ou o
+ *       provedor anunciou algo.
  * </ul>
  */
 public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUseCase {
 
   /**
-   * How long a payment whose check could not be taken waits. Short, because the cause may have been
-   * a moment of the database; long enough for the payments behind it to have their turn.
+   * Quanto espera um pagamento cuja consulta não pôde ser pega. É curto, porque a causa pode ter
+   * sido um instante do banco; e longo o bastante para os pagamentos atrás dele terem a vez.
    */
   static final Duration PAUSE_AFTER_FAILURE = Duration.ofMinutes(1);
 
@@ -104,14 +106,14 @@ public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUse
   }
 
   /**
-   * What is about to be asked.
+   * O que está para ser perguntado.
    *
-   * @param at when the check was taken: what is announced after it is not part of this
-   * @param check when it is asked again
-   * @param announced the charges that the provider announced and has not answered about
-   * @param itsOwnToo whether the payment's own charge has to be asked about after those
-   * @param knowsItsCharge whether the payment knows which charge is its own
-   * @param located which one a person said that it is, for a payment that does not
+   * @param at quando a consulta foi pega: o que for anunciado depois não faz parte desta
+   * @param check quando se pergunta de novo
+   * @param announced as cobranças que o provedor anunciou e sobre as quais ainda não respondeu
+   * @param itsOwnToo se a cobrança do próprio pagamento precisa ser perguntada depois dessas
+   * @param knowsItsCharge se o pagamento sabe qual cobrança é a dele
+   * @param located qual delas uma pessoa disse que é, para um pagamento que não sabe
    */
   private record Questions(
       Instant at,
@@ -148,14 +150,14 @@ public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUse
     return outcomes;
   }
 
-  /** The answers of one check, and the first failure among its questions. */
+  /** As respostas de uma consulta, e a primeira falha entre as perguntas dela. */
   private static final class Heard {
 
     private final List<ConfirmationOutcome> outcomes = new ArrayList<>();
     private RuntimeException failure;
 
     /**
-     * @return whether the provider said something about what was asked
+     * @return se o provedor disse algo sobre o que foi perguntado
      */
     boolean answerTo(Supplier<ConfirmationOutcome> question) {
       try {
@@ -172,7 +174,7 @@ public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUse
       }
     }
 
-    /** What every question changed. Fails if one of them did. */
+    /** O que cada pergunta mudou. Falha se uma delas falhou. */
     List<ConfirmationOutcome> outcomes() {
       if (failure != null) {
         throw failure;
@@ -202,7 +204,7 @@ public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUse
     }
   }
 
-  /** The first failure is the one that explains what happened; a second one goes along with it. */
+  /** A primeira falha é a que explica o que aconteceu; uma segunda vai junto com ela. */
   private void putOff(TenantContext context, DuePayment due, RuntimeException failure) {
     try {
       transactions.run(
@@ -239,8 +241,9 @@ public final class DefaultReconcilePaymentUseCase implements ReconcilePaymentUse
   }
 
   /**
-   * A confirmed payment has nothing of its own to ask: what brought it here is what the provider
-   * announced. The payment's own charge is not asked about twice when it is one of the announced.
+   * Um pagamento confirmado não tem nada próprio a perguntar: o que o trouxe aqui é o que o
+   * provedor anunciou. A cobrança do próprio pagamento não é perguntada duas vezes quando é uma das
+   * anunciadas.
    */
   private static Questions questions(
       Payment payment,

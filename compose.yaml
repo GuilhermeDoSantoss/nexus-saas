@@ -157,6 +157,8 @@ services:
       NEXUS_PAGBANK_NOTIFICATION_PROOF: ${NEXUS_PAGBANK_NOTIFICATION_PROOF:-none}
       NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS: ${NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS:-}
       NEXUS_PAGBANK_TOKEN: ${NEXUS_PAGBANK_TOKEN:-}
+      # Para onde o sandbox manda as notificações, com NEXUS_PAYMENTS_PROVIDER=pagbank (PAY-07).
+      NEXUS_PAGBANK_NOTIFICATION_URL: ${NEXUS_PAGBANK_NOTIFICATION_URL:-}
       # As duas rotinas de fundo (PAY-06): perguntar ao provedor por pagamentos sem desfecho e
       # registrar o fim dos períodos pagos. Ligadas, salvo em uma cópia para estudo ou comparação,
       # que elas alterariam segundos depois de a aplicação subir (runbook database-recovery).

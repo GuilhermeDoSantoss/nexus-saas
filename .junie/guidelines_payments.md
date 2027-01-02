@@ -185,7 +185,7 @@ TX1: lock do plano (usage) e preço → chave → cobrança em aberto → inseri
      Idempotency-Key e hash do payload → há PRO vigente? (lido DEPOIS de inserir) → registrar o fim do
      período anterior, se a rotina ainda não o fez → papel de quem pede, relido sob lock → auditoria →
      commit
-HTTP: chamar o provedor (timeout explícito, chave de idempotência do provedor [validar])
+HTTP: chamar o provedor (timeout explícito, chave de idempotência do provedor [validar], sem repetir)
 TX2: gravar ProviderReference + novo status, sobre o pagamento como ele está agora → auditoria → commit
 ```
 
@@ -193,11 +193,13 @@ TX2: gravar ProviderReference + novo status, sobre o pagamento como ele está ag
 - Falha entre `TX1` e `TX2` (crash, timeout, resposta perdida) deixa a cobrança em `CREATED`
   ou `PROCESSING` com referência interna conhecida. A documentação do provedor **não oferece
   consulta pela referência interna** (`reference_id`); as consultas exigem o identificador
-  gerado pelo provedor. Recuperação, conforme o ADR-007 (seção 3): **ainda dentro da requisição
-  original**, porque os dados do pagador não são guardados, repetir a mesma requisição com a mesma
-  chave de idempotência do provedor **[validar em sandbox]**, usar a notificação (que traz a
+  gerado pelo provedor. Recuperação, conforme o ADR-007 (seção 3): usar a notificação (que traz a
   referência interna) para obter o identificador e, sem identificador, manter `PROCESSING` com
-  alerta operacional.
+  alerta operacional. Repetir a mesma requisição com a mesma chave, ainda dentro da original, só
+  depois de provado no sandbox que ela não cobra duas vezes: o endpoint não declara a chave, e o
+  adaptador (`PAY-07`) não repete.
+- **Só é recusa o que o provedor documenta como anterior à cobrança.** Todo o resto é resultado
+  desconhecido, inclusive um corpo de sucesso que não se consegue ler.
 - **Resultado desconhecido nunca é seguido de nova criação cega.** Antes de qualquer nova
   tentativa que possa gerar outra cobrança: consultar/reconciliar a anterior.
 - Nova cobrança para o mesmo tenant considera as existentes (tabela completa no ADR-007):

@@ -105,7 +105,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Nenhum módulo lê tabela de outro | Atendido | ArchUnit; comunicação por `application.usecase`/`dto` e `shared` |
 | Fluxo navegador → BFF → tenant resolver → módulos | Atendido | `IAM-02`, `ISO-06` |
 | Fluxo parceiro M2M → `/api/v1` com JWT → **mesmos use cases** | Atendido para leitura | Desde o `API-07` (PR 83): 4 rotas `GET` de projetos e tarefas em `/api/v1`, com scope exato e vínculo do service principal; escrita não foi autorizada (`D-A`) |
-| Módulo `payments` com porta `PaymentGateway` | Parcial | Domínio (`PAY-01`), persistência (`PAY-02`, seção 13.13), a porta com o provedor simulado (`PAY-03`, seção 13.14) e a confirmação (`PAY-04`, seção 13.15); o adapter do PagBank depende do `EXT-03` |
+| Módulo `payments` com porta `PaymentGateway` | Parcial | Domínio (`PAY-01`), persistência (`PAY-02`, seção 13.13), a porta com o provedor simulado (`PAY-03`, seção 13.14) e a confirmação (`PAY-04`, seção 13.15); o adaptador do Pix pelo PagBank (`PAY-07`) existe e espera a homologação (`EXT-03`); faltam os cartões |
 | ADRs: monólito, shared schema/RLS, autorização, quotas/cache/assíncrono | Atendido | `docs/adr/` (ADR-000 a ADR-017) |
 
 ### 2.3 Seção 04: modelo de dados e contratos
@@ -976,7 +976,8 @@ nem abre dois períodos. O que está pronto e o que não está:
 |---|---|
 | Domínio, persistência, idempotência, confirmação, ativação do PRO, reconciliação, divergências, histórico e tratamento por operador | Implementados e provados com PostgreSQL real e o **provedor simulado** |
 | Recebimento de notificação | Implementado com o formato da documentação oficial. **Nenhuma mensagem verdadeira chegou** |
-| Pix, crédito e débito com 3DS no PagBank | **Não implementados.** O adaptador é o `PAY-07` a `PAY-09`; a prova depende da conta de sandbox (`EXT-03`) |
+| Pix no PagBank | Adaptador implementado (`PAY-07`) e provado contra um servidor local. **Nenhuma chamada chegou ao PagBank:** depende da conta de sandbox (`EXT-03`) |
+| Crédito e débito com 3DS no PagBank | **Não implementados** (`PAY-08`, `PAY-09`); a prova depende da mesma conta |
 | Boleto | Não implementado (`PAY-12`) |
 | Tela de contratação | Não implementada (`WEB-09`) |
 | Execução no sandbox | **Nenhuma** |
@@ -985,7 +986,7 @@ nem abre dois períodos. O que está pronto e o que não está:
 |---|---|---|
 | 1 | Um pagamento confirmado que o provedor passa a negar só gera log e métrica, sem alerta | Observabilidade financeira |
 | 2 | Falha de conexão durante o `COMMIT` não era dita como dúvida, embora a mudança possa ter sido gravada (`R-19`) | Corrigido na entrega do `R-19` (seção 13.23) |
-| 3 | A rodada de reconciliação pergunta um pagamento por vez: provedor lento atrasa os demais | Tempo limite medido com o adaptador real (`PAY-07`) |
+| 3 | A rodada de reconciliação pergunta um pagamento por vez: provedor lento atrasa os demais | Limitado no `PAY-07`: cada chamada dura no máximo 10 segundos, e uma rodada inteira com o provedor mudo, pouco mais de três minutos |
 | 4 | O driver do PostgreSQL pode repetir valores de uma linha na mensagem de erro | Provar com valor sintético e desligar, na entrega de privacidade financeira |
 | 5 | Uma cobrança localizada por operador para um pagamento já encerrado não segura uma compra nova até a rotina perguntar, em até um minuto | Limite conhecido: exige um erro humano anterior, e o dinheiro vira divergência, sem segundo período |
 
@@ -1070,7 +1071,23 @@ tratamento da duplicidade também explica o que o provedor passa a responder.
 **O que o PRO faz numa contradição:** nada. Ele continua valendo até uma pessoa registrar a devolução ou a contestação,
 como a regra aprovada determina.
 
-### 13.26 Parecer
+### 13.26 O que o Pix pelo PagBank mudou no backend (`PAY-07`)
+
+O primeiro provedor de verdade entra pela porta que já existia (`PaymentGateway`). Nenhuma chamada chegou ao PagBank: o
+adaptador foi provado contra um servidor local que responde como a documentação oficial ([pagamentos](architecture/PAYMENTS.md), seção 2.7).
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| Só é recusa o que o PagBank documenta como anterior à cobrança; o resto é dúvida, e bloqueia outra compra | Uma recusa errada deixaria a organização pagar duas vezes | `PagBankPaymentGateway` |
+| O pedido devolvido precisa provar de qual pagamento é | O número gravado num pagamento é definitivo: o de um pedido alheio o prenderia para sempre | `PagBankOrder` |
+| Uma segunda cobrança na resposta da criação é anotada e perguntada | Terminava em erro, e a cobrança se perdia | `DefaultCreatePaymentUseCase` |
+| A compra pede CPF ou CNPJ, que vai ao provedor e não é guardado | O PagBank exige o documento de quem paga (`GOV-19`) | `PayerDocument` |
+| Um meio que o provedor em uso não cobra é recusado antes de gravar qualquer coisa | Ofereceria o que não existe | `payment.method_unavailable` |
+| A aplicação não sobe com o endereço de produção, sem token ou com um token que não caberia no cabeçalho | Nenhuma cobrança real está autorizada, e o JDK escreve inteiro no erro um cabeçalho que recusa | `PaymentSettings`, `PagBankHttp` |
+
+**O que isto não prova:** que o PagBank se comporta como a documentação dele diz. Depende da conta de testes (`EXT-03`).
+
+### 13.27 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -1116,7 +1133,9 @@ do `PAY-06`, seção 13.17) foi integrado no PR 115 (merge `6e93829`), também c
 veio no PR 120 (merge `607ca82`), com os 10 check runs verdes
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-120)), e o histórico do projeto (`PRJ-06`, seção
 13.24), no PR 121 (merge `c69a4aa`), do mesmo modo
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-121)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-121)). A privacidade e a observabilidade
+financeira vieram no PR 122 (merge `0d9adee`), também com os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-122)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` está encerrado; fica
 para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.

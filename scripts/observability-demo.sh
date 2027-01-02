@@ -106,7 +106,8 @@ check "HTTP  an organization is created" 201 \
 
 echo "== HTTP  payments that carry what no signal may keep"
 # O código Pix é o que a aplicação devolve a quem compra. O resto é o que chega de fora: uma página
-# adulterada com um cartão, e um aviso do provedor com os dados de quem pagou. Tudo sintético.
+# adulterada com um cartão, e um aviso do provedor com os dados de quem pagou. O documento chega
+# pelos dois caminhos, porque a compra o exige (PAY-07). Tudo sintético.
 payments="$APP/app/api/v1/organizations/$(sed 's/.*"id":"\([^"]*\)".*/\1/' "$jars/organization")/payments"
 buy() { # buy <file of the answer> <body>
   browser ana -o "$1" -w '%{http_code}' -X POST "$payments" -H "X-XSRF-TOKEN: $(csrf_of ana)" \
@@ -119,10 +120,11 @@ canary_payer=pagadora-canario
 canary_line="00190.00009 01234.567890 12345.678901 1 23450000004990"
 canary_token="canary-$(letters)"
 check "HTTP  a Pix is created, with the code that pays it" 201 \
-  "$(buy "$jars/pix" '{"plan":"PRO","method":"PIX"}')"
+  "$(buy "$jars/pix" "{\"plan\":\"PRO\",\"method\":\"PIX\",\"payerDocument\":\"$canary_document\"}")"
 canary_pix=$(sed 's/.*"pixCode":"\([^"]*\)".*/\1/' "$jars/pix")
 check "HTTP  a request with the number of a card answers 400" 400 \
-  "$(buy /dev/null "{\"plan\":\"PRO\",\"method\":\"CREDIT_CARD\",\"card\":{\"number\":\"$canary_card\"}}")"
+  "$(buy /dev/null "{\"plan\":\"PRO\",\"method\":\"CREDIT_CARD\",\"payerDocument\":\"$canary_document\",
+      \"card\":{\"number\":\"$canary_card\"}}")"
 check "HTTP  a notification that proves nothing answers 401" 401 \
   "$(get -o /dev/null -w '%{http_code}' -X POST "$APP/webhooks/payments/pagbank" \
     -H "Content-Type: application/json" -H "x-authenticity-token: $canary_token" --data "{

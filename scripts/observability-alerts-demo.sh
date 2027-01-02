@@ -88,7 +88,8 @@ buy() { # buy <person> <organization>: a PRO by credit card, prints the identifi
   browser "$1" -X POST "$APP/app/api/v1/organizations/$2/payments" \
     -H "X-XSRF-TOKEN: $(csrf_of "$1")" -H "Content-Type: application/json" \
     -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
-    --data '{"plan":"PRO","method":"CREDIT_CARD"}' | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
+    --data '{"plan":"PRO","method":"CREDIT_CARD","payerDocument":"12345678909"}' \
+    | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
 }
 
 plan_of() { # plan_of <person> <organization>: the plan in force, as the person sees it

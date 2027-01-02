@@ -22,6 +22,7 @@ import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -38,11 +39,11 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * The application reconciles by itself (PAY-06): with the routine on, as it is packaged, a payment
- * that is due is confirmed without anybody asking, and what the alerts watch is measured.
+ * A aplicação reconcilia sozinha (PAY-06): com a rotina ligada, como ela é empacotada, um pagamento
+ * na hora de ser conferido é confirmado sem ninguém pedir, e o que os alertas observam é medido.
  *
- * <p>This context is closed at the end. Kept in the cache, as the others are, its routine would go
- * on confirming the payments that the next tests leave open on purpose.
+ * <p>Este contexto é fechado no fim. Guardado no cache, como os outros, a rotina dele continuaria
+ * confirmando os pagamentos que os testes seguintes deixam em aberto de propósito.
  */
 @IntegrationTest
 @TestPropertySource(
@@ -85,7 +86,8 @@ class PaymentReconciliationJobIntegrationTest {
                         tenant),
                     "compra-" + UUID.randomUUID(),
                     PaidPlan.PRO,
-                    PaymentMethod.PIX))
+                    PaymentMethod.PIX,
+                    SyntheticPayer.DOCUMENT))
             .id();
     double before = activated();
 
@@ -102,9 +104,9 @@ class PaymentReconciliationJobIntegrationTest {
   }
 
   /**
-   * The names and labels that the alert of the stopped reconciliation is written with ({@code
-   * tasks_scheduled_execution_seconds_count}). They come from the framework: an upgrade that
-   * renamed them would leave the alert silent for ever.
+   * Os nomes e os rótulos com que o alerta da reconciliação parada é escrito ({@code
+   * tasks_scheduled_execution_seconds_count}). Eles vêm do framework: uma atualização que os
+   * trocasse deixaria o alerta calado para sempre.
    */
   @Test
   void everyRoundIsMeasuredWithItsOutcome() throws SQLException {
@@ -127,7 +129,7 @@ class PaymentReconciliationJobIntegrationTest {
         .count();
   }
 
-  /** Earlier tests left payments open, and a round treats twenty. */
+  /** Testes anteriores deixaram pagamentos em aberto, e uma rodada trata vinte. */
   private static void dueBeforeAnyOther(PaymentId payment) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement =

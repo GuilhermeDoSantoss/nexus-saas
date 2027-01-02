@@ -101,7 +101,7 @@ independente desta tabela e exercita pelo próprio pagamento, no Pix e em cada c
 um chamador pode pedir.
 Desde o `PAY-02` o banco recusa as transições que não existem, também comparado nos 49 pares, e grava
 cada mudança num histórico que ninguém altera ([pagamentos](../PAYMENTS.md)). O `PAY-03` percorre as
-transições que partem de `CREATED`, com o provedor simulado, e o `PAY-04` percorre as que levam a cada desfecho, inclusive `CONFIRMED` e `EXPIRED`. Quem as dispara na
+transições que partem de `CREATED`, com o provedor simulado e, no Pix, com o adaptador do PagBank (`PAY-07`), e o `PAY-04` percorre as que levam a cada desfecho, inclusive `CONFIRMED` e `EXPIRED`. Quem as dispara na
 aplicação em execução é a rotina de reconciliação (`PAY-06`), que uma notificação do provedor só antecipa (`PAY-05`).
 
 Regras adicionais:

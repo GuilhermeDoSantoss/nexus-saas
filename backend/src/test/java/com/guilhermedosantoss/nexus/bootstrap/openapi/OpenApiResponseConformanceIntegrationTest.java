@@ -12,6 +12,7 @@ import com.guilhermedosantoss.nexus.testsupport.PaymentOperators;
 import com.guilhermedosantoss.nexus.testsupport.PaymentOperators.PaymentOperator;
 import com.guilhermedosantoss.nexus.testsupport.RepositoryFiles;
 import com.guilhermedosantoss.nexus.testsupport.ServicePrincipalLinkRunbook;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import io.swagger.v3.core.util.Yaml31;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -322,7 +323,7 @@ class OpenApiResponseConformanceIntegrationTest {
     Map<String, String> headers = new HashMap<>(csrf(browser));
     headers.put("Idempotency-Key", UUID.randomUUID().toString());
     HttpResponse<String> response =
-        browser.send("POST", path, headers, "{\"plan\":\"PRO\",\"method\":\"" + method + "\"}");
+        browser.send("POST", path, headers, SyntheticPayer.purchase(method));
     assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
     return response;
   }

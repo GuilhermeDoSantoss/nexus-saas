@@ -6,8 +6,8 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.List;
 
 /**
- * One page of the payment history, newest first, and the cursor of the next page or {@code null} on
- * the last one ({@code PAY-10}).
+ * Uma página do histórico de pagamentos, os mais novos primeiro, e o cursor da próxima, ou {@code
+ * null} na última ({@code PAY-10}).
  */
 public record PaymentPageResponse(List<PaymentHistoryEntryResponse> items, String nextCursor) {
 

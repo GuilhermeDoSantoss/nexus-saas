@@ -11,21 +11,21 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A payment as its organization may see it. It leaves out what only the platform needs: the
- * reference at the provider, which provider it is and the version. There is nothing of the payer to
- * leave out, because nothing of the payer is stored ({@code GOV-19}).
+ * Um pagamento como a organização dele pode vê-lo. Fica de fora o que só a plataforma precisa: a
+ * referência no provedor, qual provedor é e a versão. Não há nada de quem paga para deixar de fora,
+ * porque nada dessa pessoa é guardado ({@code GOV-19}).
  *
- * @param id our identifier, the one that the payment is read by
- * @param plan what is being bought
- * @param method how it is paid
- * @param status where the payment is
- * @param price how much, as the catalog said when it was created
- * @param periodDays how many days it buys, counted from the confirmation
- * @param pixCode the code to pay, while a Pix has no outcome; it no longer pays after {@code
- *     expiresAt}
- * @param expiresAt until when a Pix can be paid; empty for a card
- * @param confirmedAt when the money was confirmed; empty until then
- * @param createdAt when it was created
+ * @param id o nosso identificador, aquele pelo qual o pagamento é lido
+ * @param plan o que está sendo comprado
+ * @param method como é pago
+ * @param status onde o pagamento está
+ * @param price quanto, como o catálogo dizia quando ele foi criado
+ * @param periodDays quantos dias ele compra, contados da confirmação
+ * @param pixCode o código para pagar, enquanto um Pix não tem desfecho; não paga mais depois de
+ *     {@code expiresAt}
+ * @param expiresAt até quando um Pix pode ser pago; vazio para um cartão
+ * @param confirmedAt quando o dinheiro foi confirmado; vazio até lá
+ * @param createdAt quando ele foi criado
  */
 public record PaymentDetails(
     PaymentId id,
@@ -52,9 +52,9 @@ public record PaymentDetails(
   }
 
   /**
-   * Whether the provider still has to say something before anybody can act: the charge was not
-   * answered yet, or its result is unknown. A Pix that waits for the payer is not in this case,
-   * because the next step is the payer's.
+   * Se o provedor ainda precisa dizer algo antes de alguém poder agir: a cobrança não foi
+   * respondida, ou o resultado dela é desconhecido. Um Pix que espera quem vai pagar não é este
+   * caso, porque o próximo passo é dessa pessoa.
    */
   public boolean resultPending() {
     return status == PaymentStatus.CREATED || status == PaymentStatus.PROCESSING;

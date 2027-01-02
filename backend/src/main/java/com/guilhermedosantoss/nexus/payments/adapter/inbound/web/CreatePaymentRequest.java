@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -13,24 +14,27 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Body of {@code POST .../payments} (PAY-03): {@code {"plan": "PRO", "method": "PIX"}}. What to buy
- * and how to pay, and nothing else.
+ * Corpo de {@code POST .../payments} (PAY-03): o que comprar, como pagar e o CPF ou CNPJ de quem
+ * paga, e mais nada.
  *
- * <p><b>Why this body, unlike the others, refuses what it does not know.</b> A field ignored in
- * silence is harmless in a project. Here it could be the number of a card, sent by a page that was
- * written wrongly or tampered with, and ignoring it would let the page keep sending it. The request
- * is refused with {@code payment.unexpected_field}, and only the fact is kept: neither the name nor
- * the value is stored, logged or repeated ({@code GOV-19}).
+ * <p>O documento é o único dado pessoal que se pede, porque o provedor não cria cobrança sem ele
+ * ({@code PAY-07}). Ele vai para o provedor e não é gravado, nem registrado em log, nem devolvido.
  *
- * <p><b>Except the price.</b> The names in {@link #PRICE_FIELDS} are ignored, because the answer
- * already says how much was charged: the price of the catalog, whatever the request claimed
- * (FR-PAY-02).
+ * <p><b>Por que este corpo, diferente dos outros, recusa o que não conhece.</b> Um campo ignorado
+ * em silêncio não faz mal num projeto. Aqui ele poderia ser o número de um cartão, enviado por uma
+ * página mal escrita ou adulterada, e ignorá-lo deixaria a página continuar enviando. A requisição
+ * é recusada com {@code payment.unexpected_field}, e só o fato fica: nem o nome nem o valor são
+ * gravados, registrados em log ou repetidos ({@code GOV-19}).
  *
- * <p>A class and not a record because a record has no place for a field that is not kept.
+ * <p><b>Menos o preço.</b> Os nomes em {@link #PRICE_FIELDS} são ignorados, porque a resposta já
+ * diz quanto foi cobrado: o preço do catálogo, diga a requisição o que disser (FR-PAY-02).
+ *
+ * <p>É uma classe, e não um record, porque um record não tem lugar para um campo que não é
+ * guardado.
  */
 public final class CreatePaymentRequest {
 
-  /** What a page could send about the price. The catalog is the only one that says it. */
+  /** O que uma página poderia enviar sobre o preço. Só o catálogo o diz. */
   private static final Set<String> PRICE_FIELDS =
       Set.of("amount", "amountCents", "price", "currency", "periodDays");
 
@@ -42,13 +46,20 @@ public final class CreatePaymentRequest {
   @Size(max = 32)
   private final String method;
 
+  @NotNull
+  @Size(max = 32)
+  private final String payerDocument;
+
   private boolean unexpectedField;
 
   @JsonCreator
   public CreatePaymentRequest(
-      @JsonProperty("plan") String plan, @JsonProperty("method") String method) {
+      @JsonProperty("plan") String plan,
+      @JsonProperty("method") String method,
+      @JsonProperty("payerDocument") String payerDocument) {
     this.plan = plan;
     this.method = method;
+    this.payerDocument = payerDocument;
   }
 
   @JsonAnySetter
@@ -68,7 +79,17 @@ public final class CreatePaymentRequest {
     return method;
   }
 
-  /** The plan to buy; the caller has checked {@link #requireOnlyKnownFields()}. */
+  /** O exemplo é o que a Receita Federal publicou para o CNPJ com letras: não é de ninguém. */
+  @Schema(
+      description =
+          "CPF ou CNPJ de quem paga, com ou sem pontuação. Exigido pelo provedor; é repassado a"
+              + " ele e não é guardado",
+      example = "12.ABC.345/01DE-35")
+  public String getPayerDocument() {
+    return payerDocument;
+  }
+
+  /** O plano a comprar; quem chama já conferiu {@link #requireOnlyKnownFields()}. */
   PaidPlan paidPlan() {
     return constant(PaidPlan.values(), plan, InvalidPurchasePlanException::new);
   }
@@ -77,10 +98,14 @@ public final class CreatePaymentRequest {
     return constant(PaymentMethod.values(), method, InvalidPaymentMethodException::new);
   }
 
+  PayerDocument payer() {
+    return PayerDocument.parse(payerDocument).orElseThrow(InvalidPayerDocumentException::new);
+  }
+
   /**
-   * Before the plan and the method are read, so that a request with card data is answered about
-   * that and not about their values. A request without a plan or a method was refused before this,
-   * by the validation of the body, and its card data was not read either.
+   * Antes de ler o resto do corpo, para uma requisição com dados de cartão ser respondida sobre
+   * isso, e não sobre os outros valores. Uma requisição sem um dos campos já foi recusada antes, na
+   * validação do corpo, e os dados de cartão dela também não foram lidos.
    */
   void requireOnlyKnownFields() {
     if (unexpectedField) {
@@ -88,7 +113,7 @@ public final class CreatePaymentRequest {
     }
   }
 
-  // The exact name. The rejected value is never repeated.
+  // O nome exato. O valor recusado nunca é repetido.
   private static <E extends Enum<E>> E constant(
       E[] values, String name, Supplier<RuntimeException> otherwise) {
     return Arrays.stream(values)

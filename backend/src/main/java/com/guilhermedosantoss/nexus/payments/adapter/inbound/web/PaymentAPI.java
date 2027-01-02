@@ -26,10 +26,11 @@ import org.springframework.web.bind.annotation.RequestParam;
  * Pagamentos de uma organização, API do navegador ({@code PAY-03}, ADR-007). Exige sessão, e só um
  * OWNER: todo outro papel recebe {@code 403 authorization.permission_denied} em todas as rotas.
  *
- * <p><b>Iniciar uma compra</b>: {@code POST .../payments} com {@code {"plan": "PRO", "method":
- * "PIX"}}, o token CSRF e uma {@code Idempotency-Key}. O preço, a moeda e o período vêm do
- * catálogo. A resposta é um pagamento, novo ou o que já existia ({@code CreatePaymentUseCase} diz
- * quando), com um {@code Location}:
+ * <p><b>Iniciar uma compra</b>: {@code POST .../payments} com {@code plan}, {@code method} e {@code
+ * payerDocument}, o token CSRF e uma {@code Idempotency-Key}. O preço, a moeda e o período vêm do
+ * catálogo. O documento de quem paga é exigido pelo provedor: segue para ele e não é guardado aqui.
+ * A resposta é um pagamento, novo ou o que já existia ({@code CreatePaymentUseCase} diz quando),
+ * com um {@code Location}:
  *
  * <ul>
  *   <li>{@code 201} quando se sabe o que aconteceu: o Pix pode ser pago, ou a cobrança foi recusada
@@ -38,10 +39,13 @@ import org.springframework.web.bind.annotation.RequestParam;
  *       CREATED} ou {@code PROCESSING}. O cliente lê o pagamento de novo mais tarde e <strong>nunca
  *       inicia outra compra para descobrir</strong>;
  *   <li>{@code 400 provisioning.invalid_idempotency_key}, {@code payment.invalid_plan}, {@code
- *       payment.invalid_method}, {@code payment.unexpected_field} (veja {@link
- *       CreatePaymentRequest}) ou {@code request.validation_failed};
+ *       payment.invalid_method}, {@code payment.invalid_payer_document}, {@code
+ *       payment.unexpected_field} (veja {@link CreatePaymentRequest}) ou {@code
+ *       request.validation_failed};
  *   <li>{@code 409 payment.idempotency_key_reused}, {@code payment.in_progress} ou {@code
  *       payment.plan_already_in_force}; nada foi cobrado por esta requisição;
+ *   <li>{@code 422 payment.method_unavailable}: o provedor em uso não cobra por esse meio. Nada foi
+ *       guardado nem pedido a ele;
  *   <li>{@code 429 request.rate_limited}: uma pessoa inicia poucas compras, e um programa que testa
  *       cartões roubados inicia muitas;
  *   <li>{@code 503 payment.purchases_unavailable} onde não há provedor; {@code 503
@@ -84,7 +88,7 @@ public interface PaymentAPI {
               + " método, devolve essa cobrança. Com uma de outro método, consulta o provedor sobre"
               + " ela: só cria a nova se aquela terminou sem dinheiro, e responde `409` se ela foi"
               + " paga ou ainda pode ser. Não ativa o plano: isso depende da confirmação do"
-              + " provedor.")
+              + " provedor. O documento de quem paga é repassado ao provedor e não é guardado.")
   @ApiResponse(
       responseCode = "201",
       description =
@@ -128,6 +132,7 @@ public interface PaymentAPI {
         "provisioning.invalid_idempotency_key",
         "payment.invalid_plan",
         "payment.invalid_method",
+        "payment.invalid_payer_document",
         "payment.unexpected_field"
       })
   @ProblemResponse(status = 403, codes = "authorization.permission_denied")
@@ -138,6 +143,7 @@ public interface PaymentAPI {
         "payment.in_progress",
         "payment.plan_already_in_force"
       })
+  @ProblemResponse(status = 422, codes = "payment.method_unavailable")
   @ProblemResponse(
       status = 503,
       codes = {

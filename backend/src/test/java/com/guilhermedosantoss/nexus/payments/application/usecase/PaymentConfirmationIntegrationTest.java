@@ -32,6 +32,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome
 import com.guilhermedosantoss.nexus.payments.application.dto.CreatePaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.NotifiedCharges;
+import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentContradictionLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentDivergenceLog;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
@@ -62,6 +63,7 @@ import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
 import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
 import com.zaxxer.hikari.HikariDataSource;
@@ -123,6 +125,7 @@ class PaymentConfirmationIntegrationTest {
   @Autowired private GetEntitlementSummaryUseCase entitlements;
   @Autowired private PaymentStore store;
   @Autowired private NotifiedCharges announcements;
+  @Autowired private PaymentCheckQueue checks;
   @Autowired private PaymentDivergenceLog divergences;
   @Autowired private PaymentContradictionLog contradictions;
   @Autowired private RecordAuditEventUseCase audit;
@@ -158,6 +161,7 @@ class PaymentConfirmationIntegrationTest {
             membershipRole,
             store,
             announcements,
+            checks,
             Optional.of(provider),
             audit,
             confirm);
@@ -847,7 +851,8 @@ class PaymentConfirmationIntegrationTest {
             new PurchaseTerms(PaidPlan.PRO, Money.brl(4990), 30),
             method,
             Optional.empty());
-    ProviderReference reference = provider.requestCharge(created).chargeReference().orElseThrow();
+    ProviderReference reference =
+        provider.requestCharge(created, SyntheticPayer.DOCUMENT).chargeReference().orElseThrow();
     transactions.execute(
         owner.context(),
         () -> {
@@ -894,7 +899,12 @@ class PaymentConfirmationIntegrationTest {
   private PaymentId buy(TenantAccess buyer, PaymentMethod method) {
     return create
         .execute(
-            new CreatePaymentCommand(buyer, "compra-" + UUID.randomUUID(), PaidPlan.PRO, method))
+            new CreatePaymentCommand(
+                buyer,
+                "compra-" + UUID.randomUUID(),
+                PaidPlan.PRO,
+                method,
+                SyntheticPayer.DOCUMENT))
         .id();
   }
 

@@ -4,16 +4,16 @@ import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import java.util.Objects;
 
 /**
- * What the organization is buying, as the catalog said when the purchase began: which plan, for how
- * much and for how long.
+ * O que a organização está comprando, como o catálogo dizia quando a compra começou: qual plano,
+ * por quanto e por quanto tempo.
  *
- * <p>A copy, on purpose. A charge that is open when the catalog changes keeps the price that was
- * shown to the person who accepted it, and the period it buys. The values come from the catalog
- * through {@code entitlements}, never from the request.
+ * <p>É uma cópia, de propósito. Uma cobrança em aberto quando o catálogo muda mantém o preço
+ * mostrado a quem o aceitou, e o período que ela compra. Os valores vêm do catálogo por meio de
+ * {@code entitlements}, e nunca da requisição.
  *
- * @param plan the plan bought
- * @param price the exact amount to receive, in Brazilian real
- * @param periodDays how many days the payment buys, always positive
+ * @param plan o plano comprado
+ * @param price o valor exato a receber, em real
+ * @param periodDays quantos dias o pagamento compra, sempre positivo
  */
 public record PurchaseTerms(PaidPlan plan, Money price, int periodDays) {
 

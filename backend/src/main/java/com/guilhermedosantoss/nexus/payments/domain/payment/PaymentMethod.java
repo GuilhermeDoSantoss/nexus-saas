@@ -1,8 +1,8 @@
 package com.guilhermedosantoss.nexus.payments.domain.payment;
 
 /**
- * The ways of paying that the product accepts ({@code GOV-38}). The credit card is charged at once,
- * in a single amount.
+ * Os meios de pagamento que o produto aceita ({@code GOV-38}). O cartão de crédito é cobrado na
+ * hora, à vista.
  */
 public enum PaymentMethod {
   PIX,
@@ -10,13 +10,13 @@ public enum PaymentMethod {
   CREDIT_CARD;
 
   /**
-   * Whether the charge is handed to the payer, who has until a deadline to pay it: only a Pix,
-   * whose code exists before anyone pays.
+   * Se a cobrança é entregue a quem vai pagar, que tem até uma validade para isso: só um Pix, cujo
+   * código existe antes de alguém pagar.
    *
-   * <p>A card is different, and the difference is what keeps an organization from paying twice. Its
-   * charge is made at the moment it is created, so there is nobody to wait for and no deadline
-   * after which it certainly was not paid. A card whose result is unknown stays {@link
-   * PaymentStatus#PROCESSING} until the provider is heard, however long that takes.
+   * <p>Um cartão é diferente, e a diferença é o que impede uma organização de pagar duas vezes. A
+   * cobrança dele é feita no momento em que é criada, então não há por quem esperar, nem validade
+   * depois da qual ela certamente não foi paga. Um cartão com resultado desconhecido fica {@link
+   * PaymentStatus#PROCESSING} até o provedor ser ouvido, demore o que demorar.
    */
   public boolean waitsForPayer() {
     return this == PIX;

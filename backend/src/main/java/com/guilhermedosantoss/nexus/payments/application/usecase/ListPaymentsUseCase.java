@@ -6,9 +6,9 @@ import com.guilhermedosantoss.nexus.shared.application.dto.KeysetSlice;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * A page of the payment history of an organization, newest first, for its OWNER ({@code PAY-10},
- * FR-PAY-11). Every other role is refused: what the organization pays is the OWNER's alone ({@code
- * GOV-25}).
+ * Uma página do histórico de pagamentos de uma organização, os mais novos primeiro, para o OWNER
+ * dela ({@code PAY-10}, FR-PAY-11). Qualquer outro papel é recusado: o que a organização paga é só
+ * do OWNER ({@code GOV-25}).
  */
 public interface ListPaymentsUseCase
     extends UseCase<ListPaymentsQuery, KeysetSlice<PaymentHistoryEntry>> {}

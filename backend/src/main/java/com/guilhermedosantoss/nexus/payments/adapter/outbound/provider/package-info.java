@@ -1,7 +1,7 @@
 /**
- * Payment providers behind {@link
- * com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway}: the deterministic one of
- * the laboratory, and the measurement that surrounds whichever is in use. The adapter of PagBank
- * comes with {@code PAY-07}; everything that is particular to it stays in this package.
+ * Os provedores de pagamento por trás de {@link
+ * com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway}: o determinístico do
+ * laboratório, o PagBank ({@code PAY-07}) e a medição que envolve o que estiver em uso. Tudo o que
+ * é particular do PagBank para pedir e consultar cobranças fica neste pacote.
  */
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;

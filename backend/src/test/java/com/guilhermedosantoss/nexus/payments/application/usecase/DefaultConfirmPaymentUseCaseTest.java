@@ -18,6 +18,7 @@ import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.domain.payment.DivergenceReason;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
+import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
@@ -42,6 +43,7 @@ import java.util.Currency;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -1188,7 +1190,12 @@ class DefaultConfirmPaymentUseCaseTest {
     }
 
     @Override
-    public ChargeOutcome requestCharge(Payment payment) {
+    public Set<PaymentMethod> methods() {
+      throw new AssertionError("Confirming a payment never charges anybody");
+    }
+
+    @Override
+    public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
       throw new AssertionError("Confirming a payment never charges anybody");
     }
 
