@@ -1386,6 +1386,7 @@ PagBank, a página pede também contato e endereço de cobrança, conduz a confi
 | Da abertura da confirmação ao PRO, com a aplicação inteira | `PagBankDebitPurchaseIntegrationTest` | Aprovado dentro do gate, contra um servidor local no lugar do PagBank. Isso não é homologação: nenhuma requisição saiu para o PagBank |
 | Autorização da rota nova | `AuthorizationBoundaryHttpIntegrationTest` | Aprovado dentro do gate, nas 12 identidades da matriz |
 | Regras dos alertas | `promtool test rules` | Aprovado; 6 de 6 defeitos inseridos nas regras detectados |
+| Métricas, traces e logs de ponta a ponta, na imagem desta entrega | `scripts/observability-demo.sh` | 35 de 35 verificações, com o décimo limite de frequência contado desde zero |
 | Defeitos inseridos de propósito | Código alterado em cópia separada, um defeito por vez | 132 de 132 detectados (53 no backend e 79 na página), depois de os que passaram ganharem teste |
 
 **Defeitos achados e corrigidos no caminho:**
@@ -1402,6 +1403,9 @@ PagBank, a página pede também contato e endereço de cobrança, conduz a confi
 | Baixa | O roteiro do sandbox mandava procurar no console um texto que o navegador não escreve | Passou a citar o texto visto no laboratório |
 | Baixa | No formulário, os dados para o banco apareciam colados aos do cartão | Espaço entre os dois grupos, conferido na tela |
 | Baixa | Quatro testes de módulos da página prometiam mais do que conferiam | Passaram a conferir a mensagem exata, o formato enquanto se digita e o aviso da desistência |
+| Baixa | O laboratório de observabilidade ainda esperava nove limites de frequência, e a abertura da confirmação é o décimo | O laboratório e o documento contam dez. Achado ao executá-lo depois da primeira publicação deste PR |
+| Baixa | O CodeQL abriu dois alertas de severidade alta: a autenticação do cartão ficava depois de condições vindas do pedido. Conferido, não há desvio: sem a autenticação, o caso de uso recusa o débito antes de gravar, e o adaptador recusa de novo | A leitura do cartão voltou a ter método próprio, e essas condições não envolvem mais a autenticação. Nenhum alerta foi dispensado e nenhuma regra mudou |
+| Baixa | Cinco diagramas e quatro documentos diziam que o débito, ou a tela dele, estava planejado | Dizem que existe, vem desligado no PagBank e ainda não foi provado no sandbox |
 | Baixa | Um identificador de teste, aleatório demais, foi acusado pelo Gitleaks como chave de API antes do commit | Trocado por um visivelmente sintético, sem exceção no verificador; os testes do formato e o gate foram repetidos |
 
 **Limitações conhecidas:**

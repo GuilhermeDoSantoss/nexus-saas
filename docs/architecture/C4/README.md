@@ -6,7 +6,7 @@
 
 Status: a aplicação descrita aqui existe, com os módulos P0. A integração com o
 PagBank tem o adaptador do Pix e dos cartões e a tela de contratação, ainda sem nenhuma chamada ao
-sandbox. Ainda não existem a tela do débito com 3DS, o boleto, os componentes P1 e a produção. O estado de cada parte está no [checklist](../../PROJECT_CHECKLIST.md).
+sandbox; o débito com 3DS vem desligado. Ainda não existem o boleto, os componentes P1 e a produção. O estado de cada parte está no [checklist](../../PROJECT_CHECKLIST.md).
 
 | Nível | Arquivo | Pergunta que responde |
 |---|---|---|
