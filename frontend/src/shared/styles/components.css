@@ -1336,6 +1336,11 @@
   border: 0;
 }
 
+/* No débito, os dados de quem paga vêm depois dos do cartão: a distância diz que são outro grupo. */
+.nx-card-fields + .nx-card-fields {
+  margin-top: var(--nx-space-6);
+}
+
 .nx-card-fields__pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));

@@ -9,6 +9,7 @@ import {
   isPayment,
   isPaymentPage,
   listPayments,
+  openCardAuthentication,
   readPayment,
   readPaymentOptions,
 } from '../../src/shared/api/payments-api.js';
@@ -99,6 +100,61 @@ describe('createPayment', () => {
       card: { encrypted: 'AAAA', holderName: 'Ana Prado' },
     });
     expect(body).not.toContain('4242');
+  });
+
+  it('sends with a debit card the confirmation of the bank, and no data of who pays', async () => {
+    answer({ ...PIX, method: 'DEBIT_CARD' });
+    const authenticationId = '3DS_0000000F-0000-4000-8000-00000000001F';
+
+    await createPayment(
+      scope,
+      {
+        method: 'DEBIT_CARD',
+        payerDocument: '12345678909',
+        card: {
+          encrypted: 'AAAA',
+          holderName: 'Ana Prado',
+          authenticationId,
+          cardholder: { email: 'ana@exemplo.com' },
+        },
+      },
+      { idempotencyKey: 'k'.repeat(32) },
+    );
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body).card).toEqual({
+      encrypted: 'AAAA',
+      holderName: 'Ana Prado',
+      authenticationId,
+    });
+  });
+});
+
+describe('openCardAuthentication', () => {
+  const SESSION = { session: 'SESSAO', expiresAt: '2027-01-12T14:33:00.123Z' };
+
+  it('asks for a session, with no body, and answers it with its deadline', async () => {
+    answer({ ...SESSION, other: 'x' });
+
+    await expect(openCardAuthentication(scope)).resolves.toEqual(SESSION);
+    const [address, options] = fetch.mock.calls[0];
+    expect(address).toBe(`/app/api/v1/organizations/${AURORA}/card-authentications`);
+    expect(options.method).toBe('POST');
+    expect(options.headers['X-XSRF-TOKEN']).toBe('token-of-the-test');
+    expect(options.body).toBeUndefined();
+  });
+
+  it.each([
+    null,
+    {},
+    { ...SESSION, session: '' },
+    { ...SESSION, session: 1 },
+    { ...SESSION, expiresAt: null },
+    { ...SESSION, expiresAt: 'amanhã' },
+  ])('refuses %j, and does not repeat it', async (body) => {
+    answer(body);
+    await expect(openCardAuthentication(scope)).rejects.toThrow(
+      new TypeError('Unexpected card authentication'),
+    );
   });
 });
 

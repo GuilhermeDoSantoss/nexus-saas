@@ -84,7 +84,8 @@ Configurar o token **não liga nada sozinho**: o provedor continua simulado, e a
 | `NEXUS_PAGBANK_TOKEN` | Chamar a API e conferir notificações com `x-authenticity-token` | O token do passo 2 |
 | `NEXUS_PAGBANK_NOTIFICATION_PROOF` | Qual cabeçalho prova que a notificação é do PagBank | `x-authenticity-token`, `x-payload-signature` ou `none` (padrão) |
 | `NEXUS_PAGBANK_WEBHOOK_PUBLIC_KEYS` | Chaves para `x-payload-signature` | Separadas por vírgula. Precisam ser criadas antes, e a documentação dá dois caminhos para lê-las ([ADR-007](../adr/ADR-007-payment-integration-strategy.md)) |
-| `NEXUS_PAYMENTS_PROVIDER` | Passar a cobrar pelo sandbox do PagBank em vez do provedor simulado | `pagbank`. Cobra por Pix (`PAY-07`) e por cartão de crédito (`PAY-08`): o débito responde `422 payment.method_unavailable` |
+| `NEXUS_PAYMENTS_PROVIDER` | Passar a cobrar pelo sandbox do PagBank em vez do provedor simulado | `pagbank`. Cobra por Pix (`PAY-07`) e por cartão de crédito (`PAY-08`) |
+| `NEXUS_PAGBANK_DEBIT_CARD` | Oferecer também o débito, para observar o desafio do 3DS (`PAY-09`) | `true`. Em branco ou `false` (padrão), o débito não aparece e responde `422 payment.method_unavailable` |
 | `NEXUS_PAGBANK_NOTIFICATION_URL` | Pedir ao PagBank que avise das mudanças | O endereço da seção 5. Em branco (padrão), ele não avisa, e a reconciliação pergunta sozinha |
 
 **A aplicação não sobe** com `NEXUS_PAYMENTS_PROVIDER=pagbank` se faltar o token ou ele tiver um caractere invisível, comum ao
@@ -105,6 +106,18 @@ criou, e o PagBank nada sabe de uma cobrança simulada. Em um laboratório, bast
 
 O desafio do 3DS abre páginas do banco emissor, e o PagBank pede para **não restringir** os domínios dele ([fonte][3ds]). Isso
 contraria a política de conteúdo estrita do projeto, e a escolha é a decisão `GOV-22`, a tomar com o que o sandbox mostrar.
+
+**Como observar o desafio:**
+
+1. Suba a aplicação com `NEXUS_PAGBANK_DEBIT_CARD=true`. A política de `/checkout` passa a só relatar o que recusaria.
+2. Abra a contratação com o console do navegador visível, escolha o débito e use um cartão de teste da seção 6.
+3. Anote cada linha do console que traga `report-only Content Security Policy directive`: a diretiva e a origem. É a lista que
+   falta. O texto é o do Chromium; outro navegador escreve o seu.
+4. Repita com um cartão de cada bandeira da lista oficial, com e sem desafio, e compare. Se a lista mudar a cada banco, ela não
+   serve de política, e a `GOV-22` precisa de outra saída.
+5. Volte a variável para `false`.
+
+Anote também se a janela do banco fica na tela quando o tempo de 30 minutos acaba.
 
 ## 5. Endereço para receber notificações (`EXT-04`)
 

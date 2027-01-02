@@ -1,5 +1,5 @@
 /**
- * A biblioteca do PagBank que cifra o cartão no navegador.
+ * A biblioteca do PagBank: cifra o cartão no navegador e conduz a confirmação do banco no débito.
  *
  * O Nexus nunca recebe um cartão em claro: a página o cifra com a chave pública que o backend
  * obteve do provedor, e só o texto cifrado sai daqui. Quem sabe cifrar no formato que o provedor
@@ -49,8 +49,32 @@ const FIELD_OF_ERROR = {
  */
 
 /**
+ * Uma compra por débito, como o banco a confirma.
+ *
+ * @typedef {object} AuthenticatedPurchase
+ * @property {'SANDBOX'} environment o ambiente do provedor, o mesmo que o backend informou
+ * @property {string} encryptedCard o cartão cifrado
+ * @property {import('./cardholder-data.js').Cardholder} cardholder quem paga
+ * @property {number} amountCents quanto será cobrado, em centavos
+ */
+
+/**
+ * O que o banco respondeu: o identificador que a compra leva, ou por que não há um. O cartão não
+ * tem essa confirmação (`NOT_SUPPORTED`), o provedor pede outro meio (`ANOTHER_METHOD`), ou o
+ * caminho não chegou ao fim (`FAILED`).
+ *
+ * @typedef {{ id: string }
+ *   | { reason: 'NOT_SUPPORTED' | 'ANOTHER_METHOD' | 'FAILED' }} AuthenticationOutcome
+ */
+
+/**
  * @typedef {object} CardLibrary
  * @property {(card: import('./card-data.js').Card, publicKey: string) => Encryption} encrypt
+ * @property {(request: AuthenticatedPurchase & {
+ *   session: string,
+ *   onChallenge: (challenge: { issuer: string | null, open: () => void }) => void,
+ * }) => Promise<AuthenticationOutcome>} authenticate pede a confirmação do banco. `onChallenge` é
+ *   chamada quando ele quer falar com a pessoa, e é ela que abre a janela dele, com `open`
  */
 
 /** A biblioteca já carregada, ou a carga em andamento: escolher o cartão duas vezes pede uma só. */
@@ -62,7 +86,50 @@ function providerLibrary() {
   return typeof library?.encryptCard === 'function' ? library : null;
 }
 
-/** A biblioteca do provedor com a resposta traduzida para os campos da tela. */
+/** O maior nome de banco que cabe em uma frase. O que passar disso não é um. */
+const LONGEST_ISSUER = 60;
+
+/** O banco que pede a confirmação, quando a biblioteca sabe dizer qual é. */
+const issuerOf = (named) =>
+  typeof named === 'string' && named.trim() !== '' && named.length <= LONGEST_ISSUER
+    ? named.trim()
+    : null;
+
+/**
+ * O que cada fim do caminho significa. O `AUTH_FLOW_COMPLETED` não está aqui porque depende de ter
+ * vindo o identificador; qualquer outro que apareça é tratado como falha.
+ *
+ * @type {Map<unknown, 'NOT_SUPPORTED' | 'ANOTHER_METHOD'>}
+ */
+const REASON_OF_STATUS = new Map([
+  ['AUTH_NOT_SUPPORTED', 'NOT_SUPPORTED'],
+  ['CHANGE_PAYMENT_METHOD', 'ANOTHER_METHOD'],
+]);
+
+/**
+ * A compra na forma documentada pelo provedor. Nome, e-mail, celular e endereço vão daqui para ele,
+ * e é o único lugar da interface de onde saem.
+ */
+const authenticationRequest = ({ encryptedCard, cardholder, amountCents }) => ({
+  customer: {
+    name: cardholder.name,
+    email: cardholder.email,
+    phones: [{ country: '55', ...cardholder.phone, type: 'MOBILE' }],
+  },
+  paymentMethod: { type: 'DEBIT_CARD', installments: 1, card: { encrypted: encryptedCard } },
+  amount: { value: amountCents, currency: 'BRL' },
+  billingAddress: {
+    street: cardholder.address.street,
+    number: cardholder.address.number,
+    city: cardholder.address.city,
+    regionCode: cardholder.address.state,
+    country: 'BRA',
+    postalCode: cardholder.address.postalCode,
+  },
+  dataOnly: false,
+});
+
+/** A biblioteca do provedor com as respostas traduzidas para o que a tela sabe dizer. */
 function adapt(library) {
   return {
     encrypt({ number, expMonth, expYear, securityCode, holder }, publicKey) {
@@ -86,6 +153,25 @@ function adapt(library) {
       const errors = Array.isArray(answer?.errors) ? answer.errors : [];
       const fields = errors.map(({ code }) => FIELD_OF_ERROR[code]).filter(Boolean);
       return { fields: [...new Set(fields)] };
+    },
+    async authenticate({ session, environment, onChallenge, ...purchase }) {
+      let answer;
+      try {
+        library.setUp({ session, env: environment });
+        answer = await library.authenticate3DS({
+          data: authenticationRequest(purchase),
+          beforeChallenge: ({ issuer, open }) => onChallenge({ issuer: issuerOf(issuer), open }),
+        });
+      } catch {
+        // O erro pode repetir o que foi enviado, e o que foi enviado são os dados de quem paga.
+        return { reason: 'FAILED' };
+      }
+      // Chegar ao fim não é ser confirmado: o provedor manda seguir nos dois casos, e é ele que
+      // decide, ao receber a cobrança com este identificador.
+      if (answer?.status === 'AUTH_FLOW_COMPLETED' && typeof answer.id === 'string') {
+        return { id: answer.id };
+      }
+      return { reason: REASON_OF_STATUS.get(answer?.status) ?? 'FAILED' };
     },
   };
 }

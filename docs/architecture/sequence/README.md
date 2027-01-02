@@ -4,8 +4,8 @@
 > machine-to-machine), tenant provisioning, invitations, authorization, quota-enforced project
 > creation, checkout, payment confirmation and the layered tenant-isolation flow.
 
-Status: todos os fluxos estão implementados, exceto o cartão de débito pelo PagBank. Os adapters do Pix e do cartão de
-crédito existem e ainda não foram provados no sandbox. O estado de cada um está no próprio documento.
+Status: todos os fluxos estão implementados. O adapter do PagBank existe, ainda não foi provado no
+sandbox e traz o débito desligado. O estado de cada um está no próprio documento.
 
 | Fluxo | Arquivo | Capacidade |
 |---|---|---|

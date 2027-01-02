@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
+import com.guilhermedosantoss.nexus.payments.domain.payment.CardAuthentication;
 import com.guilhermedosantoss.nexus.payments.domain.payment.EncryptedCard;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
@@ -88,10 +89,10 @@ record PagBankOrder(
    * <p>O nosso identificador vai no pedido e na cobrança: no pedido, porque é dali que uma
    * notificação o lê; na cobrança, porque é ela que recebe o dinheiro. De quem paga vai só o
    * documento, o único campo que o provedor marca como obrigatório, e o cartão quando é com ele que
-   * se paga.
+   * se paga. O que o 3DS pede a mais (e-mail, telefone e endereço) fica entre a página e ele.
    *
    * @param payment o pagamento; se for um Pix, com um prazo
-   * @param payer quem paga; se for por cartão, com ele
+   * @param payer quem paga; se for por cartão, com ele, e por débito, com a autenticação dele
    * @param notifications onde o provedor avisa que algo mudou; vazio, ele não avisa
    */
   static byte[] request(Payment payment, Payer payer, Optional<String> notifications) {
@@ -111,9 +112,8 @@ record PagBankOrder(
     ObjectNode method = charge.putObject("payment_method");
     switch (payment.method()) {
       case PIX -> pix(method, payment);
-      case CREDIT_CARD -> creditCard(method, payer);
-      case DEBIT_CARD ->
-          throw new IllegalArgumentException("A debit card needs an authentication of its holder");
+      case CREDIT_CARD -> creditCard(method, cardOf(payer));
+      case DEBIT_CARD -> debitCard(method, cardOf(payer));
     }
 
     notifications.ifPresent(address -> order.putArray("notification_urls").add(address));
@@ -130,17 +130,43 @@ record PagBankOrder(
         .put("expiration_date", deadline.truncatedTo(ChronoUnit.SECONDS).toString());
   }
 
+  private static EncryptedCard cardOf(Payer payer) {
+    return payer
+        .card()
+        .orElseThrow(() -> new IllegalArgumentException("There is no card to charge"));
+  }
+
+  /** À vista e cobrado na hora: sem captura, seria só uma reserva, que nunca viraria pagamento. */
+  private static void creditCard(ObjectNode method, EncryptedCard card) {
+    method.put("type", "CREDIT_CARD").put("installments", 1).put("capture", true);
+    encrypted(method, card);
+  }
+
   /**
-   * À vista e cobrado na hora: sem captura, seria só uma reserva, que nunca viraria pagamento. O
-   * cartão não é guardado no provedor, porque não há renovação automática que o use de novo.
+   * Sem parcelas nem captura, que o provedor declara só para o crédito, e com a autenticação do
+   * portador, que ele exige no débito.
+   *
+   * <p>O esquema do endpoint marca {@code eci} como obrigatório, e o exemplo do 3DS feito pelo
+   * próprio provedor manda só o tipo e o identificador. Aqui se segue o exemplo; qual dos dois vale
+   * é uma das provas a fazer no sandbox.
+   */
+  private static void debitCard(ObjectNode method, EncryptedCard card) {
+    CardAuthentication authentication =
+        card.authentication()
+            .orElseThrow(() ->
+                new IllegalArgumentException("A debit card needs an authentication of its holder"));
+    method.put("type", "DEBIT_CARD");
+    encrypted(method, card);
+    method.putObject("authentication_method").put("type", "THREEDS").put("id", authentication.id());
+  }
+
+  /**
+   * O cartão não é guardado no provedor, porque não há renovação automática que o use de novo.
    *
    * <p>O nome do portador vai dentro do cartão, onde a referência do endpoint o declara. O guia do
    * mesmo provedor o põe um nível acima; qual dos dois vale é uma das provas a fazer no sandbox.
    */
-  private static void creditCard(ObjectNode method, Payer payer) {
-    EncryptedCard card =
-        payer.card().orElseThrow(() -> new IllegalArgumentException("There is no card to charge"));
-    method.put("type", "CREDIT_CARD").put("installments", 1).put("capture", true);
+  private static void encrypted(ObjectNode method, EncryptedCard card) {
     method
         .putObject("card")
         .put("encrypted", card.value())

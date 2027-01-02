@@ -529,11 +529,24 @@ class HttpSecurityConfiguration {
   private static void pageHeaders(
       HeadersConfigurer<HttpSecurity> headers, ProviderCardLibrary cardLibrary) {
     if (cardLibrary.needed()) {
-      headers.addHeaderWriter(
-          new DelegatingRequestMatcherHeaderWriter(
-              PathPatternRequestMatcher.withDefaults().matcher(StaticPage.CHECKOUT.path()),
-              new ContentSecurityPolicyHeaderWriter(
-                  PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY)));
+      RequestMatcher checkout =
+          PathPatternRequestMatcher.withDefaults().matcher(StaticPage.CHECKOUT.path());
+      ContentSecurityPolicyHeaderWriter policy =
+          new ContentSecurityPolicyHeaderWriter(
+              PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY);
+      // Onde a página conduz a confirmação do banco, a política só relata, para se descobrir o que
+      // ela abre. Uma menor continua imposta e, como o cabeçalho já está escrito, a política comum
+      // às outras páginas não entra no lugar dela. É observação em ambiente de testes, nunca para
+      // clientes (GOV-22).
+      if (cardLibrary.authenticates()) {
+        policy.setReportOnly(true);
+        headers.addHeaderWriter(
+            new DelegatingRequestMatcherHeaderWriter(
+                checkout,
+                new ContentSecurityPolicyHeaderWriter(
+                    PageResponseHeaders.CHECKOUT_OBSERVATION_POLICY)));
+      }
+      headers.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(checkout, policy));
     }
     headers
         .addHeaderWriter(

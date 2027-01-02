@@ -357,6 +357,53 @@ class PaymentProviderSelectionTest {
         .doesNotContain("synthetic-account");
   }
 
+  /**
+   * PAY-09: o débito só aparece quando alguém o liga, e o que é empacotado o deixa desligado: o
+   * desafio do banco ainda não foi visto com a política de conteúdo da página (GOV-22).
+   */
+  @Test
+  void theDebitIsOfferedOnlyWhereItWasTurnedOn() throws IOException {
+    assertThat(
+            new YamlPropertySourceLoader()
+                .load("packaged application.yaml", new ClassPathResource("application.yaml")))
+        .extracting(
+            source -> source.getProperty("nexus.payments.pagbank.debit-card"),
+            source -> source.getProperty("nexus.payments.pagbank.authentication-url"))
+        .containsExactly(
+            tuple(
+                "${NEXUS_PAGBANK_DEBIT_CARD:false}",
+                "${NEXUS_PAGBANK_AUTHENTICATION_URL:https://sandbox.sdk.pagseguro.com}"));
+    pagBank()
+        .withPropertyValues("nexus.payments.pagbank.debit-card=true")
+        .run(context -> {
+          assertThat(context.getBean(PaymentGateway.class).methods())
+              .containsExactlyInAnyOrder(
+                  PaymentMethod.PIX, PaymentMethod.CREDIT_CARD, PaymentMethod.DEBIT_CARD);
+          assertThat(context.getBean(PaymentSettings.class).toString()).contains("debitCard=true");
+        });
+  }
+
+  /** Abrir uma autenticação leva o mesmo token, então o endereço segue a mesma regra. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "https://sdk.pagseguro.com",
+        "http://sandbox.sdk.pagseguro.com",
+        "https://sandbox.sdk.pagseguro.com/checkout-sdk",
+        "https://sandbox.api.pagseguro.com",
+        "https://sandbox.sdk.pagseguro.com.example.com",
+        ""
+      })
+  void anotherAddressNeverAuthenticatesACard(String address) {
+    for (boolean debit : List.of(true, false)) {
+      pagBank()
+          .withPropertyValues(
+              "nexus.payments.pagbank.debit-card=" + debit,
+              "nexus.payments.pagbank.authentication-url=" + address)
+          .run(context -> assertThat(context).as("debit-card=" + debit).hasFailed());
+    }
+  }
+
   /** PAY-08: a chave é guardada entre uma tela e outra, e onde não há provedor não há nenhuma. */
   @Test
   void theKeyOfTheCardsIsRememberedWhereThereIsAProvider() {
@@ -369,16 +416,25 @@ class PaymentProviderSelectionTest {
   }
 
   /**
-   * WEB-09: a página de contratação só pode carregar a biblioteca do provedor onde há um cartão a
-   * cifrar. O simulado vende por cartão sem pedir nenhum.
+   * WEB-09 e PAY-09: a página de contratação só pode carregar a biblioteca do provedor onde há um
+   * cartão a cifrar, e só espera a confirmação do banco onde o débito está ligado. O simulado vende
+   * por cartão, débito incluído, sem pedir nenhum.
    */
   @Test
-  void onlyAProviderThatNeedsACardOpensThePageToItsLibrary() {
-    pagBank().run(context -> assertThat(cardLibrary(context).needed()).isTrue());
+  void thePageIsOpenedOnlyToWhatTheProviderNeeds() {
+    pagBank()
+        .run(context ->
+            assertThat(cardLibrary(context)).isEqualTo(new ProviderCardLibrary(true, false)));
+    pagBank()
+        .withPropertyValues("nexus.payments.pagbank.debit-card=true")
+        .run(context ->
+            assertThat(cardLibrary(context)).isEqualTo(new ProviderCardLibrary(true, true)));
     provider("simulated", "http://localhost:8080")
-        .run(context -> assertThat(cardLibrary(context).needed()).isFalse());
+        .run(context ->
+            assertThat(cardLibrary(context)).isEqualTo(new ProviderCardLibrary(false, false)));
     provider("none", "https://nexus.example.com")
-        .run(context -> assertThat(cardLibrary(context).needed()).isFalse());
+        .run(context ->
+            assertThat(cardLibrary(context)).isEqualTo(new ProviderCardLibrary(false, false)));
   }
 
   private static ProviderCardLibrary cardLibrary(ApplicationContext context) {
@@ -561,6 +617,8 @@ class PaymentProviderSelectionTest {
         "nexus.payments.pagbank.webhook-public-keys=",
         "nexus.payments.pagbank.token=",
         "nexus.payments.pagbank.base-url=https://sandbox.api.pagseguro.com",
+        "nexus.payments.pagbank.debit-card=false",
+        "nexus.payments.pagbank.authentication-url=https://sandbox.sdk.pagseguro.com",
         "nexus.payments.pagbank.notification-url=",
         "nexus.payments.pagbank.connect-timeout=3s",
         "nexus.payments.pagbank.response-timeout=10s",

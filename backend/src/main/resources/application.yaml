@@ -259,6 +259,12 @@ nexus:
       burst: 5
       requests: 20
       per: 1h
+    # Autenticações de cartão abertas por uma pessoa: cada uma é uma chamada ao provedor. O dobro das
+    # contratações, porque uma compra por débito gasta uma, e a que venceu ou falhou pede outra.
+    card-authentication:
+      burst: 10
+      requests: 40
+      per: 1h
 
   entitlements:
     # A rotina que escreve na trilha de auditoria que um período pago terminou (PAY-06, ADR-012).
@@ -307,6 +313,13 @@ nexus:
       # Só o sandbox, ou um endereço de laboratório: com qualquer outro, o da produção entre eles, a
       # aplicação se recusa a subir com `provider: pagbank`.
       base-url: ${NEXUS_PAGBANK_BASE_URL:https://sandbox.api.pagseguro.com}
+      # Se o cartão de débito é oferecido. Ele exige o 3DS, e o desafio do banco abre endereços que
+      # o provedor não lista e a política de conteúdo da página bloquearia (GOV-22). Por isso, com
+      # ele ligado, a política de /checkout só relata o que recusaria. Ligue só num laboratório ou no
+      # sandbox, para observar quais são.
+      debit-card: ${NEXUS_PAGBANK_DEBIT_CARD:false}
+      # Onde se abre a autenticação de um cartão. Vale a mesma regra de `base-url`.
+      authentication-url: ${NEXUS_PAGBANK_AUTHENTICATION_URL:https://sandbox.sdk.pagseguro.com}
       # O endereço público que vai em cada pedido para o provedor avisar das mudanças:
       # https://<endereço>/webhooks/payments/pagbank. Em branco, ele não avisa, e a reconciliação
       # pergunta sozinha.

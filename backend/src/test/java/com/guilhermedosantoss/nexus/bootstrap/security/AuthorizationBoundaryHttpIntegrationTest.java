@@ -174,7 +174,7 @@ class AuthorizationBoundaryHttpIntegrationTest {
 
   // -------------------------------------------------------------------------------------- a matriz
 
-  /** Um teste por rota e chamador: 32 rotas × 12 chamadores. */
+  /** Um teste por rota e chamador. */
   @TestFactory
   Stream<DynamicTest> everyRouteAnswersEveryCallerAsTheApprovedMatrixSays() {
     return Arrays.stream(Action.values())
@@ -424,6 +424,17 @@ class AuthorizationBoundaryHttpIntegrationTest {
       case USAGE_READ -> Request.read(path(EntitlementAPI.USAGE_PATH, tenant));
       case SUBSCRIPTION_READ -> Request.read(path(EntitlementAPI.SUBSCRIPTION_PATH, tenant));
       case PAYMENT_OPTIONS -> Request.read(path(PaymentAPI.PAYMENT_OPTIONS_PATH, tenant));
+      case CARD_AUTHENTICATION_OPEN ->
+          new Request(
+              "POST",
+              path(PaymentAPI.CARD_AUTHENTICATIONS_PATH, tenant),
+              Map.of(),
+              null,
+              () ->
+                  text(
+                      "select count(*)::text from public.payments where tenant_id = ?",
+                      tenant.value()),
+              Request.NO_CHECK);
       case PAYMENT_CREATE -> {
         String key = "acc05-" + UUID.randomUUID();
         yield new Request(

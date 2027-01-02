@@ -18,6 +18,7 @@ import com.guilhermedosantoss.nexus.payments.application.port.PaymentCheckQueue;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore.StoredPayment;
+import com.guilhermedosantoss.nexus.payments.domain.payment.EncryptedCard;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentCheck;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentStatus;
@@ -68,7 +69,8 @@ import org.slf4j.LoggerFactory;
  *   <li>O estado do plano da organização é bloqueado e o preço é lido ({@code entitlements}). Daqui
  *       em diante, as compras da mesma organização acontecem uma depois da outra.
  *   <li>A chave e, depois, a cobrança aberta: o que já existe é respondido, ou está no caminho. Uma
- *       compra nova que o provedor não faria, por outro meio ou sem o cartão, é recusada aqui.
+ *       compra nova que o provedor não faria, por outro meio, sem o cartão ou sem a autenticação
+ *       dele, é recusada aqui.
  *   <li>O novo pagamento é guardado.
  *   <li>Só agora: há um período pago em vigor? Toda espera que uma confirmação poderia encerrar já
  *       ficou para trás, então a resposta não está velha quando é usada ({@link
@@ -264,8 +266,8 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
       throw new PaymentMethodUnavailableException();
     }
     // Pelo mesmo motivo. A que já existe não precisa do cartão, que a página perdeu ao recarregar.
-    if (!sameMethod && from.needsCard(command.method()) && command.payer().card().isEmpty()) {
-      throw new CardRequiredException();
+    if (!sameMethod && from.needsCard(command.method())) {
+      requireCard(command);
     }
     if (open.isPresent()) {
       // Antes de qualquer resposta sobre a cobrança, e antes de se perguntar por ela ao provedor.
@@ -289,6 +291,14 @@ public final class DefaultCreatePaymentUseCase implements CreatePaymentUseCase {
     }
     record(context, AuditAction.PAYMENT_CREATED, created);
     return new Purchase(created, Standing.NEW);
+  }
+
+  /** O cartão, e a autenticação de quem o porta quando o meio a exige. */
+  private static void requireCard(CreatePaymentCommand command) {
+    EncryptedCard card = command.payer().card().orElseThrow(CardRequiredException::new);
+    if (command.method().needsCardAuthentication() && card.authentication().isEmpty()) {
+      throw new CardAuthenticationRequiredException();
+    }
   }
 
   private boolean anotherChargeMayBringMoney(TenantId tenantId, Instant now) {

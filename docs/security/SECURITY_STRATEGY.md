@@ -10,9 +10,9 @@
 
 Status: **controles do backend atual implementados e testados** (prova de cada um no modelo de
 ameaças), inclusive a política de conteúdo das páginas (`WEB-01`) e os controles financeiros, estes
-**sem nenhum provedor homologado**: o simulado e o adaptador do PagBank para o Pix e o cartão de crédito, que só
-aceita o sandbox ([pagamentos](../architecture/PAYMENTS.md), seções 2.7 e 2.8). A página de contratação e a política
-dedicada dela existem (`WEB-09`). **Ainda não existe:** o cartão de débito com 3DS.
+**sem nenhum provedor homologado**: o simulado e o adaptador do PagBank, que só aceita o sandbox
+([pagamentos](../architecture/PAYMENTS.md), seções 2.7 a 2.9). A página de contratação e a política dedicada dela existem
+(`WEB-09`). **Ainda não existe:** o desafio 3DS do débito na página; no backend, o débito vem desligado (`PAY-09`).
 Regras operacionais: [`.junie/guidelines_security.md`](../../.junie/guidelines_security.md).
 Modelo de ameaças: [`threat-model/`](threat-model/README.md).
 
@@ -52,7 +52,9 @@ e somente a partir do que a documentação oficial afirma. Hoje ela confirma uma
 formulário do desafio 3DS não estão documentadas e serão observadas em sandbox, com a política
 em modo somente-relatório, antes de serem impostas. Para o Pix e o cartão de crédito a política
 **está implementada** (`WEB-09`): libera o arquivo da biblioteca, e não o host, só em `/checkout` e
-só quando o provedor em uso precisa dela; o
+só quando o provedor em uso precisa dela. Com o débito ligado (`PAY-09`, desligado por padrão e só contra
+o ambiente de testes), ela vai em modo somente-relatório, para mostrar as origens do desafio; seguem
+impostos `object-src`, `frame-ancestors` e `base-uri`, todos `'none'`. O
 detalhe, as referências e o conflito com a orientação do provedor estão no
 [ADR-007](../adr/ADR-007-payment-integration-strategy.md), seção 11, e no
 [ADR-010](../adr/ADR-010-framework-free-frontend.md).

@@ -331,6 +331,11 @@ cartão no provedor. Criar a chave é uma mudança na conta e não é feito pela
 seguimos a referência da API (`card.holder.name`), a provar no sandbox. O nome que aparece na fatura (`soft_descriptor`)
 não é enviado, porque não foi definido. Desenho em [pagamentos](../architecture/PAYMENTS.md), seção 2.8.
 
+**Como ficou o débito (`PAY-09`, 2027-01-02).** O backend abre a sessão do 3DS e, na compra, recebe o identificador da
+autenticação junto do cartão cifrado. Ele confere a forma, e não o resultado, que só o PagBank conhece. O pedido segue o
+exemplo do 3DS do próprio PagBank: sem `eci`, sem parcelamento e sem captura. O meio vem desligado até a `GOV-22`. Desenho em
+[pagamentos](../architecture/PAYMENTS.md), seção 2.9.
+
 ### 10. Dados do pagador — minimização (decidido em 2026-12-20, `GOV-19`)
 
 O Nexus coleta do pagador **somente** os campos que o contrato oficial do provedor exige para o
@@ -435,7 +440,12 @@ preservada:
    para que outro script do mesmo endereço continue bloqueado. Ele só existe quando o provedor em uso
    precisa da biblioteca; com o provedor simulado, `/checkout` recebe a política de todas as páginas. Se
    a biblioteca carrega outros arquivos, só o sandbox mostra (`EXT-03`): nesse caso o navegador os
-   bloqueia e o cartão fica indisponível, sem afrouxar nada. O 3DS do débito continua fora (`GOV-22`).
+   bloqueia e o cartão fica indisponível, sem afrouxar nada. O 3DS do débito não está nela (`GOV-22`).
+6. **Com o débito ligado, a política de `/checkout` é observada, e não imposta** (`PAY-09`). É o modo
+   somente-relatório do item 4: o navegador escreve no console cada origem que teria recusado.
+   Continuam impostos `object-src 'none'`, `frame-ancestors 'none'` e `base-uri 'none'`, que o desafio
+   não tem motivo para precisar. Isso não serve a clientes, e não chega a eles: o débito vem desligado,
+   e a aplicação só sobe com o PagBank no endereço de testes. O que for observado decide a `GOV-22`.
 
 O que a documentação oficial confirma e o que ela não diz (consulta de 2026-12-20; além das
 páginas referenciadas, busca textual por `Content-Security-Policy`, `CSP`, `script-src`,

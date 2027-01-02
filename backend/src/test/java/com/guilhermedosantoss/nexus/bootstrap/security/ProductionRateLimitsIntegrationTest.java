@@ -31,14 +31,15 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * The rate limits a deployment really has (SEC-02, ADR-019): this context runs with the values of
- * the packaged {@code application.yaml}, read from the file, not repeated here. The other
- * integration tests raise the limits out of the way and {@link RateLimitHttpIntegrationTest} proves
- * the mechanism with small ones; neither would notice a production value changed by mistake.
+ * Os limites que uma instalação realmente tem (SEC-02, ADR-019): este contexto roda com os valores
+ * do {@code application.yaml} empacotado, lidos do arquivo e não repetidos aqui. Os outros testes
+ * de integração tiram os limites do caminho, e {@link RateLimitHttpIntegrationTest} prova o
+ * mecanismo com valores pequenos; nenhum dos dois perceberia um valor de produção mudado por
+ * engano.
  *
- * <p>Organization creation is the subject because it is the strictest budget: 5 at once, then one
- * every 6 minutes. Time passes by moving the application clock, always forward. Each test uses
- * people of its own, so the tests do not share a budget.
+ * <p>A criação de organização é o assunto porque é o limite mais estrito: 5 de uma vez, e depois
+ * uma a cada 6 minutos. O tempo passa movendo o relógio da aplicação, sempre para a frente. Cada
+ * teste usa pessoas próprias, então os testes não dividem um limite.
  */
 @IntegrationTest
 class ProductionRateLimitsIntegrationTest {
@@ -56,7 +57,7 @@ class ProductionRateLimitsIntegrationTest {
     this.port = port;
   }
 
-  /** Puts the packaged values back in front of the ones the integration profile raises. */
+  /** Põe os valores empacotados de volta na frente dos que o profile de integração aumenta. */
   @DynamicPropertySource
   static void limitsOfThePackagedApplication(DynamicPropertyRegistry registry) throws IOException {
     List<PropertySource<?>> packaged =
@@ -71,7 +72,10 @@ class ProductionRateLimitsIntegrationTest {
     }
   }
 
-  /** The approved values. Changing one is a product and security decision, made here on purpose. */
+  /**
+   * Os valores aprovados. Mudar um é uma decisão de produto e de segurança, tomada aqui de
+   * propósito.
+   */
   @Test
   void theApplicationRunsWithTheApprovedLimits() {
     assertThat(settings)
@@ -87,13 +91,14 @@ class ProductionRateLimitsIntegrationTest {
                 new RateLimit(5, 10, Duration.ofHours(1)),
                 new RateLimit(30, 100, Duration.ofHours(1)),
                 new RateLimit(10, 20, Duration.ofMinutes(1)),
-                new RateLimit(5, 20, Duration.ofHours(1))));
+                new RateLimit(5, 20, Duration.ofHours(1)),
+                new RateLimit(10, 40, Duration.ofHours(1))));
   }
 
   /**
-   * Exhaustion, advertised wait and recovery: the sixth organization is refused and creates
-   * nothing, the person keeps using the product, and after exactly the advertised wait the same
-   * request (same idempotency key) is admitted, once.
+   * Esgotamento, espera anunciada e recuperação: a sexta organização é recusada e não cria nada, a
+   * pessoa continua usando o produto e, depois de exatamente a espera anunciada, a mesma requisição
+   * (com a mesma chave de idempotência) é aceita, uma vez.
    */
   @Test
   void theSixthOrganizationIsRefusedUntilTheAdvertisedWaitPasses() {
@@ -108,7 +113,7 @@ class ProductionRateLimitsIntegrationTest {
     assertThat(refused.statusCode()).isEqualTo(429);
     assertThat(ProblemDocument.of(refused).code()).isEqualTo("request.rate_limited");
     long retryAfter = Long.parseLong(refused.headers().firstValue("Retry-After").orElseThrow());
-    // One token takes 360 s; the real time the six requests took only shortens the wait.
+    // Uma vaga leva 360 s; o tempo real das seis requisições só encurta a espera.
     assertThat(retryAfter).isBetween(ONE_TOKEN.toSeconds() - 30, ONE_TOKEN.toSeconds());
     HttpResponse<String> own = person.get(ORGANIZATIONS);
     assertThat(own.statusCode()).as("the rest of the product stays available").isEqualTo(200);
@@ -123,7 +128,7 @@ class ProductionRateLimitsIntegrationTest {
         .isEqualTo(429);
   }
 
-  /** What a script that never stops trying obtains: the burst and ten more, 15 in one hour. */
+  /** O que obtém um script que nunca para de tentar: a rajada e mais dez, 15 em uma hora. */
   @Test
   void aPersonWhoKeepsTryingCreatesFifteenOrganizationsInTheFirstHour() {
     BrowserSession person = signedIn("production-limit-hour");
@@ -140,7 +145,7 @@ class ProductionRateLimitsIntegrationTest {
     assertThat(created).isEqualTo(15);
   }
 
-  /** Twelve simultaneous creations of one person: exactly the burst is admitted. */
+  /** Doze criações simultâneas da mesma pessoa: exatamente a rajada é aceita. */
   @Test
   void simultaneousCreationsAdmitExactlyTheBurst() throws Exception {
     BrowserSession person = signedIn("production-limit-concurrent");
@@ -171,7 +176,7 @@ class ProductionRateLimitsIntegrationTest {
     }
   }
 
-  /** One person's exhausted budget costs another person nothing: the full burst is theirs. */
+  /** O limite esgotado de uma pessoa não custa nada a outra: a rajada inteira é dela. */
   @Test
   void anotherPersonKeepsTheirWholeBudget() {
     BrowserSession exhausted = signedIn("production-limit-exhausted");
@@ -191,13 +196,13 @@ class ProductionRateLimitsIntegrationTest {
     BrowserSession session = new BrowserSession(port);
     assertThat(session.signIn(identityProvider, name + "-" + UUID.randomUUID()).statusCode())
         .isEqualTo(302);
-    // The landing request of the sign-in gives the browser its CSRF cookie.
+    // A requisição de chegada do login entrega ao navegador o cookie de CSRF.
     assertThat(session.get(BrowserSession.SESSION_PATH).statusCode()).isEqualTo(200);
     return session;
   }
 
   private static HttpResponse<String> create(BrowserSession person, UUID idempotencyKey) {
-    // The payload follows from the key, so repeating a key repeats the same request.
+    // O corpo depende da chave, então repetir uma chave repete a mesma requisição.
     String slug = "limite-" + idempotencyKey.toString().substring(0, 13);
     return person.send(
         "POST",

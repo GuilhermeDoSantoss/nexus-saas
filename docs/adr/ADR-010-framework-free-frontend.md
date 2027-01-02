@@ -2,8 +2,8 @@
 
 - **Status:** Aceito em 2026-12-27 pelo responsável. Fundação implementada no `WEB-01` e cliente
   HTTP no `WEB-02`, com dois refinamentos registrados na seção "Implementação". A política do
-  checkout (item 8) está implementada para o Pix e o cartão de crédito (`WEB-09`); a parte do débito
-  com 3DS continua dependendo de `GOV-22`.
+  checkout (item 8) está implementada para o Pix e o cartão de crédito (`WEB-09`). A do débito com
+  3DS está em observação (`PAY-09`), e a definitiva depende de `GOV-22`.
 - **Data:** 2026-12-20
 - **Capacidades afetadas:** Web Frontend, Payment Processing (checkout)
 - **Prioridade:** P0
@@ -49,9 +49,10 @@ aplicação sem um framework.
      estão na [seção 11 do ADR-007](ADR-007-payment-integration-strategy.md);
    - a política **está implementada para o Pix e o cartão de crédito** (`WEB-09`), já imposta: libera
      em `script-src` só o arquivo da biblioteca, e só quando o provedor em uso precisa dele. As
-     origens do débito com 3DS serão observadas em sandbox, primeiro em modo somente-relatório
-     (`Content-Security-Policy-Report-Only`). Se o débito não couber na política, a saída é nova
-     decisão do responsável pelo projeto, nunca um afrouxamento silencioso.
+     origens do débito com 3DS serão observadas em sandbox: onde ele é ligado, a política de
+     `/checkout` já vai em modo somente-relatório (`Content-Security-Policy-Report-Only`). Se o
+     débito não couber na política, a saída é nova decisão do responsável pelo projeto, nunca um
+     afrouxamento silencioso.
 9. **Armazenamento**: nenhum token ou dado sensível em `localStorage` ou `sessionStorage`.
 10. **Qualidade**: ESLint, Stylelint, html-validate, testes de módulos com Vitest, Playwright em
     viewport desktop e mobile.

@@ -5,6 +5,8 @@
  *
  *   GET  /app/api/v1/organizations/{tenantId}/payment-options   por quais meios se pode comprar
  *                                                               agora, e em que ambiente
+ *   POST /app/api/v1/organizations/{tenantId}/card-authentications   abre a confirmação do banco,
+ *                                                               que o cartão de débito exige
  *   POST /app/api/v1/organizations/{tenantId}/payments          contrata; leva `Idempotency-Key`
  *   GET  /app/api/v1/organizations/{tenantId}/payments          o histórico, do mais recente ao
  *                                                               mais antigo, sem o código do Pix
@@ -14,8 +16,9 @@
  * Regras que importam ao mudar isto:
  *
  * - A página nunca envia o preço: quem calcula o que é cobrado é o backend.
- * - De um cartão só saem daqui o texto já cifrado e o nome impresso nele. Os campos do corpo são
- *   escolhidos um a um, para que um objeto com o número do cartão, passado por engano, não vá
+ * - De um cartão só saem daqui o texto já cifrado, o nome impresso nele e, no débito, o
+ *   identificador da confirmação do banco. Os campos do corpo são escolhidos um a um, para que um
+ *   objeto com o número do cartão, ou com o endereço de quem paga, passado por engano, não vá
  *   junto.
  * - Uma compra sem resposta não é enviada de novo por conta própria: lê-se o que existe.
  * - Nenhuma resposta daqui ativa o plano. A situação é a que o backend confirmou com o provedor.
@@ -66,6 +69,15 @@ import { resourcePath } from './resource-path.js';
  * @property {Array<{ method: PaymentMethodCode, cardPublicKey: string | null }>} methods por quais
  *   meios; com a chave, a compra pede um cartão, que a página cifra com ela. Vazio quando não há
  *   compra disponível
+ */
+
+/**
+ * Um cartão que pode sair da página.
+ *
+ * @typedef {object} SealedCard
+ * @property {string} encrypted o texto cifrado, que só o provedor abre
+ * @property {string} holderName o nome impresso nele
+ * @property {string} [authenticationId] o identificador da confirmação do banco, no débito
  */
 
 /** Os ambientes que a tela sabe descrever. */
@@ -157,14 +169,42 @@ export async function readPaymentOptions(scope, { signal } = {}) {
 }
 
 /**
+ * A confirmação do banco aberta no provedor.
+ *
+ * @typedef {object} CardAuthentication
+ * @property {string} session o que a biblioteca do provedor recebe para conduzi-la; é uma
+ *   credencial, e fica só na memória da página
+ * @property {string} expiresAt até quando ela vale
+ */
+
+/**
+ * Abre no provedor a confirmação que o banco faz de um cartão de débito. Não cobra, não grava nada,
+ * e pode ser pedida de novo: uma resposta perdida não deixa dúvida nenhuma.
+ *
+ * @param {import('./organization-scope.js').OrganizationScope} scope a organização na tela
+ * @param {{ signal?: AbortSignal }} [options] `signal` cancela a requisição
+ * @returns {Promise<CardAuthentication>}
+ * @throws {import('./problem.js').ApiError} a recusa ou a falha do serviço
+ * @throws {TypeError} quando a resposta não é a do contrato
+ */
+export async function openCardAuthentication(scope, { signal } = {}) {
+  const { session, expiresAt } = /** @type {Record<string, any>} */ (
+    (await scope.request('/card-authentications', { method: 'POST', signal })) ?? {}
+  );
+  if (typeof session !== 'string' || session === '' || !isInstant(expiresAt)) {
+    throw new TypeError('Unexpected card authentication');
+  }
+  return { session, expiresAt };
+}
+
+/**
  * Contrata o PRO.
  *
  * @param {import('./organization-scope.js').OrganizationScope} scope a organização na tela
  * @param {object} purchase
  * @param {PaymentMethodCode} purchase.method
  * @param {string} purchase.payerDocument o CPF ou o CNPJ de quem paga
- * @param {{ encrypted: string, holderName: string }} [purchase.card] o cartão já cifrado, quando o
- *   meio pede um
+ * @param {SealedCard} [purchase.card] o cartão já cifrado, quando o meio pede um
  * @param {{ idempotencyKey: string }} options a chave desta intenção: a mesma em uma repetição
  * @returns {Promise<unknown>} o pagamento criado, ou o que já existia por este meio; quem o desenha
  *   confere antes com {@link isPayment}
@@ -178,7 +218,13 @@ export async function createPayment(scope, { method, payerDocument, card }, { id
       plan: 'PRO',
       method,
       payerDocument,
-      ...(card && { card: { encrypted: card.encrypted, holderName: card.holderName } }),
+      ...(card && {
+        card: {
+          encrypted: card.encrypted,
+          holderName: card.holderName,
+          ...(card.authenticationId && { authenticationId: card.authenticationId }),
+        },
+      }),
     },
     idempotencyKey,
   });

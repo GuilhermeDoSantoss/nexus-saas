@@ -21,7 +21,7 @@
 | Erros | Cada status de erro é uma resposta `application/problem+json` que lista seus códigos e traz um exemplo por código; o significado de cada código está no [catálogo de erros](ERROR_CATALOG.md) |
 | Leitura | Qualquer visualizador ou editor OpenAPI 3.1 abre o arquivo; ele também serve para gerar clientes |
 
-O contrato cobre as 34 rotas de `/app/api/v1`, as duas rotas de sessão servidas pelo Spring
+O contrato cobre as 35 rotas de `/app/api/v1`, as duas rotas de sessão servidas pelo Spring
 Security (`GET /oauth2/authorization/keycloak` e `POST /app/logout`) e as quatro leituras da API de
 integração (`/api/v1`, `API-07`, tag "Integração"). Estas usam o esquema `integrationToken` (token
 bearer do fluxo Client Credentials) com o único scope que cada uma exige, sem CSRF, e listam os

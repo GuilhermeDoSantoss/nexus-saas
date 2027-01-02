@@ -47,12 +47,29 @@ public final class PageResponseHeaders {
    *
    * <p>É o arquivo, e não o servidor: o que mais estiver publicado naquele endereço continua
    * recusado. E é só para executar: a biblioteca cifra sem falar com ninguém, então a página ainda
-   * não pode enviar nada para fora desta origem. O desafio do cartão de débito precisaria de mais,
-   * e por isso espera a decisão {@code GOV-22}.
+   * não pode enviar nada para fora desta origem. A confirmação do banco, no cartão de débito,
+   * precisa de mais ({@link #CHECKOUT_OBSERVATION_POLICY}).
    */
   public static final String CHECKOUT_CONTENT_SECURITY_POLICY =
       policyWithScriptsOf(
           "'self' https://assets.pagseguro.com.br/checkout-sdk-js/rc/dist/browser/pagseguro.min.js");
+
+  /**
+   * O que se impõe à página de contratação enquanto as origens da confirmação do banco são
+   * <b>observadas</b> ({@code PAY-09}, ADR-007, seção 11). Só vale com o débito ligado, e o débito
+   * só liga contra o ambiente de testes do provedor.
+   *
+   * <p>A confirmação abre quadros, scripts e envios do banco emissor, em endereços que nenhum
+   * documento lista. Impor {@link #CHECKOUT_CONTENT_SECURITY_POLICY} a impediria de acontecer, e
+   * ninguém saberia quais são. Por isso ela vai em modo somente-relatório, em que o navegador
+   * escreve no console cada origem que teria recusado, e aqui fica o que a confirmação não tem
+   * motivo para precisar.
+   *
+   * <p>Não é uma política para clientes. O que for observado decide a {@code GOV-22}: ou as origens
+   * cabem em uma lista, e a política volta a ser imposta com elas, ou a saída é outra decisão.
+   */
+  public static final String CHECKOUT_OBSERVATION_POLICY =
+      "object-src 'none'; frame-ancestors 'none'; base-uri 'none'";
 
   /** Tipo de mídia de todo documento da interface, declarado com a codificação. */
   public static final MediaType CONTENT_TYPE =

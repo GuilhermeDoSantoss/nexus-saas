@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
@@ -61,13 +62,19 @@ class ObservedPaymentGatewayTest {
           PaymentMethod.CREDIT_CARD,
           Optional.empty());
 
-  /** Seis formas de um pedido terminar, seis de uma pergunta, e três de se obter a chave. */
-  private static final int SERIES = 15;
+  /**
+   * Seis formas de um pedido terminar, seis de uma pergunta, três de se obter a chave e três de se
+   * abrir uma autenticação.
+   */
+  private static final int SERIES = 18;
 
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
   /** O ambiente que o provedor medido diz ser; o teste do ambiente o troca. */
   private PaymentEnvironment environment = PaymentEnvironment.SANDBOX;
+
+  /** O que o provedor medido responde a quem abre uma autenticação. */
+  private Supplier<Optional<CardAuthenticationSession>> session;
 
   static Stream<Arguments> outcomes() {
     return Stream.of(
@@ -176,6 +183,33 @@ class ObservedPaymentGatewayTest {
     assertMeasured("find_card_key", "failed");
   }
 
+  /** PAY-09: sem a sessão não há débito. Ela é uma credencial, e não aparece no log. */
+  @Test
+  void theOpeningOfAnAuthenticationIsMeasured(CapturedOutput output) {
+    Optional<CardAuthenticationSession> opened =
+        Optional.of(
+            new CardAuthenticationSession(
+                "sessao-sintetica", Instant.parse("2027-01-02T15:00:00Z")));
+    session = () -> opened;
+    assertThat(observed(null, null).openCardAuthentication()).isSameAs(opened);
+    assertMeasured("open_card_authentication", "opened");
+
+    meters.clear();
+    session = Optional::empty;
+    assertThat(observed(null, null).openCardAuthentication()).isEmpty();
+    assertMeasured("open_card_authentication", "unknown");
+
+    meters.clear();
+    RuntimeException defect = new IllegalStateException("defect injected");
+    session =
+        () -> {
+          throw defect;
+        };
+    assertThatThrownBy(() -> observed(null, null).openCardAuthentication()).isSameAs(defect);
+    assertMeasured("open_card_authentication", "failed");
+    assertThat(output).doesNotContain("sessao-sintetica");
+  }
+
   /** O que o provedor precisa receber é ele quem diz, e não quem o mede. */
   @Test
   void theCardThatIsNeededIsTheOneOfTheProviderBehind() {
@@ -208,6 +242,10 @@ class ObservedPaymentGatewayTest {
   /** O provedor nem é alcançado, e um defeito nosso não é medido como uma das chamadas dele. */
   @Test
   void nothingIsAskedWhileATransactionIsOpen() {
+    session =
+        () -> {
+          throw new AssertionError("An authentication was opened");
+        };
     PaymentGateway gateway =
         observed(
             () -> {
@@ -227,6 +265,7 @@ class ObservedPaymentGatewayTest {
       assertThatThrownBy(() -> gateway.findCharge(REFERENCE))
           .isInstanceOf(IllegalStateException.class);
       assertThatThrownBy(gateway::cardPublicKey).isInstanceOf(IllegalStateException.class);
+      assertThatThrownBy(gateway::openCardAuthentication).isInstanceOf(IllegalStateException.class);
     } finally {
       TransactionSynchronizationManager.setActualTransactionActive(false);
     }
@@ -259,7 +298,10 @@ class ObservedPaymentGatewayTest {
             tuple("find_charge", "failed"),
             tuple("find_card_key", "found"),
             tuple("find_card_key", "unknown"),
-            tuple("find_card_key", "failed"));
+            tuple("find_card_key", "failed"),
+            tuple("open_card_authentication", "opened"),
+            tuple("open_card_authentication", "unknown"),
+            tuple("open_card_authentication", "failed"));
     assertThat(calls()).isEmpty();
   }
 
@@ -338,6 +380,11 @@ class ObservedPaymentGatewayTest {
           @Override
           public Optional<CardPublicKey> cardPublicKey() {
             return key.get();
+          }
+
+          @Override
+          public Optional<CardAuthenticationSession> openCardAuthentication() {
+            return session.get();
           }
 
           @Override

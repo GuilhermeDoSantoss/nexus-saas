@@ -9,6 +9,7 @@ import com.guilhermedosantoss.nexus.payments.application.usecase.CreatePaymentUs
 import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentOptionsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentsUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.OpenCardAuthenticationUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.PaymentNotFoundException;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.shared.application.dto.PageRequest;
@@ -35,16 +36,19 @@ class PaymentController implements PaymentAPI {
   private final GetPaymentUseCase get;
   private final ListPaymentsUseCase list;
   private final ListPaymentOptionsUseCase options;
+  private final OpenCardAuthenticationUseCase openAuthentication;
 
   PaymentController(
       CreatePaymentUseCase create,
       GetPaymentUseCase get,
       ListPaymentsUseCase list,
-      ListPaymentOptionsUseCase options) {
+      ListPaymentOptionsUseCase options,
+      OpenCardAuthenticationUseCase openAuthentication) {
     this.create = Objects.requireNonNull(create, "create");
     this.get = Objects.requireNonNull(get, "get");
     this.list = Objects.requireNonNull(list, "list");
     this.options = Objects.requireNonNull(options, "options");
+    this.openAuthentication = Objects.requireNonNull(openAuthentication, "openAuthentication");
   }
 
   @Override
@@ -72,6 +76,11 @@ class PaymentController implements PaymentAPI {
   @Override
   public PaymentOptionsResponse options(TenantAccess access) {
     return PaymentOptionsResponse.of(options.execute(access));
+  }
+
+  @Override
+  public CardAuthenticationResponse openCardAuthentication(TenantAccess access) {
+    return CardAuthenticationResponse.of(openAuthentication.execute(access));
   }
 
   @Override

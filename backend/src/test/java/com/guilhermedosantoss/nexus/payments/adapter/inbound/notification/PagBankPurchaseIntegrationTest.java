@@ -4,48 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.guilhermedosantoss.nexus.bootstrap.web.PageResponseHeaders;
 import com.guilhermedosantoss.nexus.bootstrap.web.StaticPage;
-import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
-import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
-import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
-import com.guilhermedosantoss.nexus.organizations.domain.membership.MembershipRole;
-import com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionRunner;
-import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
-import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
-import com.guilhermedosantoss.nexus.testsupport.BrowserSession;
 import com.guilhermedosantoss.nexus.testsupport.HttpProbe;
 import com.guilhermedosantoss.nexus.testsupport.IntegrationTest;
 import com.guilhermedosantoss.nexus.testsupport.PagBankLaboratory;
 import com.guilhermedosantoss.nexus.testsupport.PaymentFixture;
 import com.guilhermedosantoss.nexus.testsupport.PlatformWrites;
-import com.guilhermedosantoss.nexus.testsupport.PostgresTestDatabase;
 import com.guilhermedosantoss.nexus.testsupport.ProblemDocument;
-import com.guilhermedosantoss.nexus.testsupport.ProjectQuotaScenario;
 import com.guilhermedosantoss.nexus.testsupport.SyntheticCardKey;
 import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
-import com.guilhermedosantoss.nexus.testsupport.TenantAccessScenario;
-import com.guilhermedosantoss.nexus.testsupport.TestIdentityProvider;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.opentelemetry.sdk.trace.SdkTracerProvider;
-import java.io.IOException;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.locks.LockSupport;
-import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
@@ -53,7 +29,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Uma compra pelo PagBank, por Pix ({@code PAY-07}) ou por cartão de crédito ({@code PAY-08}), da
@@ -69,44 +44,18 @@ import tools.jackson.databind.json.JsonMapper;
 @Import(PlatformWrites.Spans.class)
 @TestPropertySource(properties = {PlatformWrites.TRACES_ON, PlatformWrites.EVERY_TRACE})
 @DirtiesContext
-class PagBankPurchaseIntegrationTest {
+class PagBankPurchaseIntegrationTest extends PagBankPurchaseJourney {
 
-  private static final JsonMapper JSON = JsonMapper.builder().build();
-  private static final Duration LIMIT = Duration.ofSeconds(30);
-  private static final String DIGEST = "x-authenticity-token";
   private static final PagBankSender ACCOUNT = new PagBankSender();
-  private static final PagBankLaboratory PAGBANK = laboratory();
-
-  private final int port;
-  private final BrowserSession owner;
-
-  @Autowired private OrganizationRepository organizations;
-  @Autowired private MembershipRepository memberships;
-  @Autowired private TenantTransactionRunner transactions;
-  @Autowired private StartFreePlanUseCase startFreePlan;
-  @Autowired private PlatformWrites.RecordedSpans spans;
-  @Autowired private SdkTracerProvider tracing;
-  @Autowired private MeterRegistry meters;
-
-  private PlatformWrites written;
-  private TenantId tenant;
+  private static final PagBankLaboratory PAGBANK = laboratory(ACCOUNT);
 
   PagBankPurchaseIntegrationTest(@Value("${local.server.port}") int port) {
-    this.port = port;
-    this.owner = new BrowserSession(port);
+    super(port, PAGBANK, ACCOUNT);
   }
 
   @DynamicPropertySource
   static void thePagBankOfThisMachine(DynamicPropertyRegistry properties) {
-    properties.add("nexus.payments.provider", () -> "pagbank");
-    properties.add("nexus.payments.pagbank.base-url", PAGBANK::address);
-    properties.add("nexus.payments.pagbank.token", ACCOUNT::accountToken);
-    properties.add("nexus.payments.pagbank.notification-proof", () -> DIGEST);
-    properties.add(
-        "nexus.payments.pagbank.notification-url",
-        () -> "https://nexus.example.com/webhooks/payments/pagbank");
-    properties.add("nexus.payments.reconciliation.enabled", () -> true);
-    properties.add("nexus.payments.reconciliation.interval", () -> "1s");
+    use(PAGBANK, ACCOUNT, properties);
   }
 
   @AfterAll
@@ -115,33 +64,8 @@ class PagBankPurchaseIntegrationTest {
   }
 
   @BeforeEach
-  void startLooking() {
-    written = new PlatformWrites(spans, tracing, meters);
-  }
-
-  @AfterEach
-  void stopLooking() {
-    written.close();
-  }
-
-  @BeforeEach
   void theBankApproves() {
     PAGBANK.answerCardsWith("PAID");
-  }
-
-  @BeforeEach
-  void anOrganizationOnFree() {
-    owner.signIn(TestIdentityProvider.shared(), "dona-" + UUID.randomUUID());
-    IdentityId identity =
-        new IdentityId(
-            UUID.fromString(
-                JSON.readTree(owner.get(BrowserSession.SESSION_PATH).body())
-                    .get("identityId")
-                    .asString()));
-    TenantAccessScenario scenario =
-        new TenantAccessScenario(organizations, memberships, transactions);
-    tenant = new ProjectQuotaScenario(scenario, startFreePlan).organizationOnFree("Pix");
-    scenario.grant(tenant, identity, MembershipRole.OWNER);
   }
 
   /**
@@ -220,16 +144,24 @@ class PagBankPurchaseIntegrationTest {
     assertThat(plan()).isEqualTo("FREE");
   }
 
-  /** O débito exige a autenticação do portador, que ainda não existe: nada é pedido por ele. */
+  /**
+   * O débito vem desligado até o desafio do banco ser visto com a política de conteúdo da página
+   * (GOV-22). Nem a compra nem a autenticação dele chegam ao provedor.
+   */
   @Test
   void aDebitCardIsRefusedWithoutAskingTheProvider() throws SQLException {
     int before = PAGBANK.requested().size();
 
-    ProblemDocument refusal = ProblemDocument.of(buyWithCard("DEBIT_CARD"));
-
-    assertThat(refusal.status()).isEqualTo(422);
-    assertThat(refusal.code()).isEqualTo("payment.method_unavailable");
+    for (HttpResponse<String> answer :
+        List.of(
+            send(SyntheticPayer.purchaseWithAuthenticatedCard("DEBIT_CARD")),
+            openCardAuthentication())) {
+      ProblemDocument refusal = ProblemDocument.of(answer);
+      assertThat(refusal.status()).isEqualTo(422);
+      assertThat(refusal.code()).isEqualTo("payment.method_unavailable");
+    }
     assertThat(PAGBANK.requested()).hasSize(before);
+    assertThat(PAGBANK.sessions()).isZero();
     assertThat(PaymentFixture.of(tenant)).isEmpty();
   }
 
@@ -255,15 +187,16 @@ class PagBankPurchaseIntegrationTest {
   @EnumSource(StaticPage.class)
   void onlyTheCheckoutPageMayRunTheLibraryThatEncryptsTheCard(StaticPage page) {
     for (String method : List.of("GET", "HEAD")) {
-      assertThat(
-              new HttpProbe(port)
-                  .exchange(method, page.path(), Map.of(), null)
-                  .headers()
-                  .allValues("Content-Security-Policy"))
+      HttpHeaders headers =
+          new HttpProbe(port).exchange(method, page.path(), Map.of(), null).headers();
+
+      assertThat(headers.allValues("Content-Security-Policy"))
           .containsExactly(
               page == StaticPage.CHECKOUT
                   ? PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY
                   : PageResponseHeaders.CONTENT_SECURITY_POLICY);
+      // Nada é observado enquanto o débito está desligado: a política é imposta.
+      assertThat(headers.allValues("Content-Security-Policy-Report-Only")).isEmpty();
     }
   }
 
@@ -379,87 +312,5 @@ class PagBankPurchaseIntegrationTest {
     assertThat(PaymentFixture.of(tenant)).isEmpty();
     assertThat(written.logged()).doesNotContain("4111111111111111");
     assertThat(PlatformWrites.tablesWithAny(List.of("4111111111111111"))).isEmpty();
-  }
-
-  // ------------------------------------------------------------------------------------ auxiliares
-
-  private static PagBankLaboratory laboratory() {
-    try {
-      return new PagBankLaboratory(ACCOUNT.accountToken());
-    } catch (IOException noPort) {
-      throw new IllegalStateException(noPort);
-    }
-  }
-
-  private HttpResponse<String> buy(String method) {
-    return send(SyntheticPayer.purchase(method));
-  }
-
-  private HttpResponse<String> buyWithCard(String method) {
-    return send(SyntheticPayer.purchaseWithCard(method));
-  }
-
-  private HttpResponse<String> send(String purchase) {
-    return owner.send(
-        "POST",
-        organization("/payments"),
-        Map.of(
-            BrowserSession.CSRF_HEADER,
-            owner.cookie(BrowserSession.CSRF_COOKIE).orElseThrow(),
-            "Idempotency-Key",
-            UUID.randomUUID().toString()),
-        purchase);
-  }
-
-  private HttpResponse<String> announce(String message) {
-    return new HttpProbe(port)
-        .exchange(
-            "POST",
-            "/webhooks/payments/pagbank",
-            Map.of(
-                "Content-Type",
-                "application/json",
-                DIGEST,
-                ACCOUNT.digest(message.getBytes(StandardCharsets.UTF_8))),
-            message);
-  }
-
-  private String plan() {
-    return JSON.readTree(owner.get(organization("/subscription")).body()).get("plan").asString();
-  }
-
-  private String organization(String path) {
-    return "/app/api/v1/organizations/" + tenant + path;
-  }
-
-  /** Só para não esperar o próximo minuto da fila. */
-  private static void checkNow(String payment) throws SQLException {
-    try (Connection connection = PostgresTestDatabase.shared().connectAsSuperuser();
-        PreparedStatement update =
-            connection.prepareStatement(
-                "update public.payment_checks set next_check_at = clock_timestamp()"
-                    + " where payment_id = ?::uuid")) {
-      update.setString(1, payment);
-      assertThat(update.executeUpdate()).isEqualTo(1);
-    }
-  }
-
-  private static String stored(String expression, String payment) {
-    try {
-      return PaymentFixture.texts(
-              "select (%s)::text from public.payments where id = ?::uuid".formatted(expression),
-              payment)
-          .getFirst();
-    } catch (SQLException e) {
-      throw new IllegalStateException(e);
-    }
-  }
-
-  private static void await(BooleanSupplier condition) {
-    Instant limit = Instant.now().plus(LIMIT);
-    while (!condition.getAsBoolean()) {
-      assertThat(Instant.now()).as("ainda não aconteceu").isBefore(limit);
-      LockSupport.parkNanos(Duration.ofMillis(100).toNanos());
-    }
   }
 }

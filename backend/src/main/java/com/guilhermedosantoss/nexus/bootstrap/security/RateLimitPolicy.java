@@ -19,38 +19,38 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
- * Decides which rate limits a request is charged against (SEC-02, ADR-019).
+ * Decide contra quais limites uma requisição é contada (SEC-02, ADR-019).
  *
- * <p>Who the caller is decides the key, never something the caller merely asserts:
+ * <p>Quem decide a chave é quem o chamador é, e nunca algo que ele só afirma:
  *
  * <ul>
- *   <li>a service principal (validated integration token): its issuer and subject;
- *   <li>a person (signed-in browser session): the issuer and subject of the ID token stored in the
- *       session at sign-in;
- *   <li>anyone else: the client address the servlet container reports, which is the TCP peer. No
- *       forwarding header is read here: trusting {@code X-Forwarded-For} without a known proxy in
- *       front would let any client pick its own key. A deployment behind a reverse proxy enables
- *       the container's forwarded-header support with the proxy's address as trusted
- *       (docs/security/RATE_LIMITING.md).
+ *   <li>um service principal (token de integração validado): o emissor e o subject dele;
+ *   <li>uma pessoa (sessão do navegador com login): o emissor e o subject do ID token guardado na
+ *       sessão ao entrar;
+ *   <li>qualquer outro: o endereço que o container de servlets informa, que é o da conexão TCP.
+ *       Nenhum cabeçalho de encaminhamento é lido aqui: confiar em {@code X-Forwarded-For} sem um
+ *       proxy conhecido na frente deixaria cada cliente escolher a própria chave. Uma instalação
+ *       atrás de um proxy reverso liga o suporte do container a esses cabeçalhos, com o endereço do
+ *       proxy como confiável (docs/security/RATE_LIMITING.md).
  * </ul>
  *
- * <p>The sensitive flows (sign-in start, organization creation, invitation creation and acceptance,
- * purchase of a plan) are charged first, so a request refused by their stricter limit does not also
- * spend the general budget of the caller.
+ * <p>Os fluxos sensíveis (início de entrada, criação de organização, criação e aceite de convite,
+ * contratação de um plano e autenticação de um cartão) são contados primeiro, para uma requisição
+ * recusada pelo limite mais estrito não gastar também o limite geral do chamador.
  */
 final class RateLimitPolicy {
 
-  /** Stage at which the charges are computed; see {@link RateLimitSettings}. */
+  /** Momento em que as contagens são decididas; veja {@link RateLimitSettings}. */
   enum Stage {
     BEFORE_AUTHENTICATION,
     AFTER_AUTHENTICATION
   }
 
-  /** One limit to charge and the key to charge it to. */
+  /** Um limite a contar e a chave em que se conta. */
   record Charge(RateLimiter limiter, String key) {}
 
-  // Start of a browser sign-in. Each start stores an authorization request in a new server
-  // session, so this is where an anonymous client could make the application hold memory.
+  // Início de uma entrada pelo navegador. Cada um guarda um pedido de autorização numa sessão nova
+  // do servidor: é aqui que um cliente anônimo poderia fazer a aplicação ocupar memória.
   private static final RequestMatcher SIGN_IN_START = route(null, "/oauth2/authorization/**");
   private static final RequestMatcher ORGANIZATION_CREATION =
       route(HttpMethod.POST, "/app/api/v1/organizations");
@@ -60,6 +60,8 @@ final class RateLimitPolicy {
       route(HttpMethod.POST, "/app/api/v1/invitations/accept");
   private static final RequestMatcher PAYMENT_CREATION =
       route(HttpMethod.POST, "/app/api/v1/organizations/*/payments");
+  private static final RequestMatcher CARD_AUTHENTICATION =
+      route(HttpMethod.POST, "/app/api/v1/organizations/*/card-authentications");
 
   private static final String REFUSALS_METER = "nexus.rate.limit.refused";
 
@@ -74,13 +76,15 @@ final class RateLimitPolicy {
   private final RateLimiter invitationCreation;
   private final RateLimiter invitationAcceptance;
   private final RateLimiter paymentCreation;
+  private final RateLimiter cardAuthentication;
 
   /**
-   * Creates the policy and one limiter per limit.
+   * Cria a política e um limitador por limite.
    *
-   * @param settings the configured limits
-   * @param clock the application clock; tests move it to prove that a limited caller recovers
-   * @param meters where refusals are counted, per limit
+   * @param settings os limites configurados
+   * @param clock o relógio da aplicação; os testes o adiantam para provar que um chamador limitado
+   *     se recupera
+   * @param meters onde as recusas são contadas, por limite
    */
   RateLimitPolicy(RateLimitSettings settings, Clock clock, MeterRegistry meters) {
     this.meters = Objects.requireNonNull(meters, "meters");
@@ -102,9 +106,11 @@ final class RateLimitPolicy {
         new RateLimiter("invitation-acceptance", settings.invitationAcceptance(), maxKeys, nanos);
     this.paymentCreation =
         new RateLimiter("payment-creation", settings.paymentCreation(), maxKeys, nanos);
-    // Every refusal counter exists from start-up, at zero. Born with its first increment, a counter
-    // gives Prometheus nothing to compare with: the first burst of refusals after a start would
-    // read as no change and the alert on refusals would stay silent (OBS-07).
+    this.cardAuthentication =
+        new RateLimiter("card-authentication", settings.cardAuthentication(), maxKeys, nanos);
+    // Todo contador de recusas existe desde o início, em zero. Um que nascesse com o primeiro
+    // incremento não daria ao Prometheus com o que comparar: a primeira rajada de recusas depois de
+    // a aplicação subir pareceria nenhuma mudança, e o alerta de recusas ficaria calado (OBS-07).
     Stream.of(
             clientAddress,
             anonymous,
@@ -114,11 +120,14 @@ final class RateLimitPolicy {
             organizationCreation,
             invitationCreation,
             invitationAcceptance,
-            paymentCreation)
+            paymentCreation,
+            cardAuthentication)
         .forEach(this::refusals);
   }
 
-  /** Limits the request is charged against at {@code stage}, most specific first. */
+  /**
+   * Os limites em que a requisição é contada em {@code stage}, do mais específico ao mais geral.
+   */
   List<Charge> charges(Stage stage, HttpServletRequest request) {
     if (!enabled) {
       return List.of();
@@ -131,15 +140,15 @@ final class RateLimitPolicy {
   }
 
   /**
-   * Counts one refusal by {@code limiter} ({@code nexus_rate_limit_refused_total}, OBS-02). The
-   * label is the limit's name, one of nine; the key that was refused (an address or an identity) is
-   * never a label, so the counter's cardinality is fixed and no caller is identified by it.
+   * Conta uma recusa de {@code limiter} ({@code nexus_rate_limit_refused_total}, OBS-02). O rótulo
+   * é o nome do limite, um entre dez; a chave recusada (um endereço ou uma identidade) nunca é
+   * rótulo, então a cardinalidade é fixa e ninguém é identificado pela métrica.
    */
   void recordRefusal(RateLimiter limiter) {
     refusals(limiter).increment();
   }
 
-  // The one definition of the counter's name and label, shared by registration and increment.
+  // A única definição do nome e do rótulo do contador, usada ao registrá-lo e ao incrementá-lo.
   private Counter refusals(RateLimiter limiter) {
     return meters.counter(REFUSALS_METER, "limit", limiter.name());
   }
@@ -176,6 +185,9 @@ final class RateLimitPolicy {
     if (PAYMENT_CREATION.matches(request)) {
       return paymentCreation;
     }
+    if (CARD_AUTHENTICATION.matches(request)) {
+      return cardAuthentication;
+    }
     return null;
   }
 
@@ -187,7 +199,7 @@ final class RateLimitPolicy {
     return PathPatternRequestMatcher.withDefaults().matcher(method, pattern);
   }
 
-  // Nanoseconds since the epoch; fits in a long until the year 2262.
+  // Nanossegundos desde 1970; cabem em um long até o ano 2262.
   private static long epochNanos(Instant instant) {
     return instant.getEpochSecond() * 1_000_000_000L + instant.getNano();
   }

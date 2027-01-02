@@ -105,7 +105,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Nenhum módulo lê tabela de outro | Atendido | ArchUnit; comunicação por `application.usecase`/`dto` e `shared` |
 | Fluxo navegador → BFF → tenant resolver → módulos | Atendido | `IAM-02`, `ISO-06` |
 | Fluxo parceiro M2M → `/api/v1` com JWT → **mesmos use cases** | Atendido para leitura | Desde o `API-07` (PR 83): 4 rotas `GET` de projetos e tarefas em `/api/v1`, com scope exato e vínculo do service principal; escrita não foi autorizada (`D-A`) |
-| Módulo `payments` com porta `PaymentGateway` | Parcial | Domínio (`PAY-01`), persistência (`PAY-02`, seção 13.13), a porta com o provedor simulado (`PAY-03`, seção 13.14) e a confirmação (`PAY-04`, seção 13.15); o adaptador do PagBank para Pix (`PAY-07`) e cartão de crédito (`PAY-08`) existe e espera a homologação (`EXT-03`); falta o débito |
+| Módulo `payments` com porta `PaymentGateway` | Parcial | Domínio (`PAY-01`), persistência (`PAY-02`, seção 13.13), a porta com o provedor simulado (`PAY-03`, seção 13.14) e a confirmação (`PAY-04`, seção 13.15); o adaptador do PagBank para Pix (`PAY-07`) e cartões de crédito (`PAY-08`) e de débito (`PAY-09`, desligado) existe e espera a homologação (`EXT-03`) |
 | ADRs: monólito, shared schema/RLS, autorização, quotas/cache/assíncrono | Atendido | `docs/adr/` (ADR-000 a ADR-017) |
 
 ### 2.3 Seção 04: modelo de dados e contratos
@@ -978,7 +978,7 @@ nem abre dois períodos. O que está pronto e o que não está:
 | Recebimento de notificação | Implementado com o formato da documentação oficial. **Nenhuma mensagem verdadeira chegou** |
 | Pix no PagBank | Adaptador implementado (`PAY-07`) e provado contra um servidor local. **Nenhuma chamada chegou ao PagBank:** depende da conta de sandbox (`EXT-03`) |
 | Crédito no PagBank | Adaptador implementado (`PAY-08`) e provado contra o mesmo servidor local; a prova depende da mesma conta |
-| Débito com 3DS no PagBank | **Não implementado** (`PAY-09`); depende também da política de conteúdo (`GOV-22`) |
+| Débito com 3DS no PagBank | Implementado, com a página, e **desligado por padrão** (`PAY-09`), provado contra o mesmo servidor local. Falta a política de conteúdo do desafio, que só o sandbox decide (`GOV-22`) |
 | Boleto | Não implementado (`PAY-12`) |
 | Tela de contratação | Implementada para Pix e crédito (`WEB-09`), provada com o provedor simulado e com o mesmo servidor local |
 | Execução no sandbox | **Nenhuma** |
@@ -1167,9 +1167,11 @@ veio no PR 120 (merge `607ca82`), com os 10 check runs verdes
 financeira vieram no PR 122 (merge `0d9adee`), também com os 10 check runs verdes
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-122)), o Pix pelo PagBank (`PAY-07`, seção 13.26), no
 PR 123 (merge `bb68b79`), do mesmo modo
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-123)), e o cartão de crédito pelo PagBank (`PAY-08`,
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-123)), o cartão de crédito pelo PagBank (`PAY-08`,
 seção 13.27), no PR 124 (merge `60aa365`), também com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-124)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-124)), e a tela de contratação (`WEB-09`, seção
+13.28), no PR 125 (merge `552c732`), depois de
+repetir um job de navegador ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-125)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` está encerrado; fica
 para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.

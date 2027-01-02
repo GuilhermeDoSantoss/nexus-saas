@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedCharge.Ending;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
@@ -70,6 +71,12 @@ public final class SimulatedPaymentGateway implements PaymentGateway {
 
   @Override
   public Optional<CardPublicKey> cardPublicKey() {
+    return Optional.empty();
+  }
+
+  /** Sem cartão, não há o que autenticar: o débito daqui é aprovado ou recusado pelo cenário. */
+  @Override
+  public Optional<CardAuthenticationSession> openCardAuthentication() {
     return Optional.empty();
   }
 

@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.CardPublicKeys;
@@ -203,6 +204,11 @@ class RememberedCardPublicKeyTest {
   }
 
   private final class KeyProvider implements PaymentGateway {
+
+    @Override
+    public Optional<CardAuthenticationSession> openCardAuthentication() {
+      throw new AssertionError("Remembering a key authenticates nobody");
+    }
 
     @Override
     public Optional<CardPublicKey> cardPublicKey() {

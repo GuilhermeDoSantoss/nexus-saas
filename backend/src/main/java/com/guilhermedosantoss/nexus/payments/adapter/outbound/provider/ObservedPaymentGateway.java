@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
@@ -51,6 +52,7 @@ public final class ObservedPaymentGateway implements PaymentGateway {
   private static final String REQUEST_CHARGE = "request_charge";
   private static final String FIND_CHARGE = "find_charge";
   private static final String FIND_CARD_KEY = "find_card_key";
+  private static final String OPEN_CARD_AUTHENTICATION = "open_card_authentication";
   private static final String FAILED = "failed";
 
   /** Todas as formas como cada chamada pode terminar, como o rótulo as escreve. */
@@ -61,7 +63,9 @@ public final class ObservedPaymentGateway implements PaymentGateway {
           FIND_CHARGE,
           List.of("paid", "pending", "declined", "canceled", "unknown", FAILED),
           FIND_CARD_KEY,
-          List.of("found", "unknown", FAILED));
+          List.of("found", "unknown", FAILED),
+          OPEN_CARD_AUTHENTICATION,
+          List.of("opened", "unknown", FAILED));
 
   private static final Logger LOG = LoggerFactory.getLogger(ObservedPaymentGateway.class);
 
@@ -105,6 +109,16 @@ public final class ObservedPaymentGateway implements PaymentGateway {
     NoOpenTransaction.requireFor(CALL);
     return measured(
         FIND_CARD_KEY, provider::cardPublicKey, key -> key.isPresent() ? "found" : "unknown");
+  }
+
+  /** Também sem aviso no log, pelo mesmo motivo. */
+  @Override
+  public Optional<CardAuthenticationSession> openCardAuthentication() {
+    NoOpenTransaction.requireFor(CALL);
+    return measured(
+        OPEN_CARD_AUTHENTICATION,
+        provider::openCardAuthentication,
+        session -> session.isPresent() ? "opened" : "unknown");
   }
 
   @Override

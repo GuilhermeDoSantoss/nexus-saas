@@ -1,5 +1,6 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.CardAuthenticationSession;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
@@ -16,15 +17,17 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
 
 /**
- * O PagBank, pela API de Pedidos (ADR-007): o Pix ({@code PAY-07}) e o cartão de crédito à vista
- * ({@code PAY-08}).
+ * O PagBank, pela API de Pedidos (ADR-007): o Pix ({@code PAY-07}), o cartão de crédito à vista
+ * ({@code PAY-08}) e, onde for ligado, o de débito com 3DS ({@code PAY-09}).
  *
  * <p><b>A cobrança de um pagamento é o pedido</b> ({@code ORDE_…}), e não a cobrança que ele contém
  * ({@code CHAR_…}): o pedido existe desde a criação, é por ele que se pergunta e é ele que uma
@@ -58,6 +61,9 @@ public final class PagBankPaymentGateway implements PaymentGateway {
   /** A chave com que a página cifra cartões; o provedor tem outras, para outros fins. */
   private static final String CARD_KEY = "/public-keys/card";
 
+  /** Onde se abre a autenticação de um cartão, em outro endereço que não o da API de Pedidos. */
+  private static final String AUTHENTICATIONS = "/checkout-sdk/sessions";
+
   private static final int UNAUTHORIZED = 401;
   private static final int FORBIDDEN = 403;
 
@@ -88,6 +94,7 @@ public final class PagBankPaymentGateway implements PaymentGateway {
           "40011", "open_finance_unsupported");
 
   private final PagBankHttp http;
+  private final Optional<PagBankHttp> authentications;
   private final Optional<String> notifications;
 
   /**
@@ -95,6 +102,8 @@ public final class PagBankPaymentGateway implements PaymentGateway {
    * @param baseUrl onde a API responde, sem barra no fim
    * @param token o token da conta; um segredo
    * @param patience quanto uma chamada pode durar ao todo
+   * @param authentications onde se abre a autenticação de um cartão; vazio, o débito não é
+   *     oferecido, porque não há débito sem ela
    * @param notifications o endereço público em que as notificações são recebidas, quando há um
    */
   public PagBankPaymentGateway(
@@ -102,8 +111,11 @@ public final class PagBankPaymentGateway implements PaymentGateway {
       URI baseUrl,
       String token,
       Duration patience,
+      Optional<URI> authentications,
       Optional<URI> notifications) {
     this.http = new PagBankHttp(client, baseUrl, token, patience);
+    this.authentications =
+        authentications.map(address -> new PagBankHttp(client, address, token, patience));
     this.notifications = notifications.map(URI::toString);
   }
 
@@ -123,7 +135,9 @@ public final class PagBankPaymentGateway implements PaymentGateway {
 
   @Override
   public Set<PaymentMethod> methods() {
-    return Set.of(PaymentMethod.PIX, PaymentMethod.CREDIT_CARD);
+    return authentications.isPresent()
+        ? EnumSet.of(PaymentMethod.PIX, PaymentMethod.CREDIT_CARD, PaymentMethod.DEBIT_CARD)
+        : EnumSet.of(PaymentMethod.PIX, PaymentMethod.CREDIT_CARD);
   }
 
   @Override
@@ -157,6 +171,48 @@ public final class PagBankPaymentGateway implements PaymentGateway {
       LOG.error("The provider answered a key that cannot protect a card");
     }
     return key;
+  }
+
+  /**
+   * O prazo é o que o provedor disser. Ele não é comparado com o relógio daqui: se os dois
+   * discordassem, uma sessão boa pareceria vencida, e o débito pararia sem motivo.
+   */
+  @Override
+  public Optional<CardAuthenticationSession> openCardAuthentication() {
+    PagBankHttp address =
+        authentications.orElseThrow(
+            () -> new IllegalStateException("No card is authenticated where debit is not offered"));
+    if (!(address.post(AUTHENTICATIONS) instanceof PagBankHttp.Received answer)) {
+      LOG.warn("The provider did not answer when asked to authenticate a card");
+      return Optional.empty();
+    }
+    if (!isSuccess(answer)) {
+      if (!refusedOurCredential(answer.status())) {
+        LOG.warn(
+            "The provider answered HTTP {} when asked to authenticate a card", answer.status());
+      }
+      return Optional.empty();
+    }
+    Optional<CardAuthenticationSession> session =
+        PagBankJson.parse(answer.body()).flatMap(PagBankPaymentGateway::session);
+    if (session.isEmpty()) {
+      LOG.error("The provider answered a session that cannot authenticate a card");
+    }
+    return session;
+  }
+
+  /** O prazo vem em milissegundos desde 1970, diferente de toda data da API de Pedidos. */
+  private static Optional<CardAuthenticationSession> session(JsonNode body) {
+    JsonNode deadline = body.path("expires_at");
+    return deadline.canConvertToLong()
+        ? PagBankJson.text(body.path("session"))
+            .flatMap(value ->
+                PagBankJson.accepted(
+                    value,
+                    accepted ->
+                        new CardAuthenticationSession(
+                            accepted, Instant.ofEpochMilli(deadline.longValue()))))
+        : Optional.empty();
   }
 
   @Override

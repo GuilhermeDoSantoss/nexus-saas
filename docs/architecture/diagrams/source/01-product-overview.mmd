@@ -9,10 +9,10 @@ flowchart TB
     organizações e convites, projetos e tarefas, planos FREE e PRO com quotas e
     trilha de auditoria: essas capacidades estão implementadas, no backend e nas
     telas. Toda operação fica sob isolamento entre organizações e controle de acesso,
-    também implementados. O Proprietário contrata o plano PRO por uma tela própria, com Pix
-    ou cartão de crédito; o cartão de débito e o boleto estão planejados. Os pagamentos usam
-    um provedor simulado ou o PagBank, que está em validação: o adaptador existe e ainda não
-    chamou o sandbox.
+    também implementados. O Proprietário contrata o plano PRO por uma tela própria, com Pix,
+    cartão de crédito ou cartão de débito; o boleto está planejado. Os pagamentos usam um
+    provedor simulado ou o PagBank, que está em validação: o adaptador existe, ainda não
+    chamou o sandbox e traz o débito desligado.
   }
 
   subgraph people["Quem usa"]
@@ -32,11 +32,11 @@ flowchart TB
     work["`**Projetos e tarefas**<br/>membros do projeto,<br/>estados das tarefas`"]
     plans["`**Planos e quotas**<br/>FREE: 5 projetos ativos<br/>PRO: 50 projetos ativos`"]
     audit["`**Auditoria**<br/>trilha append-only`"]
-    checkout["`**Contratação do PRO**<br/>Pix e cartão de crédito`"]
-    otherMethods["`**Outros meios**<br/>débito e boleto`"]
+    checkout["`**Contratação do PRO**<br/>Pix, cartão de crédito<br/>e cartão de débito`"]
+    boleto["`**Boleto**<br/>outro meio<br/>de contratar`"]
     orgs ~~~ audit
     plans ~~~ checkout
-    work ~~~ otherMethods
+    work ~~~ boleto
   end
 
   subgraph guarantees["Vale para toda operação"]
@@ -61,7 +61,7 @@ flowchart TB
 
   class owner,admin,manager,member,viewer,legendPerson person
   class integrator,legendExternal external
-  class otherMethods,legendPlanned planned
+  class boleto,legendPlanned planned
   class pagbank,legendValidation validation
   class foundation,orgs,work,plans,audit,checkout,isolation,access,legendImplemented implemented
   class people,capabilities,guarantees boundary

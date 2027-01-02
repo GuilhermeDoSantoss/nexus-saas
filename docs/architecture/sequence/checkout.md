@@ -11,8 +11,9 @@
 Status: desenho conciliado em 2026-12-29 com o contrato do provedor
 ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e com as decisões financeiras `GOV-38` e
 `GOV-39`. **Implementado no `PAY-03` com o provedor simulado** ([pagamentos](../PAYMENTS.md), seção 2) **e com o adapter do
-PagBank para o Pix (`PAY-07`) e o cartão de crédito (`PAY-08`)** (seções 2.7 e 2.8), que ainda não fez nenhuma chamada ao
-PagBank. A página que o conduz também existe (`WEB-09`; [interface](../WEB_FRONTEND.md), seção 3.11). Falta o débito. A repetição da chamada com a mesma chave só entra se o sandbox provar que ela é segura.
+PagBank para o Pix (`PAY-07`) e os cartões de crédito (`PAY-08`) e de débito (`PAY-09`)** (seções 2.7 a 2.9), que ainda não
+fez nenhuma chamada ao PagBank. A página que o conduz também existe (`WEB-09`; [interface](../WEB_FRONTEND.md), seção 3.11),
+sem o débito, que vem desligado. A repetição da chamada com a mesma chave só entra se o sandbox provar que ela é segura.
 
 ```mermaid
 sequenceDiagram
@@ -154,7 +155,8 @@ sequenceDiagram
 - **Política de conteúdo do checkout** (decisão `GOV-20`, 2026-12-20): só a rota de checkout
   recebe uma política dedicada e mínima, com as origens do provedor listadas por diretiva, sem
   fonte curinga, `unsafe-inline` ou `unsafe-eval`. Implementada no `WEB-09` com um só acréscimo, o
-  arquivo da biblioteca que cifra o cartão; o sandbox ainda precisa confirmar que ele basta ([ADR-010](../../adr/ADR-010-framework-free-frontend.md); ADR-007,
+  arquivo da biblioteca que cifra o cartão; o sandbox ainda precisa confirmar que ele basta. Com o débito ligado, a
+  política dessa rota só relata o que recusaria, até o sandbox mostrar o que o desafio abre ([ADR-010](../../adr/ADR-010-framework-free-frontend.md); ADR-007,
   seção 11).
 - **Retomada após recarregar a página:** o estado vem sempre do `GET` do pagamento; o QR Code
   e o Pix Copia e Cola de uma cobrança ainda válida podem ser reexibidos.
@@ -189,8 +191,9 @@ sequenceDiagram
   oficiais estão no ADR-007, com a fonte de cada um. O comportamento da chave de idempotência em
   `POST /orders`, de que a recuperação acima depende, ainda precisa ser provado em sandbox (`EXT-03`).
 - **Débito com 3DS:** o desafio acontece no browser, entre o SDK e o emissor, **antes** da criação da
-  cobrança; o pedido leva o identificador da autenticação (ADR-007, seção 9). O passo não está
-  desenhado aqui porque depende também da política de conteúdo (`GOV-22`).
+  cobrança; o pedido leva o identificador da autenticação. Está em
+  [pagamentos](../PAYMENTS.md), seção 2.9, com a página que o conduz, e vem desligado até a decisão da
+  política de conteúdo (`GOV-22`).
 - **Código de resposta** da criação (fixado no `PAY-03`): não depende do método, e sim de o resultado ser
   conhecido. `202` com o pagamento em `CREATED` ou `PROCESSING`, `201` em qualquer outra situação.
 - **Cobrança em aberto:** uma por organização. Pedir de novo com o mesmo meio devolve a existente. Pedir

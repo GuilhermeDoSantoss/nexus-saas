@@ -160,6 +160,7 @@ curl -sS 'http://127.0.0.1:9090/api/v1/query' --data-urlencode \
 | `unknown` | O pedido saiu e a resposta não voltou. Em `request_charge`, ninguém sabe se há cobrança |
 | `failed` | A chamada quebrou do nosso lado, com o motivo no log. Se começou depois de uma versão nova, é a primeira suspeita |
 | `unknown` só em `find_card_key` | O provedor não entregou a chave que cifra cartões. Não acende este alerta. A última chave conhecida serve por um dia; sem nenhuma, o cartão some da tela de contratação, e o Pix continua. Se o log mostra um status `4xx` que não é de credencial, a chave provavelmente nunca foi criada na conta: [passo a passo](../PAGBANK_SANDBOX.md#21-criar-a-chave-dos-cartões) |
+| `unknown` só em `open_card_authentication` | O provedor não abriu a autenticação de um cartão de débito. Não acende este alerta, e não há cobrança nenhuma. O débito para, e os outros meios continuam. O log diz se ele não respondeu, recusou ou mandou algo que não serve |
 
 Um cartão recusado é uma resposta, e não conta aqui.
 

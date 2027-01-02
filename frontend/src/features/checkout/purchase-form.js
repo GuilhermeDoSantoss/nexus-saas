@@ -10,6 +10,8 @@
  * - Uma resposta que se perdeu não é enviada de novo sozinha. O histórico diz se a cobrança existe:
  *   existindo, a tela passa a acompanhá-la; não existindo, a dúvida fica escrita, e quem decide
  *   enviar de novo é a pessoa.
+ * - O cartão de débito só é cobrado depois da confirmação do banco (card-authentication.js). Uma
+ *   confirmação que não termina não compra nada.
  * - Documento e cartão ficam nos campos. Não entram em endereço, armazenamento, mensagem nem
  *   registro. O que o backend recusa também não é repetido na tela.
  * - Do que foi preenchido, só o meio de pagamento fica no endereço: quem vai ao painel e volta, ou
@@ -31,11 +33,15 @@ import { runWhileBusy } from '../../shared/components/busy-button.js';
 import { detailItem } from '../../shared/components/detail-list.js';
 import { choiceField, textField } from '../../shared/components/fields.js';
 import { bindForm } from '../../shared/components/form.js';
+import { showToast } from '../../shared/components/toast.js';
 import { el } from '../../shared/utils/dom.js';
 import { formatReais } from '../../shared/utils/money.js';
 import { PAYMENT_METHODS } from '../../shared/utils/payments.js';
 import { PLANS } from '../../shared/utils/plans.js';
+import { createCardAuthentication } from './card-authentication.js';
 import { createCardFields } from './card-fields.js';
+import { loadCardLibrary } from './card-library.js';
+import { CARDHOLDER_FIELDS, cardholderProblems, readCardholder } from './cardholder-data.js';
 import { readPayerDocument } from './payer-document.js';
 
 /** @typedef {import('../../shared/api/payments-api.js').PaymentFacts} PaymentFacts */
@@ -83,6 +89,11 @@ const MESSAGES = {
     message:
       'Nada foi cobrado. Confira os dados do cartão e informe de novo o código de segurança.',
   },
+  // Só acontece se a biblioteca do provedor devolver um identificador com outra forma.
+  'payment.card_authentication_required': {
+    title: 'A confirmação do banco não foi aceita',
+    message: 'Nada foi cobrado. Tente de novo, ou escolha outro meio de pagamento.',
+  },
   'payment.purchases_unavailable': {
     title: 'A contratação está indisponível agora',
     message: 'Nada foi cobrado. Tente novamente mais tarde.',
@@ -109,10 +120,38 @@ const STALE_CODES = new Set([
 /**
  * O que a contratação entrega.
  *
- * @typedef {{ payment: PaymentFacts } | { stale: string } | { left: true }} PurchaseResult
- *   `payment` é a cobrança a acompanhar; `stale`, o código da recusa que manda ler a página de
- *   novo; `left`, que a página não pode mais ser mostrada
+ * @typedef {{ payment: PaymentFacts } | { stale: string } | { left: true }
+ *   | Exclude<import('./card-authentication.js').AuthenticationResult, { id: string }>}
+ *   PurchaseResult `payment` é a cobrança a acompanhar; `stale`, o código da recusa que manda ler a
+ *   página de novo; `left`, que a página não pode mais ser mostrada; `refused` e `abandoned`, que a
+ *   confirmação do banco não terminou, e nada foi enviado
  */
+
+/**
+ * Uma opção de compra, como o backend a informa.
+ *
+ * @typedef {import('../../shared/api/payments-api.js').PaymentOptions['methods'][number]}
+ *   PurchaseOption
+ */
+
+/**
+ * Se o meio exige a confirmação do banco. É uma regra do produto para o débito, e só faz sentido
+ * com um cartão de verdade: o provedor simulado vende o débito sem pedir nenhum.
+ *
+ * @param {PurchaseOption} option
+ */
+const needsAuthentication = ({ method, cardPublicKey }) =>
+  method === 'DEBIT_CARD' && cardPublicKey !== null;
+
+/**
+ * O que dizer de um meio antes de a pessoa o escolher.
+ *
+ * @param {PurchaseOption} option
+ */
+const describeMethod = (option) =>
+  needsAuthentication(option)
+    ? `${METHOD_TEXTS.DEBIT_CARD.description} O banco pode pedir uma confirmação.`
+    : METHOD_TEXTS[option.method].description;
 
 /** O nome, no endereço, do meio de pagamento escolhido. */
 const METHOD_IN_ADDRESS = 'method';
@@ -193,6 +232,8 @@ function purchaseSummary(organization) {
  * @param {(code: string) => void} options.onStale a página precisa ser lida de novo
  * @param {() => Promise<import('./card-library.js').CardLibrary>} [options.loadLibrary] carrega a
  *   biblioteca do cartão
+ * @param {() => void} [options.reload] recarrega a página, para quem desiste com a janela do banco
+ *   aberta
  * @returns {HTMLElement}
  */
 export function createPurchaseForm({
@@ -204,9 +245,16 @@ export function createPurchaseForm({
   leavesPage,
   onPayment,
   onStale,
-  loadLibrary,
+  loadLibrary = loadCardLibrary,
+  reload,
 }) {
-  const cardFields = createCardFields({ clock, ...(loadLibrary && { loadLibrary }) });
+  const cardFields = createCardFields({ clock, loadLibrary });
+  const authentication = createCardAuthentication({
+    scope,
+    clock,
+    loadLibrary,
+    ...(reload && { reload }),
+  });
   const [firstMethod] = options.methods;
   const method = choiceField({
     idPrefix: 'checkout',
@@ -215,7 +263,7 @@ export function createPurchaseForm({
     choices: options.methods.map((option) => ({
       value: option.method,
       label: PAYMENT_METHODS[option.method].label,
-      description: METHOD_TEXTS[option.method].description,
+      description: describeMethod(option),
     })),
     selected: methodToOpenWith(options.methods),
   });
@@ -271,7 +319,7 @@ export function createPurchaseForm({
     if (option.cardPublicKey === null) {
       cardFields.close();
     } else {
-      cardFields.open();
+      cardFields.open(option.method, { withCardholder: needsAuthentication(option) });
     }
   }
   method.group.addEventListener('change', () => {
@@ -344,7 +392,7 @@ export function createPurchaseForm({
    * Envia a contratação uma vez. Sem uma resposta que se possa ler, quem responde é o histórico.
    *
    * @param {{ method: PaymentMethodCode, payerDocument: string,
-   *   card?: { encrypted: string, holderName: string } }} purchase
+   *   card?: import('../../shared/api/payments-api.js').SealedCard }} purchase
    * @returns {Promise<PaymentFacts>}
    */
   async function purchaseOnce(purchase) {
@@ -376,8 +424,95 @@ export function createPurchaseForm({
     throw failure;
   }
 
-  /** O cartão cifrado na conferência que acabou de passar, para o envio que vem logo depois. */
-  let sealedCard = /** @type {{ encrypted: string, holderName: string } | undefined} */ (undefined);
+  /**
+   * O que a conferência que acabou de passar deixou pronto para o envio que vem logo depois: o
+   * cartão cifrado e, no débito, o que o banco precisa para confirmá-lo.
+   *
+   * O cartão vai cifrado duas vezes, uma para o banco e outra para a cobrança. A documentação não
+   * diz se um mesmo texto cifrado serve aos dois, e com dois textos isso não importa.
+   *
+   * @type {{ card?: import('../../shared/api/payments-api.js').SealedCard,
+   *   toConfirm?: Pick<import('./card-library.js').AuthenticatedPurchase,
+   *     'encryptedCard' | 'cardholder'> }}
+   */
+  let sealed = {};
+
+  /**
+   * Confere os campos do cartão e o cifra. Daqui em diante o cartão em claro não é mais lido.
+   *
+   * @param {FormData} values
+   * @returns {Record<string, string>} o que precisa ser corrigido
+   */
+  function sealCard(values) {
+    sealed = {};
+    const option = chosen();
+    const key = option.cardPublicKey;
+    if (key === null) {
+      return {};
+    }
+    const forCharge = cardFields.seal(values, key);
+    const cardProblems = 'problems' in forCharge ? forCharge.problems : {};
+    // Um problema que não é de campo nenhum, como a biblioteca que não carregou, fala sozinho: pode
+    // nem haver outros campos na tela para corrigir.
+    if (!needsAuthentication(option) || 'card' in cardProblems) {
+      if ('card' in forCharge) {
+        sealed = { card: forCharge.card };
+      }
+      return cardProblems;
+    }
+    const payer = /** @type {import('./cardholder-data.js').CardholderFields} */ (
+      Object.fromEntries(
+        ['cardHolder', ...CARDHOLDER_FIELDS].map((name) => [name, String(values.get(name) ?? '')]),
+      )
+    );
+    // Os do cartão vêm primeiro na tela, e é ao primeiro que o foco vai. O nome é conferido pelos
+    // dois lados; quando ambos reclamam, vale o que o cartão diz.
+    const problems = { ...cardProblems, ...cardholderProblems(payer), ...cardProblems };
+    if (Object.keys(problems).length > 0 || !('card' in forCharge)) {
+      return problems;
+    }
+    const forBank = cardFields.seal(values, key);
+    if (!('card' in forBank)) {
+      return forBank.problems;
+    }
+    sealed = {
+      card: forCharge.card,
+      toConfirm: { encryptedCard: forBank.card.encrypted, cardholder: readCardholder(payer) },
+    };
+    return {};
+  }
+
+  /**
+   * Mostra por que o banco não confirmou. Com um envio anterior em dúvida, quem fala é a dúvida: o
+   * "nada foi cobrado" daqui seria lido como resposta sobre ele.
+   *
+   * @param {import('../../shared/components/form.js').FormMessage} refusal
+   */
+  function showRefusal(refusal) {
+    const doubt = describeDoubt();
+    showError(
+      doubt === null
+        ? refusal
+        : { ...doubt, note: `O novo pedido não foi enviado. Motivo: ${refusal.title}.` },
+    );
+  }
+
+  /** O aviso da última desistência, que pode ainda estar na tela. @type {HTMLElement | null} */
+  let abandonmentNotice = null;
+
+  /** Devolve o formulário a quem desistiu, com a dúvida de um envio anterior, se houver uma. */
+  function showAbandoned() {
+    const doubt = describeDoubt();
+    if (doubt !== null) {
+      showError({ ...doubt, note: 'O novo pedido não foi enviado.' });
+      return;
+    }
+    submit.focus();
+    abandonmentNotice = showToast({
+      title: 'Confirmação interrompida',
+      message: 'Nada foi cobrado.',
+    });
+  }
 
   const { showError } = bindForm(form, {
     fieldsByCode: FIELDS_BY_CODE,
@@ -385,28 +520,44 @@ export function createPurchaseForm({
     messages: MESSAGES,
     standingDoubt: describeDoubt,
     // O cartão é cifrado aqui, e não no envio: a biblioteca também recusa campos, e a recusa dela
-    // tem de aparecer no campo como as outras. Daqui em diante o cartão em claro não é mais lido.
+    // tem de aparecer no campo como as outras.
     validate(values) {
-      const { cardPublicKey } = chosen();
-      const sealed = cardPublicKey === null ? null : cardFields.seal(values, cardPublicKey);
-      const cardProblems = sealed !== null && 'problems' in sealed ? sealed.problems : {};
-      sealedCard = sealed !== null && 'card' in sealed ? sealed.card : undefined;
       return {
-        ...cardProblems,
+        ...sealCard(values),
         ...(readPayerDocument(values.get('payerDocument')) === null && {
           payerDocument: DOCUMENT_PROBLEM,
         }),
       };
     },
     async submit(values) {
-      const card = sealedCard;
-      sealedCard = undefined;
+      const { card, toConfirm } = sealed;
+      const { method: purchaseMethod } = chosen();
+      sealed = {};
+      // Ele fala do pedido anterior. Ao lado do resultado deste, diria que nada foi cobrado.
+      abandonmentNotice?.remove();
+      // O código de segurança já está cifrado, e a confirmação do banco pode levar minutos: ele não
+      // espera por ela na tela.
+      cardFields.clearSecurityCode();
       try {
+        let authenticationId;
+        if (toConfirm) {
+          form.hidden = true;
+          const confirmation = await authentication.run({
+            ...toConfirm,
+            environment: options.environment,
+            amountCents: PLANS.PRO.priceInCents,
+          });
+          if (!('id' in confirmation)) {
+            return confirmation;
+          }
+          authenticationId = confirmation.id;
+          authentication.showCharging();
+        }
         return {
           payment: await purchaseOnce({
-            method: chosen().method,
+            method: purchaseMethod,
             payerDocument: /** @type {string} */ (readPayerDocument(values.get('payerDocument'))),
-            ...(card && { card }),
+            ...(card && { card: { ...card, ...(authenticationId && { authenticationId }) } }),
           }),
         };
       } catch (error) {
@@ -418,7 +569,8 @@ export function createPurchaseForm({
         }
         throw error;
       } finally {
-        cardFields.clearSecurityCode();
+        authentication.close();
+        form.hidden = false;
       }
     },
     onSuccess(result) {
@@ -428,6 +580,10 @@ export function createPurchaseForm({
         onPayment(outcome.payment);
       } else if ('stale' in outcome) {
         onStale(outcome.stale);
+      } else if ('refused' in outcome) {
+        showRefusal(outcome.refused);
+      } else if ('abandoned' in outcome) {
+        showAbandoned();
       }
     },
   });
@@ -441,6 +597,7 @@ export function createPurchaseForm({
           text: 'Pagamento',
           attrs: { id: 'purchase-title' },
         }),
+        authentication.element,
         form,
       ]),
     ]),

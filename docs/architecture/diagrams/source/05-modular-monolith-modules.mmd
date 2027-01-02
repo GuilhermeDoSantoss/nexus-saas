@@ -13,8 +13,8 @@ flowchart TB
     shared. As setas mostram as dependências permitidas pela arquitetura documentada:
     contínuas onde já existe código, tracejadas onde ainda não. Os módulos access,
     organizations, projects, entitlements e audit estão implementados; payments está em
-    construção: cria, confirma, reconcilia e lista cobranças com um provedor simulado, ou por Pix
-    e cartão de crédito no sandbox do PagBank, ainda não homologado; integrations é uma evolução
+    validação: cria, confirma, reconcilia e lista cobranças com um provedor simulado, ou por Pix
+    e cartão no sandbox do PagBank, ainda não homologado; integrations é uma evolução
     futura. As regras de dependência são verificadas pelo ArchUnit a cada build.
   }
 
@@ -23,7 +23,7 @@ flowchart TB
   subgraph modules["Módulos"]
     access["`**access**<br/>principal, permissões,<br/>tenant resolver`"]
     projects["`**projects**<br/>projetos, membros,<br/>tarefas`"]
-    payments["`**payments**<br/>checkout, cobranças,<br/>PaymentGateway<br/>(simulado, ou Pix e<br/>crédito em sandbox)`"]
+    payments["`**payments**<br/>checkout, cobranças,<br/>PaymentGateway<br/>(simulado, ou Pix e<br/>cartão em sandbox)`"]
     integrations["`**integrations**<br/>outbox, CSV,<br/>webhooks`"]
     organizations["`**organizations**<br/>tenant, identidade,<br/>membership, convite`"]
     entitlements["`**entitlements**<br/>planos, assinaturas,<br/>quotas`"]
@@ -47,7 +47,7 @@ flowchart TB
 
   subgraph legend["Legenda · seta contínua: dependência que existe no código<br/>seta tracejada: permitida, ainda sem código"]
     direction LR
-    legendImplemented["Implementado"] ~~~ legendPlanned["Planejado (P0)"] ~~~ legendFuture["Futuro (P1/P2)"]
+    legendImplemented["Implementado"] ~~~ legendValidation["Em validação"] ~~~ legendFuture["Futuro (P1/P2)"]
   end
 
   bootstrap -->|"compõe todos"| modules
@@ -57,7 +57,7 @@ flowchart TB
 
   class bootstrap,shared,rules,legendImplemented implemented
   class access,projects,organizations,entitlements,audit implemented
-  class payments,legendPlanned planned
+  class payments,legendValidation validation
   class integrations,legendFuture future
   class modules boundary
   class legend legendBox
