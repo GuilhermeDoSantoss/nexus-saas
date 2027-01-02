@@ -20,6 +20,7 @@ import {
   canManageTasks,
   canOpenSettings,
   canReadAudit,
+  canReadPayments,
   canReadProjectHistory,
   canRenameOrganization,
   canRevokeInvitation,
@@ -50,7 +51,7 @@ describe('canListMembers', () => {
  * As regras das outras telas, uma linha por regra: quem cria um projeto, quem muda um que pode ler,
  * quem lê o histórico dele, quem recebe os nomes das pessoas, todos os projetos ou a trilha de
  * auditoria, quem abre as configurações e muda o nome da organização, e quem vê o caminho para
- * contratar um plano.
+ * contratar um plano e os pagamentos.
  */
 describe.each([
   ['canCreateProject', canCreateProject, ['OWNER', 'ADMIN', 'MANAGER']],
@@ -63,6 +64,7 @@ describe.each([
   ['canOpenSettings', canOpenSettings, ['OWNER', 'ADMIN']],
   ['canRenameOrganization', canRenameOrganization, ['OWNER']],
   ['canContractPlan', canContractPlan, ['OWNER']],
+  ['canReadPayments', canReadPayments, ['OWNER']],
 ])('%s', (_, rule, offeredTo) => {
   it.each(ROLE_CODES.map((role) => [role, offeredTo.includes(role)]))(
     'for %s is %s',

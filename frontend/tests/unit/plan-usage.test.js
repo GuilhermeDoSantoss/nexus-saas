@@ -1,10 +1,9 @@
 /**
- * The usage card of the projects page and of the overview: what it says for each situation of the
- * plan and each role, and that a failure to read it never becomes numbers on screen.
+ * O cartão de consumo da página de projetos e da visão geral: o que ele diz em cada situação do
+ * plano e a cada papel, e que a falha em lê-lo nunca vira números na tela.
  *
- * The wording per situation is a business rule: at the limit the card names what frees a slot,
- * only a proprietário is told about contracting, and nobody is told that contracting can already
- * be done.
+ * O texto de cada situação é regra de negócio: no limite o cartão diz o que libera uma vaga, e só
+ * um proprietário lê sobre contratar e onde se contrata.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
@@ -66,9 +65,9 @@ describe('usageGuidance', () => {
     }
   });
 
-  it('tells only a proprietário about contracting, and that it is not available yet', () => {
+  it('tells only a proprietário about contracting, and where it is done', () => {
     expect(usageGuidance(AT_LIMIT, 'OWNER').lines[1]).toBe(
-      'O plano PRO permite até 50 projetos ativos. A contratação pelo Nexus ainda não está disponível.',
+      'O plano PRO permite até 50 projetos ativos. A contratação é feita em Plano e consumo.',
     );
   });
 
@@ -100,7 +99,7 @@ describe('usageGuidance', () => {
     expect(lines).toEqual([
       'Esta organização está acima do limite do plano: 12 projetos ativos para um limite de 5. Nada foi apagado, e os projetos existentes continuam funcionando.',
       'Novos projetos voltam a ser criados quando o número de ativos ficar abaixo do limite: arquive os que não estão mais em uso.',
-      'O plano PRO permite até 50 projetos ativos. A contratação pelo Nexus ainda não está disponível.',
+      'O plano PRO permite até 50 projetos ativos. A contratação é feita em Plano e consumo.',
     ]);
   });
 
@@ -138,7 +137,7 @@ describe('createPlanUsage', () => {
   const problem = (status, code) =>
     json({ status, code }, { status, headers: { 'Content-Type': 'application/problem+json' } });
 
-  /** Lets the reads in flight settle: a card reads without anybody awaiting it. */
+  /** Deixa as leituras em andamento terminarem: um cartão lê sem que ninguém o espere. */
   const settled = () =>
     vi.waitFor(() => expect(card.element.querySelector('[role="status"]')).toBeNull());
 
@@ -296,8 +295,8 @@ describe('createPlanUsage', () => {
   it('says plainly that it could not read when the session ended, and how to read again', async () => {
     const lost = new ApiError({ status: 401, code: 'authentication.required' });
     lost.sessionLossAnnounced = true;
-    // The request layer is what marks a loss as announced, so the scope is replaced by one that
-    // rejects with the error already marked.
+    // Quem marca uma perda como anunciada é a camada de requisições, então o escopo é trocado por
+    // um que rejeita com o erro já marcado.
     const scope = { request: vi.fn().mockRejectedValue(lost) };
     card = createPlanUsage({ organization: AURORA, scope, page });
     document.body.append(card.element);
@@ -309,7 +308,7 @@ describe('createPlanUsage', () => {
       'O uso do plano não pôde ser lido agora.',
     );
     expect(card.element.querySelector('h2').textContent).toBe('Uso do plano');
-    // The page announces that the session ended: the card does not say it again as an error.
+    // A página anuncia que a sessão terminou: o cartão não repete isso como erro.
     expect(card.element.querySelector('.nx-error-state')).toBeNull();
     expect(card.element.querySelector('button').textContent).toBe('Tentar novamente');
   });

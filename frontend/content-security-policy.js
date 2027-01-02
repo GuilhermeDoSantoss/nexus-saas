@@ -1,28 +1,40 @@
 /**
- * Content security policy of the pages, as the development server sends it.
+ * Políticas de segurança de conteúdo das páginas, como o servidor de desenvolvimento as envia.
  *
- * The authority is the backend: it writes this header on every page it serves
- * (PageResponseHeaders). The copy here exists so that a page is developed and tested under
- * the same restrictions it will have in production; a violation shows up in the browser console
- * while the code is being written, not after the image is built. A backend test reads this file and
- * fails when the two policies differ, so the copy cannot drift.
+ * A autoridade é o backend: é ele que escreve este cabeçalho em toda página que serve
+ * (PageResponseHeaders). A cópia existe para uma página ser escrita e testada sob as mesmas
+ * restrições que terá em produção: uma violação aparece no console do navegador enquanto o código é
+ * escrito, e não depois de a imagem estar construída. Um teste do backend lê este arquivo e reprova
+ * quando os textos diferem, então a cópia não se afasta.
  *
- * What the policy allows, and why nothing else:
+ * O que a política de toda página permite, e por que mais nada:
  *
- *   default-src 'none'      whatever is not listed below is refused;
- *   script-src 'self'       scripts are files of this origin: no inline script, no eval, no CDN;
- *   style-src 'self'        the same for style sheets: no style attribute, no <style> element;
- *   img-src 'self' data:    `data:` is for the small SVG images Bootstrap embeds in its style
- *                           sheet (select arrow, check mark, close button). A data: image cannot
- *                           run script;
- *   font-src 'self'         the typeface is shipped with the application;
- *   connect-src 'self'      the page talks to its own backend only;
- *   frame-ancestors 'none'  the page cannot be framed (clickjacking);
- *   base-uri 'none'         no <base> element can redirect relative addresses;
- *   form-action 'none'      no form navigates: forms are sent by script, so a field typed by a
- *                           person never ends up in an address or in the history.
+ *   default-src 'none'      o que não está listado abaixo é recusado;
+ *   script-src 'self'       scripts são arquivos desta origem: nenhum na própria página, nenhum
+ *                           eval, nenhuma CDN;
+ *   style-src 'self'        o mesmo para folhas de estilo: nem atributo style nem elemento <style>;
+ *   img-src 'self' data:    `data:` é para as imagens SVG pequenas que o Bootstrap embute na folha
+ *                           de estilo dele (seta de seleção, marca de conferido, botão de fechar).
+ *                           Uma imagem data: não executa script;
+ *   font-src 'self'         a fonte vai junto com a aplicação;
+ *   connect-src 'self'      a página só fala com o próprio backend;
+ *   frame-ancestors 'none'  a página não pode ser posta em um quadro (clickjacking);
+ *   base-uri 'none'         nenhum elemento <base> redireciona endereços relativos;
+ *   form-action 'none'      nenhum formulário navega: eles são enviados por script, então o que a
+ *                           pessoa digitou nunca acaba em um endereço nem no histórico.
  *
- * Keep the policy on one line: the backend test compares it as text.
+ * Cada política fica em uma linha só: o teste do backend as compara como texto.
  */
 // prettier-ignore
 export const DOCUMENT_CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+/**
+ * A política da página de contratação: a de cima, mais um arquivo, a biblioteca com que o PagBank
+ * cifra o cartão (GOV-20).
+ *
+ * O backend só a envia quando o provedor em uso pede um cartão; nos outros casos a página recebe a
+ * de cima. O servidor de desenvolvimento a envia sempre, porque não sabe qual é o provedor, e é sob
+ * ela que o caminho do cartão precisa funcionar.
+ */
+// prettier-ignore
+export const CHECKOUT_CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self' https://assets.pagseguro.com.br/checkout-sdk-js/rc/dist/browser/pagseguro.min.js; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";

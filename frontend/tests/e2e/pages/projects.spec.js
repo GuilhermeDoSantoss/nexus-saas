@@ -446,9 +446,9 @@ test.describe('projects page', () => {
         'O limite de projetos ativos do plano foi atingido. Para criar outro, arquive um projeto que não esteja mais em uso: o arquivamento libera a vaga.',
       );
       await expect(usage(page)).toContainText(
-        'O plano PRO permite até 50 projetos ativos. A contratação pelo Nexus ainda não está disponível.',
+        'O plano PRO permite até 50 projetos ativos. A contratação é feita em Plano e consumo.',
       );
-      // Nada para clicar que contrate um plano: a única saída do cartão é a página que o explica.
+      // A única saída do cartão é a página que compara os planos e leva à contratação.
       const links = usage(page).getByRole('link');
       await expect(links).toHaveText(['Ver plano e consumo']);
       await expect(links).toHaveAttribute('href', `/plan?organization=${AURORA.id}`);
@@ -489,7 +489,7 @@ test.describe('projects page', () => {
       const refusal = dialog(page).getByRole('alert');
       await expect(refusal).toContainText('O plano não tem vaga para outro projeto ativo');
       await expect(refusal).toContainText(
-        'Nada foi criado. Arquive um projeto que não esteja mais em uso para liberar uma vaga. O plano PRO permite até 50 projetos ativos, e a contratação pelo Nexus ainda não está disponível.',
+        'Nada foi criado. Arquive um projeto que não esteja mais em uso para liberar uma vaga. O plano PRO permite até 50 projetos ativos. Veja em Plano e consumo o que está em vigor e como contratar.',
       );
       // O que foi digitado permanece, e o diálogo também.
       await expect(dialog(page).getByLabel('Nome')).toHaveValue('Sexto projeto');

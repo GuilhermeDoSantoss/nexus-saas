@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
@@ -267,6 +268,7 @@ class PagBankPaymentGatewayTest {
   @Test
   void itsPaymentsAreStoredAsOfPagBank() {
     assertThat(gateway().provider()).isEqualTo(PaymentProvider.PAGBANK);
+    assertThat(gateway().environment()).isEqualTo(PaymentEnvironment.SANDBOX);
   }
 
   // ------------------------------------------------------------------------ o pedido criado

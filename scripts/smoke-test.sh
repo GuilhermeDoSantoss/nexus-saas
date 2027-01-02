@@ -1,12 +1,13 @@
 #!/bin/sh
-# HTTP smoke test of the running local environment (compose.yaml): backend probes, deny-by-default
-# routes, the pages of the interface as the packaged image serves them, the error contract (RFC
-# 9457 problem details with a correlation id), the end-to-end token flow against the real Keycloak
-# (client credentials grant) and the browser login through the backend-for-frontend (authorization
-# code with PKCE, session, CSRF, logout), signing in as the synthetic person of the local realm.
+# Teste de fumaça HTTP do ambiente local em execução (compose.yaml): as sondas do backend, as rotas
+# negadas por padrão, as páginas da interface como a imagem empacotada as serve, o contrato de erro
+# (RFC 9457, com identificador de correlação), o fluxo de token de ponta a ponta contra o Keycloak
+# de verdade (client credentials) e a entrada pelo navegador através do BFF (authorization code com
+# PKCE, sessão, CSRF e saída), como a pessoa sintética do realm local.
 #
-# Reads ports, the sample service principal secret and the synthetic person's password from `.env`.
-# It never prints a secret, a token or a cookie value. Exit status is non-zero when any check fails.
+# Lê do `.env` as portas, o segredo do service principal de exemplo, a senha da pessoa sintética e o
+# provedor de pagamento. Nunca escreve um segredo, um token nem o valor de um cookie. A saída é
+# diferente de zero quando alguma verificação falha.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -43,10 +44,10 @@ expect_status() { # expect_status <description> <expected> <curl args...>
   fi
 }
 
-# Asserts the error contract on a live response: status, media type, stable `code` and a
-# correlation id that is the same in the header and in the body. The same contract is proven in
-# depth by the integration tests; this check exists to catch a deployment in which the packaged
-# image (not the test classpath) answers with a container-generated or empty error body.
+# Confere o contrato de erro em uma resposta real: o status, o tipo de mídia, o `code` estável e um
+# identificador de correlação igual no cabeçalho e no corpo. O mesmo contrato é provado a fundo
+# pelos testes de integração; esta verificação existe para pegar uma implantação em que a imagem
+# empacotada (e não o classpath de teste) responde com um corpo vazio ou gerado pelo servidor.
 expect_problem() { # expect_problem <description> <expected status> <expected code> <curl args...>
   description=$1
   expected_status=$2
@@ -56,8 +57,7 @@ expect_problem() { # expect_problem <description> <expected status> <expected co
   status=$(printf '%s\n' "$response" | sed -n '1s/^HTTP\/[0-9.]* \([0-9]*\).*/\1/p')
   media_type=$(printf '%s\n' "$response" | sed -n 's/^[Cc]ontent-[Tt]ype: *\([^;]*\).*/\1/p' | head -n 1)
   header_id=$(printf '%s\n' "$response" | sed -n 's/^[Xx]-[Cc]orrelation-[Ii]d: *//p' | head -n 1)
-  # First occurrence only: the entries of `details` have a `code` member of their own, after the
-  # top-level one.
+  # Só a primeira ocorrência: os itens de `details` têm um `code` próprio, depois do principal.
   code=$(printf '%s\n' "$response" | grep -o '"code":"[^"]*"' | head -n 1 | sed 's/"code":"\(.*\)"/\1/')
   body_id=$(printf '%s\n' "$response" | sed -n 's/.*"correlationId":"\([^"]*\)".*/\1/p' | head -n 1)
   if [ "$status" != "$expected_status" ]; then
@@ -73,9 +73,9 @@ expect_problem() { # expect_problem <description> <expected status> <expected co
   fi
 }
 
-# Asserts the exact `WWW-Authenticate` challenge. It is compared literally because the value is
-# fixed by the application: any extra parameter (an error description, a metadata URL) would mean
-# the framework's default challenge is back, and that one explains why a token was refused.
+# Confere o desafio `WWW-Authenticate` exato. A comparação é literal porque a aplicação fixa o
+# valor: qualquer parâmetro a mais (a descrição do erro, o endereço de metadados) diria que o
+# desafio padrão do framework voltou, e aquele explica por que um token foi recusado.
 expect_challenge() { # expect_challenge <description> <expected value> <curl args...>
   description=$1
   expected=$2
@@ -103,8 +103,8 @@ expect_status "anonymous POST is denied" 401 -X POST "$APP_URL/console/api/v1/or
 echo "== Error contract (RFC 9457)"
 expect_problem "anonymous request is answered with a problem document" 401 \
   "auth.authentication_required" "$APP_URL/api/v1/smoke"
-# The address of the payment provider (PAY-05) is open to anyone and believes nobody: without the
-# provider's proof over the body there is no notification.
+# O endereço do provedor de pagamento (PAY-05) é aberto a qualquer um e não acredita em ninguém: sem
+# a prova do provedor sobre o corpo não há notificação.
 expect_problem "a payment notification without the provider's proof is refused" 401 \
   "auth.authentication_required" -X POST -H "Content-Type: application/json" \
   --data '{"id":"ORDE_SMOKE","reference_id":"smoke"}' "$APP_URL/webhooks/payments/pagbank"
@@ -119,8 +119,8 @@ if [ "$echoed_id" = "$client_id" ]; then
 else
   report fail "well-formed client correlation id is preserved" "got ${echoed_id:-<none>}"
 fi
-# An identifier outside the accepted alphabet must never be reflected: it would end up in log
-# lines and in the response of someone else's support ticket.
+# Um identificador fora do alfabeto aceito nunca pode ser devolvido: ele acabaria em linhas de log e
+# na resposta do chamado de suporte de outra pessoa.
 replaced_id=$(curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - \
   -H 'X-Correlation-Id: <script>alert(1)</script>' "$APP_URL/api/v1/smoke" \
   | tr -d '\r' | sed -n 's/^[Xx]-[Cc]orrelation-[Ii]d: *//p' | head -n 1)
@@ -134,36 +134,48 @@ expect_challenge "anonymous request is challenged with the bare scheme" 'Bearer'
   "$APP_URL/api/v1/smoke"
 
 echo "== Interface (pages and their files, served by the application)"
-# What the integration tests prove with a fixture, checked here on the packaged image with the real
-# build output: the pages are there, every file they load is there, and the content security
-# policy of documents is the one the pages were written and tested under.
+# O que os testes de integração provam com um arquivo de teste, conferido aqui na imagem empacotada
+# com a interface construída: as páginas estão lá, todo arquivo que elas carregam está lá, e a
+# política de segurança de conteúdo é aquela sob a qual elas foram escritas e testadas.
 header_of() { # header_of <name> <curl args...>: first value of a response header
   name=$1
   shift
   curl -sS --noproxy '*' --max-time 10 -o /dev/null -D - "$@" \
     | tr -d '\r' | grep -i "^$name:" | head -n 1 | sed 's/^[^:]*: *//'
 }
-# Every address of the page catalog (StaticPage in the backend, PAGES in the Vite configuration).
-# The documents are public and carry no data: what a page shows comes from the API, which asks for
-# the session. A page added to the catalog is added here, so that the packaged image is proven to
-# serve it: an image built from an older tree answers 401 for an address its catalog does not
-# have, as it does for any address outside the catalog.
-pages="/ /home /organizations /new-organization /overview /projects /project /members /plan /audit /settings /invitation"
+# Todos os endereços do catálogo de páginas (StaticPage no backend, PAGES na configuração do Vite).
+# Os documentos são públicos e não trazem dados: o que uma página mostra vem da API, que pede a
+# sessão. Uma página nova no catálogo entra aqui também, para ficar provado que a imagem empacotada
+# a serve: uma imagem construída de uma árvore antiga responde 401 a um endereço que o catálogo dela
+# não tem, como a qualquer outro fora dele.
+pages="/ /home /organizations /new-organization /overview /projects /project /members /plan /checkout /audit /settings /invitation"
 for page in $pages; do
   expect_status "page $page is served" 200 "$APP_URL$page"
 done
 expect_status "a build file name is not an address" 401 "$APP_URL/index.html"
 expect_status "the pages are read-only" 401 -X POST "$APP_URL/"
-# The same text the frontend's development server sends; the build fails when the application's
-# differs from it (PageContentSecurityPolicyTest), so this compares the image with both.
-expected_policy=$(sed -n 's/^export const DOCUMENT_CONTENT_SECURITY_POLICY = "\(.*\)";$/\1/p' \
-  frontend/content-security-policy.js)
+# O mesmo texto que o servidor de desenvolvimento do frontend envia; o build falha quando o da
+# aplicação é diferente (PageContentSecurityPolicyTest), então isto compara a imagem com os dois. A
+# página de contratação só recebe a política com a biblioteca do cartão quando o provedor em uso é o
+# PagBank (GOV-20); com o simulado, a dela é a de todas.
+policy_named() { # policy_named <constante>: o texto de uma política de content-security-policy.js
+  sed -n "s/^export const $1 = \"\(.*\)\";\$/\1/p" frontend/content-security-policy.js
+}
+document_policy=$(policy_named DOCUMENT_CONTENT_SECURITY_POLICY)
+checkout_policy=$document_policy
+if [ "${NEXUS_PAYMENTS_PROVIDER:-simulated}" = "pagbank" ]; then
+  checkout_policy=$(policy_named CHECKOUT_CONTENT_SECURITY_POLICY)
+fi
 for page in $pages; do
+  expected_policy=$document_policy
+  if [ "$page" = "/checkout" ]; then
+    expected_policy=$checkout_policy
+  fi
   policy=$(header_of 'Content-Security-Policy' "$APP_URL$page")
   if [ -n "$expected_policy" ] && [ "$policy" = "$expected_policy" ]; then
-    report ok "page $page carries the content security policy of documents" "script-src 'self', no inline"
+    report ok "page $page carries its content security policy" "no inline script, no other origin than declared"
   else
-    report fail "page $page carries the content security policy of documents" "got '${policy:-<none>}'"
+    report fail "page $page carries its content security policy" "got '${policy:-<none>}'"
   fi
 done
 page_cache=$(header_of 'Cache-Control' "$APP_URL/")
@@ -192,9 +204,9 @@ else
     "$missing of $asset_count missing or not immutable"
 fi
 
-# The same refusal, asked for by a person who opened the address in a browser: a page of the
-# interface, with the status and under the policy of the pages, and the support code filled in. The
-# probes above ask for no format and are answered with JSON, which is the other half of the rule.
+# A mesma recusa, pedida por uma pessoa que abriu o endereço em um navegador: uma página da
+# interface, com o status e sob a política das páginas, e com o código de suporte preenchido. As
+# sondas acima não pedem formato nenhum e recebem JSON, que é a outra metade da regra.
 expect_error_page() { # expect_error_page <description> <status> <title> <address>
   description=$1
   answer=$(curl -sS --noproxy '*' --max-time 10 -i -H 'Accept: text/html,*/*;q=0.8' "$4" \
@@ -206,7 +218,7 @@ expect_error_page() { # expect_error_page <description> <status> <title> <addres
     report fail "$description" "expected HTTP $2, got HTTP ${status:-<none>}"
   elif ! printf '%s\n' "$answer" | grep -q "<title>$3"; then
     report fail "$description" "the page titled '$3' was not served"
-  elif [ "$policies" != 1 ] || [ "$policy" != "$expected_policy" ]; then
+  elif [ "$policies" != 1 ] || [ "$policy" != "$document_policy" ]; then
     report fail "$description" "$policies policies, the first '${policy:-<none>}'"
   elif printf '%s\n' "$answer" | grep -q '{{'; then
     report fail "$description" "the support code was not filled in"
@@ -230,8 +242,8 @@ else
 fi
 
 echo "== Token flow (client credentials -> integration API)"
-# request_token <scope or empty> <client secret>: the raw token endpoint response. The secret is
-# passed through --data-urlencode and never printed.
+# request_token <escopo ou vazio> <segredo do cliente>: a resposta do endpoint de token, sem
+# tratamento. O segredo vai por --data-urlencode e nunca é escrito.
 request_token() {
   if [ -n "$1" ]; then
     set -- --data-urlencode "scope=$1" --data-urlencode "client_secret=$2"
@@ -244,7 +256,8 @@ request_token() {
     "$@" "$REALM_URL/protocol/openid-connect/token" || true
 }
 access_token_of() { sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'; }
-# Claims of a token (payload only, base64url-decoded); the signature is never shown.
+# As declarações de um token (só o conteúdo, decodificado de base64url); a assinatura nunca é
+# mostrada.
 claims_of() {
   payload=$(printf '%s' "$1" | cut -d. -f2 | tr '_-' '/+')
   while [ $((${#payload} % 4)) -ne 0 ]; do payload="$payload="; done
@@ -260,7 +273,7 @@ if [ -z "$token" ] || [ -z "$scoped_token" ]; then
 else
   report ok "service principal obtains access tokens" "with and without scopes, not printed"
 
-  # Least privilege of the realm (IAM-01): the API audience only, no roles, no network data.
+  # O menor privilégio do realm (IAM-01): só a audiência da API, sem papéis e sem dados de rede.
   claims=$(claims_of "$token")
   case "$claims" in
     *realm_access* | *resource_access* | *clientAddress* | *clientHost* | *email* | *account*)
@@ -276,14 +289,15 @@ else
     *) report fail "requested read scopes are issued" "scope claim does not hold both" ;;
   esac
 
-  # 403 (not 401): the token is accepted, but this operation of the integration API is not
-  # declared (IAM-03, deny by default).
+  # 403, e não 401: o token é aceito, mas esta operação da API de integração não está declarada
+  # (IAM-03, negação por padrão).
   expect_problem "valid token without scope reaches nothing" 403 \
     "auth.access_denied" -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
   expect_challenge "missing capability is challenged as insufficient scope" \
     'Bearer error="insufficient_scope"' -H "Authorization: Bearer $token" "$APP_URL/api/v1/smoke"
-  # The project reads are declared (API-07), but the organization comes from the client's link
-  # (IAM-05): a token holding every read scope reaches no organization it is not linked to.
+  # As leituras de projetos estão declaradas (API-07), mas a organização vem do vínculo do cliente
+  # (IAM-05): um token com todos os escopos de leitura não alcança uma organização a que não está
+  # vinculado.
   expect_problem "fully scoped token reaches no organization it is not linked to" 404 \
     "tenant.not_found" -H "Authorization: Bearer $scoped_token" \
     "$APP_URL/api/v1/organizations/6f1c2a43-8a8e-4d3b-9a50-3c0b9e2f4a11/projects"
@@ -292,12 +306,12 @@ else
   expect_challenge "rejected token is challenged without the reason" \
     'Bearer error="invalid_token"' \
     -H "Authorization: Bearer ${token}tampered" "$APP_URL/api/v1/smoke"
-  # The browser surface authenticates with its session cookie only: a bearer token is ignored.
+  # A superfície do navegador se autentica só com o cookie de sessão: um bearer token é ignorado.
   expect_status "bearer token does not authenticate the browser surface" 401 \
     -H "Authorization: Bearer $scoped_token" "$APP_URL/app/api/v1/session"
 fi
 
-# The provider refuses what the realm does not grant (IAM-01).
+# O provedor recusa o que o realm não concede (IAM-01).
 not_granted=$(request_token "projects:write" "${NEXUS_M2M_CLIENT_SECRET:-}" | tail -n 1)
 if [ "$not_granted" = 400 ]; then
   report ok "a scope the client was not granted is refused by the provider" "HTTP 400 invalid_scope"
@@ -312,9 +326,9 @@ else
 fi
 
 echo "== Browser login (authorization code + PKCE through the backend-for-frontend)"
-# Same host name as the redirect URI registered in the realm: cookies are kept per host, and the
-# provider sends the browser back to localhost. Curl, like browsers, treats http://localhost as a
-# secure context, so the Secure session cookie is stored and sent.
+# O mesmo nome de host do endereço de retorno registrado no realm: os cookies são guardados por
+# host, e o provedor devolve o navegador a localhost. O curl, como os navegadores, trata
+# http://localhost como contexto seguro, então o cookie de sessão Secure é guardado e enviado.
 BROWSER_APP_URL="http://localhost:${NEXUS_HTTP_PORT:-8080}"
 jars=$(mktemp -d)
 trap 'rm -rf "$jars"' EXIT

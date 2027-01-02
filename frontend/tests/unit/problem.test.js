@@ -1,4 +1,4 @@
-/** Turning any failed answer of the backend into one error type. */
+/** Transformar qualquer resposta de falha do backend em um tipo de erro só. */
 import { describe, expect, it } from 'vitest';
 import {
   ApiError,
@@ -14,7 +14,7 @@ import {
   unreadableBodyError,
 } from '../../src/shared/api/problem.js';
 
-/** A Problem Details response as the backend writes it. */
+/** Uma resposta Problem Details, como o backend a escreve. */
 function problemResponse(status, body, headers = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -45,7 +45,7 @@ describe('isAnnouncedSessionLoss', () => {
 });
 
 describe('toApiError', () => {
-  /** What a server answers to a refused `HEAD`: the headers of the refusal and no body. */
+  /** O que um servidor responde a um `HEAD` recusado: os cabeçalhos da recusa e nenhum corpo. */
   const bodiless = (status, headers = {}) =>
     new Response(null, {
       status,
@@ -72,7 +72,7 @@ describe('toApiError', () => {
   });
 
   it('does not trust a bodiless refusal the application did not write', async () => {
-    // The page of a proxy: its status says nothing about what the application would answer.
+    // A página de um proxy: o status dela não diz nada sobre o que a aplicação responderia.
     const error = await toApiError(
       new Response(null, { status: 404, headers: { 'Content-Type': 'text/html' } }),
       { bodiless: true },
@@ -150,7 +150,7 @@ describe('toApiError', () => {
     ['a value that starts with a separator', '-0f8fad5b-d9cb'],
     ['a value with a space', 'corr 0001 0002'],
   ])('shows no support code when the header carries %s', async (_case, value) => {
-    // The support code is shown to the person, so only the backend's own format is passed on.
+    // O código de suporte é mostrado à pessoa, então só o formato do próprio backend é repassado.
     const error = await toApiError(
       problemResponse(500, { code: 'platform.internal_error' }, { 'X-Correlation-Id': value }),
     );
@@ -264,7 +264,7 @@ describe('outcome of a state-changing request', () => {
   );
 
   it('is known for the unavailability the application reports: nothing was changed', async () => {
-    // openapi/nexus-api.yaml states it for every operation that answers 503.
+    // O contrato OpenAPI o diz para toda operação que responde 503.
     const error = await toApiError(problemResponse(503, { code: DEPENDENCY_UNAVAILABLE_CODE }), {
       write: true,
     });
@@ -272,8 +272,28 @@ describe('outcome of a state-changing request', () => {
     expect(error.outcomeUnknown).toBe(false);
   });
 
+  it('is known when a purchase is refused for want of a provider: nothing was charged', async () => {
+    const error = await toApiError(
+      problemResponse(503, { code: 'payment.purchases_unavailable' }),
+      { write: true },
+    );
+
+    expect(error.outcomeUnknown).toBe(false);
+  });
+
+  // Nestas duas a cobrança pode existir no provedor: dizer que nada mudou convidaria a pagar de
+  // novo.
+  it.each(['payment.result_not_stored', 'payment.purchase_not_decided'])(
+    'stays unknown for %s, which may have left a charge behind',
+    async (code) => {
+      const error = await toApiError(problemResponse(503, { code }), { write: true });
+
+      expect(error.outcomeUnknown).toBe(true);
+    },
+  );
+
   it('stays unknown for a 503 the application did not write', async () => {
-    // A proxy in front of the application answers 503 too, and it cannot know what was saved.
+    // Um proxy na frente da aplicação também responde 503, e não tem como saber o que foi gravado.
     const proxyPage = new Response('<html>Service Unavailable</html>', {
       status: 503,
       headers: { 'Content-Type': 'text/html' },

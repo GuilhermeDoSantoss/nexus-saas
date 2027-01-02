@@ -2,6 +2,8 @@ package com.guilhermedosantoss.nexus.payments.adapter.inbound.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.guilhermedosantoss.nexus.bootstrap.web.PageResponseHeaders;
+import com.guilhermedosantoss.nexus.bootstrap.web.StaticPage;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.StartFreePlanUseCase;
 import com.guilhermedosantoss.nexus.organizations.application.port.MembershipRepository;
 import com.guilhermedosantoss.nexus.organizations.application.port.OrganizationRepository;
@@ -41,6 +43,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Import;
@@ -232,14 +236,35 @@ class PagBankPurchaseIntegrationTest {
   /** O que a tela de contratação recebe: o Pix, e o cartão com a chave que o cifra. */
   @Test
   void theOptionsBringTheKeyOfTheAccount() {
-    JsonNode methods =
-        JSON.readTree(owner.get(organization("/payment-options")).body()).get("methods");
+    JsonNode options = JSON.readTree(owner.get(organization("/payment-options")).body());
 
+    assertThat(options.get("environment").asString()).isEqualTo("SANDBOX");
+    JsonNode methods = options.get("methods");
     assertThat(methods).hasSize(2);
     assertThat(methods.at("/0/method").asString()).isEqualTo("PIX");
     assertThat(methods.at("/0/cardPublicKey").isNull()).isTrue();
     assertThat(methods.at("/1/method").asString()).isEqualTo("CREDIT_CARD");
     assertThat(methods.at("/1/cardPublicKey").asString()).isEqualTo(SyntheticCardKey.KEY.value());
+  }
+
+  /**
+   * WEB-09: com um provedor que pede cartão, a página de contratação pode executar a biblioteca
+   * dele. Ela e mais nenhuma: toda outra página continua só com os scripts desta origem.
+   */
+  @ParameterizedTest
+  @EnumSource(StaticPage.class)
+  void onlyTheCheckoutPageMayRunTheLibraryThatEncryptsTheCard(StaticPage page) {
+    for (String method : List.of("GET", "HEAD")) {
+      assertThat(
+              new HttpProbe(port)
+                  .exchange(method, page.path(), Map.of(), null)
+                  .headers()
+                  .allValues("Content-Security-Policy"))
+          .containsExactly(
+              page == StaticPage.CHECKOUT
+                  ? PageResponseHeaders.CHECKOUT_CONTENT_SECURITY_POLICY
+                  : PageResponseHeaders.CONTENT_SECURITY_POLICY);
+    }
   }
 
   /**

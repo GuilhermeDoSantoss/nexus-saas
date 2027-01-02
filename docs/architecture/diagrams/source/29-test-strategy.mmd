@@ -14,8 +14,8 @@ flowchart TB
     OpenAPI, os testes de navegador sobre o build da interface, o smoke HTTP no ambiente
     composto e, no mesmo ambiente, as jornadas de navegador com o Keycloak real. Por comando,
     fora do pipeline, rodam a carga com k6 e o laboratório de backup e restore. Estão
-    planejadas as jornadas que faltam, com a tela de checkout, também em celular. A
-    homologação no sandbox do PagBank depende da validação com o provedor.
+    planejadas as jornadas com o Keycloak real também em celular. A homologação no sandbox
+    do PagBank depende da validação com o provedor.
   }
 
   subgraph today["No pipeline"]
@@ -42,7 +42,7 @@ flowchart TB
     load["`**Carga**<br/>k6, scripts/performance`"] ~~~ recovery["`**Recuperação**<br/>recovery-lab.sh:<br/>backup e restore`"]
   end
 
-  journey["`**Jornadas que faltam no navegador**<br/>com a tela de checkout, desktop e mobile`"]
+  journey["`**Jornadas que faltam no navegador**<br/>com o Keycloak real, também em celular`"]
 
   sandbox["`**Homologação no sandbox do PagBank**<br/>manual, com autorização explícita`"]
 

@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.application.port;
 
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
@@ -34,6 +35,9 @@ public interface PaymentGateway {
    * Qual provedor é este; fica gravado com o pagamento, para nenhum outro ser perguntado sobre ele.
    */
   PaymentProvider provider();
+
+  /** O que acontece aqui com o dinheiro de uma compra, para a página poder dizê-lo a quem paga. */
+  PaymentEnvironment environment();
 
   /**
    * Os meios pelos quais este provedor cobra neste ambiente. Uma compra por outro é recusada antes

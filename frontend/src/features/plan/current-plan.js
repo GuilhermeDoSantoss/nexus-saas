@@ -1,18 +1,17 @@
 /**
- * The plan in force in the organization on screen, until when, and how much of it is in use.
+ * O plano em vigor na organização da tela, até quando, e quanto dele está em uso.
  *
- * What it must get right:
+ * O que precisa acertar:
  *
- * - The plan, the limit, the usage and the period are the backend's. Nothing is calculated here
- *   but by how much the limit was passed, which is a difference between two numbers of the same
- *   answer.
- * - The limit counts the active projects of the whole organization. Somebody who reads only the
- *   projects they take part in sees fewer in the list, and the numbers here must not look like a
- *   mistake: they say what they cover.
- * - The end of a PRO period is an instant and not a day: the limit goes back to the one of FREE at
- *   that hour, so the hour is written.
- * - Above the limit nothing was lost, and it says so. This is the situation of an organization
- *   whose PRO period ended with more active projects than FREE allows.
+ * - O plano, o limite, o consumo e o período são do backend. Aqui só se calcula por quanto o limite
+ *   foi passado, que é a diferença entre dois números da mesma resposta.
+ * - O limite conta os projetos ativos da organização inteira. Quem só lê os projetos de que
+ *   participa vê menos na lista, e os números daqui não podem parecer um engano: eles dizem o que
+ *   contam.
+ * - O fim de um período PRO é um instante, e não um dia: o limite volta a ser o do FREE naquela
+ *   hora, e por isso a hora é escrita.
+ * - Acima do limite nada se perdeu, e a tela diz isso. É a situação de uma organização cujo período
+ *   PRO terminou com mais projetos ativos do que o FREE permite.
  */
 import { detailItem } from '../../shared/components/detail-list.js';
 import { createLoadedRegion } from '../../shared/components/loaded-region.js';
@@ -23,15 +22,15 @@ import { el } from '../../shared/utils/dom.js';
 import { isPlanStatus, readPlanStatus } from './plan-api.js';
 
 /** @typedef {import('./plan-api.js').PlanStatus} PlanStatus */
-/** @typedef {import('./plan-api.js').Subscription} Subscription */
+/** @typedef {import('../../shared/api/subscription-api.js').Subscription} Subscription */
 /** @typedef {import('../../shared/api/plan-usage-api.js').Usage} Usage */
 /** @typedef {import('../../shared/components/stat-tiles.js').Tile} Tile */
 
 /**
- * The three numbers of the plan: the limit, what is in use and what is left.
+ * Os três números do plano: o limite, o que está em uso e o que sobra.
  *
- * Exported for its tests: what each number says it covers, and when it asks for attention, is the
- * rule of this card.
+ * Exportada para os testes: o que cada número diz que conta, e quando ele pede atenção, é a regra
+ * deste cartão.
  *
  * @param {Usage} usage
  * @returns {Tile[]}
@@ -58,7 +57,7 @@ export function usageTiles({ activeProjectLimit, activeProjects, slotsLeft, over
 }
 
 /**
- * Which plan is in force and until when.
+ * Qual plano está em vigor e até quando.
  *
  * @param {Subscription} subscription
  * @returns {HTMLElement}
@@ -97,10 +96,10 @@ function planCard({ plan, period }) {
 }
 
 /**
- * How much of the plan is in use.
+ * Quanto do plano está em uso.
  *
  * @param {Usage} usage
- * @param {unknown} role the person's role, which changes what they are told to do at the limit
+ * @param {unknown} role o papel da pessoa, que muda o que ela pode fazer quando chega ao limite
  * @returns {HTMLElement}
  */
 function usageCard(usage, role) {
@@ -118,8 +117,8 @@ function usageCard(usage, role) {
       statTiles(usageTiles(usage), { inset: true }),
       el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
         usageMeter(usage),
-        // The situation alone: that PRO allows more, and that it cannot be contracted yet, is what
-        // the comparison right below this card says.
+        // Só a situação: que o PRO permite mais, e como contratá-lo, é o que a comparação logo
+        // abaixo diz.
         usageNote(usageSituation(usage, role)),
       ]),
     ],
@@ -127,17 +126,17 @@ function usageCard(usage, role) {
 }
 
 /**
- * Creates the region with the plan in force and its usage.
+ * Cria a parte com o plano em vigor e o consumo.
  *
  * @param {object} context
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization the
- *   organization on screen
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
- * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost} context.page
- *   what the region asks of the page
- * @param {(subscription: Subscription) => void} context.onRead told which plan is in force, every
- *   time it is read
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization a
+ *   organização na tela
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope por
+ *   onde vão todas as requisições da página
+ * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost}
+ *   context.page o que esta parte pede à página
+ * @param {(subscription: Subscription) => void} context.onRead avisado de qual plano está em vigor,
+ *   a cada leitura
  * @returns {import('../../shared/components/loaded-region.js').LoadedRegion}
  */
 export function createCurrentPlan({ organization, scope, page, onRead }) {
@@ -148,8 +147,8 @@ export function createCurrentPlan({ organization, scope, page, onRead }) {
     accepts: isPlanStatus,
     draw(/** @type {PlanStatus} */ { subscription, usage }) {
       onRead(subscription);
-      // The plan comes first in the document: on a narrow screen it is above its numbers, and
-      // with room for both it sits beside them (layout.css).
+      // O plano vem primeiro no documento: em tela estreita ele fica acima dos números, e com
+      // espaço para os dois fica ao lado (layout.css).
       return [
         el('div', { className: 'nx-split' }, [
           planCard(subscription),

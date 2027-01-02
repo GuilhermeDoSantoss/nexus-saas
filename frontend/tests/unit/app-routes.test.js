@@ -1,11 +1,12 @@
 /**
- * Addresses of the internal pages: the organization a page shows is named in its address, and an
- * address is only ever built from, or read as, a well-formed identifier.
+ * Endereços das páginas internas: a organização que uma página mostra é nomeada no endereço, e um
+ * endereço só é montado de um identificador bem formado, ou lido como um.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   NEW_MARK,
   auditAddress,
+  checkoutAddress,
   membersAddress,
   planAddress,
   organizationInAddress,
@@ -50,6 +51,16 @@ describe('planAddress', () => {
 
   it.each([undefined, null, '', 'aurora', '../members'])('refuses %s as an identifier', (value) => {
     expect(() => planAddress(value)).toThrow(TypeError);
+  });
+});
+
+describe('checkoutAddress', () => {
+  it('names the organization, and nothing of a payment', () => {
+    expect(checkoutAddress(AURORA)).toBe(`/checkout?organization=${AURORA}`);
+  });
+
+  it.each([undefined, null, '', 'aurora', '../members'])('refuses %s as an identifier', (value) => {
+    expect(() => checkoutAddress(value)).toThrow(TypeError);
   });
 });
 
@@ -232,7 +243,7 @@ describe('organizationInAddress', () => {
     ['an empty value', '?organization='],
     ['a short name', '?organization=estudio-aurora'],
     ['a value with a path', `?organization=${AURORA}/members`],
-    // Two values: which one a reader takes would be a guess, so neither is taken.
+    // Dois valores: qual deles alguém leria seria um palpite, então nenhum vale.
     ['two organizations', `?organization=${AURORA}&organization=${BOREAL}`],
     ['the same organization twice', `?organization=${AURORA}&organization=${AURORA}`],
   ])('answers null for %s', (_, search) => {

@@ -1,12 +1,12 @@
 /**
- * Landing page (`/`): what a visitor reads, how the sections are reached, and where the calls to
- * action lead for each session state. The backend answers are simulated
+ * A página pública (`/`): o que um visitante lê, como as seções são alcançadas, e para onde as
+ * chamadas para ação levam em cada situação da sessão. As respostas do backend são simuladas
  * (tests/e2e/support/backend.js).
  *
- * The page states rules the backend enforces (limits of the plans, validity of an invitation) and
- * says what does not exist yet: the screens it describes and buying the paid plan. The figures and
- * those statements are asserted here so that changing one of them in the page is a deliberate act;
- * the sources are listed in docs/architecture/WEB_FRONTEND.md.
+ * A página afirma regras que o backend aplica (limites dos planos, validade de um convite) e diz o
+ * que é ambiente de testes: a contratação do PRO, sem dinheiro real. Os números e essas afirmações
+ * são conferidos aqui para que mudar um deles na página seja um ato deliberado; as fontes estão em
+ * docs/architecture/WEB_FRONTEND.md.
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -23,7 +23,7 @@ import { focusIndicator, rememberRestingStyles, stopsNeverFocused } from '../sup
 
 const SIGN_IN = '/oauth2/authorization/keycloak';
 
-/** The sections of the page, in document order: link label, anchor and heading. */
+/** As seções da página, na ordem do documento: o rótulo do link, a âncora e o título. */
 const SECTIONS = [
   ['Recursos', 'features', 'Como a equipe se organiza no Nexus'],
   ['Colaboração', 'collaboration', 'Convide a equipe e defina o que cada pessoa pode fazer'],
@@ -32,25 +32,24 @@ const SECTIONS = [
   ['Perguntas', 'faq', 'Perguntas e respostas'],
 ];
 
-/** Header, hero and closing call: every way in the page offers. */
+/** O cabeçalho, a abertura e a chamada final: todas as entradas que a página oferece. */
 const CALLS_TO_ACTION = 3;
 
 /**
- * Under each product picture, in the order of the page. Both are drawn; the first shows the tasks
- * of a project, a screen that is not built yet, and says so; the second a screen that exists
- * (/members).
+ * Abaixo de cada figura do produto, na ordem da página. As duas são desenhadas, e as duas telas que
+ * elas ilustram existem: as tarefas de um projeto (/project) e os membros (/members).
  */
 const CAPTIONS = ['Ilustração com dados de exemplo.', 'Ilustração com dados de exemplo.'];
 
 /**
- * Follows a link to a section and checks where the section stops: at the distance from the top
- * that the page reserves for the sticky header (`scroll-padding-top`), never under the header.
- * The heading sits well below the top of its section, so asserting on the heading would still
- * pass with the reserved distance gone; the section's own edge is what is measured.
+ * Segue o link de uma seção e confere onde ela para: à distância do topo que a página reserva para
+ * o cabeçalho preso (`scroll-padding-top`), nunca embaixo dele. O título fica bem abaixo do começo
+ * da seção, então conferir o título ainda passaria sem a distância reservada; o que se mede é a
+ * borda da própria seção.
  *
- * The caller turns smooth scrolling off (reduced motion): a position is asserted exactly, and a
- * scroll in progress has no end that can be read without a race. The last sections cannot reach
- * the top when the document ends first; there the section only has to be clear of the header.
+ * Quem chama desliga a rolagem suave (movimento reduzido): a posição é conferida com exatidão, e
+ * uma rolagem em andamento não tem um fim que se possa ler sem corrida. As últimas seções não
+ * chegam ao topo quando o documento termina antes; ali a seção só precisa estar livre do cabeçalho.
  *
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Locator} link
@@ -104,7 +103,8 @@ test.describe('landing page', () => {
       ...SECTIONS.map(([, , heading]) => heading),
       'Organize os projetos da sua equipe no Nexus',
     ]);
-    // A browser that never used the application has no session to look for: no API request.
+    // Um navegador que nunca usou a aplicação não tem sessão para procurar: nenhuma requisição à
+    // API.
     expect(session.count()).toBe(0);
     console.expectClean();
   });
@@ -215,8 +215,8 @@ test.describe('landing page', () => {
     if (isMobile) {
       await expect(header).toBeHidden();
     }
-    // From the end of the page back to each section: on a phone the sections have less padding
-    // than the header is tall, so this is where a missing reserved distance would hide the label.
+    // Do fim da página de volta a cada seção: no telefone o espaço das seções é menor que a altura
+    // do cabeçalho, então é aqui que a falta da distância reservada esconderia o rótulo.
     for (const [label, anchor, heading] of SECTIONS) {
       const link = footer.getByRole('link', { name: label });
       await expect(link).toHaveAttribute('href', `#${anchor}`);
@@ -249,13 +249,14 @@ test.describe('landing page', () => {
     await expect(pro).toContainText('por 30 dias, em pagamento único');
     await expect(pro).toContainText('Até 50 projetos ativos');
     await expect(pro).toContainText('Sem renovação automática');
-    // Buying the paid plan is not built: the page says so and offers nothing to click.
-    await expect(pro).toContainText('Contratação ainda não disponível');
+    // O plano pago é contratado dentro de uma organização: a página diz em que condições, e não
+    // oferece nada para clicar.
+    await expect(pro).toContainText('Contratação em ambiente de testes');
     await expect(plans.getByRole('link')).toHaveCount(0);
     await expect(plans.getByRole('button')).toHaveCount(0);
-    // The price is the one approved for homologation, and nobody is charged: said beside it.
+    // O preço é o aprovado para a homologação, e ninguém é cobrado de verdade: dito ao lado dele.
     await expect(plans).toContainText(
-      'O valor do PRO é o definido para a homologação do produto. Nenhuma cobrança é feita nesta versão.',
+      'O valor do PRO é o definido para a homologação do produto. Nenhum dinheiro real é cobrado nesta versão.',
     );
   });
 
@@ -269,7 +270,7 @@ test.describe('landing page', () => {
     await expect(collaboration).toContainText('vale por 7 dias');
     await expect(collaboration).toContainText('O link aparece uma única vez');
     await expect(collaboration).toContainText('O Nexus não envia e-mails');
-    // The steps describe how it works; they are not written as actions this page offers today.
+    // Os passos descrevem como funciona; eles não são escritos como ações que esta página oferece.
     await expect(collaboration.getByRole('heading', { level: 3 })).toHaveText([
       'Criação da organização',
       'Convite por link',
@@ -294,14 +295,14 @@ test.describe('landing page', () => {
       }
     });
 
-    // The limit of the free plan: hero, picture of a project and the description of the picture.
+    // O limite do plano gratuito: a abertura, a figura de um projeto e a descrição da figura.
     await expect(
       page.getByText('Toda organização começa no plano FREE, com até 5 projetos ativos.'),
     ).toBeVisible();
     const project = page.getByRole('img', { name: /^Ilustração de um projeto/ });
     await expect(project).toHaveAccessibleName(/3 de 5 projetos ativos/);
     await expect(project).toContainText('3 de 5');
-    // The validity of an invitation: picture of the members, its description and the answer.
+    // A validade de um convite: a figura dos membros, a descrição dela e a resposta.
     const members = page.getByRole('img', { name: /^Ilustração da lista de membros/ });
     await expect(members).toHaveAccessibleName(/vence em 7 dias/);
     await expect(members).toContainText('Vence em 7 dias');
@@ -309,8 +310,9 @@ test.describe('landing page', () => {
       'vale por 7 dias',
     );
 
-    // No other period and no other limit written with digits in the text: a figure added later
-    // has to be one of these or be added here on purpose. A number spelled out is not caught.
+    // Nenhum outro período e nenhum outro limite escrito com algarismos no texto: um número
+    // acrescentado depois precisa ser um destes ou ser acrescentado aqui de propósito. Um número
+    // por extenso escapa.
     const text = await page.locator('main').innerText();
     expect(new Set(text.match(/\d+\s+(?:minutos|horas|dias|semanas|meses|anos)/g))).toEqual(
       new Set(['7 dias', '30 dias']),
@@ -328,15 +330,15 @@ test.describe('landing page', () => {
       .locator('figure')
       .filter({ has: page.getByRole('img', { name: /^Ilustração/ }) });
     await expect(figures).toHaveCount(2);
-    // Each picture carries its own caption on screen: two captions under one picture, or a
-    // caption that exists but is hidden, would leave the other one unlabeled.
+    // Cada figura tem a própria legenda na tela: duas legendas sob uma figura, ou uma que existe e
+    // está escondida, deixariam a outra sem nenhuma.
     for (const [index, figure] of (await figures.all()).entries()) {
       await expect(figure.getByRole('img', { name: /^Ilustração/ })).toBeVisible();
       await expect(figure.locator('figcaption')).toBeVisible();
       await expect(figure.locator('figcaption')).toHaveText(CAPTIONS[index]);
     }
-    // The description read to a screen reader says what the picture shows: one task of the four
-    // has nobody responsible, and the description does not claim otherwise.
+    // A descrição lida a um leitor de tela diz o que a figura mostra: uma das quatro tarefas não
+    // tem responsável, e a descrição não afirma outra coisa.
     const project = page.getByRole('img', { name: /^Ilustração de um projeto/ });
     await expect(project).toHaveAccessibleName(/três delas com responsável e uma ainda sem/);
     await expect(project.locator('.nx-illustration__row')).toHaveCount(4);
@@ -350,42 +352,40 @@ test.describe('landing page', () => {
     await page.goto('/');
     const security = page.getByRole('region', { name: SECTIONS[2][2] });
 
-    // The password is kept by the identity provider, which belongs to the product: what is true
-    // is that the application never receives it.
+    // A senha fica no provedor de identidade, que faz parte do produto: o que é verdade é que a
+    // aplicação nunca a recebe.
     await expect(security).toContainText('A senha não passa pela aplicação');
     await expect(security).toContainText('provedor de identidade, que é quem guarda a senha');
-    // The audit trail cannot be changed by the application; a database administrator is outside
-    // that statement, and the page does not promise otherwise.
+    // A trilha de auditoria não pode ser alterada pela aplicação; um administrador do banco está
+    // fora dessa afirmação, e a página não promete o contrário.
     await expect(security).toContainText('A aplicação não consegue editar nem apagar um registro');
   });
 
-  test('says what works today before describing the product', async ({ page }) => {
+  test('says that no real money is charged before describing the product', async ({ page }) => {
     await answerSession(page, signedOut());
     await page.goto('/');
 
-    // First thing in the content and on screen without scrolling, above the first call to action.
+    // A primeira coisa do conteúdo, na tela sem rolar e acima da primeira chamada para ação.
     const notice = page.locator('main > :first-child');
     await expect(notice).toBeInViewport();
     await expect(notice).toHaveText(
-      'Em construção. Hoje você entra com a sua conta, cria organizações, alterna entre elas, ' +
-        'convida pessoas, administra os membros, aceita um convite recebido, conduz projetos ' +
-        'com participantes e tarefas, acompanha o plano e o consumo e consulta a auditoria da ' +
-        'organização. A contratação do PRO ainda está sendo construída.',
+      'Ambiente de demonstração. Nenhum dinheiro real é cobrado nesta versão: a contratação do ' +
+        'PRO usa um provedor de pagamento de testes. Use dados fictícios.',
     );
     const box = await notice.boundingBox();
     const action = page.getByRole('main').getByRole('link', { name: 'Entrar' }).first();
     expect(box.y + box.height).toBeLessThanOrEqual((await action.boundingBox()).y);
 
-    // The last call to action promises only what signing in gives today.
+    // A última chamada para ação só promete o que entrar dá nesta versão.
     await expect(
       page.getByRole('region', { name: 'Organize os projetos da sua equipe no Nexus' }),
     ).toContainText(
       'A entrada com a sua conta, a criação da organização, os convites, a administração de ' +
-        'membros, os projetos, as tarefas e a auditoria já funcionam. A contratação do plano PRO ' +
-        'ainda não.',
+        'membros, os projetos, as tarefas, a auditoria e a contratação do PRO já funcionam, sem ' +
+        'cobrança de dinheiro real nesta versão.',
     );
 
-    // And the questions say it in full.
+    // E as perguntas o dizem por inteiro.
     await page.getByText('O que já funciona nesta versão?').click();
     await expect(
       page.getByText('As regras descritas nesta página (papéis, limites dos planos, convites'),
@@ -395,7 +395,7 @@ test.describe('landing page', () => {
   test('answers a question when it is opened', async ({ page }) => {
     await answerSession(page, signedOut());
     await page.goto('/');
-    const answer = page.getByText('Ainda não. Nesta versão todas as organizações usam');
+    const answer = page.getByText('Sim, em ambiente de testes. Quem é proprietário');
 
     await expect(answer).toBeHidden();
     await page.getByText('Já é possível contratar o PRO?').click();
@@ -427,9 +427,10 @@ test.describe('landing page', () => {
       }
     });
 
-    // The formatter ignores whitespace in HTML (`htmlWhitespaceSensitivity: "ignore"`), so it moves
-    // punctuation that follows an inline element to the next line, and the page renders "word :".
-    // Keeping the punctuation inside the element avoids it; this guards the rendered text.
+    // O formatador ignora espaços no HTML (`htmlWhitespaceSensitivity: "ignore"`), então leva para
+    // a linha seguinte a pontuação que vem depois de um elemento em linha, e a página mostra
+    // "palavra :". Manter a pontuação dentro do elemento evita isso; aqui se confere o texto
+    // mostrado.
     const text = await page.locator('main').innerText();
     expect(text.match(/\S+[ \t]+[,.;:!?](?=\s|$)/g) ?? []).toEqual([]);
   });
@@ -438,7 +439,7 @@ test.describe('landing page', () => {
     await answerSession(page, signedOut());
     await page.goto('/?session=expired');
     await expect(page.getByRole('status')).toBeVisible();
-    // Every answer on screen, so the closed questions are checked too.
+    // Todas as respostas na tela, para as perguntas fechadas também serem conferidas.
     await page.evaluate(() => {
       for (const question of document.querySelectorAll('details')) {
         question.open = true;
@@ -456,7 +457,7 @@ test.describe('landing page', () => {
     await withCsrfCookie(context, baseURL);
     await answerSession(page, signedIn());
     await page.goto('/');
-    // The calls to action have changed: this is the other text the page can show.
+    // As chamadas para ação mudaram: este é o outro texto que a página pode mostrar.
     await expect(page.getByRole('link', { name: 'Ir para o início' })).toHaveCount(CALLS_TO_ACTION);
 
     await expectAccessible(page);
@@ -469,7 +470,8 @@ test.describe('landing page', () => {
     await rememberRestingStyles(page);
     const withoutIndicator = [];
 
-    // More presses than the page has stops; the last assertion proves the walk reached them all.
+    // Mais vezes do que a página tem paradas; a última verificação prova que o percurso chegou a
+    // todas.
     for (let press = 0; press < 40; press += 1) {
       await page.keyboard.press('Tab');
       const focused = await focusIndicator(page);
@@ -509,8 +511,8 @@ test.describe('landing page without JavaScript', () => {
       SIGN_IN,
     );
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(SECTIONS.length + 1);
-    // What works today is said in the document itself, not added by a script.
-    await expect(page.locator('main > :first-child')).toContainText('Em construção.');
+    // O aviso do ambiente está no próprio documento, e não é acrescentado por um script.
+    await expect(page.locator('main > :first-child')).toContainText('Ambiente de demonstração.');
     await expect(page.locator('figcaption')).toHaveText(CAPTIONS);
   });
 

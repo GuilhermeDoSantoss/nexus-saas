@@ -4,45 +4,66 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.http.MediaType;
 
 /**
- * Security headers of the pages and of the files they load, where they differ from the ones of the
- * JSON answers ({@link ApiResponseHeaders}).
+ * Cabeçalhos de segurança das páginas e dos arquivos que elas carregam, no que diferem dos das
+ * respostas JSON ({@link ApiResponseHeaders}).
  */
 public final class PageResponseHeaders {
 
   /**
-   * What a page may load and do. Everything not listed is refused ({@code default-src 'none'}):
+   * O que uma página pode carregar e fazer. Tudo o que não está listado é recusado ({@code
+   * default-src 'none'}):
    *
    * <ul>
-   *   <li>{@code script-src 'self'}: scripts are files of this origin. No inline script, no {@code
-   *       eval}, no other site: markup injected into a page cannot execute;
-   *   <li>{@code style-src 'self'}: the same for style sheets; no {@code style} attribute;
-   *   <li>{@code img-src 'self' data:}: {@code data:} is for the small images the component library
-   *       embeds in its style sheet (select arrow, check mark, close button). An image cannot run
-   *       script;
-   *   <li>{@code font-src 'self'}: the typeface ships with the application;
-   *   <li>{@code connect-src 'self'}: a page talks to this backend only;
-   *   <li>{@code frame-ancestors 'none'}: a page cannot be framed (clickjacking);
-   *   <li>{@code base-uri 'none'}: no {@code <base>} element can redirect relative addresses;
-   *   <li>{@code form-action 'none'}: no form navigates. Forms are sent by script, so what a person
-   *       typed never ends up in an address, in the history or in a log.
+   *   <li>{@code script-src 'self'}: scripts são arquivos desta origem. Nenhum script na própria
+   *       página, nenhum {@code eval}, nenhum outro site: uma marcação injetada não consegue
+   *       executar;
+   *   <li>{@code style-src 'self'}: o mesmo para folhas de estilo; nenhum atributo {@code style};
+   *   <li>{@code img-src 'self' data:}: {@code data:} é para as imagens pequenas que a biblioteca
+   *       de componentes embute na folha de estilo dela (seta de seleção, marca de conferido, botão
+   *       de fechar). Uma imagem não executa script;
+   *   <li>{@code font-src 'self'}: a fonte vai junto com a aplicação;
+   *   <li>{@code connect-src 'self'}: uma página só fala com este backend;
+   *   <li>{@code frame-ancestors 'none'}: uma página não pode ser posta em um quadro
+   *       (clickjacking);
+   *   <li>{@code base-uri 'none'}: nenhum elemento {@code <base>} redireciona endereços relativos;
+   *   <li>{@code form-action 'none'}: nenhum formulário navega. Eles são enviados por script, então
+   *       o que a pessoa digitou nunca acaba em um endereço, no histórico nem em um log.
    * </ul>
    *
-   * <p>No {@code unsafe-inline}, no {@code unsafe-eval}, no wildcard and no other origin. A page
-   * that needs more (the checkout, with the payment provider's script) gets a policy of its own on
-   * its own route; this one is never widened (GOV-20).
+   * <p>Nenhum {@code unsafe-inline}, nenhum {@code unsafe-eval}, nenhum curinga e nenhuma outra
+   * origem. A única página que precisa de mais tem uma política própria ({@link
+   * #CHECKOUT_CONTENT_SECURITY_POLICY}); esta nunca é alargada ({@code GOV-20}).
    *
-   * <p>The frontend's development server sends the same text ({@code
-   * frontend/content-security-policy.js}), so pages are written and tested under it; {@code
-   * PageContentSecurityPolicyTest} fails the build when the two differ.
+   * <p>O servidor de desenvolvimento do frontend envia o mesmo texto ({@code
+   * frontend/content-security-policy.js}), e as páginas são escritas e testadas sob ele; {@code
+   * PageContentSecurityPolicyTest} reprova o build quando os dois diferem.
    */
-  public static final String CONTENT_SECURITY_POLICY =
-      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-          + "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
-          + "form-action 'none'";
+  public static final String CONTENT_SECURITY_POLICY = policyWithScriptsOf("'self'");
 
-  /** Media type of every document of the interface, declared with its encoding. */
+  /**
+   * A política da página de contratação quando o provedor em uso pede um cartão ({@code WEB-09},
+   * ADR-007, seção 11): a de toda página, mais <b>um arquivo</b>, a biblioteca com que o PagBank
+   * cifra o cartão no navegador.
+   *
+   * <p>É o arquivo, e não o servidor: o que mais estiver publicado naquele endereço continua
+   * recusado. E é só para executar: a biblioteca cifra sem falar com ninguém, então a página ainda
+   * não pode enviar nada para fora desta origem. O desafio do cartão de débito precisaria de mais,
+   * e por isso espera a decisão {@code GOV-22}.
+   */
+  public static final String CHECKOUT_CONTENT_SECURITY_POLICY =
+      policyWithScriptsOf(
+          "'self' https://assets.pagseguro.com.br/checkout-sdk-js/rc/dist/browser/pagseguro.min.js");
+
+  /** Tipo de mídia de todo documento da interface, declarado com a codificação. */
   public static final MediaType CONTENT_TYPE =
       new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8);
 
   private PageResponseHeaders() {}
+
+  private static String policyWithScriptsOf(String sources) {
+    return "default-src 'none'; script-src "
+        + sources
+        + "; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+        + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+  }
 }

@@ -12,6 +12,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.organization.Organizati
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationSlug;
 import com.guilhermedosantoss.nexus.organizations.domain.organization.OrganizationStatus;
 import com.guilhermedosantoss.nexus.payments.application.dto.DivergentMoney;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.dto.Reversal;
 import com.guilhermedosantoss.nexus.payments.domain.payment.DivergenceReason;
 import com.guilhermedosantoss.nexus.payments.domain.payment.EncryptedCard;
@@ -117,6 +118,7 @@ class ContractShapesConfiguration {
           Map.entry("PaymentHistoryEntryResponse", Set.of("expiresAt", "confirmedAt")),
           // Só um meio que usa cartão tem a chave que o cifra.
           Map.entry("PaymentOptionResponse", Set.of("cardPublicKey")),
+          Map.entry("PaymentOptionsResponse", Set.of("environment")),
           // Dinheiro que não conferiu não tem desfecho até alguém tratá-lo.
           Map.entry("PaymentDivergence", Set.of("outcome", "treatedAt")),
           // A base FREE não tem período.
@@ -180,6 +182,8 @@ class ContractShapesConfiguration {
                   "status", names(PaymentStatus.values()),
                   "currency", List.of(Money.BRL.getCurrencyCode()))),
           Map.entry("PaymentOptionResponse", Map.of("method", names(PaymentMethod.values()))),
+          Map.entry(
+              "PaymentOptionsResponse", Map.of("environment", names(PaymentEnvironment.values()))),
           // A moeda é qualquer uma: dinheiro em outra moeda é justamente uma divergência.
           Map.entry(
               "PaymentDivergence",

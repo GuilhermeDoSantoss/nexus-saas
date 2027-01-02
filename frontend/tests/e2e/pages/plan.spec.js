@@ -1,8 +1,7 @@
 /**
- * The plan of one organization (`/plan?organization=<id>`): the plan in force and its period, the
- * usage of its limit, FREE and PRO side by side, and what each role reads about contracting. The
- * backend answers are simulated (tests/e2e/support/plan.js); the PRO situations can only be seen
- * this way until a payment can be confirmed.
+ * O plano de uma organização (`/plan?organization=<id>`): o plano em vigor e o período dele, o
+ * consumo do limite, FREE e PRO lado a lado, os pagamentos e o que cada papel lê sobre contratar.
+ * As respostas do backend são simuladas (tests/e2e/support/plan.js).
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -18,32 +17,35 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { watchConsole } from '../support/console.js';
+import { asEntry, payment } from '../support/payments.js';
 import {
   FREE_ABOVE_THE_LIMIT,
   FREE_FULL,
   FREE_WITH_ROOM,
+  PERIOD,
   PRO_IN_FORCE,
   simulatePlan,
 } from '../support/plan.js';
 import { simulateWorkspace } from '../support/workspace.js';
 
-/** The address of the page of the plan of an organization. */
+/** O endereço da página do plano de uma organização. */
 const planOf = ({ id }) => `/plan?organization=${id}`;
 
 const ROLES = ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER', 'VIEWER'];
 
-/** The regions of the page, by the name a screen reader gives each. */
+/** As partes da página, pelo nome que um leitor de tela dá a cada uma. */
 const planInForce = (page) => page.getByRole('region', { name: 'Plano em vigor' });
 const consumption = (page) => page.getByRole('region', { name: 'Consumo' });
 const comparison = (page) => page.getByRole('region', { name: 'FREE e PRO' });
+const payments = (page) => page.getByRole('region', { name: 'Pagamentos' });
+const contract = (page) => comparison(page).getByRole('link', { name: 'Contratar o PRO' });
 const table = (page) => comparison(page).getByRole('table', { name: 'O que cada plano oferece' });
 
 /**
- * Opens the page with the simulated backend.
+ * Abre a página com o backend simulado.
  *
  * @param {import('@playwright/test').Page} page
- * @param {{ role?: string, answers?: object }} [options] the role of the person, and the two
- *   answers of the plan
+ * @param {{ role?: string, answers?: object }} [options] o papel da pessoa, e as respostas do plano
  */
 async function openPlan(page, { role = 'OWNER', answers } = {}) {
   await signedInWith(page, { organizations: [{ ...AURORA, role }, LUME, VERTICE] });
@@ -53,7 +55,7 @@ async function openPlan(page, { role = 'OWNER', answers } = {}) {
   return plan;
 }
 
-/** What each number says: its label, its value and what it covers. */
+/** O que cada número diz: o rótulo, o valor e o que ele abrange. */
 const numbersShown = (page) =>
   consumption(page)
     .locator('.nx-stats__item')
@@ -64,7 +66,7 @@ const numbersShown = (page) =>
       ]),
     );
 
-/** An instant as the page writes it, computed by the browser that shows it. */
+/** Um instante como a página o escreve, calculado pelo navegador que o mostra. */
 const written = (page, instant) =>
   page.evaluate(
     (value) =>
@@ -92,7 +94,7 @@ test.describe('plan and usage', () => {
     await expect(page).toHaveTitle(`Plano e consumo · ${AURORA.name} · Nexus`);
     await expect(planInForce(page).locator('.nx-plan__name')).toHaveText('FREE');
     await expect(planInForce(page)).toContainText('Sem prazo');
-    // The three numbers of the simulated answer differ: one in the place of another fails here.
+    // Os três números da resposta simulada são diferentes: um no lugar do outro falha aqui.
     expect(await numbersShown(page)).toEqual([
       ['Limite do plano', '5', 'Projetos ativos'],
       ['Em uso', '2', 'Na organização inteira'],
@@ -109,7 +111,8 @@ test.describe('plan and usage', () => {
     await expect(table(page).getByRole('row', { name: /^Validade/ })).toContainText(
       '30 dias a partir da confirmação do pagamento',
     );
-    // Read as drawn: the labels of a table of data are in capitals, and names of plans are not.
+    // Lido como é desenhado: os rótulos de uma tabela de dados ficam em maiúsculas, e os nomes dos
+    // planos não mudam.
     await expect(table(page).getByRole('columnheader', { name: 'FREE' })).toHaveText(
       /^FREE\s*Em vigor$/,
       { useInnerText: true },
@@ -118,8 +121,8 @@ test.describe('plan and usage', () => {
       'Em vigor',
     );
     await expect(page.locator('#plan-content')).not.toHaveAttribute('aria-busy');
-    // One read of the plan and one of the usage, and nothing else of the organization.
-    expect([...plan.requests].sort()).toEqual(['GET subscription', 'GET usage']);
+    // Uma leitura de cada coisa que a página mostra, e nada mais da organização.
+    expect([...plan.requests].sort()).toEqual(['GET payments', 'GET subscription', 'GET usage']);
     console.expectClean();
   });
 
@@ -143,6 +146,7 @@ test.describe('plan and usage', () => {
     await expect(comparison(page)).toContainText(
       `O PRO está em vigor até ${await written(page, endsAt)}. Uma nova contratação só é possível depois do fim do período.`,
     );
+    await expect(contract(page)).toHaveCount(0);
   });
 
   test('at the limit, says that no project can be created and what frees a slot', async ({
@@ -177,24 +181,79 @@ test.describe('plan and usage', () => {
   });
 
   for (const role of ROLES) {
-    test(`the role ${role} reads the plan, who contracts PRO, and that nobody can yet`, async ({
-      page,
-    }) => {
-      await openPlan(page, { role });
+    test(`the role ${role} reads the plan, and only who contracts finds how`, async ({ page }) => {
+      const plan = await openPlan(page, { role });
 
       expect((await numbersShown(page)).map(([, value]) => value)).toEqual(['5', '2', '3']);
       await expect(table(page)).toBeVisible();
-      await expect(comparison(page).getByText('Ainda não disponível')).toHaveCount(1);
+      await expect(comparison(page)).toContainText('Nenhum dinheiro real é cobrado nesta versão.');
+      if (role === 'OWNER') {
+        await expect(comparison(page)).toContainText('Pagamento único de R$\u00a049,90');
+        await expect(contract(page)).toHaveAttribute('href', `/checkout?organization=${AURORA.id}`);
+        await expect(payments(page)).toContainText('Nenhum pagamento até agora');
+        return;
+      }
       await expect(comparison(page)).toContainText(
-        role === 'OWNER'
-          ? 'esse é o seu papel nesta organização. A contratação pelo Nexus ainda não está disponível.'
-          : 'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização. A contratação pelo Nexus ainda não está disponível.',
+        'Quem contrata o PRO é quem tem o papel de Proprietário nesta organização.',
       );
-      // Nothing on the page pretends to contract: there is no control in it for anybody.
+      // Nada financeiro é mostrado nem pedido, e não há controle nenhum que pareça contratar.
+      await expect(payments(page)).toHaveCount(0);
       await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
       await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
+      expect(plan.requests).not.toContain('GET payments');
     });
   }
+
+  test('tells each payment with what its situation alone would hide', async ({ page }) => {
+    const late = payment({
+      id: 'a1000000-0000-4000-8000-000000000002',
+      status: 'EXPIRED',
+      divergences: [
+        {
+          reason: 'LATE_PAYMENT',
+          amountCents: 4990,
+          currency: 'BRL',
+          detectedAt: '2027-01-11T10:00:00Z',
+          outcome: null,
+          treatedAt: null,
+        },
+      ],
+    });
+    const paid = payment({
+      method: 'CREDIT_CARD',
+      status: 'CONFIRMED',
+      confirmedAt: PERIOD.startsAt,
+    });
+    await openPlan(page, {
+      answers: {
+        ...PRO_IN_FORCE,
+        payments: { items: [paid, late].map(asEntry), nextCursor: null },
+      },
+    });
+
+    const entries = payments(page).getByRole('list', { name: 'Pagamentos da organização' });
+    await expect(entries.getByRole('listitem')).toHaveCount(2);
+    await expect(entries.getByRole('listitem').first()).toContainText('Cartão de crédito');
+    await expect(entries.getByRole('listitem').first()).toContainText('Pago');
+    await expect(entries.getByRole('listitem').last()).toContainText('Pago fora do prazo');
+    await expect(entries.getByRole('listitem').last()).toContainText('O valor não ativou o PRO.');
+    // Nenhum dos dois espera pagamento: não há o que acompanhar.
+    await expect(payments(page).getByRole('link')).toHaveCount(0);
+  });
+
+  test('leads from an open charge to the page that follows it, without its code', async ({
+    page,
+  }) => {
+    await openPlan(page, {
+      answers: { payments: { items: [asEntry(payment())], nextCursor: null } },
+    });
+
+    await expect(payments(page)).toContainText('Aguardando pagamento');
+    await expect(payments(page).getByRole('link', { name: 'Acompanhar cobrança' })).toHaveAttribute(
+      'href',
+      `/checkout?organization=${AURORA.id}`,
+    );
+  });
 
   test('is a section of the organization, reached from the navigation and from the usage card', async ({
     page,
@@ -211,7 +270,8 @@ test.describe('plan and usage', () => {
     ]);
     await expect(nav.getByRole('link', { name: 'Plano' })).toHaveAttribute('aria-current', 'page');
 
-    // Each simulation answers for the page about to open: the one registered last is asked first.
+    // Cada simulação responde pela página que vai abrir: a registrada por último é consultada
+    // primeiro.
     await simulateWorkspace(page, AURORA.id);
     await nav.getByRole('link', { name: 'Projetos' }).click();
     await expect(page).toHaveURL(`/projects?organization=${AURORA.id}`);
@@ -250,11 +310,15 @@ test.describe('plan and usage', () => {
       const alert = planInForce(page).getByRole('alert');
       await expect(alert).toContainText('Serviço temporariamente indisponível');
       await expect(alert).toContainText(reference);
-      // Half of an answer is not shown as if it were all of it.
+      // Metade de uma resposta não é mostrada como se fosse ela inteira.
       await expect(page.locator('.nx-plan__name')).toHaveCount(0);
       await expect(consumption(page)).toHaveCount(0);
       await expect(table(page)).toBeVisible();
       await expect(table(page)).not.toContainText('Em vigor');
+      // Sem saber qual plano está em vigor, não se oferece contratar outro.
+      await expect(contract(page)).toHaveCount(0);
+      // Os pagamentos são outra leitura, e continuam na tela.
+      await expect(payments(page)).toContainText('Nenhum pagamento até agora');
 
       plan.usage = FREE_WITH_ROOM.usage;
       await planInForce(page).getByRole('button', { name: 'Tentar novamente' }).click();
@@ -262,8 +326,10 @@ test.describe('plan and usage', () => {
       await expect(planInForce(page).locator('.nx-plan__name')).toHaveText('FREE');
       await expect(table(page)).toContainText('Em vigor');
       await expect(page.getByRole('alert')).toHaveCount(0);
-      expect(plan.requests).toHaveLength(4);
-      // The button that had the focus is gone; the focus stays in the part it asked for.
+      await expect(contract(page)).toBeVisible();
+      // Só as duas leituras do plano são refeitas: os pagamentos não falharam.
+      expect(plan.requests.slice(3).sort()).toEqual(['GET subscription', 'GET usage']);
+      // O botão que tinha o foco saiu; o foco fica na parte que ele pediu.
       expect(
         await page.evaluate(() => document.activeElement?.classList.contains('nx-loaded-region')),
       ).toBe(true);
@@ -398,7 +464,7 @@ test.describe('plan and usage', () => {
     await expect(table(page)).toContainText('Em vigor');
     await page.evaluate(() => document.fonts.ready);
 
-    // A word broken in the middle occupies two lines: every word of the table must fit one.
+    // Uma palavra partida no meio ocupa duas linhas: toda palavra da tabela precisa caber em uma.
     const broken = await table(page).evaluate((element) => {
       const words = [];
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);

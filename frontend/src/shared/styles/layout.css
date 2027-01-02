@@ -1,9 +1,11 @@
 /*
- * Page structure shared by the internal screens: the application header, the content column and
- * the page heading. A page composes these; it does not redefine widths or gutters.
+ * A estrutura de página que as telas internas têm em comum: o cabeçalho da aplicação, a coluna de
+ * conteúdo e o título. Uma página compõe estas peças; ela não redefine larguras nem margens.
  */
 
-/* Content column: one maximum width and one gutter for header, main and footer. */
+/*
+ * A coluna de conteúdo: uma largura máxima e uma margem só para o cabeçalho, o conteúdo e o rodapé.
+ */
 .nx-container {
   width: 100%;
   max-width: var(--nx-content-width);
@@ -21,9 +23,12 @@
   }
 }
 
-/* ------------------------------------------------------------------- application header */
+/* ----------------------------------------------------------------------- cabeçalho da aplicação */
 
-/* Sticky, so the brand, the current context and the account menu stay reachable while scrolling. */
+/*
+ * Fica preso ao topo, para a marca, o contexto atual e o menu da conta continuarem ao alcance
+ * durante a rolagem.
+ */
 .nx-app-header {
   position: sticky;
   top: 0;
@@ -41,9 +46,9 @@
 }
 
 /*
- * Brand and organization switcher. This group takes the room the account menu leaves and may
- * shrink (`min-width: 0`), so a long organization name is cut with an ellipsis inside the switcher
- * instead of pushing the account menu out of a narrow screen.
+ * A marca e a troca de organização. Este grupo ocupa o espaço que o menu da conta deixa e pode
+ * encolher (`min-width: 0`), para um nome longo de organização ser cortado com reticências dentro
+ * da troca em vez de empurrar o menu da conta para fora de uma tela estreita.
  */
 .nx-app-header__context {
   display: flex;
@@ -66,12 +71,12 @@
   }
 }
 
-/* ------------------------------------------------------------- organization navigation */
+/* --------------------------------------------------------------------- navegação da organização */
 
 /*
- * The pages of the organization on screen, right under the header and not sticky: the header
- * keeps the context while scrolling, and the list scrolls sideways on a narrow screen instead of
- * wrapping into a second row.
+ * As páginas da organização na tela, logo abaixo do cabeçalho e sem ficar presas: o cabeçalho
+ * guarda o contexto durante a rolagem, e em uma tela estreita a lista rola de lado em vez de ocupar
+ * uma segunda linha.
  */
 .nx-section-nav {
   overflow-x: auto;
@@ -87,14 +92,14 @@
   list-style: none;
 }
 
-/* Room after the last section when the row scrolls, where the padding around it is out of reach. */
+/* Espaço depois da última seção quando a fileira rola, onde a margem em volta dela não alcança. */
 .nx-section-nav__list li:last-child {
   padding-right: var(--nx-space-4);
 }
 
 /*
- * The mark of the page on screen is drawn inside the link (an inset shadow), so the links keep
- * the same height whether marked or not and the row never moves.
+ * A marca da página na tela é desenhada dentro do link (uma sombra interna), para os links terem a
+ * mesma altura com ou sem ela e a fileira nunca se mover.
  */
 .nx-section-nav__link {
   display: inline-flex;
@@ -111,19 +116,19 @@
   color: var(--nx-color-text);
 }
 
-/* The current page is said by the attribute; the color and the line only draw it. */
+/* A página atual é dita pelo atributo; a cor e a linha só a desenham. */
 .nx-section-nav__link[aria-current='page'] {
   color: var(--nx-color-text);
   box-shadow: inset 0 -2px 0 var(--nx-color-primary);
 }
 
-/* The ring is drawn inside the link: the row clips whatever is drawn outside it. */
+/* O anel é desenhado dentro do link: a fileira corta o que fica fora dele. */
 .nx-section-nav__link:focus-visible {
   outline: 2px solid var(--nx-color-focus);
   outline-offset: -2px;
 }
 
-/* ------------------------------------------------------------------------------- brand */
+/* ---------------------------------------------------------------------------------------- marca */
 .nx-brand {
   display: inline-flex;
   gap: var(--nx-space-2);
@@ -160,7 +165,7 @@
   height: 2.25rem;
 }
 
-/* ------------------------------------------------------------------------- page regions */
+/* ---------------------------------------------------------------------------- regiões da página */
 .nx-main {
   padding-block: var(--nx-space-8) var(--nx-space-16);
 }
@@ -175,8 +180,8 @@
 }
 
 /*
- * What the title belongs to, above it: the kind of thing it names ("Organização"), or the name of
- * the organization, which is typed by a person and wraps like the title does.
+ * A que o título pertence, acima dele: o tipo do que ele nomeia ("Organização"), ou o nome da
+ * organização, que é digitado por uma pessoa e quebra de linha como o título.
  */
 .nx-page-header__eyebrow {
   margin: 0 0 var(--nx-space-1);
@@ -188,7 +193,10 @@
   overflow-wrap: anywhere;
 }
 
-/* A title may be a name somebody typed: a long one without spaces wraps instead of overflowing. */
+/*
+ * Um título pode ser um nome que alguém digitou: um longo e sem espaços quebra em vez de
+ * transbordar.
+ */
 .nx-page-header__title {
   margin: 0;
   font-size: var(--nx-font-size-2xl);
@@ -200,7 +208,9 @@
   color: var(--nx-color-text-muted);
 }
 
-/* The buttons that act on what the page is about, next to its title; they wrap when narrow. */
+/*
+ * Os botões que agem sobre o assunto da página, ao lado do título; no telefone, em várias linhas.
+ */
 .nx-page-header__actions {
   display: flex;
   flex-wrap: wrap;
@@ -208,7 +218,7 @@
   align-items: center;
 }
 
-/* The way back to the list a page belongs to, where the eyebrow of the title would be. */
+/* A volta para a lista a que uma página pertence, no lugar do texto acima do título. */
 .nx-back-link {
   display: inline-flex;
   gap: var(--nx-space-1);
@@ -228,7 +238,7 @@
   }
 }
 
-/* Vertical rhythm between the blocks of a page, without per-block margins. */
+/* O ritmo vertical entre os blocos de uma página, sem margens bloco a bloco. */
 .nx-stack {
   display: flex;
   flex-direction: column;
@@ -239,7 +249,7 @@
   gap: var(--nx-space-3);
 }
 
-/* Cards side by side where there is room for two of at least 20rem, one column otherwise. */
+/* Cartões lado a lado onde cabem dois de pelo menos 20rem, e uma coluna nos outros casos. */
 .nx-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -248,10 +258,10 @@
 }
 
 /*
- * The main part of a page with a narrower one beside it (a list and what summarizes it). The
- * summary comes first in the document: in one column it stays above a list that may be long,
- * where it would otherwise be out of sight. With room for both, it sits beside the main part, at
- * the end of the row.
+ * A parte principal de uma página com outra mais estreita ao lado (uma lista e o que a resume). O
+ * resumo vem primeiro no documento: em uma coluna ele fica acima de uma lista que pode ser longa, e
+ * abaixo dela sairia da vista. Com espaço para as duas, ele fica ao lado da parte principal, no fim
+ * da linha.
  */
 .nx-split {
   display: grid;
@@ -270,7 +280,7 @@
   }
 }
 
-/* The title of a section of a page with the control that acts on it, wrapping when narrow. */
+/* O título de uma seção com o controle que age sobre ela, em várias linhas quando é estreito. */
 .nx-section-header {
   display: flex;
   flex-wrap: wrap;
@@ -279,7 +289,7 @@
   justify-content: space-between;
 }
 
-/* The buttons that end a form or a card: side by side, wrapping on a narrow screen. */
+/* Os botões que encerram um formulário ou um cartão: lado a lado, e em várias linhas no telefone. */
 .nx-form-actions {
   display: flex;
   flex-wrap: wrap;
@@ -287,10 +297,16 @@
   align-items: center;
 }
 
+/* Um botão que diz o valor e o meio pode não caber em uma linha de telefone: o texto dele quebra. */
+.nx-form-actions > .btn {
+  max-width: 100%;
+  white-space: normal;
+}
+
 /*
- * Label and value pairs (session details, resource properties). As many columns as fit with at
- * least 20rem each, so a long value such as an identifier stays on one line where there is room
- * and the list becomes a single column where there is not.
+ * Pares de rótulo e valor (os detalhes da sessão, as propriedades de um recurso). Tantas colunas
+ * quantas couberem com pelo menos 20rem cada, para um valor longo, como um identificador, ficar em
+ * uma linha onde há espaço, e a lista virar uma coluna só onde não há.
  */
 .nx-detail-list {
   display: grid;

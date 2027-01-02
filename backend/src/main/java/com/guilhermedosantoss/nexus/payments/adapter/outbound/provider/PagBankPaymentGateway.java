@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
@@ -109,6 +110,15 @@ public final class PagBankPaymentGateway implements PaymentGateway {
   @Override
   public PaymentProvider provider() {
     return PaymentProvider.PAGBANK;
+  }
+
+  /**
+   * Sempre o de testes: a configuração não aceita o endereço de produção, e a autorização para
+   * cobrar de verdade muda os dois lugares juntos.
+   */
+  @Override
+  public PaymentEnvironment environment() {
+    return PaymentEnvironment.SANDBOX;
   }
 
   @Override

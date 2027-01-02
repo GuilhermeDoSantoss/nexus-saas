@@ -1,12 +1,15 @@
 package com.guilhermedosantoss.nexus.payments.application.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.guilhermedosantoss.nexus.access.application.usecase.DefaultPermissionGuard;
 import com.guilhermedosantoss.nexus.access.domain.authorization.RolePermissionMatrix;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentOption;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentOptions;
 import com.guilhermedosantoss.nexus.payments.application.port.CardPublicKeys;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
@@ -74,7 +77,37 @@ class DefaultListPaymentOptionsUseCaseTest {
 
   @Test
   void whereNothingIsSoldThereIsNoOption() {
-    assertThat(useCase(Optional.empty(), NOBODY_ASKS).execute(access(TenantRole.OWNER))).isEmpty();
+    PaymentOptions options =
+        useCase(Optional.empty(), NOBODY_ASKS).execute(access(TenantRole.OWNER));
+
+    assertThat(options.methods()).isEmpty();
+    assertThat(options.environment()).isEmpty();
+  }
+
+  /**
+   * WEB-09: a página diz a quem paga o que acontece com o dinheiro, até quando o único meio do
+   * provedor acabou de sumir por falta da chave.
+   */
+  @ParameterizedTest
+  @EnumSource(PaymentEnvironment.class)
+  void theEnvironmentIsToldEvenWithNothingToOffer(PaymentEnvironment environment) {
+    Catalog provider =
+        new Catalog(
+            environment, Set.of(PaymentMethod.CREDIT_CARD), Set.of(PaymentMethod.CREDIT_CARD));
+
+    PaymentOptions options =
+        useCase(Optional.of(provider), Optional::empty).execute(access(TenantRole.OWNER));
+
+    assertThat(options).isEqualTo(new PaymentOptions(Optional.of(environment), List.of()));
+  }
+
+  /** Um meio sem ambiente faria a página cobrar sem dizer o que acontece com o dinheiro. */
+  @Test
+  void aMethodWithoutAnEnvironmentDoesNotExist() {
+    List<PaymentOption> pix = List.of(new PaymentOption(PaymentMethod.PIX, Optional.empty()));
+
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> new PaymentOptions(Optional.empty(), pix));
   }
 
   /** GOV-25: só o OWNER compra, e os outros papéis nem fazem o provedor ser consultado. */
@@ -82,7 +115,7 @@ class DefaultListPaymentOptionsUseCaseTest {
   @EnumSource(value = TenantRole.class, mode = EnumSource.Mode.EXCLUDE, names = "OWNER")
   void onlyWhoCanBuySeesHow(TenantRole role) {
     ListPaymentOptionsUseCase useCase =
-        useCase(Optional.of(new Catalog(Set.of(PaymentMethod.CREDIT_CARD), Set.of())), NOBODY_ASKS);
+        useCase(Optional.of(catalog(Set.of(PaymentMethod.CREDIT_CARD), Set.of())), NOBODY_ASKS);
 
     assertThatThrownBy(() -> useCase.execute(access(role)))
         .isInstanceOf(PermissionDeniedException.class);
@@ -90,8 +123,13 @@ class DefaultListPaymentOptionsUseCaseTest {
 
   private static List<PaymentOption> options(
       Set<PaymentMethod> methods, Set<PaymentMethod> withCard, CardPublicKeys keys) {
-    return useCase(Optional.of(new Catalog(methods, withCard)), keys)
-        .execute(access(TenantRole.OWNER));
+    return useCase(Optional.of(catalog(methods, withCard)), keys)
+        .execute(access(TenantRole.OWNER))
+        .methods();
+  }
+
+  private static Catalog catalog(Set<PaymentMethod> methods, Set<PaymentMethod> withCard) {
+    return new Catalog(PaymentEnvironment.SANDBOX, methods, withCard);
   }
 
   private static ListPaymentOptionsUseCase useCase(
@@ -107,7 +145,8 @@ class DefaultListPaymentOptionsUseCaseTest {
   }
 
   /** O que um provedor diz de si, sem cobrar nada. */
-  private record Catalog(Set<PaymentMethod> methods, Set<PaymentMethod> withCard)
+  private record Catalog(
+      PaymentEnvironment environment, Set<PaymentMethod> methods, Set<PaymentMethod> withCard)
       implements PaymentGateway {
 
     @Override

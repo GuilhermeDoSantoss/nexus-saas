@@ -2,9 +2,10 @@
 
 > **Summary (EN):** Requirement-by-requirement traceability between the Nexus SaaS Blueprint v3.1
 > (normative reference), the documents, the code and the tests of this repository. Every one of the
-> 128 requirements was checked again against the source tree on 2026-12-30: 88 conform, 24 are
-> partially implemented, 3 are implemented with a divergence, 3 are blocked by the payment provider
-> sandbox, 2 are not implemented and 8 belong to later releases. Nothing about the real payment
+> 128 requirements was checked again against the source tree on 2026-12-30, and the ones about
+> contracting PRO again on 2027-01-02: 90 conform, 23 are partially implemented, 3 are implemented
+> with a divergence, 3 are blocked by the payment provider sandbox, 1 is not implemented and 8 belong
+> to later releases. Nothing about the real payment
 > provider has been proven yet. Commands and results are recorded per microtask in the project
 > checklist.
 
@@ -52,19 +53,20 @@ da matriz está no histórico do Git.
 
 - **Implementação e arquivos** e **Testes e evidências**: onde conferir. O travessão significa que não há.
   Os resultados das execuções estão no [checklist](PROJECT_CHECKLIST.md).
-- **Tudo o que envolve pagamento foi provado com o provedor simulado ou, no Pix, com um servidor local que responde como a
+- **Tudo o que envolve pagamento foi provado com o provedor simulado ou, no Pix e no crédito, com um servidor local que responde como a
   documentação do PagBank.** Nenhuma linha afirma homologação.
 
 ## 2. Matriz de rastreabilidade
 
-**Resultado em 2026-12-30:**
+**Resultado em 2027-01-02** (em 2026-12-30 eram 88 conformes, 24 parciais e 2 não implementados; a diferença é a tela de
+contratação, `WEB-09`)**:**
 
 | Classe | Requisitos |
 |---|---|
-| Conforme | 88 |
-| Parcialmente implementado | 24 |
+| Conforme | 90 |
+| Parcialmente implementado | 23 |
 | Implementado com divergência | 3 |
-| Não implementado | 2 |
+| Não implementado | 1 |
 | Bloqueado | 3 |
 | Evolução posterior | 8 |
 | **Total** | **128** |
@@ -73,8 +75,7 @@ da matriz está no histórico do Git.
 
 | Causa | Requisitos afetados | Próxima ação |
 |---|---|---|
-| A tela de contratação não existe | `BP-SCP-01`, `BP-API-08`, `BP-PAY-01`, `BP-PAY-02`, `BP-PAY-04` | `WEB-09` |
-| O provedor real não está integrado nem homologado | `BP-SCP-02`, `BP-ARC-08`, `BP-PAY-05` a `BP-PAY-08`, `BP-PAY-11`, `BP-PAY-13` | Conta de sandbox (`EXT-03`), endereço HTTPS temporário (`EXT-04`), `PAY-09`, `PAY-11` |
+| O cartão de débito não existe, e o provedor real não foi homologado | `BP-SCP-01`, `BP-SCP-02`, `BP-ARC-08`, `BP-PAY-02`, `BP-PAY-04` a `BP-PAY-08`, `BP-PAY-11`, `BP-PAY-13` | Conta de sandbox (`EXT-03`), endereço HTTPS temporário (`EXT-04`), `PAY-09`, `PAY-11` |
 | O UAT com personas e os números de produto não foram executados | `BP-FDE-01`, `BP-FDE-03` a `BP-FDE-07`, `BP-DLV-05` | `VAL-04`, `DOC-01`, `DOC-02` |
 | Partes que o blueprint deixa para o P1 | `BP-ARC-02`, `BP-ARC-06`, `BP-ARC-07`, `BP-OPS-01` | Depois do aceite do P0 |
 | Portfólio e release | `BP-QLT-04`, `BP-DOD-02`, `BP-PLN-02` | `REL-01` a `REL-05` |
@@ -83,7 +84,7 @@ da matriz está no histórico do Git.
 | Escolhas diferentes do blueprint, registradas | `BP-STK-04` (Mockito sem uso), `BP-DLV-12` (comentários em português) | A segunda é decisão do responsável. A primeira aguarda a dele: `GOV-46` |
 
 **Requisito a requisito:** o que falta, por quê, de que depende, os testes necessários e a condição de encerramento de cada um
-dos 32 estão em [requisitos em aberto](BLUEPRINT_OPEN_REQUIREMENTS.md).
+dos 30 estão em [requisitos em aberto](BLUEPRINT_OPEN_REQUIREMENTS.md).
 
 ### 2.1 Missão, ordem de execução e autoridade
 
@@ -101,7 +102,7 @@ dos 32 estão em [requisitos em aberto](BLUEPRINT_OPEN_REQUIREMENTS.md).
 
 | ID | Requisito do Blueprint (paráfrase fiel) | Documentos | Classe | Implementação e arquivos | Testes e evidências | Decisão posterior, divergência e ação |
 |---|---|---|---|---|---|---|
-| BP-SCP-01 | P0: organizações, identidade, convite, projetos e tarefas, RBAC e RLS, FREE/PRO, quotas, auditoria, UI e checkout PRO em sandbox | [PRD](product/PRD.md) seção 4, [Visão](product/PRODUCT_VISION.md), [backlog](product/PRODUCT_BACKLOG.md) | Parcialmente implementado | Tudo, menos a tela de contratação e o provedor real de pagamento homologado | Gate do backend, testes de navegador e cenários contra o ambiente real | Faltam `WEB-09`, `PAY-09`, e a homologação em sandbox (`PAY-11`), que depende do `EXT-03` |
+| BP-SCP-01 | P0: organizações, identidade, convite, projetos e tarefas, RBAC e RLS, FREE/PRO, quotas, auditoria, UI e checkout PRO em sandbox | [PRD](product/PRD.md) seção 4, [Visão](product/PRODUCT_VISION.md), [backlog](product/PRODUCT_BACKLOG.md) | Parcialmente implementado | Tudo, menos o débito e o provedor real de pagamento homologado | Gate do backend, testes de navegador e cenários contra o ambiente real | Faltam o `PAY-09` e a homologação em sandbox (`PAY-11`), que depende do `EXT-03` |
 | BP-SCP-02 | Gate do P0: dois tenants isolados e checkout validado nos três meios | [PRD](product/PRD.md) seção 2, [homologação](fde/HOMOLOGATION_PLAN.md), [UAT](fde/UAT_PLAN.md), [plano de entrega](DELIVERY_PLAN.md) | Parcialmente implementado | Dois tenants isolados: demonstrado. Checkout nos três meios: não | `MultiOrganizationIsolationScenarioIntegrationTest`, `scripts/adversarial-campaign.sh` | Metade do gate depende do sandbox do PagBank (`EXT-03`) |
 | BP-SCP-03 | P1: Redis, RabbitMQ, importação CSV, webhooks e feature flags por organização; gate: contexto de tenant preservado em cache e jobs | [PRD](product/PRD.md) seção 5, [ADR-008](adr/ADR-008-transactional-outbox-and-rabbitmq.md), [ADR-009](adr/ADR-009-tenant-scoped-redis-cache.md) | Evolução posterior | — | — | P1. Só começa com o P0 validado e aceito (`ADR-008`, `ADR-009`) |
 | BP-SCP-04 | P2: SSO por tenant, ABAC avançado, S3, Terraform/Kubernetes; gate: ADR e experimento isolado | [PRD](product/PRD.md) seção 6, [índice de ADRs](adr/README.md) | Evolução posterior | — | — | P2, sem autorização |
@@ -165,7 +166,7 @@ dos 32 estão em [requisitos em aberto](BLUEPRINT_OPEN_REQUIREMENTS.md).
 | BP-API-05 | Tarefas: autorização do projeto, responsável membro e status válido | [PRD](product/PRD.md) seção 4.6, [regras de domínio](product/DOMAIN_RULES.md) | Conforme | `TaskController`; responsável é participante ativo do projeto e nunca Leitor | `TaskHttpIntegrationTest`, `TaskRulesTest`, `ReleaseTasksOnRoleChangeTest` | — |
 | BP-API-06 | `GET /organizations/{t}/usage`, `/audit` e `/subscription`: quota, trilha paginada e plano atual | [PRD](product/PRD.md) seções 4.7 e 4.8, [casos de uso](product/USE_CASES.md) | Conforme | `/usage`, `/subscription` e `/audit` | `EntitlementHttpIntegrationTest`, `AuditHttpIntegrationTest` | — |
 | BP-API-07 | Erros 400, 401, 403, 404 (recurso alheio), 409 (quota ou estado), 412 (ETag), 429 (limite); RFC 9457 com `code` e `correlationId`, sem vazar tenant | [backend](../.junie/guidelines_backend.md), [PRD](product/PRD.md) seção 4.11, [sequência de criação com quota](architecture/sequence/project-creation-with-quota.md) | Conforme | `GlobalProblemHandler`; [catálogo de erros](api/ERROR_CATALOG.md) | `ProblemCatalogTest`, `ProblemDetailsIntegrationTest`, `RateLimitHttpIntegrationTest` | Também 413 e 428, acrescentados ao contrato |
-| BP-API-08 | UI: provisionar A e B, convidar, trocar contexto, criar projetos e tarefas, ver uso e auditoria, contratar PRO | [PRD](product/PRD.md) seção 4.9, [jornadas](product/USER_JOURNEYS.md) | Parcialmente implementado | Páginas em `frontend/`: tudo, menos contratar o PRO | `frontend/tests/e2e/runtime` contra o Keycloak real | Contratar pela tela é o `WEB-09` |
+| BP-API-08 | UI: provisionar A e B, convidar, trocar contexto, criar projetos e tarefas, ver uso e auditoria, contratar PRO | [PRD](product/PRD.md) seção 4.9, [jornadas](product/USER_JOURNEYS.md) | Conforme | Páginas em `frontend/`, com a contratação em `frontend/checkout.html` | `frontend/tests/e2e/runtime` contra o Keycloak real | Contratar pela tela entrou com o `WEB-09`, com o provedor simulado; a homologação é do `BP-PAY-13` |
 
 ### 2.7 Segurança, invariantes e testes
 
@@ -266,12 +267,12 @@ considerado validado com a documentação oficial lida e registrada no ADR-007 (
 
 | ID | Requisito do Blueprint (paráfrase fiel) | Documentos | Classe | Implementação e arquivos | Testes e evidências | Decisão posterior, divergência e ação |
 |---|---|---|---|---|---|---|
-| BP-PAY-01 | FREE opera sem cartão; o OWNER contrata o PRO pela área de planos para ir de 5 a 50 projetos ativos | [PRD](product/PRD.md) seção 4.10, [jornadas](product/USER_JOURNEYS.md) | Parcialmente implementado | O FREE opera sem cartão; página `frontend/plan.html` e `DefaultCreatePaymentUseCase` | `PaymentHttpIntegrationTest`; `frontend/tests/e2e/runtime/payments.spec.js` | A contratação existe na API, com o provedor simulado; a tela é o `WEB-09` |
-| BP-PAY-02 | Antes de pagar, exibir organização, plano, período de acesso, total em reais e três opções; o usuário pode voltar ao painel sem perder a configuração | [PRD](product/PRD.md) seção 4.10 (FR-PAY-03), [sequência de checkout](architecture/sequence/checkout.md) | Não implementado | — | — | `WEB-09`. As opções passam a quatro com o boleto (`GOV-44`) |
+| BP-PAY-01 | FREE opera sem cartão; o OWNER contrata o PRO pela área de planos para ir de 5 a 50 projetos ativos | [PRD](product/PRD.md) seção 4.10, [jornadas](product/USER_JOURNEYS.md) | Conforme | O FREE opera sem cartão; páginas `frontend/plan.html` e `frontend/checkout.html`, e `DefaultCreatePaymentUseCase` | `PaymentHttpIntegrationTest`; `frontend/tests/e2e/runtime/payments.spec.js` | O limite passa de 5 a 50 na tela depois da confirmação, com o provedor simulado; a homologação é do `BP-PAY-13` |
+| BP-PAY-02 | Antes de pagar, exibir organização, plano, período de acesso, total em reais e três opções; o usuário pode voltar ao painel sem perder a configuração | [PRD](product/PRD.md) seção 4.10 (FR-PAY-03), [sequência de checkout](architecture/sequence/checkout.md) | Parcialmente implementado | `frontend/checkout.html`: resumo antes de qualquer cobrança, e o meio escolhido mantido na ida ao painel e na volta | `frontend/tests/e2e/pages/checkout.spec.js`, `purchase-form.test.js` | Com o PagBank são duas opções, Pix e crédito; a terceira é o débito (`PAY-09`). As opções passam a quatro com o boleto (`GOV-44`) |
 | BP-PAY-03 | O servidor define preço e período; cada cobrança cobre um período, sem renovação automática | [ADR-007](adr/ADR-007-payment-integration-strategy.md), [ADR-012](adr/ADR-012-subscription-expiration-and-reversals.md), [regras de domínio](product/DOMAIN_RULES.md) | Conforme | `DefaultLockProPlanOfferUseCase`, `PurchaseTerms`; preço no catálogo e gravado com a cobrança | `ProPlanPurchaseTest`, `PaymentRulesTest`, `PaymentHttpIntegrationTest` | R$ 49,90 por 30 dias (`GOV-38`) |
-| BP-PAY-04 | Pix: QR Code, Copia e Cola e prazo de validade; consultar status; nova cobrança após expiração confirmada | [sequência de checkout](architecture/sequence/checkout.md), [homologação](fde/HOMOLOGATION_PLAN.md), [UAT](fde/UAT_PLAN.md) | Parcialmente implementado | Prazo, retomada, consulta e nova cobrança só depois do fim confirmado: `DefaultCreatePaymentUseCase`, `DefaultGetPaymentUseCase` | `PaymentMethodChangeIntegrationTest`, `PaymentReconciliationIntegrationTest` | **A primeira versão cancelava o Pix só do nosso lado** (`R-20`): corrigido. O adaptador pede o Copia e Cola ao PagBank (`PAY-07`); o código pagável de verdade depende do `EXT-03`; a tela, do `WEB-09` |
+| BP-PAY-04 | Pix: QR Code, Copia e Cola e prazo de validade; consultar status; nova cobrança após expiração confirmada | [sequência de checkout](architecture/sequence/checkout.md), [homologação](fde/HOMOLOGATION_PLAN.md), [UAT](fde/UAT_PLAN.md) | Parcialmente implementado | Prazo, retomada, consulta e nova cobrança só depois do fim confirmado: `DefaultCreatePaymentUseCase`, `DefaultGetPaymentUseCase` | `PaymentMethodChangeIntegrationTest`, `PaymentReconciliationIntegrationTest` | **A primeira versão cancelava o Pix só do nosso lado** (`R-20`): corrigido. O adaptador pede o Copia e Cola ao PagBank (`PAY-07`); a tela mostra o QR Code, o código, o prazo e a espera para trocar de meio (`WEB-09`); o código pagável de verdade depende do `EXT-03` |
 | BP-PAY-05 | Débito: autenticação 3DS do provedor; em recusa do emissor, oferecer outro meio | [ADR-007](adr/ADR-007-payment-integration-strategy.md), [homologação](fde/HOMOLOGATION_PLAN.md), [UAT](fde/UAT_PLAN.md) | Bloqueado | — | — | `GOV-22`: depende de validar o 3DS no sandbox (`EXT-03`) |
-| BP-PAY-06 | Crédito: total à vista com confirmação; SDK do provedor protege os dados do cartão; número completo e CVV nunca são registrados | [ADR-007](adr/ADR-007-payment-integration-strategy.md), [pagamentos](../.junie/guidelines_payments.md), [estratégia de segurança](security/SECURITY_STRATEGY.md) seção 4 | Parcialmente implementado | Cobrança à vista só com o cartão já cifrado: `EncryptedCard`, `CreatePaymentRequest`, `PagBankPaymentGateway` | `EncryptedCardTest`, `CreatePaymentRequestTest`, `PagBankPurchaseIntegrationTest` | O backend está pronto (`PAY-08`); a cifragem na página, com o SDK, é o `WEB-09`, e a prova depende do `EXT-03` |
+| BP-PAY-06 | Crédito: total à vista com confirmação; SDK do provedor protege os dados do cartão; número completo e CVV nunca são registrados | [ADR-007](adr/ADR-007-payment-integration-strategy.md), [pagamentos](../.junie/guidelines_payments.md), [estratégia de segurança](security/SECURITY_STRATEGY.md) seção 4 | Parcialmente implementado | Cobrança à vista só com o cartão já cifrado: `EncryptedCard`, `CreatePaymentRequest`, `PagBankPaymentGateway` | `EncryptedCardTest`, `CreatePaymentRequestTest`, `PagBankPurchaseIntegrationTest` | O backend (`PAY-08`) e a cifragem na página (`WEB-09`) estão prontos; a prova com o SDK oficial depende do `EXT-03` |
 | BP-PAY-07 | Porta `PaymentGateway` com adapter PagBank (API de Pedidos) em sandbox; Cielo como alternativa de outro adapter | [ADR-007](adr/ADR-007-payment-integration-strategy.md) | Parcialmente implementado | Porta `PaymentGateway`, `SimulatedPaymentGateway` e `PagBankPaymentGateway` | `PaymentProviderSelectionTest`, `ObservedPaymentGatewayTest`, `PagBankPaymentGatewayTest` | Pix (`PAY-07`) e crédito (`PAY-08`); o débito é o `PAY-09`. Prová-lo no sandbox depende do `EXT-03` |
 | BP-PAY-08 | Validar que os três meios estão habilitados na conta | [PRD](product/PRD.md) seção 8 (premissa A2), [riscos](product/PRODUCT_RISKS.md) (R-13) | Bloqueado | — | — | Depende da conta do sandbox (`EXT-03`) |
 | BP-PAY-09 | Em timeout, consultar a cobrança original antes de tentar outra operação | [ADR-007](adr/ADR-007-payment-integration-strategy.md), [pagamentos](../.junie/guidelines_payments.md), [homologação](fde/HOMOLOGATION_PLAN.md) | Conforme | `DefaultReconcilePaymentUseCase`, `DefaultCreatePaymentUseCase` | `PaymentReconciliationIntegrationTest`, `PaymentMethodChangeIntegrationTest` | Provado com o provedor simulado. Cartão cuja referência se perdeu: notificação ou operador ([ADR-007](adr/ADR-007-payment-integration-strategy.md)) |
@@ -320,7 +321,7 @@ decisão do responsável pelo projeto (D-05 e D-06, decididas em 2026-12-20).
 | D-23 | O blueprint pede E2E com serviços reais no pipeline da `main`; as 54 jornadas com o Keycloak real rodavam só na máquina de quem entrega | Corrigida: passo próprio no job que sobe a imagem construída | [`ci.yml`](../.github/workflows/ci.yml), [CI/CD](operations/CI_CD_STRATEGY.md) |
 | D-24 | O diagnóstico de isolamento por SQL parou no início do projeto: conhecia três das oito roles atuais e deixava para leitura humana as políticas; as funções que rodam com o privilégio do dono não apareciam | Reescrito: acusa sozinho role, política ou função que ninguém aprovou, com teste que provoca cada defeito | [`tenant-isolation-checks.sql`](../infra/postgres/diagnostics/tenant-isolation-checks.sql), `TenantIsolationDiagnosticsIntegrationTest` |
 | D-25 | Dois runbooks mandavam desligar rotinas por variáveis que o Compose não repassava à aplicação: o comando não teria efeito | O Compose repassa as duas, ligadas por padrão, e um teste confere as que esses runbooks mandam desligar | [`compose.yaml`](../compose.yaml), `RunbookSettingsTest` |
-| D-26 | A jornada J5 pede que a recusa por limite do plano oriente cada papel; só o Proprietário lia algo sobre o PRO, e sem o número | Todo papel lê o limite do PRO e quem o contrata; o Proprietário lê também que a contratação pelo Nexus ainda não está disponível | `frontend/src/features/projects/projects-page.js` |
+| D-26 | A jornada J5 pede que a recusa por limite do plano oriente cada papel; só o Proprietário lia algo sobre o PRO, e sem o número | Todo papel lê o limite do PRO e quem o contrata; o Proprietário lê também onde contratar, em Plano e consumo | `frontend/src/features/projects/projects-page.js` |
 | D-27 | O histórico do projeto consta do PRD como P0 e nunca foi implementado nem registrado como pendência. O blueprint não o pede | Autorizado pelo responsável em 2026-12-30 (`PRJ-06`) e implementado sobre a trilha de auditoria, com a rota e a seção na página do projeto | [PRD](product/PRD.md) (FR-PRJ-09), [histórico do projeto](architecture/PROJECT_HISTORY.md) |
 | D-28 | O discovery simulado espera que um sistema parceiro crie tarefas; a decisão `GOV-34` limitou a API de integração à leitura | Decidida em 2026-12-30: só leitura no P0 (`GOV-45`). A criação segue como não atendida | [matriz de integração](fde/INTEGRATION_MATRIX.md) |
 

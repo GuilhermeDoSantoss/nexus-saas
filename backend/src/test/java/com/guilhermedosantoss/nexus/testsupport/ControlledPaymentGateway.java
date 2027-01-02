@@ -3,6 +3,7 @@ package com.guilhermedosantoss.nexus.testsupport;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedPaymentGateway;
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedScenario;
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
@@ -76,6 +77,11 @@ public final class ControlledPaymentGateway implements PaymentGateway {
 
   private PaymentGateway gateway() {
     return new SimulatedPaymentGateway(scenario, Clock.systemUTC());
+  }
+
+  @Override
+  public PaymentEnvironment environment() {
+    return gateway().environment();
   }
 
   @Override

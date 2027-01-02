@@ -88,7 +88,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(100 * sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{status!=\"429\",uri!~\"/|/home|/organizations|/new-organization|/overview|/projects|/project|/members|/plan|/audit|/settings|/invitation|/assets/.*\"}[5m])), 1e-9)) or vector(0)",
+          "expr": "(100 * sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{status!=\"429\",uri!~\"/|/home|/organizations|/new-organization|/overview|/projects|/project|/members|/plan|/checkout|/audit|/settings|/invitation|/assets/.*\"}[5m])), 1e-9)) or vector(0)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -128,7 +128,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{method=\"GET\",status!=\"429\",uri!~\"/|/home|/organizations|/new-organization|/overview|/projects|/project|/members|/plan|/audit|/settings|/invitation|/assets/.*\"}[5m])))) or vector(0)",
+          "expr": "(histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{method=\"GET\",status!=\"429\",uri!~\"/|/home|/organizations|/new-organization|/overview|/projects|/project|/members|/plan|/checkout|/audit|/settings|/invitation|/assets/.*\"}[5m])))) or vector(0)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

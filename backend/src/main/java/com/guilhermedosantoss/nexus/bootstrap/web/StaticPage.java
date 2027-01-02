@@ -1,114 +1,121 @@
 package com.guilhermedosantoss.nexus.bootstrap.web;
 
 /**
- * The pages of the interface, as a closed catalog: the address a browser asks for and the built
- * document that answers it.
+ * As páginas da interface, como um catálogo fechado: o endereço que o navegador pede e o documento
+ * do build que o responde.
  *
- * <p>Only what is listed here is served as a page. The interface is a set of HTML documents built
- * by the frontend project (ADR-010, one document per screen), and this application delivers them on
- * its own origin, so the browser API, the session cookie and the pages never involve a second site.
- * A closed list, instead of "every file in a directory", keeps the public surface of the
- * application explicit: a file that ends up in the build by mistake is not reachable, and adding a
- * screen is a reviewed change here, in the security chain that reads this catalog and in the
- * frontend build ({@code frontend/vite.config.js} lists the same documents).
+ * <p>Só o que está listado aqui é servido como página. A interface é um conjunto de documentos HTML
+ * construídos pelo projeto do frontend (ADR-010, um documento por tela), e esta aplicação os
+ * entrega na própria origem: a API do navegador, o cookie de sessão e as páginas nunca envolvem um
+ * segundo site. Uma lista fechada, em vez de "todo arquivo de um diretório", mantém explícita a
+ * superfície pública da aplicação: um arquivo que entre no build por engano não é alcançável, e
+ * acrescentar uma tela é uma mudança revisada aqui, na cadeia de segurança que lê este catálogo e
+ * no build do frontend ({@code frontend/vite.config.js} lista os mesmos documentos).
  *
- * <p>The documents are the same for every visitor and carry no data: what a signed-in person sees
- * is fetched by the page from the browser API, which requires the session. That is why the pages
- * themselves need no authentication.
+ * <p>Os documentos são os mesmos para todo visitante e não têm dado nenhum: o que uma pessoa
+ * autenticada vê é buscado pela página na API do navegador, que exige a sessão. É por isso que as
+ * páginas em si não precisam de autenticação.
  */
 public enum StaticPage {
 
-  /** Public entry of the product: what it is and the way in. */
+  /** Entrada pública do produto: o que ele é e por onde se entra. */
   ENTRY("/", "index.html"),
 
   /**
-   * Start of a signed-in person, and where a successful sign-in lands. The page reads what the
-   * person belongs to and sends the browser to the screen that fits: the creation form for someone
-   * with no organization, the organization of someone with exactly one, the list otherwise.
+   * Início de uma pessoa autenticada, e onde um login bem-sucedido chega. A página lê a que a
+   * pessoa pertence e leva o navegador à tela que serve: o formulário de criação para quem não tem
+   * organização, a organização de quem tem exatamente uma, e a lista nos outros casos.
    */
   HOME("/home", "home.html"),
 
-  /** The organizations of the signed-in person: where one is chosen and another can be created. */
+  /** As organizações da pessoa autenticada: onde uma é escolhida e outra pode ser criada. */
   ORGANIZATIONS("/organizations", "organizations.html"),
 
-  /** Form that creates an organization; the first screen of a person who belongs to none. */
+  /** Formulário que cria uma organização; a primeira tela de quem não pertence a nenhuma. */
   NEW_ORGANIZATION("/new-organization", "new-organization.html"),
 
   /**
-   * One organization. Which one is named in the query string ({@code ?organization=<id>}), which
-   * this application ignores when serving the document: the page reads it and asks the browser API,
-   * and the API resolves it against the person's active membership on every request. An identifier
-   * typed by hand therefore reveals nothing; it only changes which request is refused.
+   * Uma organização. Qual delas é dito na consulta do endereço ({@code ?organization=<id>}), que
+   * esta aplicação ignora ao servir o documento: a página a lê e pergunta à API do navegador, e a
+   * API a resolve contra a membership ativa da pessoa a cada requisição. Um identificador digitado
+   * à mão, portanto, não revela nada; só muda qual requisição é recusada.
    */
   ORGANIZATION_OVERVIEW("/overview", "overview.html"),
 
   /**
-   * The projects of one organization, named in the query string like the overview. The document is
-   * public and empty: which projects a person is answered (every project for an owner or an
-   * administrator, the ones they participate in for the other roles) and who may create one are
-   * decided by the browser API on every request, as is the plan limit a creation is checked
-   * against.
+   * Os projetos de uma organização, nomeada na consulta como na visão geral. O documento é público
+   * e vazio: quais projetos uma pessoa recebe (todos para um proprietário ou administrador, os de
+   * que participa para os outros papéis) e quem pode criar um são decididos pela API do navegador a
+   * cada requisição, assim como o limite do plano contra o qual uma criação é conferida.
    */
   ORGANIZATION_PROJECTS("/projects", "projects.html"),
 
   /**
-   * One project. The organization and the project are named in the query string ({@code
-   * ?organization=<id>&project=<id>}), ignored when the document is served. The browser API answers
-   * a project that does not exist, one of another organization and one the person does not
-   * participate in with the same refusal, so an identifier typed by hand does not even reveal
-   * whether a project exists.
+   * Um projeto. A organização e o projeto são nomeados na consulta ({@code
+   * ?organization=<id>&project=<id>}), ignorada quando o documento é servido. A API do navegador
+   * responde com a mesma recusa a um projeto que não existe, a um de outra organização e a um de
+   * que a pessoa não participa: um identificador digitado à mão nem revela se um projeto existe.
    */
   PROJECT("/project", "project.html"),
 
   /**
-   * The members and the invitations of one organization, named in the query string like the
-   * overview. The document is public and empty for the same reason: who may read the list, change a
-   * role, remove someone or invite is decided by the browser API on every request, against the
-   * active membership and the permission matrix. Serving the page to someone whose role may not
-   * read members discloses nothing; the page only shows the refusal.
+   * Os membros e os convites de uma organização, nomeada na consulta como na visão geral. O
+   * documento é público e vazio pelo mesmo motivo: quem pode ler a lista, mudar um papel, remover
+   * alguém ou convidar é decidido pela API do navegador a cada requisição, contra a membership
+   * ativa e a matriz de permissões. Servir a página a quem tem um papel que não lê membros não
+   * revela nada; a página só mostra a recusa.
    */
   ORGANIZATION_MEMBERS("/members", "members.html"),
 
   /**
-   * The plan in force and its usage in one organization, named in the query string like the
-   * overview, next to what each plan offers. The document is public and says nothing about an
-   * organization: what its script writes without asking the application is the offer of each plan,
-   * which is public too. The plan, its period and the usage are answered by the browser API to the
-   * active members, and nothing here contracts a plan: a paid period starts only from a confirmed
-   * payment, decided by the application.
+   * O plano em vigor e o consumo de uma organização, nomeada na consulta como na visão geral, ao
+   * lado do que cada plano oferece. O documento é público e não diz nada sobre uma organização: o
+   * que o script dele escreve sem perguntar à aplicação é a oferta de cada plano, que também é
+   * pública. O plano, o período e o consumo são respondidos pela API do navegador aos membros
+   * ativos, e nada aqui contrata um plano: um período pago só começa em um pagamento confirmado, o
+   * que a aplicação decide.
    */
   ORGANIZATION_PLAN("/plan", "plan.html"),
 
   /**
-   * The audit trail of one organization, named in the query string like the overview, together with
-   * the filters in use. The document is public and empty: the browser API answers the trail to an
-   * owner or an administrator only, judged by the membership active at each request, and validates
-   * every filter again. Nothing the query string holds is read here, so it can neither select nor
-   * reveal an event.
+   * A contratação do PRO por uma organização, nomeada na consulta como na visão geral. O documento
+   * é público e vazio, e o endereço nunca traz o pagamento, o documento nem o cartão de ninguém: os
+   * meios, a cobrança e o resultado vêm da API do navegador, que só os responde a um proprietário.
+   * É a única página que pode carregar um script de fora, e só quando o provedor em uso pede um
+   * cartão ({@link PageResponseHeaders#CHECKOUT_CONTENT_SECURITY_POLICY}).
+   */
+  CHECKOUT("/checkout", "checkout.html"),
+
+  /**
+   * A trilha de auditoria de uma organização, nomeada na consulta como na visão geral, junto com os
+   * filtros em uso. O documento é público e vazio: a API do navegador só responde a trilha a um
+   * proprietário ou administrador, julgado pela membership ativa em cada requisição, e valida cada
+   * filtro de novo. Nada do que a consulta traz é lido aqui, então ela não seleciona nem revela um
+   * evento.
    */
   ORGANIZATION_AUDIT("/audit", "audit.html"),
 
   /**
-   * The settings of one organization, named in the query string like the overview: its data and the
-   * change of its name. The document is public and empty; the browser API accepts the change only
-   * from an owner, on the version of the organization that person saw.
+   * As configurações de uma organização, nomeada na consulta como na visão geral: os dados dela e a
+   * mudança do nome. O documento é público e vazio; a API do navegador só aceita a mudança de um
+   * proprietário, sobre a versão da organização que essa pessoa viu.
    */
   ORGANIZATION_SETTINGS("/settings", "settings.html"),
 
   /**
-   * Acceptance of an invitation. The token of the invitation travels in the fragment of the address
-   * ({@code #token=...}), which a browser never sends to a server: it reaches no access log, no
-   * trace and no {@code Referer}, and arrives only in the body of the request that accepts it.
+   * Aceite de um convite. O token do convite viaja no fragmento do endereço ({@code #token=...}),
+   * que um navegador nunca envia a um servidor: ele não chega a nenhum log de acesso, trace nem
+   * {@code Referer}, e só vem no corpo da requisição que o aceita.
    */
   INVITATION("/invitation", "invitation.html");
 
   /**
-   * Scripts, style sheets, fonts and images the pages load. The build names each file after a hash
-   * of its content, so a file never changes under the same name.
+   * Scripts, folhas de estilo, fontes e imagens que as páginas carregam. O build dá a cada arquivo
+   * um nome com o hash do conteúdo, então um arquivo nunca muda sob o mesmo nome.
    */
   public static final String ASSETS_PATH_PATTERN = "/assets/**";
 
-  /** Directory of those files inside the built interface. */
+  /** Diretório desses arquivos dentro da interface construída. */
   static final String ASSETS_DIRECTORY = "assets/";
 
   private final String path;
@@ -120,18 +127,18 @@ public enum StaticPage {
   }
 
   /**
-   * Address of the page, matched exactly: no trailing slash, no file extension.
+   * Endereço da página, comparado por inteiro: sem barra no fim e sem extensão de arquivo.
    *
-   * @return the request path
+   * @return o caminho da requisição
    */
   public String path() {
     return path;
   }
 
   /**
-   * Name of the built document, relative to the root of the built interface.
+   * Nome do documento construído, a partir da raiz da interface construída.
    *
-   * @return the file name
+   * @return o nome do arquivo
    */
   String file() {
     return file;

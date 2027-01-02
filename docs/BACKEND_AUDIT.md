@@ -925,7 +925,7 @@ além da lista literal do pedido (situação, meio, valor, data e identificadore
 a role da aplicação lê seis colunas de `payment_treatments`.
 
 Uma rota nova no contrato OpenAPI, com o erro `payment.invalid_cursor`. Três changesets, num arquivo novo, sem role
-nova. Falta a tela, que é do `WEB-09`. Os indicadores não mudam: só o aceite do responsável conclui um item.
+nova. A tela veio depois, com o `WEB-09`. Os indicadores não mudam: só o aceite do responsável conclui um item.
 
 ### 13.20 O que as notificações do provedor mudaram no backend (`PAY-05`)
 
@@ -980,7 +980,7 @@ nem abre dois períodos. O que está pronto e o que não está:
 | Crédito no PagBank | Adaptador implementado (`PAY-08`) e provado contra o mesmo servidor local; a prova depende da mesma conta |
 | Débito com 3DS no PagBank | **Não implementado** (`PAY-09`); depende também da política de conteúdo (`GOV-22`) |
 | Boleto | Não implementado (`PAY-12`) |
-| Tela de contratação | Não implementada (`WEB-09`) |
+| Tela de contratação | Implementada para Pix e crédito (`WEB-09`), provada com o provedor simulado e com o mesmo servidor local |
 | Execução no sandbox | **Nenhuma** |
 
 | # | Achado da revisão financeira | Encaminhamento |
@@ -1014,7 +1014,7 @@ que não dizia nada sobre a gravação. E havia um segundo defeito, que ninguém
 | O driver espera 15 s por uma resposta do banco (`socketTimeout`) | Uma conexão que emudecia prendia a requisição e uma vaga do pool até o TCP desistir | `application.yaml`, [STACK](architecture/STACK.md), seção 7.8 |
 | O que roda depois da transação não derruba a resposta | Uma métrica que falhasse transformaria em erro uma alteração já gravada | `AfterCommit` |
 
-As 16 operações de escrita da API do navegador (15 rotas; a contratação do PRO ainda não tem tela, `WEB-09`) foram
+As 16 operações de escrita da API do navegador (15 rotas) foram
 exercitadas por HTTP com a conexão cortada antes e depois de o banco aplicar o `COMMIT`, e a repetição de cada uma foi
 conferida (`UnknownWriteOutcomeHttpIntegrationTest`). Só duas duplicam:
 criar projeto e criar tarefa, que não têm chave de idempotência nem versão. A interface procura o item antes de
@@ -1104,7 +1104,20 @@ chamada ao PagBank.
 | Uma aprovação na criação não confirma nada | Só a consulta autenticada, com o valor conferido, ativa o PRO | `PagBankPaymentGateway` |
 | O motivo da recusa do banco fica no log | Devolvê-lo ajudaria quem testa cartões roubados (T-40) | `PagBankPaymentGateway` |
 
-### 13.28 Parecer
+### 13.28 O que a tela de contratação mudou no backend (`WEB-09`)
+
+Nenhuma rota, migration ou privilégio novo. A página usa as rotas que já existiam ([interface](architecture/WEB_FRONTEND.md),
+seção 3.11).
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| A rota dos meios de pagamento diz também em que ambiente a cobrança seria feita: simulado, sandbox ou nenhum | A tela precisa avisar que nenhum dinheiro se move, e só o backend sabe qual provedor está em uso | `PaymentOptions`, `PaymentEnvironment` |
+| `/checkout` entra no catálogo de páginas | Uma página fora do catálogo não é servida | `StaticPage` |
+| A política de conteúdo dessa página libera o arquivo exato da biblioteca de cartões, e só quando o provedor em uso precisa dela | O cartão é cifrado no navegador por uma biblioteca do PagBank (`GOV-20`). Com o provedor simulado, a política é a mesma das outras páginas | `PageResponseHeaders`, `ProviderCardLibrary`, `HttpSecurityConfiguration` |
+
+**O que isto não prova:** que a biblioteca oficial funciona sob essa política. Depende da conta de testes (`EXT-03`).
+
+### 13.29 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -1152,9 +1165,11 @@ veio no PR 120 (merge `607ca82`), com os 10 check runs verdes
 13.24), no PR 121 (merge `c69a4aa`), do mesmo modo
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-121)). A privacidade e a observabilidade
 financeira vieram no PR 122 (merge `0d9adee`), também com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-122)), e o Pix pelo PagBank (`PAY-07`, seção 13.26), no
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-122)), o Pix pelo PagBank (`PAY-07`, seção 13.26), no
 PR 123 (merge `bb68b79`), do mesmo modo
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-123)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-123)), e o cartão de crédito pelo PagBank (`PAY-08`,
+seção 13.27), no PR 124 (merge `60aa365`), também com os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-124)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` está encerrado; fica
 para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.

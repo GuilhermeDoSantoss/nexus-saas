@@ -15,10 +15,10 @@ import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;
 
 /**
- * Startup as the integrity check of a deployment: the application maps exactly the pages of the
- * catalog and refuses to start over a build output that is missing a page or a file a page loads.
- * Each test writes a build output of its own, so the broken cases are real directories and not
- * mocks of the resource loader.
+ * A subida como conferência de integridade de uma implantação: a aplicação mapeia exatamente as
+ * páginas do catálogo e se recusa a subir sobre um build sem uma página ou sem um arquivo que uma
+ * página carrega. Cada teste escreve o próprio build, então os casos quebrados são diretórios de
+ * verdade, e não imitações do carregador de recursos.
  */
 class WebFrontendConfigurationTest {
 
@@ -49,6 +49,7 @@ class WebFrontendConfigurationTest {
             "/project",
             "/members",
             "/plan",
+            "/checkout",
             "/audit",
             "/settings",
             "/invitation")
@@ -66,7 +67,10 @@ class WebFrontendConfigurationTest {
         .withMessageContaining("npm run build");
   }
 
-  /** The case of an image built from a partial copy: the page is there, what it loads is not. */
+  /**
+   * O caso de uma imagem construída de uma cópia parcial: a página está lá, e o que ela carrega
+   * não.
+   */
   @Test
   void refusesToStartWhenAPageLoadsAFileThatIsNotInTheBuild() throws IOException {
     writeCompleteBuild();
@@ -78,7 +82,7 @@ class WebFrontendConfigurationTest {
         .withMessageContaining("incomplete");
   }
 
-  /** Query strings and fragments are not part of the file name. */
+  /** Consultas e fragmentos não fazem parte do nome do arquivo. */
   @Test
   void acceptsAReferenceWithAQueryStringOrAFragment() throws IOException {
     writeCompleteBuild();
@@ -88,8 +92,8 @@ class WebFrontendConfigurationTest {
   }
 
   /**
-   * The counterpart of the test above: a reference with a query string is still a reference. If the
-   * check skipped it, this build would start and the page would ask for a file that is not there.
+   * A contrapartida do teste acima: uma referência com consulta ainda é uma referência. Se a
+   * conferência a pulasse, este build subiria e a página pediria um arquivo que não existe.
    */
   @Test
   void refusesToStartWhenAFileReferencedWithAQueryStringIsMissing() throws IOException {
@@ -104,8 +108,8 @@ class WebFrontendConfigurationTest {
   }
 
   /**
-   * The documents of a refusal are under the same check, and matter more: a missing one would only
-   * be noticed when something else had already failed.
+   * Os documentos de uma recusa passam pela mesma conferência, e importam mais: a falta de um só
+   * seria notada quando outra coisa já tivesse falhado.
    */
   @ParameterizedTest
   @EnumSource(ErrorPage.class)

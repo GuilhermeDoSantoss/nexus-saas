@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.application.usecase;
 
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentOption;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentOptions;
 import com.guilhermedosantoss.nexus.payments.application.port.CardPublicKeys;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
@@ -8,7 +9,6 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.Permission;
 import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -36,17 +36,19 @@ public final class DefaultListPaymentOptionsUseCase implements ListPaymentOption
   }
 
   @Override
-  public List<PaymentOption> execute(TenantAccess access) {
+  public PaymentOptions execute(TenantAccess access) {
     Objects.requireNonNull(access, "access");
     guard.require(access, Permission.PLAN_SUBSCRIBE, ResourceFacts.none());
-    return gateway.map(this::optionsOf).orElseGet(List::of);
+    return gateway.map(this::optionsOf).orElse(PaymentOptions.NONE);
   }
 
-  private List<PaymentOption> optionsOf(PaymentGateway provider) {
-    return provider.methods().stream()
-        .sorted()
-        .flatMap(method -> option(provider, method).stream())
-        .toList();
+  private PaymentOptions optionsOf(PaymentGateway provider) {
+    return new PaymentOptions(
+        Optional.of(provider.environment()),
+        provider.methods().stream()
+            .sorted()
+            .flatMap(method -> option(provider, method).stream())
+            .toList());
   }
 
   private Optional<PaymentOption> option(PaymentGateway provider, PaymentMethod method) {

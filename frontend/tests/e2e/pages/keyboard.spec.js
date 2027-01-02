@@ -1,7 +1,7 @@
 /**
- * The internal pages with the keyboard alone: the skip link comes first, every stop shows the
- * focus indicator, no control is left out of the walk, and a dialog that is still opening keeps
- * the keys away from the page behind it. The backend answers are simulated
+ * As páginas internas só com o teclado: o atalho para o conteúdo vem primeiro, toda parada mostra o
+ * indicador de foco, nenhum controle fica fora do percurso, e um diálogo que ainda está abrindo
+ * mantém as teclas longe da página atrás dele. As respostas do backend são simuladas
  * (tests/e2e/support/backend.js).
  */
 import { expect, test } from '@playwright/test';
@@ -16,8 +16,10 @@ import {
   withCsrfCookie,
 } from '../support/backend.js';
 import { simulateAudit } from '../support/audit.js';
+import { CARD_PUBLIC_KEY, simulateCardLibrary } from '../support/card-library.js';
 import { focusIndicator, rememberRestingStyles, stopsNeverFocused } from '../support/focus.js';
 import { simulateOverview } from '../support/overview.js';
+import { payment, simulateCheckout } from '../support/payments.js';
 import { simulatePeople } from '../support/people.js';
 import { simulatePlan } from '../support/plan.js';
 import { simulateSettings } from '../support/settings.js';
@@ -26,19 +28,19 @@ import { PORTAL_ID, simulateWorkspace } from '../support/workspace.js';
 const INVITATION = `/invitation#token=${INVITATION_TOKEN}`;
 const PROJECT = `/project?organization=${AURORA.id}&project=${PORTAL_ID}`;
 
-/** The session and the simulated projects of the pages of projects. */
+/** A sessão e os projetos simulados das páginas de projetos. */
 async function withProjects(page) {
   await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
   return simulateWorkspace(page, AURORA.id);
 }
 
-/** The participants of the project, drawn with their names. */
+/** Os participantes do projeto, desenhados com os nomes. */
 const participants = (page) =>
   page.getByRole('list', { name: 'Participantes do projeto' }).getByRole('listitem');
 
 /**
- * The page of the project with every part of it drawn, the filter of the tasks included: a
- * control created after the resting styles are recorded has no record.
+ * A página do projeto com todas as partes desenhadas, incluindo o filtro das tarefas: um controle
+ * criado depois do registro dos estilos em repouso não tem registro.
  */
 const projectDrawn = (page) =>
   page
@@ -48,13 +50,13 @@ const projectDrawn = (page) =>
     .filter({ has: page.locator('option', { hasText: 'Davi Rocha' }) })
     .filter({ hasNot: page.locator('.placeholder-glow') });
 
-/** Presses of Tab in the walk of a page that does not say how many it needs. */
+/** Quantas vezes Tab é pressionado no percurso de uma página que não diz de quantas precisa. */
 const DEFAULT_PRESSES = 20;
 
 /**
- * The pages, how each is prepared, and what tells that it is ready. The walk presses Tab more
- * times than the page has stops (`presses`, for a page with more of them than the default), and
- * its last assertion proves it reached them all.
+ * As páginas, como cada uma é preparada e o que diz que ela está pronta. O percurso pressiona Tab
+ * mais vezes do que a página tem paradas (`presses`, para uma página com mais delas do que o
+ * padrão), e a última verificação prova que ele chegou a todas.
  */
 const PAGES = [
   {
@@ -76,7 +78,8 @@ const PAGES = [
       await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
       await simulateOverview(page, AURORA);
     },
-    // Every part drawn: a control created after the resting styles are recorded has no record.
+    // Todas as partes desenhadas: um controle criado depois do registro dos estilos em repouso não
+    // tem registro.
     ready: (page) =>
       page
         .getByRole('main')
@@ -91,20 +94,21 @@ const PAGES = [
       await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
       await simulatePeople(page, AURORA.id);
     },
-    // Both lists drawn: a control created after the resting styles are recorded has no record.
+    // As duas listas desenhadas: um controle criado depois do registro dos estilos em repouso não
+    // tem registro.
     ready: (page) =>
       page
         .getByRole('main')
         .filter({ has: page.getByRole('list', { name: 'Membros ativos' }) })
         .filter({ has: page.getByRole('list', { name: 'Convites' }) }),
-    // Two buttons per member and one per pending invitation, besides the header and the filter.
+    // Dois botões por membro e um por convite pendente, além do cabeçalho e do filtro.
     presses: 45,
   },
   {
     name: 'projects',
     path: `/projects?organization=${AURORA.id}`,
     prepare: withProjects,
-    // The list and the usage drawn: both arrive after the page.
+    // A lista e o consumo desenhados: os dois chegam depois da página.
     ready: (page) =>
       page
         .getByRole('main')
@@ -121,6 +125,31 @@ const PAGES = [
     ready: (page) => page.getByRole('meter'),
   },
   {
+    // A compra com os campos do cartão, que é o formulário mais longo da página.
+    name: 'checkout',
+    path: `/checkout?organization=${AURORA.id}`,
+    prepare: async (page) => {
+      await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
+      await simulateCardLibrary(page);
+      await simulateCheckout(page, AURORA.id, {
+        options: {
+          environment: 'SANDBOX',
+          methods: [{ method: 'CREDIT_CARD', cardPublicKey: CARD_PUBLIC_KEY }],
+        },
+      });
+    },
+    ready: (page) => page.getByLabel('Nome impresso no cartão'),
+  },
+  {
+    name: 'checkout with a Pix to pay',
+    path: `/checkout?organization=${AURORA.id}`,
+    prepare: async (page) => {
+      await signedInWith(page, { organizations: [AURORA, LUME, VERTICE] });
+      await simulateCheckout(page, AURORA.id, { payments: [payment()] });
+    },
+    ready: (page) => page.getByLabel('Pix Copia e Cola'),
+  },
+  {
     name: 'audit',
     path: `/audit?organization=${AURORA.id}`,
     prepare: async (page) => {
@@ -128,7 +157,7 @@ const PAGES = [
       await simulateAudit(page, AURORA);
     },
     ready: (page) => page.getByRole('list', { name: 'Eventos da organização' }),
-    // The filters, with the parts of two dates and their calendars, and up to two links per event.
+    // Os filtros, com as partes de duas datas e os calendários delas, e até dois links por evento.
     presses: 50,
   },
   {
@@ -145,8 +174,8 @@ const PAGES = [
     path: `${PROJECT}&view=board`,
     prepare: withProjects,
     ready: projectDrawn,
-    // Two buttons per task, each column and the board itself, besides the header, the filters and
-    // the participants.
+    // Dois botões por tarefa, cada coluna e o próprio quadro, além do cabeçalho, dos filtros e dos
+    // participantes.
     presses: 50,
   },
   {
@@ -168,12 +197,12 @@ const PAGES = [
     prepare: (page) => answerSession(page, signedOut()),
     ready: (page) => page.getByRole('link', { name: 'Entrar em nova aba' }),
   },
-  // The pages of a refusal: static, so ready as soon as they are open.
+  // As páginas de uma recusa: estáticas, e por isso prontas assim que abrem.
   ...[
     ['not found', '/not-found', 'Ir para o início'],
     ['sign-in failed', '/sign-in-failed', 'Entrar novamente'],
-    // Without a skip link on purpose: its fragment would replace the one of the address the person
-    // was opening, which may be an invitation.
+    // Sem o atalho para o conteúdo, de propósito: o fragmento dele tomaria o lugar do que está no
+    // endereço que a pessoa abria, que pode ser um convite.
     ['unavailable', '/unavailable', 'Ir para o início', false],
   ].map(([name, path, wayOut, skipLink]) => ({
     name,
@@ -201,7 +230,7 @@ test.describe('internal pages with the keyboard', () => {
       await rememberRestingStyles(page);
       const withoutIndicator = [];
 
-      // More presses than the page has stops.
+      // Mais vezes do que a página tem paradas.
       for (let press = 0; press < presses; press += 1) {
         await page.keyboard.press('Tab');
         const focused = await focusIndicator(page);
@@ -231,8 +260,8 @@ test.describe('internal pages with the keyboard', () => {
       await page.keyboard.press('Enter');
       await expect(page.locator('main')).toBeFocused();
       if (path === INVITATION) {
-        // The fragment of this address is the invitation: following the skip link as a link
-        // would replace it by `#main`, and a reload would then find no invitation.
+        // O fragmento deste endereço é o convite: seguir o atalho como um link o trocaria por
+        // `#main`, e recarregar a página não encontraria mais convite nenhum.
         await expect(page).toHaveURL(INVITATION);
         await page.reload();
         await expect(ready(page)).toBeVisible();
@@ -247,7 +276,7 @@ test.describe('internal pages with the keyboard', () => {
     const link = entry.getByRole('link', { name: LUME.name });
     await expect(link).toBeVisible();
 
-    // Reached with the keyboard, so the browser treats the focus as visible.
+    // Alcançado pelo teclado, para o navegador tratar o foco como visível.
     await page.getByRole('main').getByRole('link', { name: 'Nova organização' }).focus();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
@@ -256,8 +285,8 @@ test.describe('internal pages with the keyboard', () => {
     const ring = await link.evaluate((node) => {
       const after = getComputedStyle(node, '::after');
       const item = node.closest('li').getBoundingClientRect();
-      // The pseudo-element fills the entry inside its border: one pixel less on each side, and a
-      // fraction of a pixel of rounding on a height that is not a whole number.
+      // O pseudoelemento preenche o item por dentro da borda: um pixel a menos de cada lado, e uma
+      // fração de pixel de arredondamento em uma altura que não é um número inteiro.
       const fills = (size, of) => of - Number.parseFloat(size) < 3 && Number.parseFloat(size) <= of;
       return {
         style: after.outlineStyle,
@@ -269,9 +298,9 @@ test.describe('internal pages with the keyboard', () => {
     expect(ring).toEqual({ style: 'solid', width: 2, covers: true, own: 'none' });
   });
 
-  // Bootstrap traps the focus only when a modal has finished opening (about 450 ms). Until then
-  // the backdrop keeps the mouse away from the page, and src/shared/components/modal-opening.js
-  // does the same for Tab. Without it, the three keys below open a second dialog over the first.
+  // O Bootstrap só prende o foco quando o diálogo termina de abrir (cerca de 450 ms). Até lá o
+  // fundo mantém o mouse longe da página, e src/shared/components/modal-opening.js faz o mesmo com
+  // Tab. Sem ele, as três teclas abaixo abrem um segundo diálogo sobre o primeiro.
   test.describe('while a dialog is still opening', () => {
     test('a dialog with content keeps Tab and Enter away from the page behind it', async ({
       page,
@@ -280,7 +309,7 @@ test.describe('internal pages with the keyboard', () => {
       await page.goto(PROJECT);
       await expect(participants(page)).toHaveCount(3);
 
-      // The control right after this one in the page is "Sair do projeto".
+      // O controle logo depois deste na página é "Sair do projeto".
       await page.getByRole('button', { name: 'Adicionar participantes' }).focus();
       await page.keyboard.press('Enter');
       await page.keyboard.press('Tab');
@@ -298,7 +327,7 @@ test.describe('internal pages with the keyboard', () => {
       await page.goto(PROJECT);
       await expect(participants(page)).toHaveCount(3);
 
-      // The control right after this one in the page is "Nova tarefa".
+      // O controle logo depois deste na página é "Nova tarefa".
       await page.getByRole('button', { name: 'Arquivar', exact: true }).focus();
       await page.keyboard.press('Enter');
       await page.keyboard.press('Tab');
@@ -308,7 +337,7 @@ test.describe('internal pages with the keyboard', () => {
       await expect(question.getByRole('button', { name: 'Cancelar' })).toBeFocused();
       await expect(page.locator('.modal')).toHaveCount(1);
       await expect(question).toHaveAccessibleName('Arquivar o projeto Portal do cliente?');
-      // Nothing was asked of the backend, and the keyboard works again once the question is up.
+      // Nada foi pedido ao backend, e o teclado volta a funcionar quando a pergunta aparece.
       expect(workspace.changes()).toEqual([]);
       await page.keyboard.press('Tab');
       await expect(question.getByRole('button', { name: 'Arquivar projeto' })).toBeFocused();
@@ -324,7 +353,7 @@ test.describe('internal pages with the keyboard', () => {
       await expect(dialog.getByLabel('Nome')).toBeFocused();
       await page.keyboard.press('Tab');
 
-      // The hold ended with the opening: the next field takes the focus.
+      // A retenção terminou com a abertura: o campo seguinte recebe o foco.
       await expect(dialog.getByLabel('Descrição (opcional)')).toBeFocused();
     });
   });

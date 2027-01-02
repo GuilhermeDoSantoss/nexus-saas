@@ -87,6 +87,8 @@ Limites, declarados para não superestimar a evidência:
 | Prettier | — | — | Em uso: 3.10.3 (formatação de JavaScript, CSS, HTML e JSON) |
 | Fonte Inter | — | — | Em uso: `@fontsource-variable/inter` 6.0.1 (SIL OFL 1.1), servida pela aplicação |
 | Ícones | — | — | Em uso: `lucide` 1.96.0 (ISC), importados um a um |
+| QR Code do Pix | — | — | Em uso: `uqr` 0.1.3 (MIT), sem dependências; o desenho é feito na página (`WEB-09`) |
+| Leitura do QR Code em teste | — | — | Em uso: `jsqr` 1.4.0 (Apache-2.0), só nos testes de navegador |
 | Acessibilidade em teste | — | — | Em uso: `@axe-core/playwright` 4.14.1 |
 
 O blueprint fixa **Node 22 LTS (≥ 22.12)**. As ferramentas de lint elevam o piso

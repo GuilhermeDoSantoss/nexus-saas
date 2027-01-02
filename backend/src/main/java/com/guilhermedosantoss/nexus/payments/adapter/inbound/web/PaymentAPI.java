@@ -27,8 +27,8 @@ import org.springframework.web.bind.annotation.RequestParam;
  * OWNER: todo outro papel recebe {@code 403 authorization.permission_denied} em todas as rotas.
  *
  * <p><b>Saber como se pode pagar</b> ({@code PAY-08}): {@code GET .../payment-options}: {@code 200
- * {methods}}, só com os meios que funcionam agora. Um cartão vem com a chave pública com que a
- * página o cifra; sem ela, ele não está na lista.
+ * {environment, methods}}, só com os meios que funcionam agora. Um cartão vem com a chave pública
+ * com que a página o cifra; sem ela, ele não está na lista.
  *
  * <p><b>Iniciar uma compra</b>: {@code POST .../payments} com {@code plan}, {@code method}, {@code
  * payerDocument} e, por cartão, {@code card} ({@link EncryptedCardRequest}), o token CSRF e uma
@@ -179,10 +179,10 @@ public interface PaymentAPI {
       operationId = "listPaymentOptions",
       summary = "Meios de pagamento disponíveis",
       description =
-          "Somente OWNER. Os meios pelos quais se pode contratar agora; a lista vem vazia onde não"
-              + " há contratação. Com `cardPublicKey`, a página cifra o cartão com essa chave antes"
-              + " de enviá-lo. Um cartão cuja chave o provedor não informou não aparece, e os"
-              + " outros meios continuam.")
+          "Somente OWNER. Os meios pelos quais se pode contratar agora, e em que ambiente; a lista"
+              + " vem vazia onde não há contratação. Com `cardPublicKey`, a página cifra o cartão"
+              + " com essa chave antes de enviá-lo. Um cartão cuja chave o provedor não informou não"
+              + " aparece, e os outros meios continuam.")
   @ApiResponse(
       responseCode = "200",
       description = "Os meios disponíveis",
@@ -193,7 +193,7 @@ public interface PaymentAPI {
                   @ExampleObject(
                       value =
                           """
-                          {"methods": [{"method": "PIX", "cardPublicKey": null}, {"method": "CREDIT_CARD", "cardPublicKey": "chave-publica-em-base64"}]}
+                          {"environment": "SANDBOX", "methods": [{"method": "PIX", "cardPublicKey": null}, {"method": "CREDIT_CARD", "cardPublicKey": "chave-publica-em-base64"}]}
                           """)))
   @ProblemResponse(status = 403, codes = "authorization.permission_denied")
   @GetMapping(path = PAYMENT_OPTIONS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)

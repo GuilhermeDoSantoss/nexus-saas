@@ -4755,10 +4755,10 @@ paths:
       - Membros
   /app/api/v1/organizations/{tenantId}/payment-options:
     get:
-      description: "Somente OWNER. Os meios pelos quais se pode contratar agora; a\
-        \ lista vem vazia onde não há contratação. Com `cardPublicKey`, a página cifra\
-        \ o cartão com essa chave antes de enviá-lo. Um cartão cuja chave o provedor\
-        \ não informou não aparece, e os outros meios continuam."
+      description: "Somente OWNER. Os meios pelos quais se pode contratar agora, e\
+        \ em que ambiente; a lista vem vazia onde não há contratação. Com `cardPublicKey`,\
+        \ a página cifra o cartão com essa chave antes de enviá-lo. Um cartão cuja\
+        \ chave o provedor não informou não aparece, e os outros meios continuam."
       operationId: listPaymentOptions
       parameters:
       - description: "Organização. Na API do navegador, resolvida contra a membership\
@@ -4775,6 +4775,7 @@ paths:
           content:
             application/json:
               example:
+                environment: SANDBOX
                 methods:
                 - method: PIX
                   cardPublicKey: null
@@ -11569,11 +11570,24 @@ components:
     PaymentOptionsResponse:
       type: object
       properties:
+        environment:
+          type:
+          - string
+          - "null"
+          description: "`SIMULATED`: o provedor do laboratório responde sozinho, e\
+            \ nada do que ele devolve pode ser pago. `SANDBOX`: o ambiente de testes\
+            \ do provedor. Em nenhum dos dois há dinheiro de verdade. Nulo onde nã\
+            o há contratação"
+          enum:
+          - SIMULATED
+          - SANDBOX
+          - null
         methods:
           type: array
           items:
             $ref: "#/components/schemas/PaymentOptionResponse"
       required:
+      - environment
       - methods
     PaymentPageResponse:
       type: object

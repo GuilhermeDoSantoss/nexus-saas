@@ -33,7 +33,8 @@
  *   mudar a situação de   os papéis que gerenciam o projeto, em qualquer tarefa; membro, nas
  *   uma tarefa            tarefas atribuídas a ele, e nada mais nelas; leitor, nunca
  *   nomes das pessoas     todos os papéis menos leitor (a lista de colaboradores)
- *   contratar o plano     proprietário
+ *   contratar o plano e   proprietário
+ *   ver os pagamentos
  *   ler a trilha de       proprietário e administrador
  *   auditoria
  *   página de             proprietário e administrador. Os dados dela são legíveis por todo
@@ -238,5 +239,16 @@ export function canRenameOrganization(role) {
  * @returns {boolean}
  */
 export function canContractPlan(role) {
+  return role === 'OWNER';
+}
+
+/**
+ * Se um papel vê os pagamentos da organização: tudo o que é financeiro é de quem é proprietário, e
+ * um administrador não o recebe.
+ *
+ * @param {unknown} role o papel da pessoa na organização
+ * @returns {boolean}
+ */
+export function canReadPayments(role) {
   return role === 'OWNER';
 }

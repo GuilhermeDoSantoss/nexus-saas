@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
+import com.guilhermedosantoss.nexus.payments.application.dto.PaymentEnvironment;
 import com.guilhermedosantoss.nexus.payments.application.port.CardPublicKeys;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
@@ -207,6 +208,11 @@ class RememberedCardPublicKeyTest {
     public Optional<CardPublicKey> cardPublicKey() {
       questions++;
       return provider.get();
+    }
+
+    @Override
+    public PaymentEnvironment environment() {
+      throw new AssertionError("Only the key is asked for");
     }
 
     @Override
