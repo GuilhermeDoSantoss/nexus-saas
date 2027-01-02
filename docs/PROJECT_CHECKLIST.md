@@ -1432,6 +1432,7 @@ backend não foi tocado.
 |---|---|---|
 | Média | No telefone, o seletor mostrava uma ou duas letras do nome da organização, porque o nome do produto ocupava o lugar | Só o símbolo da marca divide a linha com o seletor. Um teste de navegador confere em 320 px |
 | Média | Nas telas novas, páginas curtas deixavam uma faixa escura abaixo do conteúdo, e um título escuro caiu sobre fundo escuro | O conteúdo ocupa a altura da tela, e os títulos dentro de uma faixa escura usam a cor dela |
+| Média | A primeira execução do CI no PR 128 reprovou: o teste que compara o tema de login com a interface lê `infra/keycloak/` e `compose.yaml`, que o contêiner do job não recebia. Em um clone os dois existem, e por isso o teste passava fora do CI | O job monta os dois só para leitura. A falha foi reproduzida com as montagens antigas, e o passo inteiro passou com as novas, sem mudar o teste |
 | Baixa | Duas tarefas movidas uma logo depois da outra: só a segunda recebia o destaque | A página guarda todas as que estão chegando. O teste falha com o código anterior |
 | Baixa | A entrada animada de cada página durava tempo demais e atrasava o primeiro clique | Um terço de segundo ao todo |
 | Baixa | No convite, o ícone ficava espremido em telas de 360 px ou menos | O ícone não encolhe |
