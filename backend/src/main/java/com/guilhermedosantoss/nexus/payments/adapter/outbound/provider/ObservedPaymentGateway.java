@@ -1,10 +1,11 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -47,6 +49,7 @@ public final class ObservedPaymentGateway implements PaymentGateway {
 
   private static final String REQUEST_CHARGE = "request_charge";
   private static final String FIND_CHARGE = "find_charge";
+  private static final String FIND_CARD_KEY = "find_card_key";
   private static final String FAILED = "failed";
 
   /** Todas as formas como cada chamada pode terminar, como o rótulo as escreve. */
@@ -55,7 +58,9 @@ public final class ObservedPaymentGateway implements PaymentGateway {
           REQUEST_CHARGE,
           List.of("awaiting_payer", "in_progress", "declined", "not_created", "unknown", FAILED),
           FIND_CHARGE,
-          List.of("paid", "pending", "declined", "canceled", "unknown", FAILED));
+          List.of("paid", "pending", "declined", "canceled", "unknown", FAILED),
+          FIND_CARD_KEY,
+          List.of("found", "unknown", FAILED));
 
   private static final Logger LOG = LoggerFactory.getLogger(ObservedPaymentGateway.class);
 
@@ -84,7 +89,20 @@ public final class ObservedPaymentGateway implements PaymentGateway {
   }
 
   @Override
-  public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
+  public boolean needsCard(PaymentMethod method) {
+    return provider.needsCard(method);
+  }
+
+  /** Sem aviso no log: só quem fala com o provedor sabe por que a chave não veio. */
+  @Override
+  public Optional<CardPublicKey> cardPublicKey() {
+    NoOpenTransaction.requireFor(CALL);
+    return measured(
+        FIND_CARD_KEY, provider::cardPublicKey, key -> key.isPresent() ? "found" : "unknown");
+  }
+
+  @Override
+  public ChargeOutcome requestCharge(Payment payment, Payer payer) {
     NoOpenTransaction.requireFor(CALL);
     ChargeOutcome outcome;
     try {

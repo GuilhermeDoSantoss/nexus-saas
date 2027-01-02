@@ -89,6 +89,7 @@ final class AuthorizationBoundaryExpectations {
     SUMMARY_READ("GET …/{tenantId}/summary", false, true),
     USAGE_READ("GET …/{tenantId}/usage", false, true),
     SUBSCRIPTION_READ("GET …/{tenantId}/subscription", false, true),
+    PAYMENT_OPTIONS("GET …/{tenantId}/payment-options", false, true),
     PAYMENT_CREATE("POST …/{tenantId}/payments", true, true),
     PAYMENT_LIST("GET …/{tenantId}/payments", false, true),
     PAYMENT_READ("GET …/{tenantId}/payments/{paymentId}", false, true),
@@ -226,8 +227,9 @@ final class AuthorizationBoundaryExpectations {
     // ENT-05, decisão D3: todo membro lê o plano, os limites, o consumo e as datas do período.
     roles(rows, Action.USAGE_READ, ok, ok, ok, ok, ok);
     roles(rows, Action.SUBSCRIPTION_READ, ok, ok, ok, ok, ok);
-    // PAY-03, PAY-10, FR-PAY-01, FR-PAY-11: o que a organização paga é só do OWNER, inclusive ler o
-    // pagamento e o histórico dele.
+    // PAY-03, PAY-08, PAY-10, FR-PAY-01, FR-PAY-11: o que a organização paga é só do OWNER,
+    // inclusive saber por quais meios se pode pagar, ler o pagamento e o histórico dele.
+    roles(rows, Action.PAYMENT_OPTIONS, ok, no, no, no, no);
     roles(rows, Action.PAYMENT_CREATE, created, no, no, no, no);
     roles(rows, Action.PAYMENT_LIST, ok, no, no, no, no);
     roles(rows, Action.PAYMENT_READ, ok, no, no, no, no);

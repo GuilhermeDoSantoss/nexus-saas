@@ -114,6 +114,7 @@ distingue cores.
 | Histórico de pagamentos, só para o Proprietário: tudo o que a organização contratou, com o dinheiro que chegou e não comprou nada e o que foi devolvido ou contestado, porque a situação sozinha engana; nenhum código que paga, nenhuma referência do provedor e nada de quem tratou o caso | Implementado (`PAY-10`): isolamento, privilégios por coluna, páginas e planos provados em PostgreSQL. Falta a tela, que vem com o checkout | [pagamentos](docs/architecture/PAYMENTS.md), seção 2.6; [paginação](docs/api/PAGINATION.md) |
 | Notificações do provedor de pagamento: um endereço próprio aceita só o que traz a prova oficial de origem, e a mensagem nunca confirma nada, só faz a aplicação perguntar ao provedor na hora; uma cobrança cuja resposta se perdeu é encontrada por elas | Implementado (`PAY-05`), com mensagens no formato da documentação oficial e chaves geradas pelos testes. **Nenhuma notificação verdadeira chegou ainda** | [pagamentos](docs/architecture/PAYMENTS.md), seção 4.8; [segurança](docs/security/HTTP_SECURITY_CHAINS.md) |
 | Pix pelo PagBank: a API pede a cobrança ao ambiente de testes do provedor e devolve o Copia e Cola e o prazo; uma resposta que não se reconhece nunca libera outra cobrança; o documento de quem paga não é guardado; a aplicação não sobe com o endereço de produção | Adaptador pronto (`PAY-07`), provado contra um servidor local que responde como a documentação oficial. **Nenhuma chamada chegou ao PagBank ainda** | [pagamentos](docs/architecture/PAYMENTS.md#27-o-pix-pelo-pagbank-pay-07); [conta de testes](docs/operations/PAGBANK_SANDBOX.md) |
+| Cartão de crédito pelo PagBank: a API diz quais meios funcionam agora e recebe só o cartão já cifrado no navegador; um número em claro é recusado sem ser guardado, repetido ou registrado; a aprovação do banco só ativa o plano depois de conferida no provedor; o motivo de uma recusa não é devolvido | Adaptador pronto (`PAY-08`), provado contra o mesmo servidor local. **Nenhuma chamada chegou ao PagBank ainda**, e a tela que cifra o cartão vem com o checkout | [pagamentos](docs/architecture/PAYMENTS.md#28-o-cartão-de-crédito-pelo-pagbank-pay-08) |
 | Página de checkout | Planejado (P0) | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md), [ADR-012](docs/adr/ADR-012-subscription-expiration-and-reversals.md) |
 | PagBank (sandbox) | Em validação: nenhuma chamada ao provedor foi feita | [ADR-007](docs/adr/ADR-007-payment-integration-strategy.md) |
 | Login pelo navegador (BFF, OIDC com PKCE), sessão no servidor, CSRF e logout | Implementado, provado contra o Keycloak real no smoke test | [sequência de autenticação](docs/architecture/sequence/authentication.md), [cadeias HTTP](docs/security/HTTP_SECURITY_CHAINS.md), [ADR-004](docs/adr/ADR-004-oidc-bff-and-resource-server.md) |
@@ -204,8 +205,8 @@ Um módulo por capacidade de negócio. Módulos só conversam por `application.u
 `application.dto` do módulo dono, ou pelo `shared`; nenhum lê tabelas de outro. Essas regras não
 são convenção: o ArchUnit as verifica a cada build, e uma violação quebra o build. Hoje há código
 em `bootstrap`, `shared`, `access`, `organizations`, `projects`, `entitlements` e `audit`;
-`payments` cria, confirma, reconcilia e lista cobranças com um provedor simulado, ou por Pix no sandbox do
-PagBank (adaptador pronto, ainda não homologado), e `integrations` tem apenas a declaração do pacote.
+`payments` cria, confirma, reconcilia e lista cobranças com um provedor simulado, ou por Pix e cartão de
+crédito no sandbox do PagBank (adaptador pronto, ainda não homologado), e `integrations` tem apenas a declaração do pacote.
 
 <p align="center">
   <a href="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg">

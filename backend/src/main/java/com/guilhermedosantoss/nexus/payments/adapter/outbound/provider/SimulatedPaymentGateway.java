@@ -1,11 +1,12 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
 import com.guilhermedosantoss.nexus.payments.adapter.outbound.provider.SimulatedCharge.Ending;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
@@ -52,9 +53,23 @@ public final class SimulatedPaymentGateway implements PaymentGateway {
     return EnumSet.allOf(PaymentMethod.class);
   }
 
-  /** O documento é exigido como o provedor de verdade exige, e não é usado para nada. */
+  /**
+   * Nunca pede cartão: nenhuma página teria com que cifrá-lo, e um cartão digitado num laboratório
+   * pode ser o de alguém.
+   */
   @Override
-  public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
+  public boolean needsCard(PaymentMethod method) {
+    return false;
+  }
+
+  @Override
+  public Optional<CardPublicKey> cardPublicKey() {
+    return Optional.empty();
+  }
+
+  /** Quem paga é exigido como o provedor de verdade exige, e não é usado para nada. */
+  @Override
+  public ChargeOutcome requestCharge(Payment payment, Payer payer) {
     Objects.requireNonNull(payment, "payment");
     Objects.requireNonNull(payer, "payer");
     return switch (scenario) {

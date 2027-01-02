@@ -21,4 +21,9 @@ public enum PaymentMethod {
   public boolean waitsForPayer() {
     return this == PIX;
   }
+
+  /** Se quem compra apresenta um cartão. Numa compra por outro meio, um cartão é um engano. */
+  public boolean usesCard() {
+    return this == DEBIT_CARD || this == CREDIT_CARD;
+  }
 }

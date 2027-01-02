@@ -33,6 +33,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -177,23 +179,31 @@ class PaymentHttpIntegrationTest {
   }
 
   /**
-   * GOV-19: uma requisição com um cartão é recusada, e o número não está em nenhuma resposta nem em
-   * nenhum log.
+   * GOV-19: um cartão em claro é recusado em qualquer lugar em que venha, e o número não está em
+   * nenhuma resposta nem em nenhum log. O código diz a quem escreveu a página onde ela errou.
    */
-  @Test
-  void aCardNumberIsRefusedAndNeverRepeated(CapturedOutput output) throws SQLException {
-    String number = "4111111111111111";
-
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      value = {
+        "payment.unexpected_field  | {'number':'4111111111111111','securityCode':'987'}",
+        "payment.unexpected_field  | {'encrypted':'a','holderName':'Ana','4111111111111111':'987'}",
+        "payment.invalid_card      | {'encrypted':'4111111111111111','holderName':'Ana Exemplo'}",
+        "payment.invalid_card      | {'encrypted':'a','holderName':'4111111111111111'}",
+        "request.validation_failed | {'encrypted':'a','holderName':'Ana Exemplo 4111111111111111 12/30'}",
+        "request.malformed_body    | '4111111111111111'",
+        "request.malformed_body    | 4111111111111111",
+        "request.malformed_body    | ['4111111111111111']",
+      })
+  void aCardNumberIsRefusedAndNeverRepeated(String code, String card, CapturedOutput output)
+      throws SQLException {
     HttpResponse<String> response =
-        buy(
-            "guilherme",
-            a,
-            "compra-com-cartao",
-            with(CREDIT, "\"card\":{\"number\":\"" + number + "\",\"securityCode\":\"987\"}"));
+        buy("guilherme", a, "compra-com-cartao", with(CREDIT, "'card':" + card).replace('\'', '"'));
 
-    assertThat(assertProblem(response, 400, "payment.unexpected_field").rawBody())
-        .doesNotContain(number, "securityCode");
-    assertThat(output).doesNotContain(number).doesNotContain("securityCode");
+    assertThat(assertProblem(response, 400, code).rawBody())
+        .doesNotContain("4111111111111111", "securityCode");
+    assertThat(output).doesNotContain("4111111111111111").doesNotContain("securityCode");
     assertThat(PaymentFixture.of(a)).isEmpty();
   }
 

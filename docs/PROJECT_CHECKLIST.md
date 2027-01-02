@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`0d9adee`, pull requests up to 122 merged) holds the whole backend planned before payments
+> (`bb68b79`, pull requests up to 123 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -63,13 +63,14 @@
 > fourth payment method, which extends the original scope (`GOV-44`), and changed the language of the
 > technical comments to Brazilian Portuguese (`GOV-42`). The 128 requirements of the blueprint were
 > checked against the code on the same day ([traceability](BLUEPRINT_TRACEABILITY.md)).
-> The Pix adapter for PagBank (`PAY-07`) is delivered for review and has never called the provider:
-> no sandbox account exists yet. `main` is the default branch
+> The Pix adapter for PagBank (`PAY-07`) was merged in pull request 123 (2027-01-02, pipeline green);
+> its formal acceptance is not recorded. The credit card adapter (`PAY-08`) is delivered for review.
+> Neither has ever called the provider: no sandbox account exists yet. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `0d9adee` (PRs até o 122
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-122)).
+**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `bb68b79` (PRs até o 123
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-123)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -395,8 +396,8 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-04 | Confirmação e ativação | Transação única; ativação idempotente | PAY-03, ENT-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-29** pelo responsável (PR 112, merge `b59798d`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-112); [registro](#confirmação-do-pagamento-e-ativação-do-pro-pay-04), [desenho](architecture/PAYMENTS.md), seção 3). O provedor é consultado sem transação aberta; confirmação, período PRO de 30 dias e auditoria são gravados juntos ou nenhum é; doze confirmações simultâneas geram uma ativação. Pagamento duplicado, tardio ou de outro valor fica registrado e não ativa nada. Organização suspensa recebe o que pagou e continua suspensa. Quem dispara a confirmação é a reconciliação (`PAY-06`) e, depois, a notificação (`PAY-05`). O provedor é simulado |
 | PAY-05 | Notificações financeiras | Autenticidade oficial; lookup restrito; consulta autenticada antes de ativar | PAY-04, PAY-00 | `Entregue para revisão` | **Integrado em 2026-12-30** (PR 118, merge `fe5b28b`); aceite formal pendente ([registro](#notificações-do-provedor-de-pagamento-pay-05), [desenho](architecture/PAYMENTS.md), seção 4.8). O endereço só aceita o que traz a prova oficial de origem; a mensagem é um motivo para perguntar, e nunca evidência; a cobrança cuja resposta se perdeu é encontrada por ela. Tabela por cobrança, e não por evento, porque a mensagem oficial não identifica o evento. **Nenhuma notificação verdadeira chegou:** depende da conta e de uma URL pública (`EXT-03`, `EXT-04`) |
 | PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Entregue para revisão` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Tratamento operacional auditado integrado na `main` em 2026-12-30** (UTC) pelo responsável (PR 115, merge `6e93829`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-115); [registro](#tratamento-operacional-dos-pagamentos-pay-06), [runbook](operations/runbooks/payment-treatment.md)): divergência, devolução, chargeback e o cartão cuja resposta se perdeu, registrados por um operador com o próprio login, sem mover dinheiro, com dois alertas novos. **Fim do PRO na auditoria** (decisão D2) integrado na `main` em 2026-12-30 (UTC) pelo responsável (PR 116, merge `fb1aaa1`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-116); [registro](#fim-do-pro-na-auditoria-pay-06-decisão-d2)): não falta mais nada a implementar neste item. O `R-20` não está incluído: foi aprovado depois (`GOV-43`) e tem [registro próprio](#troca-de-meio-de-pagamento-r-20-gov-43). Os indicadores, o alerta do pagamento que o provedor passa a negar e a proteção dos dados de quem paga vieram depois (PR 122, merge `0d9adee`: [registro](#privacidade-e-observabilidade-financeira)) |
-| PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Entregue para revisão` | Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#pix-pelo-pagbank-pay-07), [desenho](architecture/PAYMENTS.md), seção 2.7). **Não é homologação:** nenhuma chamada chegou ao PagBank, o que depende do `EXT-03`. A tela que mostra o QR Code é o `WEB-09`. Antes de ligar o provedor real num ambiente que usou o simulado, zero pagamentos em aberto do anterior ([pagamentos](architecture/PAYMENTS.md), seção 4.7, traz a consulta): o novo não conhece aquelas cobranças |
-| PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Pendente` | — |
+| PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Entregue para revisão` | **Integrado na `main` em 2027-01-02** pelo responsável (PR 123, merge `bb68b79`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-123)); aceite formal pendente. Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#pix-pelo-pagbank-pay-07), [desenho](architecture/PAYMENTS.md), seção 2.7). **Não é homologação:** nenhuma chamada chegou ao PagBank, o que depende do `EXT-03`. A tela que mostra o QR Code é o `WEB-09`. Antes de ligar o provedor real num ambiente que usou o simulado, zero pagamentos em aberto do anterior ([pagamentos](architecture/PAYMENTS.md), seção 4.7, traz a consulta): o novo não conhece aquelas cobranças |
+| PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Entregue para revisão` | Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#cartão-de-crédito-pelo-pagbank-pay-08), [desenho](architecture/PAYMENTS.md), seção 2.8). **Não é homologação** (`EXT-03`). A cifragem do cartão na página é o `WEB-09`; o backend já entrega a chave e recebe o resultado |
 | PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Pendente` | — |
 | PAY-10 | Histórico de pagamentos | Consulta autorizada ao OWNER | PAY-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-30** pelo responsável (PR 117, merge `b6a46f5`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-117)). [Registro](#histórico-de-pagamentos-pay-10), [desenho](architecture/PAYMENTS.md), seção 2.6. O Proprietário lista tudo o que a organização contratou, em páginas, com situação, meio, valor, datas e o identificador. Cada pagamento traz também o dinheiro que chegou e não comprou nada e o que voltou, porque a situação sozinha engana. Nenhum código que paga, nenhuma referência do provedor e nada de quem tratou. A tela é do `WEB-09` |
 | PAY-11 | Homologação em sandbox | Três meios homologados; evidências; limitações reais. Com a `GOV-44`, também o boleto | PAY-09, PAY-12, EXT-03, EXT-04, autorização | `Pendente` | — |
@@ -1350,9 +1351,56 @@ histórico tem teste de módulo, mas não foi observada em navegador (no Chromiu
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
 
+### Cartão de crédito pelo PagBank (`PAY-08`)
+
+Branch `feat/pagbank-credit-card-checkout`. Seção 11 da autorização de 2026-12-30.
+
+**O que muda para quem compra:** nada ainda na tela. A API passa a poder cobrar no crédito, à vista, no ambiente de testes do
+PagBank, e a dizer por quais meios se pode comprar.
+
+**O que falta para dizer que funciona:** a tela que cifra o cartão (`WEB-09`) e uma conta no sandbox (`EXT-03`).
+
+| Pedido | Como ficou |
+|---|---|
+| Aprovação | A criação aprovada fica em processamento; o PRO só é ativado depois de a consulta conferir valor e situação |
+| Recusa | Encerra o pagamento na mesma resposta e libera a organização. O motivo do banco fica só no log |
+| Consulta após timeout | Sem resposta, nenhuma outra cobrança é aceita. O tempo não encerra um cartão: a notificação ou um operador resolvem |
+| Cartão protegido pelo SDK oficial | O backend só aceita o cartão já cifrado, com o nome do portador. Número, validade e código são recusados sem serem repetidos, gravados ou registrados |
+| Meio não implementado não aparece como disponível | Rota nova `GET …/payment-options`: só os meios que funcionam agora. Sem a chave que cifra cartões, o cartão sai da lista e o Pix continua |
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Gate completo do backend | `./gradlew clean check --no-build-cache` | `BUILD SUCCESSFUL`; 4.768 testes (2.661 unitários e de arquitetura, 2.107 de integração), nenhuma falha e nenhum ignorado |
+| Da compra ao PRO, com a aplicação inteira | `PagBankPurchaseIntegrationTest` | 8 de 8, dentro do gate |
+| Autorização da rota nova | `AuthorizationBoundaryHttpIntegrationTest` | 401 de 401, dentro do gate |
+| Defeitos inseridos de propósito | Código alterado em cópia separada, um defeito por vez | 81 de 81 detectados pelos testes |
+| Execução na imagem | `scripts/smoke-test.sh` e `npm run e2e:runtime` com o provedor simulado; depois, a mesma imagem contra um servidor local no lugar do PagBank | 65 verificações de fumaça e 55 testes de navegador aprovados. Contra o servidor local: o cartão cifrado com a chave da rota foi aberto do outro lado, o PRO só entrou em vigor depois da consulta, a recusa do banco virou `DECLINED`, e a chave foi pedida uma vez em duas aberturas. Cartão, documento, nome e token: zero ocorrências no log da aplicação e no banco. Isso não é homologação: nenhuma requisição saiu para o PagBank |
+
+**Defeitos achados e corrigidos no caminho:**
+
+| Severidade | Defeito | Correção |
+|---|---|---|
+| Média | Uma conta sem a chave dos cartões acendia o alerta crítico de provedor fora do ar, com o Pix vendendo. No sentido contrário, as respostas da chave podiam esconder cobranças que falhavam | A chave não conta no alerta; os dois casos são testes da regra |
+| Média | A chave guardada servia sem prazo se o provedor parasse de entregá-la. Trocada lá, um cartão cifrado com a antiga podia prender a organização | Sem confirmação por um dia, deixa de ser usada |
+| Baixa | Retomar uma compra por cartão em aberto exigia digitar o cartão de novo | O cartão só é exigido de uma compra nova |
+| Baixa | "D’Ávila", com o apóstrofo do teclado do celular, era recusado, e "Ana & Cia" também | O apóstrofo é trocado pelo comum, e o `&` é aceito |
+| Baixa | Uma cobrança por cartão que viesse com código de Pix seria entregue como um Pix à espera | O código só vale para uma compra por Pix |
+| Baixa | O teste de privacidade não procurava os últimos dígitos do cartão, que o provedor devolve | Procura os primeiros e os últimos |
+
+**Limitações conhecidas:**
+
+- A documentação põe o nome do portador em dois lugares e marca como obrigatória uma validade que os exemplos com cartão cifrado
+  não enviam. Só o sandbox diz qual vale.
+- A chave dos cartões precisa ser criada uma vez na conta ([passo a passo](operations/PAGBANK_SANDBOX.md)).
+- O nome que aparece na fatura não é enviado: falta defini-lo.
+- Uma chave que falta não tem alerta próprio: aparece no log e no painel do Grafana, pela operação `find_card_key`.
+- O cartão de uma empresa com número no nome precisa ser digitado sem ele.
+- Um cartão cuja resposta se perdeu bloqueia novas compras da organização até a notificação ou um operador.
+
 ### Pix pelo PagBank (`PAY-07`)
 
-Branch `feat/pagbank-pix-checkout`. Seção 11 da autorização de 2026-12-30.
+Branch `feat/pagbank-pix-checkout`. Seção 11 da autorização de 2026-12-30. **Integrada em 2027-01-02** pelo responsável
+(PR 123, merge `bb68b79`); aceite formal pendente.
 
 **O que muda para quem compra:** nada ainda na tela. A API passa a poder pedir um Pix de verdade ao PagBank, no ambiente
 de testes dele, e exige o CPF ou o CNPJ de quem paga.
@@ -1370,7 +1418,7 @@ de testes dele, e exige o CPF ou o CNPJ de quem paga.
 | Verificação | Comando | Resultado |
 |---|---|---|
 | Gate completo do backend | `./gradlew clean check --no-build-cache` | 4.654 testes, 0 falhas, 0 ignorados (2.571 unitários e de arquitetura, 2.083 de integração) |
-| Da compra ao PRO, com a aplicação inteira | `PagBankPixIntegrationTest` | Compra, aviso, consulta e ativação; Pix que termina sem dinheiro; cartão recusado |
+| Da compra ao PRO, com a aplicação inteira | `PagBankPurchaseIntegrationTest` | Compra, aviso, consulta e ativação; Pix que termina sem dinheiro; cartão recusado |
 | Privacidade com as respostas do adaptador | O mesmo teste | Documento, nome, token e Copia e Cola procurados no log no formato da imagem, nos spans, nas métricas, nas respostas, na trilha e em todas as tabelas: não aparecem |
 | Defeitos inseridos de propósito | Código alterado em cópia separada, um defeito por vez | 102 de 102 detectados. A rodada achou três comportamentos sem teste, que passaram a ter |
 | Execução na imagem | Imagem construída desta árvore, em volumes vazios: `scripts/smoke-test.sh`, `npm run e2e:runtime` e um laboratório com um servidor local no lugar do PagBank | Provedor simulado: 65 verificações do smoke e 55 testes de navegador aprovados. PagBank de laboratório: Pix confirmado 7 segundos depois do aviso, com o PRO em vigor; aviso forjado `401`; provedor lento cortado em 10 segundos, e a compra seguinte sem outra cobrança; documento, token e nome ausentes do log e do banco. A aplicação recusou subir com o endereço de produção, sem token e com um token com caractere invisível |
@@ -3170,6 +3218,17 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 123
+
+Sobre `bb68b79`, merge do Pix pelo PagBank (`feat/pagbank-pix-checkout`, `PAY-07`) feito pelo responsável em 2027-01-02, às
+05:52 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 8ea6acc bb68b79` | Vazio: a `main` é igual ao último commit revisado no PR 123 |
+| Pipeline de `bb68b79` | GitHub Actions, check runs do commit | 10 de 10 com sucesso, o último concluído às 06:11 UTC |
+| PRs abertos | `GET /pulls?state=open` | Nenhum às 06:14 UTC |
 
 ### Verificação da `main` depois do PR 122
 

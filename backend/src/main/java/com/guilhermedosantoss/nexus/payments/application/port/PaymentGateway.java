@@ -1,9 +1,11 @@
 package com.guilhermedosantoss.nexus.payments.application.port;
 
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.ProviderReference;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -40,6 +42,20 @@ public interface PaymentGateway {
   Set<PaymentMethod> methods();
 
   /**
+   * Se este provedor só cobra por {@code method} com um cartão cifrado pela página ({@code
+   * PAY-08}). Quando sim, uma compra nova sem ele é recusada antes de existir um pagamento.
+   */
+  boolean needsCard(PaymentMethod method);
+
+  /**
+   * Pergunta ao provedor a chave com que a página cifra um cartão. Só interessa quando algum meio
+   * precisa de um ({@link #needsCard}).
+   *
+   * @return vazio quando ele não a informou agora, ou não tem nenhuma
+   */
+  Optional<CardPublicKey> cardPublicKey();
+
+  /**
    * Pede ao provedor a cobrança de um pagamento que já está gravado.
    *
    * <p>O identificador do pagamento vai junto como a nossa referência, e a chave de idempotência no
@@ -49,9 +65,10 @@ public interface PaymentGateway {
    * chamada.</strong>
    *
    * @param payment o pagamento recém-criado: o que cobrar, como e até quando
-   * @param payer o documento de quem paga, que o provedor exige e que só existe nesta requisição
+   * @param payer quem paga, com o cartão cifrado se {@link #needsCard} o pede; só existe nesta
+   *     requisição
    */
-  ChargeOutcome requestCharge(Payment payment, PayerDocument payer);
+  ChargeOutcome requestCharge(Payment payment, Payer payer);
 
   /**
    * Pergunta ao provedor o que aconteceu com uma cobrança. Pode ser repetida: não muda nada lá.

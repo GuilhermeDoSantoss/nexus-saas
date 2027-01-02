@@ -4,12 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentGateway;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
@@ -19,6 +20,7 @@ import com.guilhermedosantoss.nexus.payments.domain.payment.ReceivedMoney;
 import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
+import com.guilhermedosantoss.nexus.testsupport.SyntheticCardKey;
 import com.guilhermedosantoss.nexus.testsupport.SyntheticPayer;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Timer;
@@ -57,8 +59,8 @@ class ObservedPaymentGatewayTest {
           PaymentMethod.CREDIT_CARD,
           Optional.empty());
 
-  /** Seis formas de um pedido terminar, e seis de uma pergunta. */
-  private static final int SERIES = 12;
+  /** Seis formas de um pedido terminar, seis de uma pergunta, e três de se obter a chave. */
+  private static final int SERIES = 15;
 
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
@@ -83,7 +85,7 @@ class ObservedPaymentGatewayTest {
   void aRequestedChargeIsMeasuredByItsOutcome(
       ChargeOutcome outcome, String tag, String warning, CapturedOutput output) {
     ChargeOutcome answer =
-        observed(() -> outcome, null).requestCharge(PAYMENT, SyntheticPayer.DOCUMENT);
+        observed(() -> outcome, null).requestCharge(PAYMENT, SyntheticPayer.PAYER);
 
     assertThat(answer).isSameAs(outcome);
     assertMeasured("request_charge", tag);
@@ -111,7 +113,7 @@ class ObservedPaymentGatewayTest {
   @MethodSource("answersThatIdentifyTheCharge")
   void theReferenceOfAChargeIsInTheLogBeforeAnybodyStoresIt(
       ChargeOutcome outcome, CapturedOutput output) {
-    observed(() -> outcome, null).requestCharge(PAYMENT, SyntheticPayer.DOCUMENT);
+    observed(() -> outcome, null).requestCharge(PAYMENT, SyntheticPayer.PAYER);
 
     assertThat(output)
         .contains("INFO", PAYMENT.id().toString(), REFERENCE.value())
@@ -144,6 +146,41 @@ class ObservedPaymentGatewayTest {
     }
   }
 
+  /** PAY-08: sem a chave não há venda por cartão, e isso precisa aparecer em algum lugar. */
+  @Test
+  void theKeyOfTheCardsIsMeasured() {
+    Optional<CardPublicKey> key = Optional.of(SyntheticCardKey.KEY);
+    assertThat(observed(null, null, () -> key).cardPublicKey()).isSameAs(key);
+    assertMeasured("find_card_key", "found");
+
+    meters.clear();
+    assertThat(observed(null, null, Optional::empty).cardPublicKey()).isEmpty();
+    assertMeasured("find_card_key", "unknown");
+
+    meters.clear();
+    RuntimeException defect = new IllegalStateException("defect injected");
+    assertThatThrownBy(() ->
+            observed(
+                    null,
+                    null,
+                    () -> {
+                      throw defect;
+                    })
+                .cardPublicKey())
+        .isSameAs(defect);
+    assertMeasured("find_card_key", "failed");
+  }
+
+  /** O que o provedor precisa receber é ele quem diz, e não quem o mede. */
+  @Test
+  void theCardThatIsNeededIsTheOneOfTheProviderBehind() {
+    PaymentGateway gateway = observed(null, null);
+
+    assertThat(gateway.needsCard(PaymentMethod.CREDIT_CARD)).isTrue();
+    assertThat(gateway.needsCard(PaymentMethod.PIX)).isFalse();
+    assertThat(gateway.methods()).containsExactly(PaymentMethod.PIX);
+  }
+
   /** Um defeito do gateway é contado e segue para quem chamou. */
   @Test
   void aDefectIsMeasuredReportedAndNotSwallowed(CapturedOutput output) {
@@ -155,7 +192,7 @@ class ObservedPaymentGatewayTest {
                       throw defect;
                     },
                     null)
-                .requestCharge(PAYMENT, SyntheticPayer.DOCUMENT))
+                .requestCharge(PAYMENT, SyntheticPayer.PAYER))
         .isSameAs(defect);
     assertMeasured("request_charge", "failed");
     // A cobrança pode ter sido feita antes do defeito, e o pagamento fica em dúvida.
@@ -173,14 +210,18 @@ class ObservedPaymentGatewayTest {
             },
             () -> {
               throw new AssertionError("The charge was asked about");
+            },
+            () -> {
+              throw new AssertionError("The key was asked for");
             });
     TransactionSynchronizationManager.setActualTransactionActive(true);
     try {
-      assertThatThrownBy(() -> gateway.requestCharge(PAYMENT, SyntheticPayer.DOCUMENT))
+      assertThatThrownBy(() -> gateway.requestCharge(PAYMENT, SyntheticPayer.PAYER))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("A transaction is open and the payment provider can take seconds");
       assertThatThrownBy(() -> gateway.findCharge(REFERENCE))
           .isInstanceOf(IllegalStateException.class);
+      assertThatThrownBy(gateway::cardPublicKey).isInstanceOf(IllegalStateException.class);
     } finally {
       TransactionSynchronizationManager.setActualTransactionActive(false);
     }
@@ -210,7 +251,10 @@ class ObservedPaymentGatewayTest {
             tuple("find_charge", "declined"),
             tuple("find_charge", "canceled"),
             tuple("find_charge", "unknown"),
-            tuple("find_charge", "failed"));
+            tuple("find_charge", "failed"),
+            tuple("find_card_key", "found"),
+            tuple("find_card_key", "unknown"),
+            tuple("find_card_key", "failed"));
     assertThat(calls()).isEmpty();
   }
 
@@ -244,6 +288,13 @@ class ObservedPaymentGatewayTest {
 
   private PaymentGateway observed(
       Supplier<ChargeOutcome> outcome, Supplier<ChargeObservation> observation) {
+    return observed(outcome, observation, null);
+  }
+
+  private PaymentGateway observed(
+      Supplier<ChargeOutcome> outcome,
+      Supplier<ChargeObservation> observation,
+      Supplier<Optional<CardPublicKey>> key) {
     return new ObservedPaymentGateway(
         new PaymentGateway() {
           @Override
@@ -257,9 +308,19 @@ class ObservedPaymentGatewayTest {
           }
 
           @Override
-          public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
+          public boolean needsCard(PaymentMethod method) {
+            return method == PaymentMethod.CREDIT_CARD;
+          }
+
+          @Override
+          public Optional<CardPublicKey> cardPublicKey() {
+            return key.get();
+          }
+
+          @Override
+          public ChargeOutcome requestCharge(Payment payment, Payer payer) {
             assertThat(payment).isSameAs(PAYMENT);
-            assertThat(payer).isSameAs(SyntheticPayer.DOCUMENT);
+            assertThat(payer).isSameAs(SyntheticPayer.PAYER);
             return outcome.get();
           }
 

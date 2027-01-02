@@ -222,6 +222,7 @@ class OpenApiResponseConformanceIntegrationTest {
     // Pagamentos: um Pix com código e prazo (201). Pedir o cartão pergunta por ele ao provedor, e
     // ele estava pago: o cartão é recusado, o plano ganha um fim e o Pix perde o código.
     String payments = organization + "/payments";
+    get(owner, organization + "/payment-options", ORGANIZATION + "/payment-options");
     String pix = field(check(purchase(owner, payments, "PIX", 201)), "id");
     get(owner, payments + "/" + pix, ORGANIZATION + "/payments/{paymentId}");
     purchase(owner, payments, "CREDIT_CARD", 409);

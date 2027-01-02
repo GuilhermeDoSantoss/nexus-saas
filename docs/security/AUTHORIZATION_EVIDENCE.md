@@ -79,6 +79,7 @@ vínculo; **SP s/ escopo** = vinculado a A sem escopo. `…` abrevia `/app/api/v
 | `GET …/{tenantId}/summary` | 200 | 200 | 200 | 200 | 200 | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `GET …/{tenantId}/usage` | 200 | 200 | 200 | 200 | 200 | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `GET …/{tenantId}/subscription` | 200 | 200 | 200 | 200 | 200 | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
+| `GET …/{tenantId}/payment-options` | 200 | 403 permission_denied | 403 permission_denied | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `POST …/{tenantId}/payments` | 201 | 403 permission_denied | 403 permission_denied | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 403 CSRF | 403 CSRF | 403 CSRF |
 | `GET …/{tenantId}/payments` | 200 | 403 permission_denied | 403 permission_denied | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |
 | `GET …/{tenantId}/payments/{paymentId}` | 200 | 403 permission_denied | 403 permission_denied | 403 permission_denied | 403 permission_denied | 404 tenant.not_found | 404 tenant.not_found | 403 tenant.suspended | 401 | 401 | 401 | 401 |

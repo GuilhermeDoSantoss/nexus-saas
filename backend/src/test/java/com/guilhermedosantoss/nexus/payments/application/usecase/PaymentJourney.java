@@ -197,11 +197,7 @@ abstract class PaymentJourney {
     return create
         .execute(
             new CreatePaymentCommand(
-                buyer,
-                "compra-" + UUID.randomUUID(),
-                PaidPlan.PRO,
-                method,
-                SyntheticPayer.DOCUMENT))
+                buyer, "compra-" + UUID.randomUUID(), PaidPlan.PRO, method, SyntheticPayer.PAYER))
         .id();
   }
 

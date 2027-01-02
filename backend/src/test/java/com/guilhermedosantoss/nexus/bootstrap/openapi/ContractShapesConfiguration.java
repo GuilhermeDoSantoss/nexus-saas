@@ -14,6 +14,7 @@ import com.guilhermedosantoss.nexus.organizations.domain.organization.Organizati
 import com.guilhermedosantoss.nexus.payments.application.dto.DivergentMoney;
 import com.guilhermedosantoss.nexus.payments.application.dto.Reversal;
 import com.guilhermedosantoss.nexus.payments.domain.payment.DivergenceReason;
+import com.guilhermedosantoss.nexus.payments.domain.payment.EncryptedCard;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentStatus;
@@ -114,6 +115,8 @@ class ContractShapesConfiguration {
           // confirmado tem o instante da confirmação.
           Map.entry("PaymentResponse", Set.of("pixCode", "expiresAt", "confirmedAt")),
           Map.entry("PaymentHistoryEntryResponse", Set.of("expiresAt", "confirmedAt")),
+          // Só um meio que usa cartão tem a chave que o cifra.
+          Map.entry("PaymentOptionResponse", Set.of("cardPublicKey")),
           // Dinheiro que não conferiu não tem desfecho até alguém tratá-lo.
           Map.entry("PaymentDivergence", Set.of("outcome", "treatedAt")),
           // A base FREE não tem período.
@@ -176,6 +179,7 @@ class ContractShapesConfiguration {
                   "method", names(PaymentMethod.values()),
                   "status", names(PaymentStatus.values()),
                   "currency", List.of(Money.BRL.getCurrencyCode()))),
+          Map.entry("PaymentOptionResponse", Map.of("method", names(PaymentMethod.values()))),
           // A moeda é qualquer uma: dinheiro em outra moeda é justamente uma divergência.
           Map.entry(
               "PaymentDivergence",
@@ -235,7 +239,13 @@ class ContractShapesConfiguration {
               "CreateInvitationRequest",
               Map.of(
                   "email",
-                  new int[] {InvitationEmail.MINIMUM_LENGTH, InvitationEmail.MAXIMUM_LENGTH})));
+                  new int[] {InvitationEmail.MINIMUM_LENGTH, InvitationEmail.MAXIMUM_LENGTH})),
+          Map.entry(
+              "EncryptedCardRequest",
+              Map.of(
+                  "encrypted",
+                      new int[] {EncryptedCard.SHORTEST_VALUE, EncryptedCard.LONGEST_VALUE},
+                  "holderName", new int[] {1, EncryptedCard.LONGEST_HOLDER})));
 
   @Bean
   OpenApiCustomizer contractShapes() {

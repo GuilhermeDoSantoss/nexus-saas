@@ -1,6 +1,7 @@
 package com.guilhermedosantoss.nexus.payments.adapter.outbound.provider;
 
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.EncryptedCard;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PixCode;
@@ -15,15 +16,10 @@ import java.util.Currency;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.StreamReadFeature;
-import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -34,9 +30,8 @@ import tools.jackson.databind.node.ObjectNode;
  * quanto foi recebido e o código que paga o Pix. O pedido também traz o nome, o documento e o
  * telefone de quem pagou; nada disso é tirado da resposta ({@code GOV-19}).
  *
- * <p><b>Nada é adivinhado.</b> O que falta ou não tem a forma documentada fica vazio, e quem usa
- * decide o que isso significa. Um campo repetido torna a resposta ilegível, porque não haveria como
- * saber qual vale.
+ * <p><b>Nada é adivinhado</b> ({@link PagBankJson}): o que falta ou não tem a forma documentada
+ * fica vazio, e quem usa decide o que isso significa.
  *
  * @param reference o identificador do pedido, que é a referência gravada no pagamento
  * @param payment o pagamento nosso de que ele prova ser; vazio quando não prova
@@ -53,13 +48,16 @@ record PagBankOrder(
    * @param kept quanto foi pago menos o que já foi devolvido
    * @param pixCode o código que paga o Pix
    * @param deadline até quando o Pix pode ser pago
+   * @param bankAnswer o código com que o banco respondeu a um cartão, aprovado ou não; só para quem
+   *     lê o log de uma recusa
    */
   record Charge(
       String status,
       Optional<Money> asked,
       Optional<Money> kept,
       Optional<PixCode> pixCode,
-      Optional<Instant> deadline) {}
+      Optional<Instant> deadline,
+      Optional<String> bankAnswer) {}
 
   /** Como começa o identificador de um pedido, em todo exemplo que o provedor publica. */
   private static final String ORDER = "ORDE_";
@@ -77,33 +75,29 @@ record PagBankOrder(
    */
   private static final Pattern REASON = Pattern.compile("\\d{5}|[a-z_]{1,40}");
 
-  private static final JsonMapper JSON =
-      JsonMapper.builder()
-          .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-          .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-          .build();
+  /** O código de uma resposta do banco: cinco dígitos, e nunca o texto que a acompanha. */
+  private static final Pattern BANK_ANSWER = Pattern.compile("\\d{5}");
 
   PagBankOrder {
     charges = List.copyOf(charges);
   }
 
   /**
-   * O corpo de {@code POST /orders} que cria o Pix de um pagamento.
+   * O corpo de {@code POST /orders} que cria a cobrança de um pagamento.
    *
    * <p>O nosso identificador vai no pedido e na cobrança: no pedido, porque é dali que uma
    * notificação o lê; na cobrança, porque é ela que recebe o dinheiro. De quem paga vai só o
-   * documento, o único campo que o provedor marca como obrigatório.
+   * documento, o único campo que o provedor marca como obrigatório, e o cartão quando é com ele que
+   * se paga.
    *
-   * @param payment o pagamento, com um prazo
-   * @param payer o documento de quem paga
+   * @param payment o pagamento; se for um Pix, com um prazo
+   * @param payer quem paga; se for por cartão, com ele
    * @param notifications onde o provedor avisa que algo mudou; vazio, ele não avisa
    */
-  static byte[] pixRequest(Payment payment, PayerDocument payer, Optional<String> notifications) {
-    Instant deadline =
-        payment.expiresAt().orElseThrow(() -> new IllegalArgumentException("A Pix has a deadline"));
-    ObjectNode order = JSON.createObjectNode();
+  static byte[] request(Payment payment, Payer payer, Optional<String> notifications) {
+    ObjectNode order = PagBankJson.MAPPER.createObjectNode();
     order.put("reference_id", payment.id().toString());
-    order.putObject("customer").put("tax_id", payer.value());
+    order.putObject("customer").put("tax_id", payer.document().value());
 
     ObjectNode charge = order.putArray("charges").addObject();
     charge.put("reference_id", payment.id().toString());
@@ -115,21 +109,51 @@ record PagBankOrder(
         .put("value", payment.terms().price().cents())
         .put("currency", payment.terms().price().currency().getCurrencyCode());
     ObjectNode method = charge.putObject("payment_method");
+    switch (payment.method()) {
+      case PIX -> pix(method, payment);
+      case CREDIT_CARD -> creditCard(method, payer);
+      case DEBIT_CARD ->
+          throw new IllegalArgumentException("A debit card needs an authentication of its holder");
+    }
+
+    notifications.ifPresent(address -> order.putArray("notification_urls").add(address));
+    return PagBankJson.MAPPER.writeValueAsBytes(order);
+  }
+
+  private static void pix(ObjectNode method, Payment payment) {
+    Instant deadline =
+        payment.expiresAt().orElseThrow(() -> new IllegalArgumentException("A Pix has a deadline"));
     method.put("type", "PIX");
     // Sem frações de segundo, como em todo exemplo da documentação.
     method
         .putObject("pix")
         .put("expiration_date", deadline.truncatedTo(ChronoUnit.SECONDS).toString());
+  }
 
-    notifications.ifPresent(address -> order.putArray("notification_urls").add(address));
-    return JSON.writeValueAsBytes(order);
+  /**
+   * À vista e cobrado na hora: sem captura, seria só uma reserva, que nunca viraria pagamento. O
+   * cartão não é guardado no provedor, porque não há renovação automática que o use de novo.
+   *
+   * <p>O nome do portador vai dentro do cartão, onde a referência do endpoint o declara. O guia do
+   * mesmo provedor o põe um nível acima; qual dos dois vale é uma das provas a fazer no sandbox.
+   */
+  private static void creditCard(ObjectNode method, Payer payer) {
+    EncryptedCard card =
+        payer.card().orElseThrow(() -> new IllegalArgumentException("There is no card to charge"));
+    method.put("type", "CREDIT_CARD").put("installments", 1).put("capture", true);
+    method
+        .putObject("card")
+        .put("encrypted", card.value())
+        .put("store", false)
+        .putObject("holder")
+        .put("name", card.holder());
   }
 
   /** O pedido que a resposta traz; vazio quando ela não é um, ou não diz qual é. */
   static Optional<PagBankOrder> read(byte[] body) {
-    return parse(body)
+    return PagBankJson.parse(body)
         .flatMap(order ->
-            text(order.path("id"))
+            PagBankJson.text(order.path("id"))
                 .flatMap(PagBankOrder::reference)
                 .map(reference ->
                     new PagBankOrder(reference, owner(order), charges(order.path("charges")))));
@@ -146,7 +170,7 @@ record PagBankOrder(
         Stream.concat(Stream.of(order), order.path("charges").valueStream())
             .map(part -> part.path("reference_id"))
             .filter(field -> !field.isMissingNode() && !field.isNull())
-            .map(field -> text(field).flatMap(PaymentId::parse))
+            .map(field -> PagBankJson.text(field).flatMap(PaymentId::parse))
             .collect(Collectors.toSet());
     return cited.size() == 1 ? cited.iterator().next() : Optional.empty();
   }
@@ -176,34 +200,29 @@ record PagBankOrder(
    */
   static List<Refusal> refusals(byte[] body) {
     JsonNode errors =
-        parse(body).map(answer -> answer.path("error_messages")).orElseGet(JSON::createArrayNode);
+        PagBankJson.parse(body)
+            .map(answer -> answer.path("error_messages"))
+            .orElseGet(PagBankJson.MAPPER::createArrayNode);
     List<Refusal> refusals = new ArrayList<>();
     for (JsonNode error : errors) {
       JsonNode code = error.path("code");
       Optional<String> reason =
-          text(code.isMissingNode() || code.isNull() ? error.path("error") : code);
+          PagBankJson.text(code.isMissingNode() || code.isNull() ? error.path("error") : code);
       if (reason.isEmpty()) {
         return List.of();
       }
       refusals.add(
           new Refusal(
               reason.get(),
-              text(error.path("parameter_name")).filter(name -> FIELD.matcher(name).matches())));
+              PagBankJson.text(error.path("parameter_name"))
+                  .filter(name -> FIELD.matcher(name).matches())));
     }
     return List.copyOf(refusals);
   }
 
-  private static Optional<JsonNode> parse(byte[] body) {
-    try {
-      return Optional.ofNullable(JSON.readTree(body));
-    } catch (JacksonException notJson) {
-      return Optional.empty();
-    }
-  }
-
   private static Optional<ProviderReference> reference(String identifier) {
     return identifier.startsWith(ORDER)
-        ? accepted(identifier, ProviderReference::new)
+        ? PagBankJson.accepted(identifier, ProviderReference::new)
         : Optional.empty();
   }
 
@@ -212,24 +231,22 @@ record PagBankOrder(
     for (JsonNode charge : charges) {
       JsonNode amount = charge.path("amount");
       JsonNode summary = amount.path("summary");
-      Optional<String> currency = text(amount.path("currency"));
+      Optional<String> currency = PagBankJson.text(amount.path("currency"));
       read.add(
           new Charge(
-              text(charge.path("status")).orElse(""),
+              PagBankJson.text(charge.path("status")).orElse(""),
               cents(amount.path("value")).flatMap(cents -> money(cents, currency)),
               cents(summary.path("paid"))
                   .flatMap(paid -> cents(summary.path("refunded")).map(back -> paid - back))
                   .flatMap(kept -> money(kept, currency)),
-              text(charge.path("qr_code").path("text"))
-                  .flatMap(code -> accepted(code, PixCode::new)),
-              text(charge.path("payment_method").path("pix").path("expiration_date"))
-                  .flatMap(PagBankOrder::instant)));
+              PagBankJson.text(charge.path("qr_code").path("text"))
+                  .flatMap(code -> PagBankJson.accepted(code, PixCode::new)),
+              PagBankJson.text(charge.path("payment_method").path("pix").path("expiration_date"))
+                  .flatMap(PagBankOrder::instant),
+              PagBankJson.text(charge.path("payment_response").path("code"))
+                  .filter(code -> BANK_ANSWER.matcher(code).matches())));
     }
     return read;
-  }
-
-  private static Optional<String> text(JsonNode field) {
-    return field.isString() ? Optional.of(field.stringValue()) : Optional.empty();
   }
 
   /** Centavos inteiros, como documentado; uma fração ou um texto não é uma quantia. */
@@ -246,7 +263,7 @@ record PagBankOrder(
   private static Optional<Money> money(long cents, Optional<String> currency) {
     return cents > 0
         ? currency
-            .flatMap(code -> accepted(code, Currency::getInstance))
+            .flatMap(code -> PagBankJson.accepted(code, Currency::getInstance))
             .map(known -> new Money(cents, known))
         : Optional.empty();
   }
@@ -256,15 +273,6 @@ record PagBankOrder(
     try {
       return Optional.of(OffsetDateTime.parse(text).toInstant());
     } catch (DateTimeException notAnInstant) {
-      return Optional.empty();
-    }
-  }
-
-  /** O valor, se o domínio o aceita. */
-  private static <T> Optional<T> accepted(String text, Function<String, T> constructor) {
-    try {
-      return Optional.of(constructor.apply(text));
-    } catch (IllegalArgumentException refused) {
       return Optional.empty();
     }
   }

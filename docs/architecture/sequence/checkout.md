@@ -10,9 +10,9 @@
 
 Status: desenho conciliado em 2026-12-29 com o contrato do provedor
 ([ADR-007](../../adr/ADR-007-payment-integration-strategy.md)) e com as decisões financeiras `GOV-38` e
-`GOV-39`. **Implementado no `PAY-03` com o provedor simulado** ([pagamentos](../PAYMENTS.md), seção 2) **e, no `PAY-07`,
-com o adapter do PagBank para o Pix** (seção 2.7), que ainda não fez nenhuma chamada ao PagBank. Ainda não existem a página
-de checkout e o SDK. A repetição da chamada com a mesma chave só entra se o sandbox provar que ela é segura.
+`GOV-39`. **Implementado no `PAY-03` com o provedor simulado** ([pagamentos](../PAYMENTS.md), seção 2) **e com o adapter do
+PagBank para o Pix (`PAY-07`) e o cartão de crédito (`PAY-08`)** (seções 2.7 e 2.8), que ainda não fez nenhuma chamada ao
+PagBank. Ainda não existem a página de checkout, que carrega o SDK, nem o débito. A repetição da chamada com a mesma chave só entra se o sandbox provar que ela é segura.
 
 ```mermaid
 sequenceDiagram
@@ -27,13 +27,15 @@ sequenceDiagram
     participant G as PaymentGateway
     participant P as Provedor de pagamentos
 
-    O->>B: Escolhe PRO e o método: Pix, débito ou crédito
+    B->>C: GET /app/api/v1/organizations/{tenantId}/payment-options
+    C-->>B: Meios disponíveis agora e, no cartão,<br/>a chave pública que o cifra
+    O->>B: Escolhe PRO e um dos métodos oferecidos
     opt Cartão
         B->>S: Dados do cartão
         S-->>B: Dados protegidos pelo mecanismo oficial
         Note over B,S: Número completo e CVV não são enviados<br/>em claro ao Nexus
     end
-    B->>C: POST /app/api/v1/organizations/{tenantId}/payments<br/>Idempotency-Key, plano, método e documento do pagador
+    B->>C: POST /app/api/v1/organizations/{tenantId}/payments<br/>Idempotency-Key, plano, método, documento do pagador<br/>e, no cartão, o cartão cifrado com o nome do portador
     C->>UC: execute com TenantContext
     UC->>UC: Autoriza: somente OWNER
     alt Não é OWNER
@@ -137,6 +139,10 @@ sequenceDiagram
   enquanto a requisição original está em andamento, porque os dados do pagador não são guardados.
 - **Criar cobrança não ativa plano.** Nenhum ramo deste diagrama toca em `subscriptions`. A
   ativação ocorre apenas no fluxo de [confirmação financeira](payment-confirmation.md).
+- **Só se oferece o que funciona.** A página lê os meios antes de mostrá-los; sem a chave que cifra
+  cartões, o cartão não aparece, e o Pix continua.
+- **Cartão aprovado na criação não ativa nada.** O pagamento fica `PROCESSING` até a consulta autenticada
+  conferir valor e situação, e a página acompanha pelo `GET`.
 - **Dados de cartão:** protegidos no browser pelo mecanismo oficial do provedor; número
   completo e CVV não são persistidos nem registrados em log ou auditoria.
 - **Dados do pagador minimizados** (decisão `GOV-19`, 2026-12-20): além de plano e método, a
@@ -170,7 +176,8 @@ sequenceDiagram
 | Quem pede perde o papel de Proprietário no meio da requisição | Recusado antes de o provedor ser chamado; nada fica gravado |
 | O identificador do provedor nunca chega, em um Pix | O QR Code não foi entregue a ninguém. Vencida a validade com margem, `EXPIRED`, e a organização pode tentar de novo |
 | O identificador do provedor nunca chega, em um cartão | A cobrança pode ter sido paga. Continua `PROCESSING`, novas cobranças da organização seguem bloqueadas, alerta operacional e runbook. O bloqueio é aceito porque a alternativa é cobrar duas vezes |
-| Cartão recusado | `DECLINED`; plano vigente preservado; o `OWNER` pode escolher outro método com nova chave |
+| Compra por cartão sem o cartão cifrado, ou com algo que não tem a forma de um | `400`, sem repetir o que chegou; nada gravado nem cobrado |
+| Cartão recusado | `DECLINED`, sem dizer o motivo do banco, que fica no log; plano vigente preservado; o `OWNER` pode escolher outro método com nova chave |
 | Pix não pago no prazo | `EXPIRED` (ver confirmação financeira) |
 | Já existe pagamento confirmado e PRO vigente | Nova contratação rejeitada pela regra de negócio, antes de acionar o provedor |
 | PRO vencido (período encerrado) | Contratação permitida: é uma nova cobrança, e o novo período começa na confirmação do pagamento ([ADR-012](../../adr/ADR-012-subscription-expiration-and-reversals.md)) |

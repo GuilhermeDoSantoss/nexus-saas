@@ -8,6 +8,7 @@ import com.guilhermedosantoss.nexus.audit.application.dto.AuditRecord;
 import com.guilhermedosantoss.nexus.audit.application.usecase.RecordAuditEventUseCase;
 import com.guilhermedosantoss.nexus.entitlements.application.dto.ActivateSubscriptionCommand;
 import com.guilhermedosantoss.nexus.entitlements.application.usecase.ActivateSubscriptionUseCase;
+import com.guilhermedosantoss.nexus.payments.application.dto.CardPublicKey;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmPaymentCommand;
 import com.guilhermedosantoss.nexus.payments.application.dto.ConfirmationOutcome;
 import com.guilhermedosantoss.nexus.payments.application.port.ChargeObservation;
@@ -18,7 +19,7 @@ import com.guilhermedosantoss.nexus.payments.application.port.PaymentProvider;
 import com.guilhermedosantoss.nexus.payments.application.port.PaymentStore;
 import com.guilhermedosantoss.nexus.payments.domain.payment.DivergenceReason;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaidPlan;
-import com.guilhermedosantoss.nexus.payments.domain.payment.PayerDocument;
+import com.guilhermedosantoss.nexus.payments.domain.payment.Payer;
 import com.guilhermedosantoss.nexus.payments.domain.payment.Payment;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentMethod;
@@ -1195,7 +1196,17 @@ class DefaultConfirmPaymentUseCaseTest {
     }
 
     @Override
-    public ChargeOutcome requestCharge(Payment payment, PayerDocument payer) {
+    public boolean needsCard(PaymentMethod method) {
+      throw new AssertionError("Confirming a payment never charges anybody");
+    }
+
+    @Override
+    public Optional<CardPublicKey> cardPublicKey() {
+      throw new AssertionError("Confirming a payment never charges anybody");
+    }
+
+    @Override
+    public ChargeOutcome requestCharge(Payment payment, Payer payer) {
       throw new AssertionError("Confirming a payment never charges anybody");
     }
 

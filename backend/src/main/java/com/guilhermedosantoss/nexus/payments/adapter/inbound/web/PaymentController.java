@@ -7,6 +7,7 @@ import com.guilhermedosantoss.nexus.payments.application.dto.PaymentCursor;
 import com.guilhermedosantoss.nexus.payments.application.dto.PaymentDetails;
 import com.guilhermedosantoss.nexus.payments.application.usecase.CreatePaymentUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.GetPaymentUseCase;
+import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentOptionsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.ListPaymentsUseCase;
 import com.guilhermedosantoss.nexus.payments.application.usecase.PaymentNotFoundException;
 import com.guilhermedosantoss.nexus.payments.domain.payment.PaymentId;
@@ -33,11 +34,17 @@ class PaymentController implements PaymentAPI {
   private final CreatePaymentUseCase create;
   private final GetPaymentUseCase get;
   private final ListPaymentsUseCase list;
+  private final ListPaymentOptionsUseCase options;
 
-  PaymentController(CreatePaymentUseCase create, GetPaymentUseCase get, ListPaymentsUseCase list) {
+  PaymentController(
+      CreatePaymentUseCase create,
+      GetPaymentUseCase get,
+      ListPaymentsUseCase list,
+      ListPaymentOptionsUseCase options) {
     this.create = Objects.requireNonNull(create, "create");
     this.get = Objects.requireNonNull(get, "get");
     this.list = Objects.requireNonNull(list, "list");
+    this.options = Objects.requireNonNull(options, "options");
   }
 
   @Override
@@ -60,6 +67,11 @@ class PaymentController implements PaymentAPI {
     return ResponseEntity.status(payment.resultPending() ? HttpStatus.ACCEPTED : HttpStatus.CREATED)
         .location(location)
         .body(PaymentResponse.of(payment));
+  }
+
+  @Override
+  public PaymentOptionsResponse options(TenantAccess access) {
+    return PaymentOptionsResponse.of(options.execute(access));
   }
 
   @Override

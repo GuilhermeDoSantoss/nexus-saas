@@ -30,16 +30,76 @@ class CreatePaymentRequestTest {
     assertThatCode(request::requireOnlyKnownFields).doesNotThrowAnyException();
     assertThat(request.paidPlan()).isEqualTo(PaidPlan.PRO);
     assertThat(request.paymentMethod()).isEqualTo(method);
-    assertThat(request.payer()).isEqualTo(SyntheticPayer.DOCUMENT);
+    assertThat(request.payer()).isEqualTo(SyntheticPayer.PAYER);
   }
 
   /** PAY-07: o que não é um CPF nem um CNPJ é recusado, e o que veio não é repetido. */
   @ParameterizedTest
   @ValueSource(strings = {"12345678900", "", "nao-e-um-documento", CARD_NUMBER})
   void whatIsNotTheDocumentOfAPayerIsRefused(String document) {
-    assertThatThrownBy(() -> new CreatePaymentRequest("PRO", "PIX", document).payer())
+    assertThatThrownBy(() -> new CreatePaymentRequest("PRO", "PIX", document, null).payer())
         .isInstanceOf(InvalidPayerDocumentException.class)
         .hasMessage("The document of the payer is not a CPF or a CNPJ.");
+  }
+
+  /** PAY-08: o cartão cifrado chega a quem cobra, com o nome sem os espaços das pontas. */
+  @ParameterizedTest
+  @EnumSource(value = PaymentMethod.class, mode = EnumSource.Mode.EXCLUDE, names = "PIX")
+  void aCardIsReadWithWhoPays(PaymentMethod method) {
+    CreatePaymentRequest request =
+        read(
+            SyntheticPayer.purchaseWithCard(method.name())
+                .replace(SyntheticPayer.CARD_HOLDER, " " + SyntheticPayer.CARD_HOLDER + " "));
+
+    assertThatCode(request::requireOnlyKnownFields).doesNotThrowAnyException();
+    assertThat(request.payer()).isEqualTo(SyntheticPayer.WITH_CARD);
+  }
+
+  /** Um campo nulo é o mesmo que nenhum: é como muita página escreve o que não preencheu. */
+  @Test
+  void aNullCardIsNoCard() {
+    CreatePaymentRequest request =
+        read(
+            "{\"plan\":\"PRO\",\"method\":\"PIX\",\"payerDocument\":\"%s\",\"card\":null}"
+                .formatted(SyntheticPayer.CPF));
+
+    assertThatCode(request::requireOnlyKnownFields).doesNotThrowAnyException();
+    assertThat(request.payer()).isEqualTo(SyntheticPayer.PAYER);
+  }
+
+  /** O cartão não iria a lugar nenhum: aceitá-lo em silêncio esconderia o engano da página. */
+  @Test
+  void aCardInAPurchaseByPixIsRefused() {
+    CreatePaymentRequest request = read(SyntheticPayer.purchaseWithCard("PIX"));
+
+    assertThatThrownBy(request::payer).isInstanceOf(UnexpectedPaymentFieldException.class);
+  }
+
+  /** O que falta, o que não foi cifrado e o que não é um nome: a mesma resposta, sem o valor. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{}",
+        "{\"encrypted\":\"@CARD\"}",
+        "{\"holderName\":\"Ana\"}",
+        "{\"encrypted\":null,\"holderName\":\"Ana\"}",
+        "{\"encrypted\":\"" + CARD_NUMBER + "\",\"holderName\":\"Ana\"}",
+        "{\"encrypted\":\"@CARD\",\"holderName\":\"" + CARD_NUMBER + "\"}",
+        "{\"encrypted\":\"@CARD\",\"holderName\":\"\"}"
+      })
+  void whatIsNotAnEncryptedCardIsRefused(String card) {
+    CreatePaymentRequest request =
+        read(
+            "{\"plan\":\"PRO\",\"method\":\"CREDIT_CARD\",\"payerDocument\":\"%s\",\"card\":%s}"
+                .formatted(
+                    SyntheticPayer.CPF, card.replace("@CARD", SyntheticPayer.ENCRYPTED_CARD)));
+
+    assertThatCode(request::requireOnlyKnownFields).doesNotThrowAnyException();
+    assertThatThrownBy(request::payer)
+        .isInstanceOf(InvalidCardException.class)
+        .hasNoCause()
+        .message()
+        .doesNotContain(CARD_NUMBER);
   }
 
   /** FR-PAY-02: um preço na requisição não muda nada, e também não é um erro. */
@@ -59,13 +119,16 @@ class CreatePaymentRequestTest {
   }
 
   /**
-   * GOV-19: um cartão nunca chega a esta plataforma, qualquer que seja o nome ou a forma do campo.
+   * GOV-19: um cartão em claro nunca chega a esta plataforma, qualquer que seja o nome ou a forma
+   * do campo, nem ao lado do cartão cifrado.
    */
   @ParameterizedTest
   @ValueSource(
       strings = {
         "\"number\":\"" + CARD_NUMBER + "\"",
         "\"card\":{\"number\":\"" + CARD_NUMBER + "\",\"securityCode\":\"123\"}",
+        "\"card\":{\"encrypted\":\"a\",\"holderName\":\"Ana\",\"securityCode\":\"123\"}",
+        "\"card\":{\"" + CARD_NUMBER + "\":{}}",
         "\"cards\":[\"" + CARD_NUMBER + "\"]",
         "\"" + CARD_NUMBER + "\":true",
         "\"holder\":null",
@@ -82,15 +145,16 @@ class CreatePaymentRequestTest {
         .doesNotContain(CARD_NUMBER);
     assertThat(request)
         .usingRecursiveComparison()
-        .ignoringFields("unexpectedField")
-        .isEqualTo(new CreatePaymentRequest("PRO", "PIX", null));
+        .ignoringFields("unexpectedField", "card")
+        .isEqualTo(new CreatePaymentRequest("PRO", "PIX", null, null));
   }
 
   /** Os nomes exatos; e o valor recusado não é repetido. */
   @ParameterizedTest
   @ValueSource(strings = {"pro", "FREE", "", " PRO", CARD_NUMBER})
   void anotherPlanIsRefused(String plan) {
-    assertThatThrownBy(() -> new CreatePaymentRequest(plan, "PIX", SyntheticPayer.CPF).paidPlan())
+    assertThatThrownBy(
+            () -> new CreatePaymentRequest(plan, "PIX", SyntheticPayer.CPF, null).paidPlan())
         .isInstanceOf(InvalidPurchasePlanException.class)
         .message()
         .doesNotContain(CARD_NUMBER);
@@ -100,7 +164,7 @@ class CreatePaymentRequestTest {
   @ValueSource(strings = {"pix", "BOLETO", "", "PIX ", CARD_NUMBER})
   void anotherMethodIsRefused(String method) {
     assertThatThrownBy(
-            () -> new CreatePaymentRequest("PRO", method, SyntheticPayer.CPF).paymentMethod())
+            () -> new CreatePaymentRequest("PRO", method, SyntheticPayer.CPF, null).paymentMethod())
         .isInstanceOf(InvalidPaymentMethodException.class)
         .message()
         .doesNotContain(CARD_NUMBER);

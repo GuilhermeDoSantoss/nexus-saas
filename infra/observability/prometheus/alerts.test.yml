@@ -577,6 +577,29 @@ tests:
       - {eval_time: 15m45s, alertname: NexusPaymentProviderFailing, exp_alerts: *providerFailing}
       - {eval_time: 17m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
 
+  # A conta ainda não tem a chave dos cartões, e a tela de contratação pergunta por ela toda vez que
+  # alguém a abre. O Pix é vendido normalmente: não é o provedor que caiu, e ninguém é chamado de
+  # madrugada por isso.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_provider_requests_seconds_count{operation="find_card_key",outcome="unknown"}
+        values: 0x3 1x3 2x3 3x3 4x3 5x100
+      - series: nexus_payments_provider_requests_seconds_count{operation="request_charge",outcome="awaiting_payer"}
+        values: 0x3 1x100
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+      - {eval_time: 8m, alertname: NexusPaymentProviderFailing, exp_alerts: []}
+
+  # O contrário: a chave responde bem, e as cobranças não. As respostas dela não podem diluir a queda.
+  - interval: 15s
+    input_series:
+      - series: nexus_payments_provider_requests_seconds_count{operation="find_card_key",outcome="found"}
+        values: 0x3 9x100
+      - series: nexus_payments_provider_requests_seconds_count{operation="request_charge",outcome="not_created"}
+        values: 0x3 3x100
+    alert_rule_test:
+      - {eval_time: 5m, alertname: NexusPaymentProviderFailing, exp_alerts: *providerFailing}
+
   # Uma queda de um segundo que pega dez pagamentos de uma vez. Um minuto depois todos são consultados de
   # novo e respondidos: ninguém é chamado.
   - interval: 15s

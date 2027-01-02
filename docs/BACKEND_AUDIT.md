@@ -105,7 +105,7 @@ Legenda: **Atendido** (implementado e provado), **Parcial**, **Ausente**, **Dive
 | Nenhum módulo lê tabela de outro | Atendido | ArchUnit; comunicação por `application.usecase`/`dto` e `shared` |
 | Fluxo navegador → BFF → tenant resolver → módulos | Atendido | `IAM-02`, `ISO-06` |
 | Fluxo parceiro M2M → `/api/v1` com JWT → **mesmos use cases** | Atendido para leitura | Desde o `API-07` (PR 83): 4 rotas `GET` de projetos e tarefas em `/api/v1`, com scope exato e vínculo do service principal; escrita não foi autorizada (`D-A`) |
-| Módulo `payments` com porta `PaymentGateway` | Parcial | Domínio (`PAY-01`), persistência (`PAY-02`, seção 13.13), a porta com o provedor simulado (`PAY-03`, seção 13.14) e a confirmação (`PAY-04`, seção 13.15); o adaptador do Pix pelo PagBank (`PAY-07`) existe e espera a homologação (`EXT-03`); faltam os cartões |
+| Módulo `payments` com porta `PaymentGateway` | Parcial | Domínio (`PAY-01`), persistência (`PAY-02`, seção 13.13), a porta com o provedor simulado (`PAY-03`, seção 13.14) e a confirmação (`PAY-04`, seção 13.15); o adaptador do PagBank para Pix (`PAY-07`) e cartão de crédito (`PAY-08`) existe e espera a homologação (`EXT-03`); falta o débito |
 | ADRs: monólito, shared schema/RLS, autorização, quotas/cache/assíncrono | Atendido | `docs/adr/` (ADR-000 a ADR-017) |
 
 ### 2.3 Seção 04: modelo de dados e contratos
@@ -977,7 +977,8 @@ nem abre dois períodos. O que está pronto e o que não está:
 | Domínio, persistência, idempotência, confirmação, ativação do PRO, reconciliação, divergências, histórico e tratamento por operador | Implementados e provados com PostgreSQL real e o **provedor simulado** |
 | Recebimento de notificação | Implementado com o formato da documentação oficial. **Nenhuma mensagem verdadeira chegou** |
 | Pix no PagBank | Adaptador implementado (`PAY-07`) e provado contra um servidor local. **Nenhuma chamada chegou ao PagBank:** depende da conta de sandbox (`EXT-03`) |
-| Crédito e débito com 3DS no PagBank | **Não implementados** (`PAY-08`, `PAY-09`); a prova depende da mesma conta |
+| Crédito no PagBank | Adaptador implementado (`PAY-08`) e provado contra o mesmo servidor local; a prova depende da mesma conta |
+| Débito com 3DS no PagBank | **Não implementado** (`PAY-09`); depende também da política de conteúdo (`GOV-22`) |
 | Boleto | Não implementado (`PAY-12`) |
 | Tela de contratação | Não implementada (`WEB-09`) |
 | Execução no sandbox | **Nenhuma** |
@@ -1087,7 +1088,23 @@ adaptador foi provado contra um servidor local que responde como a documentaçã
 
 **O que isto não prova:** que o PagBank se comporta como a documentação dele diz. Depende da conta de testes (`EXT-03`).
 
-### 13.27 Parecer
+### 13.27 O que o cartão de crédito mudou no backend (`PAY-08`)
+
+O mesmo adaptador passa a cobrar no crédito, à vista ([pagamentos](architecture/PAYMENTS.md), seção 2.8). Também sem nenhuma
+chamada ao PagBank.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| A compra aceita um cartão já cifrado e o nome do portador, e mais nada dele | O número, a validade e o código nunca podem passar por aqui (`GOV-19`) | `EncryptedCardRequest`, `EncryptedCard` |
+| A forma do cartão cifrado é conferida | Um número em claro no campo errado seria repassado e trataríamos como cifrado o que não é | `EncryptedCard` |
+| Uma rota diz por quais meios se pode comprar agora, com a chave que cifra o cartão | A tela não pode oferecer o que será recusado, nem pedir um cartão que não tem como proteger | `DefaultListPaymentOptionsUseCase` |
+| A chave fica em memória por uma hora, e uma falha por um minuto; sem confirmação por um dia, deixa de ser usada | Uma tela aberta não pode virar uma chamada ao provedor por pessoa, e um cartão cifrado com uma chave vencida poderia prender a organização | `RememberedCardPublicKey` |
+| Uma compra por cartão em aberto é respondida sem o cartão | Quem recarrega a página não tem mais o que digitou (ADR-007, seção 5) | `DefaultCreatePaymentUseCase` |
+| A chave dos cartões não conta no alerta de falhas do provedor | Sem ela o Pix continua, e as respostas dela esconderiam cobranças que falham | `alerts.yml` |
+| Uma aprovação na criação não confirma nada | Só a consulta autenticada, com o valor conferido, ativa o PRO | `PagBankPaymentGateway` |
+| O motivo da recusa do banco fica no log | Devolvê-lo ajudaria quem testa cartões roubados (T-40) | `PagBankPaymentGateway` |
+
+### 13.28 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -1135,7 +1152,9 @@ veio no PR 120 (merge `607ca82`), com os 10 check runs verdes
 13.24), no PR 121 (merge `c69a4aa`), do mesmo modo
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-121)). A privacidade e a observabilidade
 financeira vieram no PR 122 (merge `0d9adee`), também com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-122)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-122)), e o Pix pelo PagBank (`PAY-07`, seção 13.26), no
+PR 123 (merge `bb68b79`), do mesmo modo
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-123)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` está encerrado; fica
 para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.

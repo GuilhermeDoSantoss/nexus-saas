@@ -27,6 +27,18 @@ public final class PagBankLaboratory implements AutoCloseable {
   /** Quem pagou, como o provedor o devolve: nada daqui pode ser achado depois. */
   public static final String PAYER_NAME = "Pagadora do Laboratório";
 
+  /**
+   * As pontas do cartão, que o provedor devolve em claro e que também não são de ninguém ver. Aqui
+   * elas têm letras em volta: quatro números sozinhos seriam achados, por acaso, dentro de qualquer
+   * identificador.
+   */
+  public static final String CARD_FIRST_DIGITS = "inicio411983";
+
+  public static final String CARD_LAST_DIGITS = "fim7731";
+
+  /** O código documentado de uma recusa do banco. */
+  public static final String DECLINED_CODE = "10002";
+
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final HttpServer server;
@@ -34,13 +46,18 @@ public final class PagBankLaboratory implements AutoCloseable {
   private final Map<String, Order> orders = new ConcurrentHashMap<>();
   private final List<String> bodies = new CopyOnWriteArrayList<>();
   private final List<String> questions = new CopyOnWriteArrayList<>();
+  private volatile String nextCard = "PAID";
+  private volatile String key = SyntheticCardKey.KEY.value();
 
-  /** O pedido de um pagamento, com o estado da cobrança dele. */
-  private record Order(
-      String id, String payment, String document, String deadline, String code, String status) {
+  /** O pedido de um pagamento, com o estado da cobrança dele e o meio como o provedor o devolve. */
+  private record Order(String id, String payment, String document, String method, String status) {
 
     Order now(String status) {
-      return new Order(id, payment, document, deadline, code, status);
+      return new Order(id, payment, document, method, status);
+    }
+
+    String code() {
+      return "00020101021226850014br.gov.bcb.pix2563api-h.pagseguro.com/pix/v2/" + id;
     }
 
     long paid() {
@@ -61,6 +78,7 @@ public final class PagBankLaboratory implements AutoCloseable {
           return thread;
         }));
     server.createContext("/orders", this::answer);
+    server.createContext("/public-keys/card", this::answerWithTheKey);
     server.start();
   }
 
@@ -92,6 +110,16 @@ public final class PagBankLaboratory implements AutoCloseable {
   /** A cobrança do pagamento passa a este estado, com as palavras do provedor. */
   public void charge(String payment, String status) {
     orders.computeIfPresent(orderOf(payment).id(), (id, order) -> order.now(status));
+  }
+
+  /** O que o banco dirá das próximas compras por cartão, já na resposta da criação. */
+  public void answerCardsWith(String status) {
+    nextCard = status;
+  }
+
+  /** Se a conta tem a chave que cifra os cartões: numa conta nova, ninguém a criou ainda. */
+  public void hasACardKey(boolean created) {
+    key = created ? SyntheticCardKey.KEY.value() : null;
   }
 
   /** O que o provedor manda para o endereço das notificações: o pedido como está agora. */
@@ -128,21 +156,67 @@ public final class PagBankLaboratory implements AutoCloseable {
     }
   }
 
+  private void answerWithTheKey(HttpExchange exchange) throws IOException {
+    String created = key;
+    try (exchange) {
+      if (!("Bearer " + token).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+        respond(exchange, 401, "{}");
+      } else if (created == null) {
+        respond(exchange, 404, "{}");
+      } else {
+        respond(exchange, 200, "{\"public_key\": \"%s\"}".formatted(created));
+      }
+    }
+  }
+
   private Order create(String body) {
     bodies.add(body);
     JsonNode request = JSON.readTree(body);
     JsonNode method = request.at("/charges/0/payment_method");
-    String unique = UUID.randomUUID().toString().toUpperCase();
+    boolean pix = method.get("type").asString().equals("PIX");
     Order order =
         new Order(
-            "ORDE_" + unique,
+            "ORDE_" + UUID.randomUUID().toString().toUpperCase(),
             request.get("reference_id").asString(),
             request.at("/customer/tax_id").asString(),
-            Instant.parse(method.at("/pix/expiration_date").asString()).toString(),
-            "00020101021226850014br.gov.bcb.pix2563api-h.pagseguro.com/pix/v2/" + unique,
-            "WAITING");
+            pix ? pix(method) : card(method),
+            pix ? "WAITING" : nextCard);
     orders.put(order.id(), order);
     return order;
+  }
+
+  private static String pix(JsonNode method) {
+    return """
+    {
+      "type": "PIX",
+      "pix": {
+        "expiration_date": "%s",
+        "holder": {"name": "%s", "tax_id": "***456789**"}
+      }
+    }
+    """
+        .formatted(Instant.parse(method.at("/pix/expiration_date").asString()), PAYER_NAME);
+  }
+
+  /** O cartão cifrado não volta; voltam o nome, a bandeira, as pontas do número e a validade. */
+  private static String card(JsonNode method) {
+    return """
+    {
+      "type": "CREDIT_CARD",
+      "installments": 1,
+      "capture": true,
+      "card": {
+        "brand": "visa",
+        "first_digits": "%s",
+        "last_digits": "%s",
+        "exp_month": "12",
+        "exp_year": "2031",
+        "holder": {"name": "%s"},
+        "store": false
+      }
+    }
+    """
+        .formatted(CARD_FIRST_DIGITS, CARD_LAST_DIGITS, method.at("/card/holder/name").asString());
   }
 
   private static String text(Order order) {
@@ -151,7 +225,7 @@ public final class PagBankLaboratory implements AutoCloseable {
       "id": "%1$s",
       "reference_id": "%2$s",
       "created_at": "2026-12-31T11:30:00.000-03:00",
-      "customer": {"name": "%8$s", "tax_id": "%3$s"},
+      "customer": {"name": "%7$s", "tax_id": "%3$s"},
       "charges": [{
         "id": "CHAR_%1$s",
         "reference_id": "%2$s",
@@ -161,14 +235,8 @@ public final class PagBankLaboratory implements AutoCloseable {
           "currency": "BRL",
           "summary": {"total": 4990, "paid": %5$d, "refunded": 0}
         },
-        "payment_method": {
-          "type": "PIX",
-          "pix": {
-            "expiration_date": "%6$s",
-            "holder": {"name": "%8$s", "tax_id": "***456789**"}
-          }
-        },
-        "qr_code": {"id": "QRCO_%1$s", "text": "%7$s"}
+        "payment_response": {"code": "%8$s", "message": "texto livre do banco"},
+        "payment_method": %6$s%9$s
       }]
     }
     """
@@ -178,9 +246,12 @@ public final class PagBankLaboratory implements AutoCloseable {
             order.document(),
             order.status(),
             order.paid(),
-            order.deadline(),
-            order.code(),
-            PAYER_NAME);
+            order.method(),
+            PAYER_NAME,
+            order.status().equals("DECLINED") ? DECLINED_CODE : "20000",
+            order.method().contains("PIX")
+                ? ", \"qr_code\": {\"text\": \"" + order.code() + "\"}"
+                : "");
   }
 
   private static void respond(HttpExchange exchange, int status, String body) throws IOException {
