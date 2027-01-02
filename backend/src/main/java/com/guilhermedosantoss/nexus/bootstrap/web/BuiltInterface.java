@@ -9,18 +9,19 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 
 /**
- * The output of the frontend build, read as whole documents.
+ * A saída do build do frontend, lida em documentos inteiros.
  *
- * <p>Reading a document is also the integrity check of the deployment: it fails when the document
- * is missing, or when it names a file under {@code /assets/} that does not exist. Every document is
- * read at startup, so a partial copy of the build is found then, not by the first visitor.
+ * <p>Ler um documento é também a conferência de integridade da implantação: falha quando o
+ * documento não existe, ou quando cita um arquivo de {@code /assets/} que não existe. Todo
+ * documento é lido na subida, então uma cópia incompleta do build é descoberta ali, e não pelo
+ * primeiro visitante.
  */
 final class BuiltInterface {
 
   /**
-   * The files a built page loads: every {@code src} or {@code href} under {@code /assets/}. The
-   * group is the file; a query string or a fragment after it is matched and left out, so such a
-   * reference is still checked instead of being skipped.
+   * Os arquivos que uma página do build carrega: todo {@code src} ou {@code href} de {@code
+   * /assets/}. O grupo é o arquivo; uma query string ou um fragmento depois dele é reconhecido e
+   * deixado de fora, então a referência ainda é conferida, em vez de pulada.
    */
   private static final Pattern ASSET_REFERENCE =
       Pattern.compile("(?:src|href)=\"/(" + StaticPage.ASSETS_DIRECTORY + "[^\"?#]+)[^\"]*\"");
@@ -29,10 +30,10 @@ final class BuiltInterface {
   private final String root;
 
   /**
-   * Creates the reader.
+   * Cria o leitor.
    *
-   * @param resources resolves the location
-   * @param root location of the build output, ending in a slash ({@link WebFrontendSettings})
+   * @param resources resolve a localização
+   * @param root localização da saída do build, terminada em barra ({@link WebFrontendSettings})
    */
   BuiltInterface(ResourceLoader resources, String root) {
     this.resources = resources;
@@ -40,11 +41,12 @@ final class BuiltInterface {
   }
 
   /**
-   * Reads one document and checks that every file it loads is there.
+   * Lê um documento e confere que todo arquivo que ele carrega está lá.
    *
-   * @param file name relative to the root of the build output
-   * @return the document
-   * @throws IllegalStateException when the document or a file it loads is not in the build output
+   * @param file nome relativo à raiz da saída do build
+   * @return o documento
+   * @throws IllegalStateException quando o documento, ou um arquivo que ele carrega, não está na
+   *     saída do build
    */
   byte[] document(String file) {
     byte[] document = read(file);

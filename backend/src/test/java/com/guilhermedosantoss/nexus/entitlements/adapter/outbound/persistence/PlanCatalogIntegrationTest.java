@@ -32,18 +32,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The plan catalog on the real database ({@code ENT-01}, {@code PAY-01}): one source for the
- * numbers, and the runtime role reads it without being able to change it.
+ * O catálogo de planos no banco real ({@code ENT-01}, {@code PAY-01}): uma fonte só para os
+ * números, que a role de runtime lê sem poder mudar.
  *
- * <p>The expected catalog below is the documented one, written by hand: the limits of the Blueprint
- * (FREE, 5 active projects; PRO, 50) and the price and period of the product owner's decision (PRO,
- * 49.90 BRL for 30 days, {@code GOV-38}). It is the bridge between documentation and database: if a
- * migration changes a number without the documentation and this test changing with it, the build
- * fails.
+ * <p>O catálogo esperado abaixo é o documentado, escrito à mão: os limites do Blueprint (FREE, 5
+ * projetos ativos; PRO, 50) e o preço e o período da decisão do responsável pelo produto (PRO, R$
+ * 49,90 por 30 dias, {@code GOV-38}). É a ponte entre a documentação e o banco: se uma migration
+ * muda um número sem que a documentação e este teste mudem junto, o build é reprovado.
  *
- * <p>The interface presents what each plan offers from a file of its own, because no route answers
- * the catalog. Its limits, its price and its period are compared here too: a person must not read
- * an offer that the application would not honor, nor a price that is not the one charged.
+ * <p>A interface apresenta o que cada plano oferece a partir de um arquivo próprio, porque nenhuma
+ * rota responde o catálogo. O limite, o preço e o período dele também são comparados aqui: uma
+ * pessoa não pode ler uma oferta que a aplicação não cumpriria, nem um preço que não é o cobrado.
  */
 @IntegrationTest
 class PlanCatalogIntegrationTest {
@@ -57,10 +56,10 @@ class PlanCatalogIntegrationTest {
           PlanCode.PRO,
               new Plan(PlanCode.PRO, 50, Optional.of(new PaidTerms(Money.brl(4990), 30))));
 
-  /** What the pages present as the offer of each plan. */
+  /** O que as páginas apresentam como a oferta de cada plano. */
   private static final String INTERFACE_OFFER_FILE = "frontend/src/shared/utils/plans.js";
 
-  /** One plan of that file, on one line: its code, its limit, its price in cents and its days. */
+  /** Um plano desse arquivo, numa linha: o código, o limite, o preço em centavos e os dias. */
   private static final Pattern INTERFACE_OFFER =
       Pattern.compile(
           "(\\w+): Object\\.freeze\\(\\{ activeProjectLimit: (\\d+), priceInCents: (\\d+),"
@@ -101,10 +100,11 @@ class PlanCatalogIntegrationTest {
   }
 
   /**
-   * Compared with what the runtime role reads, and not with the list above, so that the file of the
-   * pages follows the database. Every plan of the domain must be found: a file written in another
-   * way fails here instead of leaving nothing to compare. The file writes a plan that costs nothing
-   * as zero cents and no period; the catalog, as a plan without terms.
+   * É comparado com o que a role de runtime lê, e não com a lista de cima, para o arquivo das
+   * páginas acompanhar o banco. Todo plano do domínio tem de ser encontrado: um arquivo escrito de
+   * outro jeito falha aqui, em vez de não deixar nada para comparar. O arquivo escreve um plano que
+   * não custa nada como zero centavos e sem período; o catálogo, como um plano sem condições de
+   * pagamento.
    */
   @Test
   void theInterfacePresentsTheOfferOfTheStoredCatalog() {
@@ -130,10 +130,10 @@ class PlanCatalogIntegrationTest {
   }
 
   /**
-   * The database itself refuses a catalog that could charge the wrong thing, whoever writes the
-   * migration: a paid plan with any of its three terms missing, a free plan with a price, an amount
-   * that is not positive, a period of no days, or another currency. Every attempt runs as the
-   * superuser, which no privilege or policy stops, and is rolled back.
+   * O próprio banco recusa um catálogo que poderia cobrar a coisa errada, seja quem for que escreva
+   * a migration: um plano pago sem alguma das três condições, um plano gratuito com preço, um valor
+   * que não é positivo, um período de zero dias ou outra moeda. Toda tentativa roda como o
+   * superusuário, que nenhum privilégio ou política para, e é desfeita.
    */
   @ParameterizedTest
   @ValueSource(
@@ -159,7 +159,7 @@ class PlanCatalogIntegrationTest {
     }
   }
 
-  /** The database's list of codes and the domain's enum are the same set, in both directions. */
+  /** A lista de códigos do banco e o enum do domínio são o mesmo conjunto, nos dois sentidos. */
   @Test
   void theCodesTheDatabaseAcceptsAreTheCodesTheDomainKnows() throws SQLException {
     String definition;
@@ -182,9 +182,9 @@ class PlanCatalogIntegrationTest {
   }
 
   /**
-   * The catalog changes only by migration: the runtime role cannot add a plan, change a limit or a
-   * price, remove a plan or empty the table, so no organization can raise its own limit or lower
-   * what it pays through the application.
+   * O catálogo só muda por migration: a role de runtime não pode acrescentar um plano, mudar um
+   * limite ou um preço, retirar um plano ou esvaziar a tabela, então nenhuma organização aumenta o
+   * próprio limite ou diminui o que paga pela aplicação.
    */
   @Test
   void theRuntimeRoleCannotChangeTheCatalog() {

@@ -5,23 +5,23 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
 
 /**
- * What a capability asks to record: an action of the closed catalog and the resource it is about,
- * in the tenant context of the operation. The actor is the identity of that context or, for {@link
- * #bySystem}, nobody: never a separate argument, so a caller cannot attribute an action to someone
- * else.
+ * O que uma capacidade pede para registrar: uma ação do catálogo fechado e o recurso de que ela
+ * trata, no contexto de tenant da operação. O autor é a identidade desse contexto ou, com {@link
+ * #bySystem}, ninguém: nunca é um argumento à parte, então quem chama não pode atribuir uma ação a
+ * outra pessoa.
  *
- * <p>Checked on construction (AUD-04): the action comes from {@link AuditAction}, the resource type
- * is the action's own, the identifier has the action's shape (a UUID or a pair of them, never free
- * text), and only a role change carries roles, always both. A record that would put anything else
- * in the trail cannot be built.
+ * <p>Conferido na construção (AUD-04): a ação vem de {@link AuditAction}, o tipo de recurso é o da
+ * própria ação, o identificador tem a forma que ela define (um UUID ou um par deles, nunca texto
+ * livre), e só uma mudança de papel leva papéis, sempre os dois. Não é possível construir um
+ * registro que pusesse qualquer outra coisa na trilha.
  *
- * @param context the organization and identity of the operation being audited
- * @param action the catalog entry, for example {@link AuditAction#ORGANIZATION_PROVISIONED}
- * @param resourceId the resource's identifier, in the action's {@link AuditAction.IdentifierFormat}
- * @param previousRole for a role change, the role the member had; otherwise {@code null}
- * @param newRole for a role change, the role the member received; otherwise {@code null}
- * @param bySystem whether the platform did it by itself, and not the identity of the context, which
- *     then only says in whose organization
+ * @param context a organização e a identidade da operação auditada
+ * @param action o item do catálogo, por exemplo {@link AuditAction#ORGANIZATION_PROVISIONED}
+ * @param resourceId o identificador do recurso, no {@link AuditAction.IdentifierFormat} da ação
+ * @param previousRole numa mudança de papel, o que o membro tinha; nos demais casos, {@code null}
+ * @param newRole numa mudança de papel, o que o membro recebeu; nos demais casos, {@code null}
+ * @param bySystem se foi a plataforma que fez sozinha, e não a identidade do contexto, que então só
+ *     diz em qual organização
  */
 public record AuditRecord(
     TenantContext context,
@@ -35,7 +35,8 @@ public record AuditRecord(
     Objects.requireNonNull(context, "context");
     Objects.requireNonNull(action, "action");
     action.requireIdentifier(resourceId);
-    // A role change carries both roles; every other action carries none. Half a pair is refused.
+    // Uma mudança de papel leva os dois papéis; qualquer outra ação não leva nenhum. Meio par é
+    // recusado.
     boolean bothRoles = previousRole != null && newRole != null;
     boolean noRoles = previousRole == null && newRole == null;
     if (action.carriesRoles() ? !bothRoles : !noRoles) {
@@ -44,22 +45,22 @@ public record AuditRecord(
     }
   }
 
-  /** A record of an action that is not a role change. */
+  /** O registro de uma ação que não é mudança de papel. */
   public AuditRecord(TenantContext context, AuditAction action, String resourceId) {
     this(context, action, resourceId, null, null, false);
   }
 
   /**
-   * A record of something that no person did: the platform learned it, or decided it, by itself
-   * (for example, that the provider received the money of a payment).
+   * O registro de algo que pessoa nenhuma fez: a plataforma soube, ou decidiu, sozinha (por
+   * exemplo, que o provedor recebeu o dinheiro de um pagamento).
    */
   public static AuditRecord bySystem(TenantContext context, AuditAction action, String resourceId) {
     return new AuditRecord(context, action, resourceId, null, null, true);
   }
 
   /**
-   * A role change of the member {@code resourceId}: the event says which role it had and which it
-   * received.
+   * Uma mudança de papel do membro {@code resourceId}: o evento diz qual papel ele tinha e qual
+   * recebeu.
    */
   public static AuditRecord roleChange(
       TenantContext context,
@@ -76,7 +77,7 @@ public record AuditRecord(
         false);
   }
 
-  /** The kind of resource, always the action's own. */
+  /** O tipo do recurso, sempre o da própria ação. */
   public String resourceType() {
     return action.resourceType();
   }

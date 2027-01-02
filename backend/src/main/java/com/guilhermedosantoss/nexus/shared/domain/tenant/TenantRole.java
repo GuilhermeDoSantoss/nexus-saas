@@ -1,19 +1,19 @@
 package com.guilhermedosantoss.nexus.shared.domain.tenant;
 
 /**
- * Role of an identity inside one organization, as the authorization contract names it.
+ * Papel de uma identidade dentro de uma organização, como o contrato de autorização o nomeia.
  *
- * <p>The five roles of the Blueprint. A role is always relative to one tenant: the same identity
- * can be {@link #OWNER} of one organization and {@link #VIEWER} of another, and nothing granted by
- * one role crosses to another organization.
+ * <p>São os cinco papéis do blueprint. Um papel é sempre relativo a uma organização: a mesma
+ * identidade pode ser {@link #OWNER} de uma e {@link #VIEWER} de outra, e nada que um papel concede
+ * passa para outra organização.
  *
- * <p>This type only names the role. What each role may do is decided by the permission matrix of
- * the {@code access} module ({@code ACC-01}), deny-by-default; nothing here grants a permission.
+ * <p>Este tipo só nomeia o papel. O que cada um pode fazer é decidido pela matriz de permissões do
+ * módulo {@code access} ({@code ACC-01}), que nega por padrão; nada aqui concede permissão.
  *
- * <p>Why it lives in the shared kernel: the tenant access resolver hands the role to callers of
- * every module, and the matrix that interprets it is domain code of {@code access}, which may only
- * depend on domain types. The {@code organizations} module keeps its own membership role and maps
- * it to this one explicitly; a test fails if the two sets ever diverge.
+ * <p>Por que fica no núcleo compartilhado: o resolvedor de acesso à organização entrega o papel a
+ * quem chama em todo módulo, e a matriz que o interpreta é código de domínio de {@code access}, que
+ * só pode depender de tipos de domínio. O módulo {@code organizations} mantém o próprio papel da
+ * membership e o mapeia para este explicitamente; um teste falha se os dois conjuntos divergirem.
  */
 public enum TenantRole {
   OWNER,

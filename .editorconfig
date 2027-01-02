@@ -1,6 +1,6 @@
-# Editor defaults shared by every contributor and tool.
-# Java formatting itself is owned by Spotless + google-java-format (./gradlew spotlessApply);
-# the values below only keep editors from fighting it.
+# Padrões de editor para toda pessoa e ferramenta que contribui. A formatação do Java é do Spotless
+# com o google-java-format (./gradlew spotlessApply); os valores abaixo só impedem os editores de
+# brigar com ela.
 root = true
 
 [*]
@@ -20,7 +20,7 @@ indent_size = 4
 
 [*.md]
 max_line_length = 100
-# Two trailing spaces are a Markdown line break.
+# Dois espaços no fim da linha são uma quebra de linha no Markdown.
 trim_trailing_whitespace = false
 
 [*.bat]

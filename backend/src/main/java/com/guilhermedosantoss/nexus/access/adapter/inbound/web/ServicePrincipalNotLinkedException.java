@@ -5,20 +5,20 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A service principal (an integration token) reached a route made for people, one that needs a
- * {@code TenantAccess}: a member with a role.
+ * Um service principal (um token de integração) chegou a uma rota feita para pessoas, que precisa
+ * de um {@code TenantAccess}: um membro com papel.
  *
- * <p>A service principal is never a member and never has a role. It acts for an organization only
- * through its own link ({@code IAM-05}, ADR-016), on integration routes that declare an {@code
- * IntegrationAccess}. On a route for people it is denied whatever its scopes, its link and the
- * organization it names; the answer does not depend on the organization, so it reveals nothing
- * about it. The code keeps its published name.
+ * <p>Um service principal nunca é membro e nunca tem papel. Ele só age por uma organização pelo
+ * próprio vínculo ({@code IAM-05}, ADR-016), nas rotas de integração que declaram um {@code
+ * IntegrationAccess}. Numa rota para pessoas, é negado sejam quais forem os scopes, o vínculo e a
+ * organização nomeada; a resposta não depende da organização, então não revela nada sobre ela. O
+ * código mantém o nome com que foi publicado.
  */
 final class ServicePrincipalNotLinkedException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Published in the error catalogue. */
+  /** Publicado no catálogo de erros. */
   static final ErrorCode CODE = ErrorCode.of("tenant.service_principal_not_linked");
 
   ServicePrincipalNotLinkedException() {

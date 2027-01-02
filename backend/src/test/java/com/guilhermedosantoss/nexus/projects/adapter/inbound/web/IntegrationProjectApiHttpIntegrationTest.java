@@ -42,14 +42,14 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * The integration API's reads of projects and tasks ({@code API-07}), end to end over HTTP with the
- * production route catalog: bearer token validated by the resource server, scope required per
- * route, organization resolved against the service principal's link in PostgreSQL, read-only
- * transaction under Row-Level Security.
+ * As leituras de projetos e tarefas da API de integração ({@code API-07}), de ponta a ponta por
+ * HTTP, com o catálogo de rotas de produção: bearer token validado pelo resource server, scope
+ * exigido por rota, organização resolvida pelo vínculo do service principal no PostgreSQL,
+ * transação só de leitura sob Row-Level Security.
  *
- * <p>Two organizations, A and B, each with projects and tasks; the client is linked to A. Every
- * refusal has a positive control: the same request with the right token, scope or organization
- * succeeds.
+ * <p>Duas organizações, A e B, cada uma com projetos e tarefas; o cliente está vinculado a A. Toda
+ * recusa tem um controle positivo: a mesma requisição com o token, o scope ou a organização certos
+ * dá certo.
  */
 @IntegrationTest
 class IntegrationProjectApiHttpIntegrationTest {
@@ -110,7 +110,7 @@ class IntegrationProjectApiHttpIntegrationTest {
     ServicePrincipalLinkRunbook.run("link", link(a));
   }
 
-  /** Every production route is handled with an organization resolved through the link. */
+  /** Toda rota de produção é atendida com uma organização resolvida pelo vínculo. */
   @Test
   void everyProductionRouteResolvesItsOrganizationThroughTheLink() {
     List<String> defects = new ArrayList<>();
@@ -172,7 +172,7 @@ class IntegrationProjectApiHttpIntegrationTest {
     assertThat(one.statusCode()).isEqualTo(200);
     assertThat(one.body()).contains("\"status\":\"TODO\"");
 
-    // A task of another project of the same organization, and the tasks of B's project.
+    // Uma tarefa de outro projeto da mesma organização, e as tarefas do projeto de B.
     assertProblem(get(projects(a) + "/" + newer + "/tasks/" + todo, token), 404, "task.not_found");
     assertProblem(get(projects(a) + "/" + ofB + "/tasks", token), 404, "project.not_found");
     assertProblem(
@@ -185,7 +185,7 @@ class IntegrationProjectApiHttpIntegrationTest {
         .isEqualTo(200);
   }
 
-  /** Each route needs its own scope; a token with both reads both. */
+  /** Cada rota precisa do próprio scope; um token com os dois lê as duas coisas. */
   @Test
   void eachRouteRequiresItsScope() {
     String projectsOnly = token("projects:read");
@@ -202,7 +202,7 @@ class IntegrationProjectApiHttpIntegrationTest {
     assertThat(get(projects(a), both).statusCode()).isEqualTo(200);
   }
 
-  /** No write exists: every other method is denied by default, and nothing changes. */
+  /** Não existe escrita: qualquer outro método é negado por padrão, e nada muda. */
   @Test
   void writesAreDeniedOnEveryRouteAndChangeNothing() throws SQLException {
     String both = token("projects:read tasks:read");
@@ -247,7 +247,10 @@ class IntegrationProjectApiHttpIntegrationTest {
     assertProblem(get(projects(a) + "/" + older + "/tasks", token), 403, "tenant.suspended");
   }
 
-  /** A token claiming B gets nothing of B; an unlinked principal with a claim gets nothing. */
+  /**
+   * Um token que afirma ser de B não recebe nada de B; um principal sem vínculo, com uma claim, não
+   * recebe nada.
+   */
   @Test
   void noClaimOfTheTokenNamesTheOrganization() {
     String claimsB =
@@ -351,7 +354,8 @@ class IntegrationProjectApiHttpIntegrationTest {
     return PROJECTS.formatted(tenant);
   }
 
-  // Item identifiers only: the project id repeated inside each task is not an "id" key.
+  // Só os identificadores dos itens: o id do projeto repetido dentro de cada tarefa não é uma chave
+  // "id".
   private static List<String> ids(String body) {
     List<String> found = new ArrayList<>();
     Matcher matcher = IDS.matcher(body);

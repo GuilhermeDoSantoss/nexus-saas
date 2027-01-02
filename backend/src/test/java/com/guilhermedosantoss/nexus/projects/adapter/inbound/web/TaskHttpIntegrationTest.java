@@ -31,8 +31,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Tasks over real HTTP (TSK-02): session, CSRF token, the three routes, the error codes of the
- * contract, the cursor bound to its list and the {@code ETag} of a single task.
+ * As tarefas por HTTP real (TSK-02): sessão, token de CSRF, as três rotas, os códigos de erro do
+ * contrato, o cursor amarrado à lista dele e o {@code ETag} de uma tarefa.
  */
 @IntegrationTest
 class TaskHttpIntegrationTest {
@@ -76,8 +76,8 @@ class TaskHttpIntegrationTest {
   }
 
   /**
-   * The OWNER creates a task assigned to the MEMBER with a due date: {@code 201}, {@code Location},
-   * {@code ETag "0"} and the task; the MEMBER lists it and reads it with the same {@code ETag}.
+   * O OWNER cria uma tarefa com o MEMBER como responsável e um prazo: {@code 201}, {@code
+   * Location}, {@code ETag "0"} e a tarefa; o MEMBER a lista e a lê com o mesmo {@code ETag}.
    */
   @Test
   void aCreatedTaskIsListedAndReadWithItsVersion() {
@@ -111,7 +111,7 @@ class TaskHttpIntegrationTest {
     assertThat(page.get("nextCursor").isNull()).isTrue();
   }
 
-  /** Every refusal of the contract, with its code; nothing is created by any of them. */
+  /** Toda recusa do contrato, com o código dela; nenhuma delas cria nada. */
   @Test
   void refusalsCarryTheContractCodes() throws SQLException {
     assertProblem(
@@ -175,8 +175,9 @@ class TaskHttpIntegrationTest {
   }
 
   /**
-   * The list pages with a cursor bound to its project and filters: the next page continues it, and
-   * a cursor reused with another filter is refused ({@code 400 task.invalid_cursor}).
+   * A lista é paginada com um cursor amarrado ao projeto e aos filtros dela: a próxima página a
+   * continua, e um cursor reutilizado com outro filtro é recusado ({@code 400
+   * task.invalid_cursor}).
    */
   @Test
   void theListPagesWithACursorBoundToItsFilters() {
@@ -208,10 +209,10 @@ class TaskHttpIntegrationTest {
   }
 
   /**
-   * TSK-03 over HTTP: {@code If-Match} required ({@code 428}), the new {@code ETag} after a change,
-   * a stale tag ({@code 412}), {@code null} removing the due date (GOV-13), the codes of invalid
-   * status, title and date, the VIEWER refused as assignee, and the responsible MEMBER moving the
-   * status of its task and nothing else.
+   * TSK-03 por HTTP: {@code If-Match} obrigatório ({@code 428}), o {@code ETag} novo depois de uma
+   * mudança, uma tag velha ({@code 412}), {@code null} que remove o prazo (GOV-13), os códigos de
+   * situação, título e data inválidos, o VIEWER recusado como responsável, e o MEMBER responsável
+   * mudando a situação da tarefa dele e mais nada.
    */
   @Test
   void aTaskChangesWithItsVersionAndTheContractCodes() {
@@ -240,8 +241,8 @@ class TaskHttpIntegrationTest {
     assertProblem(
         patch("guilherme", task, "\"1\"", "{\"status\":null}"), 400, "task.invalid_status");
     assertProblem(patch("guilherme", task, "\"1\"", "{\"title\":null}"), 400, "task.invalid_title");
-    // Calendar dates only, with a four-digit year: the extended ISO form with a signed year is
-    // refused, including years beyond PostgreSQL's date range, which once ended in a 500.
+    // Só datas do calendário, com ano de quatro dígitos: a forma ISO estendida, com ano com sinal,
+    // é recusada, inclusive anos além da faixa de datas do PostgreSQL, que já terminaram num 500.
     for (String date :
         new String[] {
           "2027-02-30",

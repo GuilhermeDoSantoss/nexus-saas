@@ -119,8 +119,8 @@ orientação anterior de inglês. O texto é português; o que é nome continua 
 | | Licenças, atribuições, código de terceiros e arquivos gerados |
 
 - **Changeset já aplicado não muda**, nem para traduzir: o comentário entra no checksum do Liquibase.
-- Arquivo tocado por uma correção sai com todos os seus comentários traduzidos. O restante é
-  traduzido em lotes coerentes, em commit sem mudança de comportamento.
+- O repositório inteiro foi traduzido em 2027-01-02. Comentário novo em inglês é defeito de revisão, e
+  tradução nunca vai no mesmo commit que mudança de comportamento.
 
 ### 8.1 O que o comentário precisa responder
 

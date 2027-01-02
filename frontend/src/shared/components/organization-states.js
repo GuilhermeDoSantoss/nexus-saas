@@ -1,9 +1,9 @@
 /**
- * The two states every page of an organization shares when the organization itself cannot be
- * shown: it is suspended, or the address names none the person can see.
+ * Os dois estados que toda página de uma organização compartilha quando ela mesma não pode ser
+ * mostrada: está suspensa, ou o endereço não nomeia nenhuma que a pessoa possa ver.
  *
- * One definition, so the wording is the same on every page and, above all, so that no page tells
- * "does not exist" from "is not yours": an identifier typed by hand must learn nothing.
+ * Uma definição só, para o texto ser o mesmo em todas as páginas e, acima de tudo, para nenhuma
+ * distinguir "não existe" de "não é sua": um identificador digitado à mão não pode descobrir nada.
  */
 import { SearchX, TriangleAlert } from 'lucide';
 import { el } from '../utils/dom.js';
@@ -11,25 +11,28 @@ import { organizationsLink } from './app-page.js';
 import { emptyState } from './empty-state.js';
 import { icon } from './icon.js';
 
-/** Refusal of an organization that is suspended (docs/api/ERROR_CATALOG.md). */
+/** A recusa de uma organização suspensa (docs/api/ERROR_CATALOG.md). */
 export const SUSPENDED_CODE = 'tenant.suspended';
 
-/** Refusal of an organization that is not there for whoever asks (no active membership). */
+/** A recusa de uma organização que não existe para quem pergunta (sem membership ativa). */
 const NOT_FOUND_CODE = 'tenant.not_found';
 
-/** Refusal of an identifier the backend does not take as one; shown exactly like "not found". */
+/**
+ * A recusa de um identificador que o backend não reconhece como tal; mostrada exatamente como "não
+ * encontrada".
+ */
 const INVALID_IDENTIFIER_CODE = 'tenant.invalid_identifier';
 
 /**
- * Whether a failed request says that the organization is not there for this person.
+ * Diz se uma requisição que falhou quer dizer que a organização não existe para esta pessoa.
  *
- * Decided by the code and never by the status alone: under an organization, a `404` is also how
- * a member, an invitation or a project that is gone is refused, and none of those means that the
- * organization is. Taking any `404` for the organization would replace a whole page with "not
- * found" because one entry of a list was removed by somebody else.
+ * Decidido pelo código, e nunca só pelo status: dentro de uma organização, um `404` também é como
+ * se recusa um membro, um convite ou um projeto que não existe mais, e nenhum desses quer dizer que
+ * a organização não exista. Tomar qualquer `404` pela organização trocaria uma página inteira por
+ * "não encontrada" porque outra pessoa removeu um item de uma lista.
  *
- * @param {unknown} error what the request threw
- * @returns {boolean} true for the refusal of the organization itself and for a refused identifier
+ * @param {unknown} error o que a requisição lançou
+ * @returns {boolean} true para a recusa da própria organização e para um identificador recusado
  */
 export function isOrganizationNotFound(error) {
   const { code } = /** @type {{ code?: unknown }} */ (error ?? {});
@@ -37,14 +40,14 @@ export function isOrganizationNotFound(error) {
 }
 
 /**
- * The state of a suspended organization.
+ * O estado de uma organização suspensa.
  *
- * The name comes from the person's own list, where a suspended organization still appears; the
- * refusal itself carries nothing about the organization.
+ * O nome vem da lista da própria pessoa, em que uma organização suspensa ainda aparece; a recusa
+ * não traz nada sobre ela.
  *
- * @param {import('../api/organizations-api.js').MyOrganization | undefined} listed the entry of
- *   the person's list for this organization, when there is one
- * @returns {Node[]} what the page shows, with its title as the main heading
+ * @param {import('../api/organizations-api.js').MyOrganization | undefined} listed o item da lista
+ *   da pessoa para esta organização, quando há um
+ * @returns {Node[]} o que a página mostra, com o título como título principal
  */
 export function organizationSuspended(listed) {
   const title = listed ? `${listed.name} está suspensa` : 'Esta organização está suspensa';
@@ -56,9 +59,9 @@ export function organizationSuspended(listed) {
         el('p', {
           text: 'Os dados estão preservados, mas a organização não aceita operações enquanto durar a suspensão. Nada pode ser consultado ou alterado até a reativação.',
         }),
-        // Said so that it is true for every role: the owner reading this is "who administers" it,
-        // and the one who can lift the suspension is the platform operator, not somebody in the
-        // organization (docs/operations/runbooks/organization-suspension.md).
+        // Dito de um modo verdadeiro para todos os papéis: o proprietário que lê isto é "quem
+        // administra", e quem pode levantar a suspensão é o operador da plataforma, e não alguém da
+        // organização (docs/operations/runbooks/organization-suspension.md).
         el('p', {
           text: 'Só a equipe que opera o Nexus suspende e reativa uma organização: quem administra esta pode pedir a ela o motivo e a reativação.',
         }),
@@ -69,9 +72,9 @@ export function organizationSuspended(listed) {
 }
 
 /**
- * The state for an address that names no organization this person can see.
+ * O estado de um endereço que não nomeia nenhuma organização que esta pessoa possa ver.
  *
- * @returns {Node[]} what the page shows, with its title as the main heading
+ * @returns {Node[]} o que a página mostra, com o título como título principal
  */
 export function organizationNotFound() {
   return [

@@ -5,16 +5,16 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The change was made from a version of the task that is no longer the stored one (TSK-03): someone
- * else changed it first (another update, an unassignment caused by a role change or a departure),
- * or the precondition names no current version. Nothing was written. Answered as {@code 412}; the
- * detail never says what the other change was.
+ * A mudança foi feita a partir de uma versão da tarefa que não é mais a gravada (TSK-03): ela mudou
+ * antes (outra atualização, ou a retirada do responsável por uma mudança de papel ou uma saída), ou
+ * a precondição não nomeia a versão atual. Nada foi gravado. É respondida como {@code 412}; o
+ * detalhe nunca diz qual foi a outra mudança.
  */
 public final class StaleTaskVersionException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("task.version_mismatch");
 
   public StaleTaskVersionException() {

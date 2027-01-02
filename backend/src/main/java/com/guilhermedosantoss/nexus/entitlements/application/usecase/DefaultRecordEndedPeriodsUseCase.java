@@ -9,12 +9,12 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Default {@link RecordEndedPeriodsUseCase}. The mark on the period and the event in the trail are
- * committed together, so there is never one without the other.
+ * O {@link RecordEndedPeriodsUseCase} padrão. A marca no período e o evento na trilha são
+ * confirmados juntos, então nunca há um sem o outro.
  *
- * <p>The event is of the platform and names the period, never the payment: every OWNER and ADMIN
- * reads it in the general trail, where nothing financial appears. Its instant, as in every event,
- * is the start of the transaction that wrote it, and not the end of the period.
+ * <p>O evento é da plataforma e nomeia o período, nunca o pagamento: todo OWNER e ADMIN o lê na
+ * trilha geral, onde nada financeiro aparece. O instante dele, como em todo evento, é o começo da
+ * transação que o gravou, e não o fim do período.
  */
 public final class DefaultRecordEndedPeriodsUseCase implements RecordEndedPeriodsUseCase {
 

@@ -1,6 +1,6 @@
 /**
- * The organizations of the signed-in person (`/organizations`): the list, the suspended one, the
- * empty state and the failures. The backend answers are simulated (tests/e2e/support/backend.js).
+ * As organizações da pessoa conectada (`/organizations`): a lista, a suspensa, o estado vazio e as
+ * falhas. As respostas do backend são simuladas (tests/e2e/support/backend.js).
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -68,7 +68,7 @@ test.describe('organizations page', () => {
       'href',
       `/overview?organization=${VERTICE.id}`,
     );
-    // The active ones carry no such label.
+    // As ativas não levam nenhum rótulo assim.
     await expect(page.getByRole('listitem').filter({ hasText: AURORA.name })).not.toContainText(
       'Suspensa',
     );
@@ -88,8 +88,8 @@ test.describe('organizations page', () => {
     await simulateOverview(page, LUME);
     await page.goto('/organizations');
 
-    // The lower right corner of the entry, far from the words of the link: the entry is one
-    // target, and a click anywhere in it is a click on the link that covers it.
+    // O canto inferior direito do item, longe das palavras do link: o item é um alvo só, e um
+    // clique em qualquer ponto dele é um clique no link que o cobre.
     const entry = page.getByRole('listitem').filter({ hasText: LUME.name });
     const box = await entry.boundingBox();
     await entry.click({ position: { x: box.width - 12, y: box.height - 8 } });

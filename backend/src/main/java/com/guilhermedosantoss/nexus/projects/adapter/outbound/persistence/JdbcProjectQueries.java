@@ -18,17 +18,17 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link ProjectQueries} over {@code projects} and {@code project_members}.
+ * O {@link ProjectQueries} sobre {@code projects} e {@code project_members}.
  *
- * <p><b>One statement per page.</b> The scope chosen by the application becomes a predicate of the
- * keyset query itself ({@link ReadableProjects}): {@link ProjectReadScope#ASSIGNED} adds an {@code
- * EXISTS} over the reader's assignment, {@link ProjectReadScope#ORGANIZATION} adds nothing. The
- * database therefore returns only readable rows, already ordered and limited, and the page is never
- * filtered in memory. The keyset predicate on {@code (created_at, id)} matches the order by, so the
- * next page starts strictly after the last row shown. Which roles get which scope is not known
- * here.
+ * <p><b>Um comando por página.</b> O alcance escolhido pela aplicação vira um predicado da própria
+ * consulta paginada ({@link ReadableProjects}): {@link ProjectReadScope#ASSIGNED} acrescenta um
+ * {@code EXISTS} sobre a participação de quem lê; {@link ProjectReadScope#ORGANIZATION} não
+ * acrescenta nada. O banco, portanto, só devolve linhas que podem ser lidas, já ordenadas e
+ * limitadas, e a página nunca é filtrada em memória. O predicado de continuação em {@code
+ * (created_at, id)} acompanha o ORDER BY, então a próxima página começa estritamente depois da
+ * última linha mostrada. Quais papéis recebem qual alcance não se sabe aqui.
  *
- * <p>The statement text is chosen from constant fragments; every value is a bound parameter.
+ * <p>O texto do comando é escolhido entre fragmentos constantes; todo valor é um parâmetro ligado.
  */
 @Component
 final class JdbcProjectQueries implements ProjectQueries {
@@ -36,7 +36,7 @@ final class JdbcProjectQueries implements ProjectQueries {
   private static final String FROM_ORGANIZATION =
       "select " + ProjectRows.COLUMNS + " from public.projects p where p.tenant_id = :tenantId";
 
-  // Every fragment starts with a space: they are appended to one another.
+  // Todo fragmento começa com um espaço: eles são concatenados uns aos outros.
   private static final String AFTER_POSITION = " and (p.created_at, p.id) < (:createdAt, :id)";
 
   private static final String NEWEST_FIRST = " order by p.created_at desc, p.id desc limit :rows";
@@ -75,8 +75,9 @@ final class JdbcProjectQueries implements ProjectQueries {
     return keysetPage(tenantId, null, page);
   }
 
-  // One keyset statement for both readers: a member restricted to its assignments (reader given)
-  // and the whole organization (reader null: a member that reads everything, or an integration).
+  // Um comando paginado para os dois tipos de leitor: um membro limitado aos projetos de que
+  // participa (com leitor) e a organização inteira (leitor nulo: um membro que lê tudo, ou uma
+  // integração).
   private List<ProjectDetails> keysetPage(
       TenantId tenantId, IdentityId assignedReader, PageRequest<ProjectCursor> page) {
     Objects.requireNonNull(page, "page");

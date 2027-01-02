@@ -23,9 +23,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The two questions that a purchase asks about plans (PAY-03): how much PRO costs, with the plan
- * state locked, and whether a paid period is in force. The lock is proven against PostgreSQL in
- * {@code PaymentCreationIntegrationTest}.
+ * As duas perguntas que uma compra faz sobre planos (PAY-03): quanto custa o PRO, com o estado do
+ * plano travado, e se há um período pago em vigor. O lock está provado no PostgreSQL em {@code
+ * PaymentCreationIntegrationTest}.
  */
 class ProPlanPurchaseTest {
 
@@ -51,7 +51,7 @@ class ProPlanPurchaseTest {
   private final IsPaidPlanInForceUseCase paidPlanInForce =
       new DefaultIsPaidPlanInForceUseCase(tenant -> reading);
 
-  /** The instant is the one read after the lock, so a wait does not shorten a deadline. */
+  /** O instante é o lido depois do lock, então uma espera não encurta um prazo. */
   @Test
   void theOfferIsTheCatalogsReadUnderTheLock() {
     PlanOffer read = offer.execute(CONTEXT);
@@ -60,7 +60,7 @@ class ProPlanPurchaseTest {
     assertThat(events).containsExactly("lock usage", "read PRO");
   }
 
-  /** Never sold for nothing, and never without the lock that orders the purchases. */
+  /** Nunca vendido de graça, e nunca sem o lock que põe as compras em ordem. */
   @Test
   void whatIsMissingStopsThePurchase() {
     pro = Optional.of(new Plan(PlanCode.PRO, 50, Optional.empty()));
@@ -73,7 +73,7 @@ class ProPlanPurchaseTest {
     assertThatThrownBy(() -> offer.execute(CONTEXT)).isInstanceOf(IllegalStateException.class);
   }
 
-  /** From its first instant until just before its end: at the end, the organization buys again. */
+  /** Do primeiro instante até logo antes do fim: no fim, a organização compra de novo. */
   @Test
   void aPaidPeriodIsInForceFromItsStartUntilItsEnd() {
     assertThat(inForceWith(FREE)).isFalse();
@@ -97,7 +97,7 @@ class ProPlanPurchaseTest {
     return new PlanPeriod(PlanCode.PRO, false, startsAt, endsAt, 50);
   }
 
-  /** A purchase locks the counter and leaves the projects alone. */
+  /** Uma compra trava o contador e não mexe nos projetos. */
   private final class LockOnlyQuota implements ProjectQuotaRepository {
 
     @Override

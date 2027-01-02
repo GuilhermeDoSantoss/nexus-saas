@@ -62,14 +62,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.CannotAcquireLockException;
 
 /**
- * Archiving projects (PRJ-04, FR-PRJ-07, UC-PRJ-06) on PostgreSQL, as the runtime role, through the
- * real resolver, matrix, quota lock and release, project lock, membership lock and audit trail.
- * Every outcome is read back as the superuser: status, archiving time, version, usage counter,
- * active projects and audit events.
+ * Arquivar projetos (PRJ-04, FR-PRJ-07, UC-PRJ-06) no PostgreSQL, como a role de runtime, pelo
+ * resolvedor, pela matriz, pelo lock e pela liberação da quota, pelo lock do projeto, pelo lock da
+ * membership e pela trilha de auditoria reais. Todo resultado é lido de volta como o superusuário:
+ * situação, instante do arquivamento, versão, contador de uso, projetos ativos e eventos de
+ * auditoria.
  *
- * <p>Organization A is on FREE with one member of each role and one project created by its OWNER
- * through the real creation (counter 1, OWNER assigned). Other assignments are fixtures ({@link
- * ProjectFixture}), because administering participants is PRJ-05.
+ * <p>A organização A está no FREE, com um membro de cada papel e um projeto criado pelo OWNER dela
+ * pela criação real (contador 1, OWNER participante). As outras participações são preparadas
+ * diretamente ({@link ProjectFixture}), porque administrar participantes é o assunto de {@code
+ * ProjectParticipantsIntegrationTest}.
  */
 @IntegrationTest
 class ProjectArchivingIntegrationTest {
@@ -120,12 +122,13 @@ class ProjectArchivingIntegrationTest {
         create.execute(new CreateProjectCommand(resolver.resolve(owner, a), "Em uso", null)).id();
   }
 
-  // ------------------------------------------------------------------------------ who archives
+  // ---------------------------------------------------------------------------------- quem arquiva
 
   /**
-   * OWNER, ADMIN and an assigned MANAGER each archive a project: it becomes ARCHIVED with an
-   * archiving time, its version moves by exactly one, the counter goes down by exactly one, one
-   * {@code project.archived} event names it with the archiver as actor, and it stays readable.
+   * OWNER, ADMIN e um MANAGER participante arquivam um projeto cada: ele vira ARCHIVED com um
+   * instante de arquivamento, a versão dele avança em exatamente um, o contador diminui em
+   * exatamente um, um evento {@code project.archived} o nomeia com quem arquivou como autor, e ele
+   * continua podendo ser lido.
    */
   @Test
   void ownerAdminAndAnAssignedManagerArchiveAndOneSlotComesBack() throws SQLException {
@@ -165,9 +168,9 @@ class ProjectArchivingIntegrationTest {
   }
 
   /**
-   * An unassigned MANAGER does not see the project (404); MEMBER and VIEWER archive no project,
-   * assigned or not (403); a project of another organization and an unknown one are not found.
-   * Nothing moves in any case.
+   * Um MANAGER que não participa não vê o projeto (404); MEMBER e VIEWER não arquivam projeto
+   * nenhum, participando ou não (403); um projeto de outra organização e um desconhecido não são
+   * encontrados. Nada se mexe em nenhum caso.
    */
   @Test
   void refusedArchivesChangeNothing() throws SQLException {
@@ -186,7 +189,9 @@ class ProjectArchivingIntegrationTest {
     assertActive();
   }
 
-  /** A suspended organization and a revoked membership are refused before any transaction. */
+  /**
+   * Uma organização suspensa e uma membership revogada são recusadas antes de qualquer transação.
+   */
   @Test
   void suspendedOrganizationsAndRevokedMembersArchiveNothing() throws SQLException {
     TenantAccessScenario.revoke(a, admin.identityId());
@@ -198,12 +203,12 @@ class ProjectArchivingIntegrationTest {
     assertActive();
   }
 
-  // ------------------------------------------------------------------------------ repetition
+  // ------------------------------------------------------------------------------------- repetição
 
   /**
-   * Archiving an archived project with its current tag changes nothing (UC-PRJ-06, A1): no slot
-   * comes back a second time, no event, no new version. With the tag it had before the archiving,
-   * the precondition fails ({@code 412}); without one, {@code 428}.
+   * Arquivar um projeto arquivado com a tag atual dele não muda nada (UC-PRJ-06, A1): nenhuma vaga
+   * volta uma segunda vez, nenhum evento, nenhuma versão nova. Com a tag que tinha antes do
+   * arquivamento, a precondição falha ({@code 412}); sem nenhuma, {@code 428}.
    */
   @Test
   void aSecondArchiveFreesNothingAgain() throws SQLException {
@@ -219,7 +224,7 @@ class ProjectArchivingIntegrationTest {
     assertThat(ProjectFixture.audited(a, project, ARCHIVED)).isEqualTo(1);
   }
 
-  /** Without If-Match, {@code 428}; with a stale version, {@code 412}; nothing moves. */
+  /** Sem If-Match, {@code 428}; com uma versão velha, {@code 412}; nada se mexe. */
   @Test
   void theVersionGuardsTheArchive() throws SQLException {
     assertThatThrownBy(() ->
@@ -232,12 +237,12 @@ class ProjectArchivingIntegrationTest {
     assertActive();
   }
 
-  // ------------------------------------------------------------------------------ after it
+  // ----------------------------------------------------------------------------------- depois dele
 
   /**
-   * An archived project is read-only (FR-PRJ-08): a change answers {@code 409}. The database
-   * refuses any way back to ACTIVE, even from a privileged writer: reactivating would take a slot
-   * outside the quota's transaction.
+   * Um projeto arquivado é só de leitura (FR-PRJ-08): uma mudança responde {@code 409}. O banco
+   * recusa qualquer volta para ACTIVE, mesmo de quem grava com privilégios: reativar ocuparia uma
+   * vaga fora da transação da quota.
    */
   @Test
   void anArchivedProjectIsFinalAndReadOnly() throws SQLException {
@@ -259,11 +264,11 @@ class ProjectArchivingIntegrationTest {
     assertThat(ProjectFixture.stored(a, project)).isEqualTo("Em uso|-|1|ARCHIVED");
   }
 
-  // ------------------------------------------------------------------------------ atomicity
+  // ----------------------------------------------------------------------------------- atomicidade
 
   /**
-   * The audit trail fails after the status and the counter were written: everything rolls back. The
-   * project is active at version 0 and the slot is still taken; the archive then succeeds.
+   * A trilha de auditoria falha depois de a situação e o contador serem gravados: tudo é desfeito.
+   * O projeto está ativo na versão 0, e a vaga continua ocupada; o arquivamento depois dá certo.
    */
   @Test
   void aFailingAuditUndoesTheArchiveAndTheRelease() throws SQLException {
@@ -288,7 +293,7 @@ class ProjectArchivingIntegrationTest {
     assertThat(counter(a)).isZero();
   }
 
-  /** The release fails after the counter went down: the status is rolled back with it. */
+  /** A liberação falha depois de o contador diminuir: a situação é desfeita com ela. */
   @Test
   void aFailingReleaseUndoesTheArchive() throws SQLException {
     ArchiveProjectUseCase failing =
@@ -310,8 +315,8 @@ class ProjectArchivingIntegrationTest {
   }
 
   /**
-   * A counter that would go below zero is a consistency defect, never a silent success: a project
-   * active in the table but not counted cannot be archived, and nothing is written.
+   * Um contador que ficaria abaixo de zero é um defeito de consistência, nunca um sucesso calado:
+   * um projeto ativo na tabela, mas não contado, não pode ser arquivado, e nada é gravado.
    */
   @Test
   void theCounterNeverGoesBelowZero() throws SQLException {
@@ -326,8 +331,9 @@ class ProjectArchivingIntegrationTest {
   }
 
   /**
-   * The store's own guarantees, apart from the locks the use case takes: an archive from a version
-   * no longer stored writes nothing, and neither does an archive of a project already archived.
+   * As garantias do próprio armazenamento, à parte dos locks que o caso de uso obtém: um
+   * arquivamento a partir de uma versão que não está mais gravada não grava nada, e um de um
+   * projeto já arquivado também não.
    */
   @Test
   void theStoreArchivesOnlyAnActiveProjectFromItsVersion() throws SQLException {
@@ -354,12 +360,12 @@ class ProjectArchivingIntegrationTest {
     assertThat(ProjectFixture.version(a, project)).isEqualTo(1);
   }
 
-  // ------------------------------------------------------------------------------ re-checks
+  // ---------------------------------------------------------------------------- novas conferências
 
   /**
-   * The role is read again, locked, in the transaction: an ADMIN revoked after its request was
-   * resolved gets {@code 404 tenant.not_found}; one demoted to MEMBER (and assigned) gets {@code
-   * 403}. Nothing moves.
+   * O papel é lido de novo, travado, na transação: um ADMIN revogado depois de a requisição dele
+   * ser resolvida recebe {@code 404 tenant.not_found}; um rebaixado para MEMBER (e participante)
+   * recebe {@code 403}. Nada se mexe.
    */
   @Test
   void aRoleLostAfterResolutionIsCaughtInTheTransaction() throws SQLException {
@@ -375,7 +381,7 @@ class ProjectArchivingIntegrationTest {
     assertActive();
   }
 
-  /** The counter held by another transaction past the bound: transient, nothing written. */
+  /** O contador seguro por outra transação além do limite de espera: passageira, nada gravado. */
   @Test
   void aLockWaitPastTheBoundIsTransient() throws Exception {
     try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
@@ -392,12 +398,12 @@ class ProjectArchivingIntegrationTest {
     assertActive();
   }
 
-  // ------------------------------------------------------------------------------ the journey
+  // ------------------------------------------------------------------------------------- a jornada
 
   /**
-   * The business flow: FREE with five active projects refuses a sixth; archiving one brings the
-   * counter to four; the next creation succeeds and the counter is five again. The archived project
-   * keeps its history: readable, ARCHIVED, with its creation and archiving events.
+   * O fluxo de negócio: o FREE com cinco projetos ativos recusa um sexto; arquivar um leva o
+   * contador a quatro; a criação seguinte dá certo, e o contador volta a cinco. O projeto arquivado
+   * mantém o histórico dele: pode ser lido, ARCHIVED, com os eventos de criação e de arquivamento.
    */
   @Test
   void archivingFreesTheSlotThatTheNextCreationTakes() throws SQLException {
@@ -426,7 +432,7 @@ class ProjectArchivingIntegrationTest {
         .containsExactly("project.created project.archived");
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private ArchiveProjectCommand command(
       AuthenticatedIdentity archiver, ProjectId target, long readVersion) {
@@ -443,7 +449,7 @@ class ProjectArchivingIntegrationTest {
     return new ArchiveProjectCommand(access, target, VersionCondition.anyOf(Set.of(readVersion)));
   }
 
-  // The project as created, still active and counted, with no archiving recorded.
+  // O projeto como foi criado, ainda ativo e contado, sem arquivamento registrado.
   private void assertActive() throws SQLException {
     assertThat(ProjectFixture.stored(a, project)).isEqualTo("Em uso|-|0|ACTIVE");
     assertThat(counter(a)).isEqualTo(1);

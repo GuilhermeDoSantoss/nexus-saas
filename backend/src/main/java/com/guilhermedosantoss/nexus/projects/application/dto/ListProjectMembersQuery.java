@@ -7,11 +7,11 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * A page of the members assigned to one project, in identity order (PRJ-05).
+ * Uma página dos participantes de um projeto, na ordem da identidade (PRJ-05).
  *
- * @param access the caller's resolved access
- * @param projectId the project named by the route
- * @param page the position after which to continue: the last identity shown
+ * @param access o acesso já resolvido de quem chama
+ * @param projectId o projeto que a rota nomeia
+ * @param page a posição depois da qual continuar: a última identidade mostrada
  */
 public record ListProjectMembersQuery(
     TenantAccess access, ProjectId projectId, PageRequest<IdentityId> page) {

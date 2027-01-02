@@ -5,19 +5,19 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * An organization slug supplied from outside does not follow the slug format.
+ * Um slug de organização vindo de fora não segue o formato dos slugs.
  *
- * <p>The detail is constant: it states the rule and never repeats the rejected value, which is
- * customer input and may carry anything.
+ * <p>O detalhe é constante: diz a regra e nunca repete o valor recusado, que é entrada do cliente e
+ * pode trazer qualquer coisa.
  */
 public final class InvalidOrganizationSlugException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("organization.invalid_slug");
 
-  /** Only {@link OrganizationSlug} decides this. */
+  /** Só {@link OrganizationSlug} decide isto. */
   InvalidOrganizationSlugException() {
     super(
         CODE,

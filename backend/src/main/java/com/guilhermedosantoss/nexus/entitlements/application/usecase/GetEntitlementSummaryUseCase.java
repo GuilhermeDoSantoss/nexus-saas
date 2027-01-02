@@ -5,9 +5,9 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * The plan in force, its limits, the usage and whether the organization is over its plan
- * (UC-ENT-01, ENT-05, FR-ENT-05), for any member ({@code PLAN_READ_USAGE}). One use case serves
- * both reads the blueprint names, {@code usage} and {@code subscription}, so the two can never
- * disagree.
+ * O plano em vigor, os limites dele, o consumo e se a organização está acima do plano (UC-ENT-01,
+ * ENT-05, FR-ENT-05), para qualquer membro ({@code PLAN_READ_USAGE}). Um caso de uso só atende às
+ * duas leituras que o blueprint nomeia, {@code usage} e {@code subscription}, então elas nunca
+ * podem discordar.
  */
 public interface GetEntitlementSummaryUseCase extends UseCase<TenantAccess, EntitlementSummary> {}

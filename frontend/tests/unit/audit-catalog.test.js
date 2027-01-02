@@ -1,6 +1,6 @@
 /**
- * The vocabulary of the audit filters against the contract: a type or an action the backend
- * starts recording fails here until somebody decides how it is named on the screen.
+ * O vocabulário dos filtros de auditoria contra o contrato: um tipo ou uma ação que o backend passa
+ * a registrar reprova aqui até alguém decidir como é nomeado na tela.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -15,12 +15,15 @@ import {
 const PORTAL = 'd1000000-0000-4000-8000-000000000001';
 const ANA = '5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60';
 
-/** The values the contract lists for a property of an event, from the OpenAPI document itself. */
+/**
+ * Os valores que o contrato lista para uma propriedade de um evento, tirados do próprio documento
+ * OpenAPI.
+ */
 function contractValues(property) {
   const contract = readFileSync(resolve(process.cwd(), '../openapi/nexus-api.yaml'), 'utf8');
   const [, schema] = contract.split('\n    AuditEventResponse:\n');
   const [, declaration] = `\n${schema}`.split(`\n        ${property}:\n`);
-  // The list of a property ends where the next line at its level, or above it, begins.
+  // A lista de uma propriedade termina onde começa a próxima linha no nível dela, ou acima.
   const [body] = declaration.split(/\n {0,8}\S/);
   return [...body.matchAll(/^ {10}- (\S+)$/gm)].map(([, value]) => value);
 }

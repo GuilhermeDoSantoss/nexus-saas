@@ -1,15 +1,16 @@
 package com.guilhermedosantoss.nexus.bootstrap.error;
 
 /**
- * One entry of the {@code details} extension: a single field or parameter that was rejected.
+ * Um item da extensão {@code details}: um campo ou parâmetro que foi recusado.
  *
- * <p>The rejected value is deliberately absent. Echoing it would copy whatever the caller sent,
- * including a password or a card number, into the response and into every system that stores it.
+ * <p>O valor recusado fica de fora de propósito. Devolvê-lo copiaria o que quer que tenha sido
+ * enviado, inclusive uma senha ou um número de cartão, para a resposta e para todo sistema que a
+ * guarda.
  *
- * @param field property path or parameter name; {@code null} when the violation concerns the
- *     request as a whole
- * @param code name of the violated rule (for example {@code NotBlank}), stable enough for a client
- *     to translate
- * @param message human-readable explanation of the rule
+ * @param field caminho da propriedade ou nome do parâmetro; {@code null} quando a violação é da
+ *     requisição como um todo
+ * @param code nome da regra violada (por exemplo, {@code NotBlank}), estável o bastante para um
+ *     cliente traduzir
+ * @param message explicação da regra, para pessoas
  */
 record ProblemViolation(String field, String code, String message) {}

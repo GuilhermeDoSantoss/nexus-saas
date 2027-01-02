@@ -6,14 +6,14 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * Asks for the collaboration view of the organization the access was resolved for.
+ * Pede a visão de colaboração da organização para a qual o acesso foi resolvido.
  *
- * @param access the caller's resolved access; the organization is its tenant, never a parameter
- * @param page which page
+ * @param access o acesso já resolvido de quem chama; a organização é a dele, nunca um parâmetro
+ * @param page qual página
  */
 public record ListCollaboratorsQuery(TenantAccess access, PageRequest<IdentityId> page) {
 
-  /** Rejects an incomplete query. */
+  /** Recusa uma consulta incompleta. */
   public ListCollaboratorsQuery {
     Objects.requireNonNull(access, "access");
     Objects.requireNonNull(page, "page");

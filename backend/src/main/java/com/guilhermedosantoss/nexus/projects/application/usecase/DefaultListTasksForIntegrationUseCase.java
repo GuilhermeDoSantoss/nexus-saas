@@ -11,9 +11,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Default {@link ListTasksForIntegrationUseCase}: in one read-only transaction, the project's
- * existence in the organization, then one keyset page of its tasks. Two statements per page,
- * whatever its size. Archived projects list their tasks, as in the browser API.
+ * O {@link ListTasksForIntegrationUseCase} padrão: numa transação só de leitura, a existência do
+ * projeto na organização e depois uma página por cursor das tarefas dele. São dois comandos por
+ * página, seja qual for o tamanho dela. Projetos arquivados listam as tarefas deles, como na API do
+ * navegador.
  */
 public final class DefaultListTasksForIntegrationUseCase implements ListTasksForIntegrationUseCase {
 

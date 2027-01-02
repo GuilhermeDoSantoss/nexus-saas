@@ -6,8 +6,9 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code Retry-After} carries whole seconds. Rounding down would tell a client to come back before
- * a token exists, so it would be refused again; the value is rounded up and never below one.
+ * {@code Retry-After} leva segundos inteiros. Arredondar para baixo diria a um cliente para voltar
+ * antes de haver uma ficha, e ele seria recusado de novo; o valor é arredondado para cima e nunca
+ * fica abaixo de um.
  */
 class RequestRateLimitedExceptionTest {
 

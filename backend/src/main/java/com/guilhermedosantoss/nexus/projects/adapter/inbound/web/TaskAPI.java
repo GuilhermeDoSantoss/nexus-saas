@@ -25,43 +25,43 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * Tasks of a project, browser API ({@code TSK-02}). Session required; the organization comes from
- * the route through the tenant resolver. Common answers: {@code 401} without a session; {@code 403
- * tenant.suspended}; {@code 404 tenant.not_found} without an active membership.
+ * Tarefas de um projeto, na API do navegador ({@code TSK-02}). Exige sessão; a organização vem da
+ * rota, pelo resolvedor de acesso. Respostas comuns: {@code 401} sem sessão; {@code 403
+ * tenant.suspended}; {@code 404 tenant.not_found} sem uma membership ativa.
  *
- * <p><b>Create</b>: {@code POST .../projects/{projectId}/tasks} with {@code {"title",
- * "description", "assigneeId", "dueDate"}}, CSRF token required. OWNER, ADMIN and a MANAGER
- * assigned to the project (FR-TSK-01). {@code 201} with {@code Location}, {@code ETag "0"} and the
- * task, born {@code TODO}; {@code 403} for MEMBER and VIEWER; {@code 404 project.not_found} for a
- * project the caller does not read; {@code 409 project.archived}; {@code 400 task.invalid_title},
- * {@code task.invalid_description} or {@code task.invalid_due_date}; {@code 422
- * task.assignee_not_participant} when the assignee is not an active participant of the project, or
- * {@code task.assignee_not_eligible} when it is a VIEWER (TSK-03).
+ * <p><b>Criar</b>: {@code POST .../projects/{projectId}/tasks} com {@code {"title", "description",
+ * "assigneeId", "dueDate"}} e o token de CSRF. OWNER, ADMIN e um MANAGER que participa do projeto
+ * (FR-TSK-01). {@code 201} com {@code Location}, {@code ETag "0"} e a tarefa, que nasce {@code
+ * TODO}; {@code 403} para MEMBER e VIEWER; {@code 404 project.not_found} para um projeto que quem
+ * chama não lê; {@code 409 project.archived}; {@code 400 task.invalid_title}, {@code
+ * task.invalid_description} ou {@code task.invalid_due_date}; {@code 422
+ * task.assignee_not_participant} quando o responsável não é um participante ativo do projeto, ou
+ * {@code task.assignee_not_eligible} quando é um VIEWER (TSK-03).
  *
- * <p><b>List</b>: {@code GET .../projects/{projectId}/tasks?status=&assigneeId=&limit=50&cursor=},
- * newest first, ties by identifier, for whoever reads the project. {@code limit} 1 to 100 (default
- * 50); a filter that is not a status or a canonical identifier {@code 400 task.invalid_filter}; a
- * cursor this API did not issue for this project and these filters {@code 400 task.invalid_cursor}.
- * Archived projects list their tasks.
+ * <p><b>Listar</b>: {@code GET
+ * .../projects/{projectId}/tasks?status=&assigneeId=&limit=50&cursor=}, da mais recente à mais
+ * antiga, com desempate pelo identificador, para quem lê o projeto. {@code limit} de 1 a 100 (50
+ * por padrão); um filtro que não é uma situação ou um identificador canônico, {@code 400
+ * task.invalid_filter}; um cursor que esta API não emitiu para este projeto e estes filtros, {@code
+ * 400 task.invalid_cursor}. Projetos arquivados listam as tarefas deles.
  *
- * <p><b>Read</b>: {@code GET .../projects/{projectId}/tasks/{taskId}}: the task with {@code ETag}
- * set to its version; {@code 404 task.not_found} for a task of another project or one that does not
- * exist.
+ * <p><b>Ler</b>: {@code GET .../projects/{projectId}/tasks/{taskId}}: a tarefa, com a versão dela
+ * no {@code ETag}; {@code 404 task.not_found} para uma tarefa de outro projeto ou que não existe.
  *
- * <p><b>Change</b> (TSK-03): {@code PATCH .../tasks/{taskId}} with {@code If-Match}, CSRF token
- * required, and any of {@code title}, {@code description}, {@code status}, {@code assigneeId},
- * {@code dueDate} ({@link UpdateTaskRequest}). Each part needs its permission: details {@code
- * TASK_UPDATE}, assignee {@code TASK_ASSIGN}, status {@code TASK_UPDATE_PROGRESS}; a responsible
- * MEMBER moves only the status of its own task. {@code 200} with the task and its new {@code ETag},
- * or the task as it was when nothing changes; {@code 403} for a part the caller may not change;
- * {@code 404 project.not_found} or {@code task.not_found}; {@code 409 project.archived} or {@code
- * task.invalid_transition}; {@code 422 task.assignee_not_participant} or {@code
- * task.assignee_not_eligible} (a VIEWER, also when reopening a finished task it holds); {@code 400
- * task.invalid_status}, {@code task.invalid_title}, {@code task.invalid_due_date}; {@code 412
- * task.version_mismatch}; {@code 428 request.precondition_required}.
+ * <p><b>Mudar</b> (TSK-03): {@code PATCH .../tasks/{taskId}} com {@code If-Match}, o token de CSRF
+ * e qualquer um entre {@code title}, {@code description}, {@code status}, {@code assigneeId} e
+ * {@code dueDate} ({@link UpdateTaskRequest}). Cada parte precisa da permissão dela: detalhes,
+ * {@code TASK_UPDATE}; responsável, {@code TASK_ASSIGN}; situação, {@code TASK_UPDATE_PROGRESS}; um
+ * MEMBER responsável só muda a situação da própria tarefa. {@code 200} com a tarefa e o novo {@code
+ * ETag}, ou a tarefa como estava quando nada muda; {@code 403} para uma parte que quem chama não
+ * pode mudar; {@code 404 project.not_found} ou {@code task.not_found}; {@code 409 project.archived}
+ * ou {@code task.invalid_transition}; {@code 422 task.assignee_not_participant} ou {@code
+ * task.assignee_not_eligible} (um VIEWER, também ao reabrir uma tarefa concluída que é dele);
+ * {@code 400 task.invalid_status}, {@code task.invalid_title}, {@code task.invalid_due_date};
+ * {@code 412 task.version_mismatch}; {@code 428 request.precondition_required}.
  *
- * <p>The integration API ({@code /api/v1}) reads tasks with the same bodies, filters and cursors,
- * and writes none: {@link IntegrationProjectAPI} ({@code API-07}).
+ * <p>A API de integração ({@code /api/v1}) lê tarefas com os mesmos corpos, filtros e cursores e
+ * não grava nenhuma: {@link IntegrationProjectAPI} ({@code API-07}).
  */
 public interface TaskAPI {
 

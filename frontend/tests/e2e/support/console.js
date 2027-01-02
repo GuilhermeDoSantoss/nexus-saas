@@ -1,9 +1,9 @@
 /**
- * Collects what a page writes to the console and every failure it raises.
+ * Recolhe o que uma página escreve no console e toda falha que ela provoca.
  *
- * A screen is not done because it rendered: a blocked resource, a content security policy
- * violation or an uncaught error leaves the page looking right while something is broken. Tests
- * call `expectClean()` at the end of the paths in which nothing should go wrong.
+ * Uma tela não está pronta porque apareceu: um recurso bloqueado, uma violação da política de
+ * conteúdo ou um erro não tratado deixa a página com a aparência certa enquanto algo está quebrado.
+ * Os testes chamam `expectClean()` no fim dos caminhos em que nada deveria dar errado.
  */
 import { expect } from '@playwright/test';
 
@@ -20,7 +20,8 @@ export function watchConsole(page) {
   });
   page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
   page.on('requestfailed', (request) => {
-    // A navigation that replaces the page aborts the requests still in flight; that is not a fault.
+    // Uma navegação que substitui a página aborta as requisições ainda em andamento; isso não é um
+    // defeito.
     if (request.failure()?.errorText !== 'net::ERR_ABORTED') {
       problems.push(`request failed: ${request.url()} ${request.failure()?.errorText}`);
     }

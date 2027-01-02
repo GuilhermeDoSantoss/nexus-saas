@@ -15,21 +15,21 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Renders the errors the servlet container reports on its own: a status set through {@code
- * sendError} (a request refused by the HTTP firewall, for example) and the exceptions that {@link
- * ProblemTranslationFilter} deliberately lets through or cannot see (a {@code java.lang.Error}, a
- * failure in a filter that runs before it).
+ * Responde aos erros que o contêiner de servlets comunica por conta própria: um status posto por
+ * {@code sendError} (uma requisição recusada pelo firewall HTTP, por exemplo) e as exceções que o
+ * {@link ProblemTranslationFilter} deixa passar de propósito ou não consegue ver (um {@code
+ * java.lang.Error}, uma falha num filtro que roda antes dele).
  *
- * <p>The servlet container handles those by dispatching the request again, with dispatcher type
- * ERROR, to the error page. This controller is that page. It replaces the error controller Spring
- * Boot registers by default, whose body is not a problem document.
+ * <p>O contêiner trata esses casos despachando a requisição de novo, com o tipo de dispatch ERROR,
+ * para a página de erro. Este controller é essa página. Ele substitui o controller de erro que o
+ * Spring Boot registra por padrão, cujo corpo não é um documento de problema.
  *
- * <p>It is reachable only through that internal dispatch: an external request to the error path is
- * a normal request and is denied by the catch-all security chain.
+ * <p>Só se chega a ele por esse dispatch interno: uma requisição de fora para o caminho de erro é
+ * uma requisição comum, negada pela cadeia de segurança que recusa todo o resto.
  *
- * <p>Errors the container produces before it selects the application (a header block above the
- * limit, an encoded slash in the path) never reach this page: {@link ContainerProblemReportValve}
- * gives them the same format at the container level.
+ * <p>Os erros que o contêiner produz antes de escolher a aplicação (um bloco de cabeçalhos acima do
+ * limite, uma barra codificada no caminho) nunca chegam a esta página: {@link
+ * ContainerProblemReportValve} lhes dá o mesmo formato no nível do contêiner.
  */
 @RestController
 class ContainerErrorController implements ErrorController {
@@ -48,34 +48,35 @@ class ContainerErrorController implements ErrorController {
   }
 
   /**
-   * Handles the ERROR dispatch.
+   * Trata o dispatch de ERROR.
    *
-   * <p>When an exception caused it, the exception is thrown again so that {@link
-   * GlobalProblemHandler} classifies it exactly as it would have inside a controller: one mapping
-   * for both paths. When only a status is known, the problem is built from the status.
+   * <p>Quando a causa é uma exceção, ela é lançada de novo para {@link GlobalProblemHandler} a
+   * classificar exatamente como faria dentro de um controller: um mapeamento só para os dois
+   * caminhos. Quando só o status é conhecido, o problema é montado a partir dele.
    *
-   * <p>The mapping reads the same property Spring Boot uses to register the error page with the
-   * container, so the two cannot point to different paths.
+   * <p>O mapeamento lê a mesma propriedade que o Spring Boot usa para registrar a página de erro no
+   * contêiner, então os dois não podem apontar para caminhos diferentes.
    *
-   * @throws Exception the original failure, for the global handler to translate
+   * @throws Exception a falha original, para o tratador global traduzir
    */
   @RequestMapping("${spring.web.error.path:/error}")
   ResponseEntity<Object> handle(HttpServletRequest request, HttpServletResponse response)
       throws Exception {
-    // The HTTP firewall refuses a request before a chain is chosen, and the filter that writes the
-    // security headers does not run again during this dispatch.
+    // O firewall HTTP recusa uma requisição antes de uma cadeia ser escolhida, e o filtro que
+    // escreve os cabeçalhos de segurança não roda de novo durante este dispatch.
     ApiResponseHeaders.addMissingTo(response);
     Throwable failure = (Throwable) request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
     while (failure instanceof ServletException wrapper && wrapper.getCause() != null) {
-      // Filters report failures wrapped by the container; the cause is what must be classified.
+      // Filtros comunicam falhas embrulhadas pelo contêiner; o que precisa ser classificado é a
+      // causa.
       failure = wrapper.getCause();
     }
     if (failure instanceof Exception exception) {
       throw exception;
     }
 
-    // No exception, or a java.lang.Error: the latter is not thrown again because a failure raised
-    // during the ERROR dispatch leaves the caller with an empty response.
+    // Nenhuma exceção, ou um java.lang.Error: este não é lançado de novo porque uma falha durante o
+    // dispatch de ERROR deixa quem chama com uma resposta vazia.
     ProblemDetail problem = problems.forStatus(statusOf(request, failure), request);
     problemLogger.record(problem, request, failure);
     return representation.of(problem, HttpHeaders.EMPTY, request);

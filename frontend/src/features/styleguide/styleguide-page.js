@@ -1,10 +1,10 @@
 /**
- * Design system reference page (development server only).
+ * Página de referência do design system (só no servidor de desenvolvimento).
  *
- * It renders the components that are built by script (palette, avatars, empty state, icons) and
- * wires the interactive ones (dialog, drawer, dropdown, tooltip, toasts, confirmation, busy
- * button), so each can be reviewed and tested in isolation from the screens. The components that
- * work with the API are demonstrated with data kept in memory (data-demos.js).
+ * Ela desenha os componentes montados por script (paleta, avatares, estado vazio, ícones) e liga os
+ * interativos (diálogo, gaveta, menu, dica, avisos, confirmação, botão ocupado), para cada um poder
+ * ser revisto e testado separado das telas. Os componentes que trabalham com a API são demonstrados
+ * com dados mantidos em memória (data-demos.js).
  */
 import 'bootstrap/js/src/dropdown.js';
 import 'bootstrap/js/src/modal.js';
@@ -21,7 +21,7 @@ import { showToast } from '../../shared/components/toast.js';
 import { el, render } from '../../shared/utils/dom.js';
 import { wireDataDemos } from './data-demos.js';
 
-/** Scales shown in the palette; each step has a matching class in styleguide.css. */
+/** As escalas mostradas na paleta; cada passo tem uma classe correspondente em styleguide.css. */
 const PALETTE = [
   {
     name: 'Marca (índigo)',
@@ -44,7 +44,7 @@ const TOASTS = {
 
 const ICONS = { plus: Plus, refresh: RefreshCw };
 
-/** Renders one row of swatches per color scale. */
+/** Desenha uma linha de amostras por escala de cor. */
 function renderPalette() {
   const target = document.getElementById('sg-palette');
   if (!target) {
@@ -66,7 +66,7 @@ function renderPalette() {
   );
 }
 
-/** Renders the components that only exist as functions. */
+/** Desenha os componentes que só existem como funções. */
 function renderComponents() {
   const avatars = document.getElementById('sg-avatars');
   if (avatars) {
@@ -119,7 +119,7 @@ function renderComponents() {
   }
 }
 
-/** Wires the interactive demonstrations. */
+/** Liga as demonstrações interativas. */
 function wireInteractions() {
   for (const trigger of document.querySelectorAll('[data-bs-toggle="tooltip"]')) {
     Tooltip.getOrCreateInstance(trigger);
@@ -147,7 +147,8 @@ function wireInteractions() {
   });
   const busy = /** @type {HTMLButtonElement | null} */ (document.getElementById('sg-busy'));
   busy?.addEventListener('click', () =>
-    // Stands in for a request: the button is released after a moment so the state can be seen.
+    // Faz as vezes de uma requisição: o botão é liberado depois de um momento, para o estado poder
+    // ser visto.
     runWhileBusy(busy, () => new Promise((resolve) => window.setTimeout(resolve, 1500))),
   );
 }

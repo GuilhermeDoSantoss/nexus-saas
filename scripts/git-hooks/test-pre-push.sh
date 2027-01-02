@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# Self-test of the pre-push gate (INC-02), in a disposable repository with a disposable bare
-# remote: nothing here is ever published anywhere else.
+# Autoteste do gate de pré-push (INC-02), num repositório descartável com um remoto descartável:
+# nada daqui é publicado em outro lugar.
 #
-# Proves, with the real Gitleaks image pinned in CI:
-#   1. a clean push is published;
-#   2. a commit carrying a credential-like value is refused and the remote is unchanged;
-#   3. removing the value in a later commit does not help: the pushed history still carries it, on
-#      an existing branch and on a new one;
-#   4. a scanner failure (not a finding) also refuses the push: only exit code 0 passes, and only
-#      when the scanner reports having read the commits;
-#   5. once the commit is dropped locally, the push is published again.
-# The credential is generated at run time from random bytes, so no such value exists in the
-# repository for any scanner to find. Run from the repository root; needs git and docker.
+# Prova, com a imagem real do Gitleaks que o CI fixa:
+#   1. um push limpo é publicado;
+#   2. um commit que traz um valor parecido com credencial é recusado, e o remoto não muda;
+#   3. tirar o valor num commit posterior não resolve: o histórico enviado ainda o carrega, numa
+#      branch existente e numa nova;
+#   4. uma falha do verificador (que não é um achado) também recusa o push: só passa o código de
+#      saída 0, e só quando o verificador informa ter lido os commits;
+#   5. retirado o commit localmente, o push volta a ser publicado.
+# A credencial é gerada na execução a partir de bytes aleatórios, então nenhum valor assim existe no
+# repositório para um verificador encontrar. Rode da raiz do repositório; precisa de git e docker.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
-check() { # check <label> <expected: pass|block> <exit status>
+check() { # check <rótulo> <esperado: pass|block> <código de saída>
   local outcome=pass
   [ "$3" -eq 0 ] || outcome=block
   if [ "$outcome" = "$2" ]; then
@@ -40,7 +40,8 @@ mkdir -p scripts/git-hooks .github/workflows
 cp "$root/scripts/git-hooks/pre-push" scripts/git-hooks/pre-push
 grep '^  GITLEAKS_IMAGE:' "$root/.github/workflows/ci.yml" > .github/workflows/ci.yml
 git config core.hooksPath scripts/git-hooks
-# Only the secret gate here: the naming and build gates need the whole project and are run by CI.
+# Aqui, só o gate de segredos: os de nomenclatura e de build precisam do projeto inteiro, e o CI os
+# roda.
 export NEXUS_PRE_PUSH_GATES=secrets
 
 echo "notes" > README.md
@@ -49,8 +50,9 @@ push && status=0 || status=$?
 check "a clean first push is published" pass "$status"
 published=$(remote_head)
 
-# A synthetic AWS-style access key id (prefix + 16 characters), assembled at run time. The length is
-# checked so the fixture can never silently degrade into a value no scanner would flag.
+# Um identificador sintético de chave de acesso no estilo da AWS (prefixo e 16 caracteres), montado
+# na execução. O tamanho é conferido, para o valor nunca virar, em silêncio, um que nenhum
+# verificador acusaria.
 key="AKI""A$(LC_ALL=C tr -dc 'A-Z2-7' </dev/urandom 2>/dev/null | head -c 16 || true)"
 [ "${#key}" -eq 20 ] || { printf 'FAIL  could not build the synthetic key\n'; exit 1; }
 printf 'aws_access_key_id = %s\n' "$key" > settings.ini
@@ -64,14 +66,16 @@ git rm -q settings.ini && git commit -q -m "chore: remove settings"
 push && status=0 || status=$?
 check "deleting it in a later commit is still refused (history carries it)" block "$status"
 
-# A new branch has no remote commit to start from: the hook scans every commit no remote branch has.
+# Uma branch nova não tem commit remoto de onde partir: o hook examina todo commit que nenhuma
+# branch remota tem.
 (cd "$work/clone" && git push -q origin HEAD:refs/heads/feature 2>"$work/push.log") && status=0 || status=$?
 check "the same history pushed as a new branch is refused" block "$status"
 git -C "$work/remote.git" rev-parse --verify -q refs/heads/feature >/dev/null \
   && { printf 'FAIL  the new branch was created\n'; failures=$((failures + 1)); } \
   || printf 'PASS  the new branch was not created\n'
 
-# Scanner failure: a docker that runs but whose scan exits 2 must block, never pass.
+# Falha do verificador: um docker que roda, mas cuja análise sai com 2, tem de barrar, nunca deixar
+# passar.
 mkdir -p "$work/bin"
 cat > "$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
@@ -84,7 +88,7 @@ echo "more notes" >> README.md && git commit -q -am "docs: more notes"
 PATH="$work/bin:$PATH" push && status=0 || status=$?
 check "a scanner failure (exit 2) is refused" block "$status"
 
-# A scanner that exits 0 without reading any commit is no clean scan either.
+# Um verificador que sai com 0 sem ter lido commit nenhum também não é uma análise limpa.
 cat > "$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 [ "$1" = "info" ] && exit 0

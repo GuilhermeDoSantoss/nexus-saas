@@ -33,9 +33,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The HTTP contract of the summary ({@code WEB-05}): the exact document, never cached, the day
- * required and strict, and a refusal that says nothing about an organization the person is not in.
- * What each role counts is proven in {@code OrganizationSummaryIntegrationTest}.
+ * O contrato HTTP do resumo ({@code WEB-05}): o documento exato, nunca guardado em cache, o dia
+ * obrigatório e estrito, e uma recusa que não diz nada sobre uma organização em que a pessoa não
+ * está. O que cada papel conta está provado em {@code OrganizationSummaryIntegrationTest}.
  */
 @IntegrationTest
 class OrganizationSummaryHttpIntegrationTest {
@@ -75,7 +75,7 @@ class OrganizationSummaryHttpIntegrationTest {
     scenario.grant(organization, identity(viewer), MembershipRole.VIEWER);
   }
 
-  /** Field by field, so a renamed, exchanged or additional field fails. */
+  /** Campo a campo, então um campo renomeado, trocado ou a mais falha. */
   @Test
   void theDocumentHoldsOnlyTheNumbersAndIsNeverCached() throws SQLException {
     ProjectId active = ProjectFixture.project(organization, ownerId, "Portal", Instant.now());
@@ -107,7 +107,7 @@ class OrganizationSummaryHttpIntegrationTest {
                 """));
   }
 
-  /** The field is there and is {@code null}: a missing number is told apart from zero. */
+  /** O campo está lá e é {@code null}: um número que falta é distinguido de zero. */
   @Test
   void aViewerGetsItsOwnScopeAndNoNumberOfMembers() throws SQLException {
     ProjectFixture.project(organization, ownerId, "Invisível", Instant.now());
@@ -120,7 +120,7 @@ class OrganizationSummaryHttpIntegrationTest {
     assertThat(seen.get("activeMembers").isNull()).isTrue();
   }
 
-  /** Without a day, or with anything that is not one, nothing is counted against a guess. */
+  /** Sem um dia, ou com qualquer coisa que não seja um, nada é contado com base num palpite. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -142,8 +142,8 @@ class OrganizationSummaryHttpIntegrationTest {
   }
 
   /**
-   * An organization the person is not in does not exist for them, with a good day or a bad one: the
-   * check of the parameter never answers before the check of the membership.
+   * Uma organização em que a pessoa não está não existe para ela, com um dia bom ou ruim: a
+   * conferência do parâmetro nunca responde antes da conferência da membership.
    */
   @ParameterizedTest
   @ValueSource(strings = {"?today=" + DAY, "?today=ontem", ""})

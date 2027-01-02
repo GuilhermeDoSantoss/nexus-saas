@@ -12,11 +12,12 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.util.Objects;
 
 /**
- * Default {@link GetProjectUseCase}.
+ * O {@link GetProjectUseCase} padrão.
  *
- * <p>One statement reads the project and the caller's assignment; the permission matrix decides
- * with that fact ({@code PROJECT_READ}). Absent, of another organization or not readable: the same
- * {@link ProjectNotFoundException}, so the answer never confirms that a hidden project exists.
+ * <p>Um comando lê o projeto e a participação de quem chama; a matriz de permissões decide com esse
+ * fato ({@code PROJECT_READ}). Ausente, de outra organização ou sem permissão de leitura: a mesma
+ * {@link ProjectNotFoundException}, então a resposta nunca confirma que um projeto escondido
+ * existe.
  */
 public final class DefaultGetProjectUseCase implements GetProjectUseCase {
 

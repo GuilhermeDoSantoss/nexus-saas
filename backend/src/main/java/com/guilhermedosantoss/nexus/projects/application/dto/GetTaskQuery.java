@@ -6,11 +6,11 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
 
 /**
- * One task of a project (TSK-02): {@code GET .../projects/{projectId}/tasks/{taskId}}.
+ * Uma tarefa de um projeto (TSK-02): {@code GET .../projects/{projectId}/tasks/{taskId}}.
  *
- * @param access the caller's resolved access
- * @param projectId the project named by the route; the task must belong to it
- * @param taskId the task named by the route
+ * @param access o acesso já resolvido de quem chama
+ * @param projectId o projeto que a rota nomeia; a tarefa tem de ser dele
+ * @param taskId a tarefa que a rota nomeia
  */
 public record GetTaskQuery(TenantAccess access, ProjectId projectId, TaskId taskId) {
 

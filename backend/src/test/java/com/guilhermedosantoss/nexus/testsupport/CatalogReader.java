@@ -10,21 +10,21 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Reads the privileges and the Row-Level Security policies of one relation from the PostgreSQL
- * catalog, for the catalog checks ({@link TenantIsolationCatalog}, {@link GlobalTableCatalog}).
+ * Lê do catálogo do PostgreSQL os privilégios e as políticas de Row-Level Security de uma relação,
+ * para as conferências do catálogo ({@link TenantIsolationCatalog}, {@link GlobalTableCatalog}).
  *
- * <p>One reader for every check, so that all of them see privileges the same way: column-level
- * grants included, PUBLIC spelled {@code public}, and the owner's implicit privileges (part of no
- * ACL) left out. Test support only.
+ * <p>Um leitor só para todas as conferências, para todas verem os privilégios do mesmo jeito: com
+ * as concessões por coluna incluídas, PUBLIC escrito {@code public} e os privilégios implícitos do
+ * dono (que não fazem parte de ACL nenhuma) de fora. Só apoio de teste.
  */
 final class CatalogReader {
 
   private CatalogReader() {}
 
   /**
-   * One explicit grant. {@code column} is empty for a table-level grant. Column-level grants are
-   * read too: they are stored apart ({@code pg_attribute.attacl}) and would otherwise let a
-   * privilege for an unexpected role go unnoticed.
+   * Uma concessão explícita. {@code column} fica vazio numa concessão na tabela inteira. As
+   * concessões por coluna também são lidas: elas ficam guardadas à parte ({@code
+   * pg_attribute.attacl}) e, sem isso, um privilégio de uma role inesperada passaria despercebido.
    */
   record Grant(String grantee, String privilege, String column) {
 
@@ -35,8 +35,9 @@ final class CatalogReader {
   }
 
   /**
-   * One policy as PostgreSQL stores it: {@code command} is {@code r}, {@code a}, {@code w}, {@code
-   * d} or {@code *}; {@code using} and {@code check} are the deparsed expressions, or null.
+   * Uma política como o PostgreSQL a guarda: {@code command} é {@code r}, {@code a}, {@code w},
+   * {@code d} ou {@code *}; {@code using} e {@code check} são as expressões reescritas pelo banco,
+   * ou nulas.
    */
   record Policy(
       String name,
@@ -47,8 +48,8 @@ final class CatalogReader {
       List<String> roles) {}
 
   /**
-   * Explicit table-level and column-level grants; the owner's implicit privileges are part of
-   * neither ACL.
+   * As concessões explícitas na tabela e por coluna; os privilégios implícitos do dono não fazem
+   * parte de nenhuma das duas ACLs.
    */
   static List<Grant> grants(Connection connection, long relationOid) throws SQLException {
     List<Grant> grants = new ArrayList<>();

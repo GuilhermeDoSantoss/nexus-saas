@@ -22,17 +22,17 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link TaskStore} over {@code tasks} (TSK-01), as the runtime role.
+ * O {@link TaskStore} sobre {@code tasks} (TSK-01), com a role de runtime.
  *
- * <p>Every statement names the organization and runs under the {@code tasks_tenant_isolation}
- * policy: a task of another organization is neither seen nor written, whatever the identifiers. The
- * insert names only the columns the runtime role may write, so a task is born {@code TODO} at
- * version 0 with the database's time; the update writes the five changeable columns and compares
- * the version read, while the trigger {@code tasks_stamp_revision} moves the version and the change
- * time. Statuses are stored as the {@code TaskStatus} constant names: writes use {@code name()},
- * and reads map the stored text back and fail on an unknown value. Renaming a constant therefore
- * changes what is written, and needs a migration of the stored rows and of {@code
- * tasks_status_valid} in the same change.
+ * <p>Todo comando nomeia a organização e roda sob a política {@code tasks_tenant_isolation}: uma
+ * tarefa de outra organização não é vista nem gravada, sejam quais forem os identificadores. A
+ * inserção só nomeia as colunas que a role de runtime pode gravar, então uma tarefa nasce {@code
+ * TODO} na versão 0 com a hora do banco; a atualização grava as cinco colunas que podem mudar e
+ * compara a versão lida, enquanto o trigger {@code tasks_stamp_revision} avança a versão e a data
+ * da mudança. As situações são gravadas com os nomes das constantes de {@code TaskStatus}: a
+ * escrita usa {@code name()}, e a leitura converte o texto gravado de volta e falha com um valor
+ * desconhecido. Renomear uma constante, portanto, muda o que é gravado e exige, na mesma alteração,
+ * uma migration das linhas gravadas e de {@code tasks_status_valid}.
  */
 @Component
 final class JdbcTaskStore implements TaskStore {
@@ -61,7 +61,7 @@ final class JdbcTaskStore implements TaskStore {
       returning version, updated_at
       """;
 
-  // Served by tasks_by_assignee (tenant_id, assignee_identity_id, project_id).
+  // Servido por tasks_by_assignee (tenant_id, assignee_identity_id, project_id).
   private static final String UNASSIGN_IN_PROJECT =
       """
       with unassigned as (
@@ -83,8 +83,8 @@ final class JdbcTaskStore implements TaskStore {
       select id from unassigned order by id
       """;
 
-  // Served by tasks_by_assignee, then the project's primary key. The open statuses come from the
-  // domain (TaskStatus.isOpen) and are bound as text, never written into the statement.
+  // Servido por tasks_by_assignee e depois pela chave primária do projeto. As situações abertas vêm
+  // do domínio (TaskStatus.isOpen) e são ligadas como texto, nunca escritas no comando.
   private static final String UNASSIGN_OPEN_IN_ACTIVE_PROJECTS =
       """
       with unassigned as (
@@ -218,7 +218,8 @@ final class JdbcTaskStore implements TaskStore {
         ProjectRows.instant(row, "updated_at"));
   }
 
-  // Unreachable default while tasks_status_valid holds; failing is the safe answer otherwise.
+  // Caso padrão inalcançável enquanto tasks_status_valid valer; falhar é a resposta segura se um
+  // dia não valer.
   private static TaskStatus status(String stored) {
     return switch (stored) {
       case "TODO" -> TaskStatus.TODO;

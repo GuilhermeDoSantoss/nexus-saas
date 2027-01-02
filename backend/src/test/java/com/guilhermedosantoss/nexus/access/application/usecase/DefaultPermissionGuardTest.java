@@ -20,8 +20,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The permission guard answers from the role carried by the resolved access, and only from it
- * ({@code ACC-01}). Every cell of the matrix itself is fixed by {@code RolePermissionMatrixTest}.
+ * O guarda de permissões responde a partir do papel que o acesso resolvido leva, e só dele ({@code
+ * ACC-01}). Toda célula da própria matriz é fixada por {@code RolePermissionMatrixTest}.
  */
 class DefaultPermissionGuardTest {
 
@@ -32,7 +32,7 @@ class DefaultPermissionGuardTest {
   private final DefaultPermissionGuard guard =
       new DefaultPermissionGuard(RolePermissionMatrix.standard());
 
-  /** The same person, OWNER in A and MEMBER in B: each access answers with its own role. */
+  /** A mesma pessoa, OWNER em A e MEMBER em B: cada acesso responde com o próprio papel. */
   @Test
   void eachAccessIsDecidedWithTheRoleOfItsOwnOrganization() {
     TenantAccess ownerOfA = access(ORGANIZATION_A, TenantRole.OWNER);
@@ -57,7 +57,7 @@ class DefaultPermissionGuardTest {
         .doesNotThrowAnyException();
   }
 
-  /** Both kinds of denial stop the operation with the same constant problem. */
+  /** Os dois tipos de negação param a operação com o mesmo problema constante. */
   @Test
   void requireStopsEveryDenialWithTheSameConstantProblem() {
     TenantAccess viewer = access(ORGANIZATION_A, TenantRole.VIEWER);

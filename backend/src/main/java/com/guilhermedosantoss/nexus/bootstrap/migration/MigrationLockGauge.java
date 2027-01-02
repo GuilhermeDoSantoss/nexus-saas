@@ -11,22 +11,22 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Reports whether the migration lock is held ({@code nexus_migration_lock_held}, OBS-07): 1 while
- * Liquibase's lock is taken, 0 otherwise.
+ * Informa se a trava de migração está tomada ({@code nexus_migration_lock_held}, OBS-07): 1
+ * enquanto a do Liquibase estiver tomada, 0 nos demais casos.
  *
- * <p>Why the application reports it: a migration job killed halfway leaves the lock taken, and the
- * next job waits for it without a time limit. The job is a short-lived process with no telemetry of
- * its own and the new release does not start until the job ends, so during that wait the
- * application of the previous release is the only process that can tell. In a first installation no
- * application is running yet; there the missing-telemetry alert is the signal.
+ * <p>Por que é a aplicação que informa: um job de migração encerrado no meio deixa a trava tomada,
+ * e o job seguinte a espera sem limite de tempo. O job é um processo de vida curta, sem telemetria
+ * própria, e a versão nova não sobe enquanto ele não termina, então durante essa espera a aplicação
+ * da versão anterior é o único processo que pode avisar. Numa primeira instalação ainda não há
+ * aplicação rodando; ali, o sinal é o alerta de telemetria ausente.
  *
- * <p>The value says only that the lock is held, not for how long: a healthy migration also holds it
- * for a few seconds, and the alert rule decides how long is too long.
+ * <p>O valor diz só que a trava está tomada, não há quanto tempo: uma migração saudável também a
+ * toma por alguns segundos, e é a regra do alerta que decide quanto é demais.
  *
- * <p>The database is asked each time the metric is exported (every 15 seconds, and only where the
- * export is enabled), through the restricted lookup function: the runtime role cannot read
- * Liquibase's tables. When the database cannot answer, the value is not a number, never 0: 0 would
- * claim that the lock is free. Other alerts report the unavailable database.
+ * <p>O banco é consultado a cada exportação da métrica (a cada 15 segundos, e só onde a exportação
+ * está ligada), pela função de consulta restrita: a role de execução não lê as tabelas do
+ * Liquibase. Quando o banco não pode responder, o valor é "não é um número", nunca 0: 0 afirmaria
+ * que a trava está livre. Outros alertas avisam que o banco está fora do ar.
  */
 @Component
 final class MigrationLockGauge implements MeterBinder {
@@ -53,8 +53,8 @@ final class MigrationLockGauge implements MeterBinder {
       boolean held = jdbc.sql("select lookup.migration_lock_held()").query(Boolean.class).single();
       return held ? 1 : 0;
     } catch (DataAccessException unavailable) {
-      // DEBUG: the exporter asks every 15 seconds, and the database being down is reported once by
-      // the health check and by the requests that fail.
+      // DEBUG: o exportador pergunta a cada 15 segundos, e a queda do banco já é comunicada uma vez
+      // pela sonda de saúde e pelas requisições que falham.
       LOGGER.debug("The migration lock could not be read", unavailable);
       return Double.NaN;
     }

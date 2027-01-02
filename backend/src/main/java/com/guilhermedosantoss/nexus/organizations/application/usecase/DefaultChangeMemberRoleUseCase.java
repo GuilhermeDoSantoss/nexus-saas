@@ -17,19 +17,19 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.util.Objects;
 
 /**
- * Default {@link ChangeMemberRoleUseCase}.
+ * O {@link ChangeMemberRoleUseCase} padrão.
  *
- * <p>In one read-write tenant transaction: lock and re-validate ({@link MemberAdministration}); ask
- * the permission matrix with the target's locked role and the requested role, so an ADMIN can
- * neither act on an OWNER nor grant OWNER; check that an OWNER remains; change the role; store it;
- * record the audit event with the previous and the new role; then the consequences of the new role,
- * under the same lock: pending invitations it can no longer grant are revoked (GOV-33) and, when it
- * can no longer hold tasks, its open tasks are unassigned ({@link MembershipRoleChangedHandler},
- * TSK-03). Any failure rolls the whole transaction back. A request for the role the member already
- * has stores and records nothing.
+ * <p>Numa transação de tenant de escrita: trava e valida de novo ({@link MemberAdministration});
+ * pergunta à matriz de permissões com o papel travado do alvo e o papel pedido, então um ADMIN não
+ * pode agir sobre um OWNER nem conceder OWNER; confere que resta um OWNER; muda o papel; grava;
+ * registra o evento de auditoria com o papel anterior e o novo; e então aplica as consequências do
+ * papel novo, sob o mesmo lock: os convites pendentes que ele não pode mais conceder são revogados
+ * (GOV-33) e, quando ele não pode mais ser responsável por tarefas, as tarefas abertas ficam sem
+ * responsável ({@link MembershipRoleChangedHandler}, TSK-03). Qualquer falha desfaz a transação
+ * inteira. Um pedido pelo papel que o membro já tem não grava nem registra nada.
  *
- * <p>No call leaves the database while the transaction is open, and no decision uses a value read
- * outside it.
+ * <p>Nenhuma chamada sai do banco enquanto a transação está aberta, e nenhuma decisão usa um valor
+ * lido fora dela.
  */
 public final class DefaultChangeMemberRoleUseCase implements ChangeMemberRoleUseCase {
 
@@ -86,11 +86,11 @@ public final class DefaultChangeMemberRoleUseCase implements ChangeMemberRoleUse
                     member.identityId().toString(),
                     MemberRoles.toTenantRole(previous),
                     MemberRoles.toTenantRole(requested)));
-            // GOV-33: the new role may no longer grant some of the member's pending invitations;
-            // they are revoked in this transaction, under the lock already held.
+            // GOV-33: o papel novo pode não poder mais conceder alguns dos convites pendentes do
+            // membro; eles são revogados nesta transação, sob o lock que ela já tem.
             invitationRevocation.afterRoleChange(access.context(), member, previous);
-            // TSK-03: a role that can no longer hold tasks (VIEWER) leaves its open tasks, in this
-            // transaction, under the membership lock already held.
+            // TSK-03: um papel que não pode mais ser responsável por tarefas (VIEWER) deixa as
+            // tarefas abertas dele, nesta transação, sob o lock da membership que ela já tem.
             roleChanged.roleChanged(
                 access.context(),
                 member.identityId(),

@@ -11,63 +11,64 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Storage of tasks ({@code tasks}, TSK-01).
+ * O armazenamento das tarefas ({@code tasks}, TSK-01).
  *
- * <p>Every method runs inside a tenant transaction of the task's organization and fails outside
- * one; the writes need the read-write one. The store writes what the domain decided and nothing
- * more: the status is never computed here, the version and the timestamps are the database's, and
- * an update applies only to the version the caller read. The database refuses a task whose project
- * or creator belongs to another organization, and an assignee who does not take part in the
- * project.
+ * <p>Todo método roda dentro de uma transação de tenant da organização da tarefa e falha fora de
+ * uma; as escritas precisam da de escrita. Ele grava o que o domínio decidiu e mais nada: a
+ * situação nunca é calculada aqui, a versão e as datas são do banco, e uma atualização só vale para
+ * a versão que quem chama leu. O banco recusa uma tarefa cujo projeto ou autor é de outra
+ * organização e um responsável que não participa do projeto.
  */
 public interface TaskStore {
 
-  /** Records a new task and returns it as stored (version 0, the database's time). */
+  /** Grava uma tarefa nova e a devolve como gravada (versão 0, a hora do banco). */
   StoredTask insert(Task task);
 
-  /** The task, or empty when no task of the organization has that identifier. */
+  /** A tarefa, ou vazio quando nenhuma tarefa da organização tem esse identificador. */
   Optional<StoredTask> find(TenantId tenantId, TaskId taskId);
 
   /**
-   * Stores the changed task only if the stored version is still {@code readVersion}.
+   * Grava a tarefa mudada, só se a versão gravada ainda é {@code readVersion}.
    *
-   * @return the new version and change time, or empty when the version no longer matched
+   * @return a nova versão e a data da mudança, ou vazio quando a versão não correspondia mais
    */
   Optional<Revision> update(Task changed, long readVersion);
 
   /**
-   * Removes {@code member} as assignee of every task of the project, before its participation is
-   * removed: the foreign key to {@code project_members} refuses the removal otherwise.
+   * Deixa sem responsável toda tarefa do projeto que é de {@code member}, antes de a participação
+   * dele ser retirada: sem isso, a chave estrangeira para {@code project_members} recusa a
+   * retirada.
    *
-   * @return the tasks unassigned, in identifier order
+   * @return as tarefas que ficaram sem responsável, na ordem do identificador
    */
   List<TaskId> unassignInProject(TenantId tenantId, ProjectId projectId, IdentityId member);
 
   /**
-   * Removes {@code member} as assignee of every task of the organization, archived projects
-   * included, when its membership ends.
+   * Deixa sem responsável toda tarefa da organização que é de {@code member}, projetos arquivados
+   * incluídos, quando a membership dele termina.
    *
-   * @return the tasks unassigned, in identifier order
+   * @return as tarefas que ficaram sem responsável, na ordem do identificador
    */
   List<TaskId> unassignEverywhere(TenantId tenantId, IdentityId member);
 
   /**
-   * Removes {@code member} as assignee of its open tasks ({@code TODO}, {@code IN_PROGRESS}, {@code
-   * BLOCKED}) in the organization's active projects, for a member whose new role can no longer hold
-   * tasks (TSK-03). Finished and canceled tasks, and tasks of archived projects, keep their
-   * assignee. Each changed task moves one version.
+   * Deixa sem responsável as tarefas abertas ({@code TODO}, {@code IN_PROGRESS}, {@code BLOCKED})
+   * de {@code member} nos projetos ativos da organização, para um membro cujo papel novo não pode
+   * mais ser responsável por tarefas (TSK-03). Tarefas concluídas e canceladas, e as de projetos
+   * arquivados, mantêm o responsável. Cada tarefa mudada avança uma versão.
    *
-   * @return the tasks unassigned, in identifier order; empty when there were none
+   * @return as tarefas que ficaram sem responsável, na ordem do identificador; vazio quando não
+   *     havia nenhuma
    */
   List<TaskId> unassignOpenInActiveProjects(TenantId tenantId, IdentityId member);
 
   /**
-   * A task as stored.
+   * Uma tarefa como gravada.
    *
-   * @param task the task
-   * @param version the version a change must name ({@code If-Match})
-   * @param createdAt when it was created, at the database's time
-   * @param updatedAt when it last changed, at the database's time
+   * @param task a tarefa
+   * @param version a versão que uma mudança tem de nomear ({@code If-Match})
+   * @param createdAt quando foi criada, pela hora do banco
+   * @param updatedAt quando mudou pela última vez, pela hora do banco
    */
   record StoredTask(Task task, long version, Instant createdAt, Instant updatedAt) {
 
@@ -79,10 +80,10 @@ public interface TaskStore {
   }
 
   /**
-   * The outcome of an update.
+   * O resultado de uma atualização.
    *
-   * @param version the new version
-   * @param updatedAt the change time
+   * @param version a nova versão
+   * @param updatedAt a data da mudança
    */
   record Revision(long version, Instant updatedAt) {}
 }

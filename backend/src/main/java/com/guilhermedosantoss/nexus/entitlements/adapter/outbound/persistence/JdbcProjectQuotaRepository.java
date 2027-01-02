@@ -14,33 +14,33 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link ProjectQuotaRepository} over {@code usage}, {@code subscriptions} and {@code plans}.
+ * O {@link ProjectQuotaRepository} sobre {@code usage}, {@code subscriptions} e {@code plans}.
  *
- * <p>The {@code usage} row is the quota mutex of the organization (ADR-006): {@link #lockUsage}
- * takes it {@code FOR UPDATE} under a transaction-local {@code lock_timeout}, and {@link
- * #addActiveProject} advances it in the same transaction. The {@code
- * usage_active_projects_not_negative} constraint keeps the count from going below zero; the upper
- * bound is the plan's, decided by the domain while the lock is held, because it changes with the
- * plan in force and cannot be a static constraint. Limits are read from {@code plans}, the single
- * source of the numbers (ENT-01): none is written in code.
+ * <p>A linha de {@code usage} é o mutex da quota da organização (ADR-006): {@link #lockUsage} a
+ * trava com {@code FOR UPDATE} sob um {@code lock_timeout} local da transação, e {@link
+ * #addActiveProject} a avança na mesma transação. A constraint {@code
+ * usage_active_projects_not_negative} impede a contagem de ficar abaixo de zero; o limite superior
+ * é o do plano, decidido pelo domínio com o lock na mão, porque muda com o plano em vigor e não
+ * pode ser uma constraint fixa. Os limites são lidos de {@code plans}, a única fonte dos números
+ * (ENT-01): nenhum está escrito no código.
  */
 @Component
 final class JdbcProjectQuotaRepository implements ProjectQuotaRepository {
 
   /**
-   * How long a reservation waits for the counter another one holds. A creation holds it for a few
-   * statements with no external call, so a longer wait means something is stuck; the caller gets a
-   * retryable error ({@code 503}) instead of holding a connection indefinitely. The same bound as
-   * member administration.
+   * Quanto uma reserva espera pelo contador que outra segura. Uma criação o segura por poucos
+   * comandos, sem chamada externa, então uma espera maior significa que algo travou; quem chama
+   * recebe um erro que pode ser tentado de novo ({@code 503}), em vez de prender uma conexão
+   * indefinidamente. É o mesmo limite da administração de membros.
    */
   static final String LOCK_TIMEOUT = "5s";
 
-  // SET LOCAL: the bound lasts until the end of this transaction and never leaks to the pooled
-  // connection. A literal, because SET takes no bind parameter.
+  // SET LOCAL: o limite dura até o fim desta transação e nunca vaza para a conexão do pool. É um
+  // literal porque SET não aceita parâmetro.
   private static final String BOUND_LOCK_WAIT = "set local lock_timeout = '" + LOCK_TIMEOUT + "'";
 
-  // In READ COMMITTED a transaction that waited here reads the count the previous holder committed,
-  // never a stale one.
+  // Em READ COMMITTED, uma transação que esperou aqui lê a contagem confirmada por quem tinha o
+  // lock antes, nunca uma antiga.
   private static final String LOCK_USAGE =
       """
       select active_projects
@@ -49,12 +49,12 @@ final class JdbcProjectQuotaRepository implements ProjectQuotaRepository {
          for update
       """;
 
-  // The instant the plan in force is decided at (ENT-04, decision D1): the database's wall clock,
-  // read once, in its own statement, after the lock above is held. Not now(): that is the
-  // transaction's start time, and a transaction that began before a PRO period ended but waited
-  // here until after its end would still see PRO. Not clock_timestamp() inside the locking
-  // statement either: its value there may be computed before the wait. One clock for every
-  // instance of the application, under the same lock that serializes the decision.
+  // O instante em que o plano em vigor é decidido (ENT-04, decisão D1): o relógio do banco, lido
+  // uma vez, num comando próprio, depois de obtido o lock acima. Não é now(): esse é o começo da
+  // transação, e uma que começou antes do fim de um período PRO e esperou aqui até depois dele
+  // ainda veria o PRO. Também não é clock_timestamp() dentro do comando que trava: ali, o valor
+  // pode ser calculado antes da espera. Um relógio só para todas as instâncias da aplicação, sob o
+  // mesmo lock que serializa a decisão.
   private static final String CLOCK_AFTER_LOCK = "select clock_timestamp()";
 
   private static final String PLAN_PERIODS =
@@ -72,7 +72,7 @@ final class JdbcProjectQuotaRepository implements ProjectQuotaRepository {
        where tenant_id = :tenantId
       """;
 
-  // The floor is in the statement: a counter at zero is left alone and reported, never decremented.
+  // O piso está no comando: um contador em zero é deixado como está e comunicado, nunca diminuído.
   private static final String REMOVE_ACTIVE_PROJECT =
       """
       update public.usage

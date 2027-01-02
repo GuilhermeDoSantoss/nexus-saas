@@ -11,16 +11,18 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
- * Rules of the error document that depend on caller input or on a status the catalogue does not
- * list: what is echoed as {@code instance} and which members a bare status produces.
+ * As regras do documento de erro que dependem da entrada de quem chama ou de um status que o
+ * catálogo não lista: o que é repetido em {@code instance} e quais campos um status sem mais nada
+ * produz.
  */
 class ProblemDetailFactoryTest {
 
   private final ProblemDetailFactory problems = new ProblemDetailFactory();
 
   /**
-   * The path is caller input echoed in the response. Path parameters are where a container accepts
-   * a session id, and a leading double slash turns the path into a reference to another host.
+   * O caminho é entrada de quem chama repetida na resposta. Os parâmetros de caminho são onde um
+   * contêiner aceita um identificador de sessão, e uma barra dupla no começo transforma o caminho
+   * numa referência a outro host.
    */
   @ParameterizedTest
   @CsvSource({
@@ -38,7 +40,7 @@ class ProblemDetailFactoryTest {
     assertThat(problem.getInstance()).hasToString(instance);
   }
 
-  /** On the ERROR dispatch the current path is the error page; the original one is reported. */
+  /** No despacho ERROR, o caminho atual é o da página de erro; o original é o relatado. */
   @Test
   void instanceOfAnErrorDispatchIsTheOriginalPathReducedTheSameWay() {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
@@ -50,9 +52,9 @@ class ProblemDetailFactoryTest {
   }
 
   /**
-   * A client error outside the catalogue keeps its status and uses the RFC 9457 default type. Type
-   * and title are asserted on the object the JSON is written from: the framework omits unset
-   * members, so a missing value here is a missing member in the response.
+   * Um erro do cliente fora do catálogo mantém o status e usa o tipo padrão da RFC 9457. O tipo e o
+   * título são conferidos no objeto de que o JSON é escrito: o framework omite campos sem valor,
+   * então um valor que falta aqui é um campo que falta na resposta.
    */
   @ParameterizedTest
   @CsvSource({"429, Too Many Requests", "418, I'm a teapot", "499, Client error"})
@@ -67,7 +69,7 @@ class ProblemDetailFactoryTest {
     assertThat(problem.getProperties()).containsEntry("code", "request.rejected");
   }
 
-  /** An unknown server error must never be more specific than "internal error". */
+  /** Um erro desconhecido do servidor nunca pode ser mais específico do que "erro interno". */
   @Test
   void serverErrorOutsideTheCatalogueIsAnInternalError() {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/anything");

@@ -19,9 +19,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which invitations a change of authority revokes ({@code GOV-33}), decided by the production
- * permission matrix: what the issuer may still grant is asked cell by cell, never derived from an
- * order of roles.
+ * Quais convites uma mudança de autoridade revoga ({@code GOV-33}), decidido pela matriz de
+ * permissões de produção: o que quem emitiu ainda pode conceder é perguntado célula por célula,
+ * nunca deduzido de uma ordem de papéis.
  */
 class IssuedInvitationRevocationTest {
 
@@ -37,7 +37,7 @@ class IssuedInvitationRevocationTest {
           audits::add,
           Clock.systemUTC());
 
-  /** An ADMIN made MEMBER may grant nothing: every pending invitation of theirs is revoked. */
+  /** Um ADMIN que vira MEMBER não pode conceder nada: todo convite pendente dele é revogado. */
   @Test
   void anAdminDemotedToMemberKeepsNoInvitation() {
     Membership issuer = member(MembershipRole.ADMIN);
@@ -52,8 +52,8 @@ class IssuedInvitationRevocationTest {
   }
 
   /**
-   * An OWNER made ADMIN keeps every invitation an ADMIN may grant: only OWNER invitations go (the
-   * matrix lets an ADMIN grant every role but OWNER).
+   * Um OWNER que vira ADMIN mantém todo convite que um ADMIN pode conceder: só vão os de OWNER (a
+   * matriz deixa um ADMIN conceder qualquer papel, menos OWNER).
    */
   @Test
   void anOwnerDemotedToAdminLosesOnlyOwnerInvitations() {
@@ -70,7 +70,7 @@ class IssuedInvitationRevocationTest {
             MembershipRole.VIEWER);
   }
 
-  /** An ADMIN made OWNER may grant everything: nothing is read and nothing is revoked. */
+  /** Um ADMIN que vira OWNER pode conceder tudo: nada é lido e nada é revogado. */
   @Test
   void aPromotionThatKeepsEveryRoleGrantableTouchesNothing() {
     Membership issuer = member(MembershipRole.ADMIN);
@@ -82,8 +82,8 @@ class IssuedInvitationRevocationTest {
   }
 
   /**
-   * A change between roles that grant nothing (MEMBER to VIEWER) cannot make any invitation
-   * ungrantable: nothing is read.
+   * Uma mudança entre papéis que não concedem nada (de MEMBER para VIEWER) não pode tornar nenhum
+   * convite impossível de conceder: nada é lido.
    */
   @Test
   void aChangeBetweenRolesThatGrantNothingReadsNothing() {
@@ -94,7 +94,7 @@ class IssuedInvitationRevocationTest {
     assertThat(invitations.revocations()).isEmpty();
   }
 
-  /** Through the role-change entry point, a demotion that loses roles still revokes. */
+  /** Pela entrada da mudança de papel, um rebaixamento que perde papéis ainda revoga. */
   @Test
   void aDemotionThroughTheRoleChangeEntryPointStillRevokes() {
     Membership issuer = member(MembershipRole.OWNER);
@@ -105,7 +105,10 @@ class IssuedInvitationRevocationTest {
     assertThat(invitations.revocations()).hasSize(1);
   }
 
-  /** A removed member grants nothing, whatever role the revoked membership still carries. */
+  /**
+   * Um membro removido não concede nada, seja qual for o papel que a membership revogada ainda
+   * leve.
+   */
   @Test
   void aRemovedMemberKeepsNoInvitation() {
     Membership issuer = member(MembershipRole.OWNER);
@@ -117,8 +120,8 @@ class IssuedInvitationRevocationTest {
   }
 
   /**
-   * Each invitation actually revoked is one event of the batch, attributed to the administrator who
-   * made the change, in the order the repository returned them.
+   * Cada convite de fato revogado é um evento do lote, atribuído ao administrador que fez a
+   * mudança, na ordem em que o repositório os devolveu.
    */
   @Test
   void eachRevokedInvitationIsAuditedOnceByTheAdministrator() {
@@ -138,7 +141,7 @@ class IssuedInvitationRevocationTest {
                 List.of(first.toString(), second.toString())));
   }
 
-  /** When no invitation changed, nothing is audited. */
+  /** Quando nenhum convite mudou, nada vai para a auditoria. */
   @Test
   void nothingRevokedMeansNothingAudited() {
     Membership issuer = member(MembershipRole.ADMIN);

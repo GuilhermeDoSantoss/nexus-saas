@@ -6,8 +6,8 @@ import com.guilhermedosantoss.nexus.shared.application.dto.KeysetSlice;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * The members assigned to a project the caller may read (PRJ-05), one page at a time. Whoever reads
- * the project sees who works on it; a project the caller may not read answers as absent.
+ * Os participantes de um projeto que quem chama pode ler (PRJ-05), uma página por vez. Quem lê o
+ * projeto vê quem trabalha nele; um projeto que quem chama não pode ler responde como ausente.
  */
 public interface ListProjectMembersUseCase
     extends UseCase<ListProjectMembersQuery, KeysetSlice<ProjectMember>> {}

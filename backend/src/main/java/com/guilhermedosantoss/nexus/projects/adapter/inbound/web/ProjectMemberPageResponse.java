@@ -9,12 +9,12 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * One page of a project's members (PRJ-05): {@code {"items": [{"identityId", "assignedAt"}],
- * "nextCursor"}}; {@code nextCursor} is {@code null} on the last page.
+ * Uma página dos participantes de um projeto (PRJ-05): {@code {"items": [{"identityId",
+ * "assignedAt"}], "nextCursor"}}; {@code nextCursor} é {@code null} na última página.
  */
 public record ProjectMemberPageResponse(List<Item> items, String nextCursor) {
 
-  /** One participant of the project: who and since when they are assigned. */
+  /** Um participante do projeto: quem é e desde quando participa. */
   @Schema(name = "ProjectMember")
   public record Item(String identityId, Instant assignedAt) {}
 

@@ -5,20 +5,21 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * An identity identifier supplied from outside is not a UUID version 4.
+ * Um identificador de identidade vindo de fora não é um UUID versão 4.
  *
- * <p>Published because a route that names a member ({@code ACC-02}) carries one: the caller must be
- * told that the request can never succeed as written. Like {@link InvalidTenantIdException}, the
- * detail is constant and never repeats the rejected value, which is attacker-controlled input.
+ * <p>É publicada porque uma rota que nomeia um membro ({@code ACC-02}) leva um: quem chama precisa
+ * saber que a requisição, como está escrita, nunca pode dar certo. Como em {@link
+ * InvalidTenantIdException}, o texto é constante e nunca repete o valor recusado, que é entrada
+ * controlada por um possível atacante.
  */
 public final class InvalidIdentityIdException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("identity.invalid_identifier");
 
-  /** Only {@link IdentityId} decides that an identifier is invalid. */
+  /** Só {@link IdentityId} decide que um identificador é inválido. */
   InvalidIdentityIdException() {
     super(CODE, ErrorCategory.INVALID_INPUT, "The identity identifier must be a UUID version 4.");
   }

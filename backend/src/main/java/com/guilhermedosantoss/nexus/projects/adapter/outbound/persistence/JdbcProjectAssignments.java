@@ -14,14 +14,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link ProjectAssignments} over {@code project_members} (PRJ-05), as the runtime role.
+ * O {@link ProjectAssignments} sobre {@code project_members} (PRJ-05), com a role de runtime.
  *
- * <p>Every statement names the organization and runs under its Row-Level Security policy: a row of
- * another organization is neither seen nor written, whatever the identifiers. The composite foreign
- * keys refuse an assignment to a project or a membership of another organization even if a caller
- * passed one. Recording is {@code ON CONFLICT DO NOTHING} on the primary key, so assigning twice is
- * one row, also under concurrency. The page follows the primary key, (tenant, project, identity),
- * read in index order with no sort.
+ * <p>Todo comando nomeia a organização e roda sob a política de Row-Level Security dela: uma linha
+ * de outra organização não é vista nem gravada, sejam quais forem os identificadores. As chaves
+ * estrangeiras compostas recusam uma participação num projeto ou com uma membership de outra
+ * organização, mesmo que quem chama passe uma. A gravação é {@code ON CONFLICT DO NOTHING} na chave
+ * primária, então colocar a mesma pessoa duas vezes é uma linha só, também sob concorrência. A
+ * página segue a chave primária, (organização, projeto, identidade), lida na ordem do índice, sem
+ * ordenação.
  */
 @Component
 final class JdbcProjectAssignments implements ProjectAssignments {
@@ -41,8 +42,8 @@ final class JdbcProjectAssignments implements ProjectAssignments {
       returning tenant_id
       """;
 
-  // Served by project_members_by_identity (tenant_id, identity_id); the order makes the audit
-  // stable.
+  // Servido por project_members_by_identity (tenant_id, identity_id); a ordem torna a auditoria
+  // estável.
   private static final String UNASSIGN_EVERYWHERE =
       """
       with removed as (

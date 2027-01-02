@@ -1,27 +1,26 @@
 /**
- * CSRF token of the browser session.
+ * O token de CSRF da sessão do navegador.
  *
- * The session is a cookie the browser attaches by itself, so a page on another site could make the
- * browser send a state-changing request on the person's behalf. The backend closes that door by
- * requiring, on every such request, a token that only a script of this origin can read: it sets
- * the token in the `XSRF-TOKEN` cookie and expects the same value back in the `X-XSRF-TOKEN`
- * header (the names are the backend's, see HttpSecurityConfiguration).
+ * A sessão é um cookie que o navegador anexa sozinho, então uma página de outro site poderia
+ * fazê-lo enviar uma requisição que muda o estado em nome da pessoa. O backend fecha essa porta
+ * exigindo, em toda requisição assim, um token que só um script desta origem pode ler: ele põe o
+ * token no cookie `XSRF-TOKEN` e espera o mesmo valor de volta no cabeçalho `X-XSRF-TOKEN` (os
+ * nomes são do backend; veja HttpSecurityConfiguration).
  *
- * This cookie is the only one the interface reads. It is not a credential: it authenticates
- * nobody and is useless without the session cookie, which stays `HttpOnly` and out of reach of
- * JavaScript.
+ * Este cookie é o único que a interface lê. Ele não é uma credencial: não autentica ninguém e é
+ * inútil sem o cookie de sessão, que continua `HttpOnly` e fora do alcance do JavaScript.
  */
 
-/** Header in which the token is sent back. */
+/** O cabeçalho em que o token é devolvido. */
 export const CSRF_HEADER = 'X-XSRF-TOKEN';
 
 const CSRF_COOKIE = 'XSRF-TOKEN';
 
 /**
- * Reads the token from the cookie.
+ * Lê o token do cookie.
  *
- * @param {string} [cookies] the cookie string to read; defaults to the document's
- * @returns {string | null} the token, or null when the backend has not issued one yet
+ * @param {string} [cookies] o texto dos cookies a ler; por padrão, o do documento
+ * @returns {string | null} o token, ou null quando o backend ainda não emitiu nenhum
  */
 export function readCsrfToken(cookies = document.cookie) {
   for (const pair of cookies.split(';')) {

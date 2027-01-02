@@ -1,7 +1,7 @@
 /**
- * Fixture trees for the architecture rule tests. They are deliberately located OUTSIDE the
- * application base package so component scanning never picks them up, and they contain no
- * behaviour: only the dependencies each rule must accept ({@code compliant}) or report ({@code
+ * Árvores de exemplo para os testes das regras de arquitetura. Ficam de propósito FORA do pacote
+ * base da aplicação, para a varredura de componentes nunca as encontrar, e não têm comportamento
+ * nenhum: só as dependências que cada regra tem de aceitar ({@code compliant}) ou apontar ({@code
  * violating}).
  */
 package com.guilhermedosantoss.architecturefixture;

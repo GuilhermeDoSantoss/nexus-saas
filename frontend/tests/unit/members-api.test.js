@@ -1,10 +1,10 @@
 /**
- * Members and invitations contract of the interface: the paths, the queries and the bodies each
- * request is sent with, and how the answer to the creation of an invitation becomes a link.
+ * O contrato de membros e convites da interface: os caminhos, as consultas e os corpos com que cada
+ * requisição é enviada, e como a resposta à criação de um convite vira um link.
  *
- * Every request goes through the scope of an organization, so the address is checked whole: the
- * organization of the scope is in every one of them, and an identifier that is no identifier
- * never becomes a segment of a path.
+ * Toda requisição passa pelo escopo de uma organização, então o endereço é conferido inteiro: a
+ * organização do escopo está em cada um deles, e um identificador que não é um nunca vira um
+ * segmento de um caminho.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
@@ -22,7 +22,7 @@ const BASE = `/app/api/v1/organizations/${AURORA}`;
 const ANA = '5a1f0c2e-7b3d-4c8a-9e6f-1d2c3b4a5f60';
 const INVITATION = 'c0a80101-0000-4000-8000-000000000001';
 
-/** A token of the right form, built so that no literal in this file looks like a secret. */
+/** Um token da forma certa, montado para que nenhum literal deste arquivo pareça um segredo. */
 const TOKEN = 'Ab-_'.repeat(11).slice(0, 43);
 
 const json = (body, init = {}) =>
@@ -31,13 +31,13 @@ const json = (body, init = {}) =>
     headers: { 'Content-Type': 'application/json', ...init.headers },
   });
 
-/** A refusal as the backend sends it: Problem Details, with the code the interface reads. */
+/** Uma recusa como o backend a envia: Problem Details, com o código que a interface lê. */
 const problem = (status, code) =>
   json({ status, code }, { status, headers: { 'Content-Type': 'application/problem+json' } });
 
 const noContent = () => new Response(null, { status: 204 });
 
-/** What the last request was sent with. */
+/** Com o que a última requisição foi enviada. */
 const sent = () => {
   const [address, options] = fetch.mock.calls.at(-1);
   return {
@@ -212,7 +212,7 @@ describe('createInvitation', () => {
     expect(failure).toMatchObject({
       status: 201,
       code: UNEXPECTED_RESPONSE_CODE,
-      // The invitation may exist: the person is told to look at the list, not to try again.
+      // O convite pode existir: a pessoa é orientada a olhar a lista, e não a tentar de novo.
       outcomeUnknown: true,
     });
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -258,8 +258,9 @@ describe('revokeInvitation', () => {
 });
 
 /**
- * An identifier that reaches a path comes from a response. Whatever is not an identifier is
- * refused before any request exists, so it cannot address another resource or another route.
+ * Um identificador que chega a um caminho vem de uma resposta. O que não for um identificador é
+ * recusado antes de existir qualquer requisição, e assim não pode apontar outro recurso nem outra
+ * rota.
  */
 describe('identifiers in a path', () => {
   const NOT_IDENTIFIERS = [

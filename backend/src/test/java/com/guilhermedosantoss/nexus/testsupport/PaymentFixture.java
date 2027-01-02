@@ -15,16 +15,16 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Payments that already happened, and oracles that read the stored ones back as the container
- * superuser, independently of the code under test (PAY-03).
+ * Pagamentos que já aconteceram, e leituras de conferência que trazem os gravados de volta como o
+ * superusuário do contêiner, sem depender do código testado (PAY-03).
  */
 public final class PaymentFixture {
 
   private PaymentFixture() {}
 
   /**
-   * A declined card payment asked by {@code owner}: finished, so it neither blocks nor answers the
-   * next purchase of the organization.
+   * Um pagamento com cartão recusado, pedido por {@code owner}: encerrado, então não bloqueia nem
+   * responde a próxima contratação da organização.
    */
   public static UUID declined(TenantId tenant, IdentityId owner) throws SQLException {
     UUID id = UUID.randomUUID();
@@ -45,8 +45,8 @@ public final class PaymentFixture {
   }
 
   /**
-   * A confirmed card payment of {@code tenant}, made by any of its members, whose period is still
-   * to be written by the caller.
+   * Um pagamento com cartão confirmado de {@code tenant}, feito por qualquer um dos membros dela,
+   * cujo período ainda vai ser gravado por quem chama.
    */
   public static UUID confirmed(TenantId tenant, Instant confirmedAt) throws SQLException {
     UUID id = UUID.randomUUID();
@@ -70,8 +70,8 @@ public final class PaymentFixture {
   }
 
   /**
-   * A card payment of {@code tenant} made with PagBank, by any of its members, whose creation was
-   * never answered: nobody knows its charge.
+   * Um pagamento com cartão de {@code tenant} feito pelo PagBank, por qualquer um dos membros dela,
+   * cuja criação nunca foi respondida: ninguém conhece a cobrança dele.
    */
   public static UUID withoutItsCharge(TenantId tenant) throws SQLException {
     UUID id = UUID.randomUUID();
@@ -91,7 +91,10 @@ public final class PaymentFixture {
     return id;
   }
 
-  /** Money that arrived for {@code payment} and that nobody dealt with yet; its identifier. */
+  /**
+   * Dinheiro que chegou para {@code payment} e de que ninguém tratou ainda; devolve o identificador
+   * dele.
+   */
   public static UUID diverged(TenantId tenant, UUID payment) throws SQLException {
     UUID id = UUID.randomUUID();
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
@@ -110,8 +113,8 @@ public final class PaymentFixture {
   }
 
   /**
-   * The payments of {@code tenant} in the order they were created, each as {@code method status
-   * cents version}.
+   * Os pagamentos de {@code tenant} na ordem em que foram criados, cada um como {@code method
+   * status cents version}.
    */
   public static List<String> of(TenantId tenant) throws SQLException {
     return texts(
@@ -120,7 +123,7 @@ public final class PaymentFixture {
         tenant.value());
   }
 
-  /** The audit events of the payments of {@code tenant}: {@code action resource actor}. */
+  /** Os eventos de auditoria dos pagamentos de {@code tenant}: {@code action resource actor}. */
   public static List<String> audited(TenantId tenant) throws SQLException {
     return texts(
         "select concat_ws(' ', action, resource_id, actor_identity_id) from public.audit_events"
@@ -128,7 +131,7 @@ public final class PaymentFixture {
         tenant.value());
   }
 
-  /** The first column of every row, as text. */
+  /** A primeira coluna de cada linha, como texto. */
   public static List<String> texts(String sql, Object... parameters) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement = superuser.prepareStatement(sql)) {

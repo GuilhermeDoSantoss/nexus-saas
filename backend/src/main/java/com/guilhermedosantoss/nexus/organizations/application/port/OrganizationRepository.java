@@ -7,60 +7,62 @@ import java.util.Optional;
 import java.util.OptionalLong;
 
 /**
- * Stores and reads organizations ({@code ORG-01}).
+ * Grava e lê organizações ({@code ORG-01}).
  *
- * <p>Tenant-scoped: every method must run inside the tenant transaction of the organization it
- * names ({@code TenantTransactionRunner}), and an implementation refuses to run otherwise. That is
- * how a new organization is written under Row-Level Security: the transaction is bound to the new
- * identifier first, and the row is accepted only because its {@code id} equals the bound tenant.
- * Outside such a transaction, or bound to another tenant, an organization does not exist.
+ * <p>É restrita à organização: todo método tem de rodar dentro da transação de tenant da
+ * organização que nomeia ({@code TenantTransactionRunner}), e uma implementação se recusa a rodar
+ * de outro jeito. É assim que uma organização nova é gravada sob o Row-Level Security: a transação
+ * é antes ligada ao novo identificador, e a linha só é aceita porque o {@code id} dela é igual ao
+ * da organização ligada. Fora de uma transação assim, ou numa ligada a outra, a organização não
+ * existe.
  *
- * <p>Deliberately small. There is no listing, search or deletion: the runtime role cannot list
- * organizations by design. The only change is {@link #rename}, the one update the organization
- * settings need ({@code ORG-03}), backed by a grant on {@code (name, version)} only; suspending one
- * goes through the database lifecycle procedure ({@code ORG-04}), never through this port.
+ * <p>É pequena de propósito. Não há lista, busca nem exclusão: por desenho, a role de runtime não
+ * pode listar organizações. A única mudança é {@link #rename}, a atualização de que as
+ * configurações precisam ({@code ORG-03}), sustentada por um privilégio só em {@code (name,
+ * version)}; suspender uma organização passa pela rotina de ciclo de vida do banco ({@code
+ * ORG-04}), nunca por esta porta.
  */
 public interface OrganizationRepository {
 
   /**
-   * Stores a new organization.
+   * Grava uma organização nova.
    *
-   * <p>Uniqueness of the slug is decided by the database at insert time, never by a read made
-   * beforehand: two concurrent requests for the same slug end with exactly one organization, and
-   * the other receives the exception below.
+   * <p>A unicidade do slug é decidida pelo banco na inserção, nunca por uma leitura feita antes:
+   * duas requisições simultâneas para o mesmo slug terminam com exatamente uma organização, e a
+   * outra recebe a exceção abaixo.
    *
-   * @param organization a newly created organization (active, version 0)
-   * @throws OrganizationSlugUnavailableException if another organization already holds the slug
-   * @throws IllegalArgumentException if the organization is not new
+   * @param organization uma organização recém-criada (ativa, versão 0)
+   * @throws OrganizationSlugUnavailableException se outra organização já tem o slug
+   * @throws IllegalArgumentException se a organização não é nova
    * @throws
-   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
-   *     no tenant transaction for {@code organization.id()} is active
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException se
+   *     não há uma transação de tenant ativa para {@code organization.id()}
    */
   void add(Organization organization);
 
   /**
-   * The organization with this identifier, if it is the tenant of the current transaction.
+   * A organização com este identificador, se ela é a da transação atual.
    *
    * @throws
-   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
-   *     no tenant transaction for {@code id} is active
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException se
+   *     não há uma transação de tenant ativa para {@code id}
    */
   Optional<Organization> findById(TenantId id);
 
   /**
-   * Stores a new name for the organization if, and only if, its stored version is still {@code
-   * expectedVersion} and it is active, advancing the version by one.
+   * Grava um nome novo para a organização se, e só se, a versão gravada ainda é {@code
+   * expectedVersion} e ela está ativa, avançando a versão em um.
    *
-   * <p>The comparison and the write are one statement ({@code update ... where version =
-   * :expected}), so two concurrent changes made from the same version can never both succeed: the
-   * second finds the version already advanced and changes nothing. A comparison made before the
-   * statement would not give that guarantee (ADR-006).
+   * <p>A comparação e a gravação são um comando só ({@code update ... where version = :expected}),
+   * então duas mudanças simultâneas feitas a partir da mesma versão nunca podem dar certo as duas:
+   * a segunda encontra a versão já avançada e não muda nada. Uma comparação feita antes do comando
+   * não daria essa garantia (ADR-006).
    *
-   * @return the new version, or empty when the stored version is not {@code expectedVersion} (or
-   *     the organization is no longer active): nothing was written
+   * @return a nova versão, ou vazio quando a versão gravada não é {@code expectedVersion} (ou a
+   *     organização não está mais ativa): nada foi gravado
    * @throws
-   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
-   *     no tenant transaction for {@code id} is active
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException se
+   *     não há uma transação de tenant ativa para {@code id}
    */
   OptionalLong rename(TenantId id, OrganizationName name, long expectedVersion);
 }

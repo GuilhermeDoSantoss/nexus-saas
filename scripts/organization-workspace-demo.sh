@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
+# Demonstração em laboratório das organizações de uma pessoa (ORG-03). Duas pessoas sintéticas
+# entram pelo provedor de identidade real; Ana cria duas organizações, e Bruno pertence a uma delas.
+# Pela API real do navegador (sessão e CSRF), cada uma lista as próprias organizações e lê uma pela
+# rota dela, e Ana renomeia uma com concorrência otimista (ETag e If-Match). Depois, o banco é
+# inspecionado para mostrar o que ficou gravado.
 #
-# Laboratory demonstration of the person's organizations (ORG-03): two synthetic people sign in
-# through the real identity provider; Ana creates two organizations and Bruno belongs to one of
-# them. Through the real browser API (session and CSRF) each lists their own organizations, reads
-# one by its route, and Ana renames one under optimistic concurrency (ETag / If-Match). The database
-# is then inspected to show what was stored.
-#
-# Usage (with the Compose environment running: docker compose up --detach --wait):
+# Uso (com o ambiente do Compose em execução: docker compose up --detach --wait):
 #   scripts/organization-workspace-demo.sh
 #
-# Evidence, labelled in the output:
-#   SETUP what the laboratory writes directly: Bruno joins as MEMBER through the container's
-#         administrator, because invitations do not exist yet (ACC-03, ACC-04);
-#   HTTP  what the browser API answered (status, problem code, ETag), through real endpoints only;
-#   DB    what PostgreSQL holds, read by the container's administrator.
+# Evidência, identificada na saída:
+#   SETUP o que o laboratório grava direto: Bruno entra como MEMBER pelo administrador do
+#         contêiner. Os convites têm laboratório próprio (scripts/invitation-demo.sh);
+#   HTTP  o que a API do navegador respondeu (status, código do problema, ETag), só por endpoints
+#         reais;
+#   DB    o que o PostgreSQL guarda, lido pelo administrador do contêiner.
 #
-# Data is synthetic: Ana and Bruno are created in the local realm for this run and deleted at the
-# end (scripts/lib/laboratory-identities.sh). Nothing secret is printed: no cookie, token or password.
-# Exit status 1 if any check fails.
+# Os dados são sintéticos: Ana e Bruno são criados no realm local para esta execução e apagados no
+# fim (scripts/lib/laboratory-identities.sh). Nada secreto é impresso: nem cookie, token ou senha. O
+# status de saída é 1 se alguma verificação falhar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
@@ -32,7 +32,7 @@ jars=$(mktemp -d)
 trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -41,13 +41,13 @@ check() { # check <label> <expected> <actual>
   fi
 }
 
-browser() { # browser <person> <curl args...>: one cookie jar per person, redirects not followed
+browser() { # browser <pessoa> <args do curl...>: cookies por pessoa, sem seguir redirecionamentos
   local person=$1
   shift
   curl -sS --noproxy '*' --max-time 15 -c "$jars/$person" -b "$jars/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization page action callback
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   page=$(browser "$1" "$authorization")
@@ -59,20 +59,20 @@ sign_in() { # sign_in <person> <username>
   browser "$1" -o /dev/null "$callback"
 }
 
-identity_of() { # identity_of <person>: the platform identity of the session
+identity_of() { # identity_of <pessoa>: a identidade da sessão na plataforma
   browser "$1" "$APP/app/api/v1/session" | sed -n 's/.*"identityId":"\([^"]*\)".*/\1/p'
 }
 
 csrf_of() { awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1"; }
 
-create_organization() { # create_organization <person> <name>: prints the new organization's id
+create_organization() { # create_organization <pessoa> <nome>: imprime o id da organização nova
   browser "$1" -X POST "$APP/app/api/v1/organizations" -H "X-XSRF-TOKEN: $(csrf_of "$1")" \
     -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
     --data "{\"name\":\"$2\",\"slug\":\"$(printf '%s' "$2" | tr 'A-Z ' 'a-z-')-$(date +%s%N | cut -c10-16)\"}" \
     | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
 }
 
-get() { # get <person> <path> [header]: prints "<body> <status>"
+get() { # get <pessoa> <caminho> [cabeçalho]: imprime "<corpo> <status>"
   if [ $# -ge 3 ]; then
     browser "$1" -w ' %{http_code}' "$APP$2" -H "$3"
   else
@@ -80,14 +80,14 @@ get() { # get <person> <path> [header]: prints "<body> <status>"
   fi
 }
 
-rename() { # rename <person> <path> <name> [If-Match value]: prints "<body> <status>"
+rename() { # rename <pessoa> <caminho> <nome> [valor do If-Match]: imprime "<corpo> <status>"
   local args=(-w ' %{http_code}' -X PATCH "$APP$2" -H "X-XSRF-TOKEN: $(csrf_of "$1")"
     -H "Content-Type: application/json" --data "{\"name\":\"$3\"}")
   if [ $# -ge 4 ]; then args+=(-H "If-Match: $4"); fi
   browser "$1" "${args[@]}"
 }
 
-etag_of() { # etag_of <person> <path>: the ETag header of a read
+etag_of() { # etag_of <pessoa> <caminho>: o cabeçalho ETag de uma leitura
   browser "$1" -o /dev/null -D - "$APP$2" | tr -d '\r' | sed -n 's/^[Ee][Tt]ag: //p'
 }
 
@@ -107,7 +107,7 @@ alpha=$(create_organization ana "Alpha Demo")
 beta=$(create_organization ana "Beta Demo")
 check "HTTP  two organizations created" 2 "$(printf '%s\n%s\n' "$alpha" "$beta" | grep -c .)"
 
-echo "== SETUP Bruno joins Alpha as MEMBER (invitations arrive with ACC-03)"
+echo "== SETUP Bruno joins Alpha as MEMBER (invitations have a laboratory of their own)"
 admin "insert into memberships (tenant_id, identity_id, role) values ('$alpha', '$bruno', 'MEMBER')" >/dev/null
 
 echo "== HTTP  each person lists only their own organizations"
@@ -144,8 +144,9 @@ check "HTTP  a second change from the old version" 412 "$(status_of "$stale")"
 check "HTTP  problem code" organization.version_mismatch "$(code_of "$stale")"
 
 echo "== HTTP  eight renames from the same tag at once (API-04)"
-# Each request reads a copy of Ana's cookie jar and writes none, so the parallel requests cannot
-# corrupt it. PostgreSQL decides: the update compares the version and writes in one statement.
+# Cada requisição lê uma cópia dos cookies de Ana e não escreve nenhum, então as simultâneas não
+# podem corrompê-los. Quem decide é o PostgreSQL: a atualização compara a versão e grava num só
+# comando.
 cp "$jars/ana" "$jars/ana-race"
 for i in 1 2 3 4 5 6 7 8; do
   curl -sS --noproxy '*' --max-time 30 -b "$jars/ana-race" -o /dev/null -w '%{http_code}' \

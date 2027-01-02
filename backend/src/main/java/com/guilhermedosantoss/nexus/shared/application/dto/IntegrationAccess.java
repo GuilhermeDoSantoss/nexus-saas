@@ -4,16 +4,16 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * What a resolved integration request may act on ({@code IAM-05}): the organization of the route,
- * confirmed against the active link of the service principal, and the principal itself.
+ * Sobre o que uma requisição de integração resolvida pode agir ({@code IAM-05}): a organização da
+ * rota, confirmada contra o vínculo ativo do service principal, e o próprio principal.
  *
- * <p>No role and no person. What the principal may do is decided by the scope the security chain
- * already required for the operation; this value only says in which organization. It is not a
- * {@link TenantAccess} on purpose: nothing written for people (permission matrix, member
- * administration, audit of an actor) accepts it, so a machine cannot become an OWNER or an ADMIN.
+ * <p>Não há papel nem pessoa. O que o principal pode fazer é decidido pelo scope que a cadeia de
+ * segurança já exigiu para a operação; este valor só diz em qual organização. Ele não é um {@link
+ * TenantAccess}, de propósito: nada escrito para pessoas (matriz de permissões, administração de
+ * membros, auditoria de um autor) o aceita, então uma máquina não pode virar OWNER nem ADMIN.
  *
- * @param tenantId the organization of the route, linked to the principal
- * @param principal the service principal of the validated token
+ * @param tenantId a organização da rota, vinculada ao principal
+ * @param principal o service principal do token validado
  */
 public record IntegrationAccess(TenantId tenantId, ServicePrincipal principal) {
 

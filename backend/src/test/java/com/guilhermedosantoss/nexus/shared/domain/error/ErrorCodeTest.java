@@ -8,7 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The format of an error code is public contract, so both sides of the rule are pinned here. */
+/**
+ * O formato de um código de erro é contrato público, então os dois lados da regra são fixados aqui.
+ */
 class ErrorCodeTest {
 
   @ParameterizedTest
@@ -26,8 +28,9 @@ class ErrorCodeTest {
   }
 
   /**
-   * Everything that could break a log line, a metric label or a client's switch statement is
-   * refused: a single segment, uppercase, separators other than dot and underscore, whitespace.
+   * Tudo o que poderia quebrar uma linha de log, um rótulo de métrica ou o switch de um cliente é
+   * recusado: um segmento só, maiúsculas, separadores que não sejam ponto e sublinhado, espaço em
+   * branco.
    */
   @ParameterizedTest
   @ValueSource(

@@ -1,32 +1,33 @@
 /**
- * Dates of the API, written for a person: instants, and days of the calendar.
+ * As datas da API, escritas para uma pessoa: instantes, e dias do calendário.
  *
- * The API sends every instant in ISO 8601, in UTC (`2027-01-12T14:03:00Z`). A screen shows the
- * day, in the language of the product and in the time zone of the browser, which is where the
- * person is: "12 de jan. de 2027". The machine-readable instant stays next to the text, in the
- * `datetime` attribute of a `<time>` element, so nothing is lost by showing only the day.
+ * A API envia todo instante em ISO 8601, em UTC (`2027-01-12T14:03:00Z`). Uma tela mostra o dia, no
+ * idioma do produto e no fuso do navegador, que é onde a pessoa está: "12 de jan. de 2027". O
+ * instante legível por máquina continua ao lado do texto, no atributo `datetime` de um elemento
+ * `<time>`, e nada se perde por mostrar só o dia.
  *
- * The day is enough for what happened. For a limit the person acts by (an invitation is accepted
- * until an instant, not until the end of a day) the hour is written too: "12 de jan. de 2027,
- * 11:03". Said without it, the screen would promise hours the backend does not give.
+ * O dia basta para o que já aconteceu. Para um limite pelo qual a pessoa se orienta (um convite é
+ * aceito até um instante, e não até o fim de um dia), a hora também é escrita: "12 de jan. de 2027,
+ * 11:03". Sem ela, a tela prometeria horas que o backend não dá.
  *
- * A due date is not an instant. The API sends it as a day of the calendar (`2027-01-12`), with no
- * hour and no time zone, and it is the same day for everybody. Read as an instant it would be
- * midnight in UTC, which in Brazil is still the evening of the day before: the screen would show,
- * and count as late, the wrong day. The functions for a day never go through an instant.
+ * Um prazo de tarefa não é um instante. A API o envia como um dia do calendário (`2027-01-12`), sem
+ * hora e sem fuso, e é o mesmo dia para todos. Lido como instante, seria a meia-noite em UTC, que
+ * no Brasil ainda é a noite do dia anterior: a tela mostraria, e contaria como atraso, o dia
+ * errado. As funções de um dia nunca passam por um instante.
  *
- * One use goes the other way: a person asks for what happened between two days, and the API takes
- * instants. A day then becomes the instants at which it starts and ends where the person is.
+ * Um uso vai no sentido contrário: a pessoa pergunta pelo que aconteceu entre dois dias, e a API
+ * recebe instantes. Nesse caso, um dia vira os instantes em que começa e termina onde a pessoa
+ * está.
  *
- * The formatter is the browser's (`Intl`), not a table of month names kept here: it follows the
- * conventions of the language, and it costs no dependency.
+ * O formatador é o do navegador (`Intl`), e não uma tabela de nomes de meses guardada aqui: ele
+ * segue as convenções do idioma e não custa nenhuma dependência.
  */
 import { el } from './dom.js';
 
 const DAY = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' });
 const DAY_AND_TIME = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' });
 
-/** The instant a text of the API names, or null when it names none. */
+/** O instante que um texto da API nomeia, ou null quando não nomeia nenhum. */
 function instantOf(value) {
   if (typeof value !== 'string') {
     return null;
@@ -36,11 +37,11 @@ function instantOf(value) {
 }
 
 /**
- * The day of an instant, in the person's language and time zone.
+ * O dia de um instante, no idioma e no fuso da pessoa.
  *
- * @param {unknown} instant an ISO 8601 instant, as the API sends it
- * @returns {string | null} the day ("12 de jan. de 2027"), or null when the value is not an
- *   instant: a screen then leaves the date out instead of showing "Invalid Date"
+ * @param {unknown} instant um instante ISO 8601, como a API o envia
+ * @returns {string | null} o dia ("12 de jan. de 2027"), ou null quando o valor não é um instante:
+ *   a tela então omite a data em vez de mostrar "Invalid Date"
  */
 export function formatDate(instant) {
   const date = instantOf(instant);
@@ -48,11 +49,11 @@ export function formatDate(instant) {
 }
 
 /**
- * The day and the hour of an instant, in the person's language and time zone.
+ * O dia e a hora de um instante, no idioma e no fuso da pessoa.
  *
- * @param {unknown} instant an ISO 8601 instant, as the API sends it
- * @returns {string | null} the day and the hour ("12 de jan. de 2027, 11:03"), or null when the
- *   value is not an instant
+ * @param {unknown} instant um instante ISO 8601, como a API o envia
+ * @returns {string | null} o dia e a hora ("12 de jan. de 2027, 11:03"), ou null quando o valor não
+ *   é um instante
  */
 export function formatDateTime(instant) {
   const date = instantOf(instant);
@@ -60,13 +61,13 @@ export function formatDateTime(instant) {
 }
 
 /**
- * A `<time>` element for an instant: the day as text, the instant itself in `datetime`.
+ * Um elemento `<time>` para um instante: o dia como texto, o próprio instante em `datetime`.
  *
- * @param {unknown} instant an ISO 8601 instant, as the API sends it
+ * @param {unknown} instant um instante ISO 8601, como a API o envia
  * @param {object} [options]
- * @param {boolean} [options.withTime] true writes the hour after the day, for a limit the person
- *   acts by
- * @returns {HTMLElement | null} the element, or null when the value is not an instant
+ * @param {boolean} [options.withTime] true escreve a hora depois do dia, para um limite pelo qual a
+ *   pessoa se orienta
+ * @returns {HTMLElement | null} o elemento, ou null quando o valor não é um instante
  */
 export function dateElement(instant, { withTime = false } = {}) {
   const text = withTime ? formatDateTime(instant) : formatDate(instant);
@@ -75,18 +76,18 @@ export function dateElement(instant, { withTime = false } = {}) {
     : el('time', { text, attrs: { datetime: /** @type {string} */ (instant) } });
 }
 
-/** A day of the calendar as the API writes one: four digits of year, month and day. */
+/** Um dia do calendário como a API o escreve: quatro dígitos do ano, mês e dia. */
 const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
- * The first moment of a day of the calendar where the person is.
+ * O primeiro momento de um dia do calendário onde a pessoa está.
  *
- * Built from its parts, in the time zone of the browser, and not by parsing the text, which would
- * give midnight in UTC. Where the clocks skip midnight (the start of daylight saving time in some
- * places), it is the first hour the day has.
+ * Montado pelas partes, no fuso do navegador, e não pela leitura do texto, que daria a meia-noite
+ * em UTC. Onde os relógios pulam a meia-noite (o início do horário de verão em alguns lugares), é a
+ * primeira hora que o dia tem.
  *
- * @param {unknown} day the day as the API writes it, `AAAA-MM-DD`
- * @returns {Date | null} null when the value names no day of the calendar
+ * @param {unknown} day o dia como a API o escreve, `AAAA-MM-DD`
+ * @returns {Date | null} null quando o valor não nomeia um dia do calendário
  */
 function startOf(day) {
   const parts = typeof day === 'string' ? CALENDAR_DAY.exec(day) : null;
@@ -95,18 +96,18 @@ function startOf(day) {
   }
   const [year, month, date] = parts.slice(1).map(Number);
   const local = new Date(year, month - 1, date);
-  // A day that does not exist (30 de fevereiro) would silently become another one.
+  // Um dia que não existe (30 de fevereiro) viraria outro sem aviso.
   const exists =
     local.getFullYear() === year && local.getMonth() === month - 1 && local.getDate() === date;
   return exists ? local : null;
 }
 
 /**
- * A day of the calendar as text ("12 de jan. de 2027").
+ * Um dia do calendário como texto ("12 de jan. de 2027").
  *
- * @param {unknown} day the day as the API sends it, `AAAA-MM-DD`
- * @returns {string | null} the day, the same in every time zone, or null when the value names no
- *   day of the calendar
+ * @param {unknown} day o dia como a API o envia, `AAAA-MM-DD`
+ * @returns {string | null} o dia, igual em todo fuso, ou null quando o valor não nomeia um dia do
+ *   calendário
  */
 export function formatCalendarDay(day) {
   const start = startOf(day);
@@ -114,15 +115,15 @@ export function formatCalendarDay(day) {
 }
 
 /**
- * The instants between which a day passes where the person is: the first moment of the day, and
- * the first moment of the next one, which is no longer part of it.
+ * Os instantes entre os quais um dia passa onde a pessoa está: o primeiro momento dele, e o
+ * primeiro do seguinte, que já não faz parte dele.
  *
- * The end is the start of the next day and not "24 hours later": a day in which the clocks change
- * has 23 or 25.
+ * O fim é o começo do dia seguinte, e não "24 horas depois": um dia em que os relógios mudam tem 23
+ * ou 25.
  *
- * @param {unknown} day the day, `AAAA-MM-DD`
- * @returns {{ start: string, end: string } | null} two ISO 8601 instants in UTC, as the API takes
- *   them, or null when the value names no day of the calendar
+ * @param {unknown} day o dia, `AAAA-MM-DD`
+ * @returns {{ start: string, end: string } | null} dois instantes ISO 8601 em UTC, como a API os
+ *   recebe, ou null quando o valor não nomeia um dia do calendário
  */
 export function calendarDayBounds(day) {
   const start = startOf(day);
@@ -134,10 +135,10 @@ export function calendarDayBounds(day) {
 }
 
 /**
- * A `<time>` element for a day of the calendar.
+ * Um elemento `<time>` para um dia do calendário.
  *
- * @param {unknown} day the day as the API sends it, `AAAA-MM-DD`
- * @returns {HTMLElement | null} the element, or null when the value names no day
+ * @param {unknown} day o dia como a API o envia, `AAAA-MM-DD`
+ * @returns {HTMLElement | null} o elemento, ou null quando o valor não nomeia um dia
  */
 export function calendarDayElement(day) {
   const text = formatCalendarDay(day);
@@ -147,10 +148,10 @@ export function calendarDayElement(day) {
 }
 
 /**
- * Today, where the person is, written as the API writes a day. Two days written this way compare
- * as text in the order of the calendar.
+ * Hoje, onde a pessoa está, escrito como a API escreve um dia. Dois dias escritos assim se comparam
+ * como texto na ordem do calendário.
  *
- * @param {Date} [now] the moment to take the day of; defaults to the current one
+ * @param {Date} [now] o momento cujo dia se quer; por padrão, o atual
  * @returns {string} `AAAA-MM-DD`
  */
 export function today(now = new Date()) {

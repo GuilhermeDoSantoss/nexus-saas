@@ -19,20 +19,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * How the membership lookup is executed by PostgreSQL ({@code ISO-03}).
+ * Como o PostgreSQL executa a consulta de memberships ({@code ISO-03}).
  *
- * <p>Why it matters: the lookup runs before every tenant-scoped request that needs the tenant
- * resolved (the resolver of {@code ISO-06}), so its cost is paid on the request path, and it reads
- * the only tables that grow with every customer and every member. It must find one identity by
- * {@code (issuer, subject)} through the unique index and that identity's memberships through {@code
- * memberships (identity_id)}, never by scanning either table.
+ * <p>Por que importa: a consulta roda antes de toda requisição restrita a uma organização que
+ * precise resolvê-la (o resolvedor da {@code ISO-06}), então o custo dela é pago no caminho da
+ * requisição, e ela lê as únicas tabelas que crescem com cada cliente e cada membro. Ela tem de
+ * achar uma identidade por {@code (issuer, subject)} pelo índice único, e as memberships dessa
+ * identidade por {@code memberships (identity_id)}, nunca percorrendo uma das tabelas.
  *
- * <p>What is measured: 500 organisations, 20,000 identities with three memberships each and one
- * identity in 50 organisations (a consultant or an agency, the many-organisations case), with
- * statistics collected. The plan is the generic plan of the function body, which is how PostgreSQL
- * plans the statement of a non-inlined SQL function, collected under the lookup role so that the
- * same policies apply. Plans and timings are logged for the record: they are laboratory figures on
- * a test container, not production measurements, and nothing asserts on time.
+ * <p>O que é medido: 500 organizações, 20.000 identidades com três memberships cada e uma
+ * identidade em 50 organizações (um consultor ou uma agência, o caso das muitas organizações), com
+ * estatísticas coletadas. O plano é o plano genérico do corpo da função, que é como o PostgreSQL
+ * planeja o comando de uma função SQL não embutida, coletado com a role de consulta para valerem as
+ * mesmas políticas. Planos e tempos vão para o log como registro: são números de laboratório num
+ * contêiner de teste, não medições de produção, e nada faz asserção sobre tempo.
  */
 @IntegrationTest
 class RestrictedMembershipLookupQueryPlanIntegrationTest {
@@ -47,7 +47,7 @@ class RestrictedMembershipLookupQueryPlanIntegrationTest {
   private static final int CONSULTANT_ORGANISATIONS = 50;
   private static final String CONSULTANT = "plan-consultant";
 
-  /** The statement of the function, with its parameters, exactly as in the fixture changelog. */
+  /** O comando da função, com os parâmetros dela, exatamente como no changelog do exemplo. */
   private static final String BODY =
       """
       select m.tenant_id, m.role, t.status
@@ -64,8 +64,9 @@ class RestrictedMembershipLookupQueryPlanIntegrationTest {
   @BeforeAll
   static void seedRepresentativeVolumes() throws SQLException {
     RestrictedMembershipLookupFixture.apply();
-    // Seeded by the superuser: under FORCE no application role writes these tables without a
-    // tenant. Tenants and identities get deterministic slugs and subjects under a dedicated issuer.
+    // Preparado pelo superusuário: sob FORCE, role nenhuma da aplicação grava estas tabelas sem uma
+    // organização. Organizações e identidades recebem slugs e subjects determinísticos sob um
+    // issuer próprio.
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
         Statement statement = superuser.createStatement()) {
       statement.execute("create temporary table plan_tenant (n int primary key, id uuid)");
@@ -100,7 +101,8 @@ class RestrictedMembershipLookupQueryPlanIntegrationTest {
                   + " where t.n <= %d and i.issuer = '%s' and i.subject = '%s'")
               .formatted(DATA_SCHEMA, DATA_SCHEMA, CONSULTANT_ORGANISATIONS, ISSUER, CONSULTANT));
     }
-    // Statistics are collected by the owner; ANALYZE reads every row whatever the policies say.
+    // As estatísticas são coletadas pelo dono; o ANALYZE lê todas as linhas, digam o que disserem
+    // as políticas.
     try (Connection migrator = PostgresTestDatabase.shared().connectAsMigrationRole();
         Statement statement = migrator.createStatement()) {
       for (String table : List.of("identities", "tenants", "memberships")) {
@@ -109,7 +111,7 @@ class RestrictedMembershipLookupQueryPlanIntegrationTest {
     }
   }
 
-  /** One identity among 20,000: both large tables are reached through their indexes only. */
+  /** Uma identidade entre 20.000: as duas tabelas grandes são alcançadas só pelos índices delas. */
   @Test
   void aTypicalIdentityIsFoundThroughTheIndexesOnly() throws SQLException {
     String plan = genericPlanAsLookupRole("plan-subject-4242");
@@ -121,7 +123,7 @@ class RestrictedMembershipLookupQueryPlanIntegrationTest {
         .contains("memberships_identity_id_idx");
   }
 
-  /** An identity in 50 organisations: still index access, and every membership is returned. */
+  /** Uma identidade em 50 organizações: ainda acesso por índice, e toda membership é devolvida. */
   @Test
   void anIdentityInManyOrganisationsIsStillServedByTheIndexes() throws SQLException {
     String plan = genericPlanAsLookupRole(CONSULTANT);
@@ -134,12 +136,13 @@ class RestrictedMembershipLookupQueryPlanIntegrationTest {
   }
 
   /**
-   * The call the application makes, as the runtime role, with its execution time logged. The
-   * function is the unit the resolver pays for: one round trip, one statement.
+   * A chamada que a aplicação faz, como a role de runtime, com o tempo de execução no log. A função
+   * é a unidade pela qual o resolvedor paga: uma ida e volta, um comando.
    */
   @Test
   void theCallAsTheRuntimeRoleReturnsTheIdentitysActiveMemberships() throws SQLException {
-    // Three memberships were seeded per identity; the third is REVOKED and must not be returned.
+    // Três memberships foram preparadas por identidade; a terceira é REVOKED e não pode ser
+    // devolvida.
     assertThat(callAsRuntimeRole("plan-subject-17")).hasSize(MEMBERSHIPS_PER_IDENTITY - 1);
     try (Connection runtime = runtimeRole();
         Statement statement = runtime.createStatement()) {
@@ -158,9 +161,9 @@ class RestrictedMembershipLookupQueryPlanIntegrationTest {
   }
 
   /**
-   * The generic plan of the function body under the lookup role, inside a transaction that is
-   * rolled back. The superuser connection only assumes the lookup role, which it may as superuser;
-   * the plan is the lookup role's, with its policies.
+   * O plano genérico do corpo da função com a role de consulta, dentro de uma transação que é
+   * desfeita. A conexão de superusuário só assume a role de consulta, o que pode fazer por ser
+   * superusuário; o plano é o da role de consulta, com as políticas dela.
    */
   private static String genericPlanAsLookupRole(String subject) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
@@ -204,7 +207,7 @@ class RestrictedMembershipLookupQueryPlanIntegrationTest {
         PostgresTestDatabase.shared().runtimePassword());
   }
 
-  /** Statements are built from constants of this class; nothing comes from input. */
+  /** Os comandos são montados com constantes desta classe; nada vem de entrada. */
   private static String lines(Statement statement, String sql) throws SQLException {
     List<String> lines = new ArrayList<>();
     try (ResultSet rows = statement.executeQuery(sql)) {

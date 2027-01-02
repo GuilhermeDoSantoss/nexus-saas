@@ -5,14 +5,15 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * When a browser session was signed in and last used, kept as session attributes ({@code IAM-06}).
+ * Quando uma sessão do navegador foi autenticada e usada pela última vez, guardado em atributos da
+ * sessão ({@code IAM-06}).
  *
- * <p>Written once at sign-in, after the session id was changed, so the instants belong to the
- * signed-in session and never to the anonymous one that carried the login request. Only the server
- * reads them; they never reach the browser.
+ * <p>É escrito uma vez, na entrada, depois da troca do identificador da sessão, então os instantes
+ * pertencem à sessão autenticada e nunca à anônima que levou o pedido de entrada. Só o servidor os
+ * lê; eles nunca chegam ao navegador.
  *
- * @param signedInAt the instant the sign-in completed; the absolute limit counts from it
- * @param lastUsedAt the instant of the last accepted request; the idle limit counts from it
+ * @param signedInAt o instante em que a entrada terminou; o limite absoluto conta dele
+ * @param lastUsedAt o instante da última requisição aceita; o limite de inatividade conta dele
  */
 record BrowserSessionStart(Instant signedInAt, Instant lastUsedAt) {
 
@@ -24,13 +25,13 @@ record BrowserSessionStart(Instant signedInAt, Instant lastUsedAt) {
     Objects.requireNonNull(lastUsedAt, "lastUsedAt");
   }
 
-  /** Marks {@code session} as signed in at {@code now}. */
+  /** Marca {@code session} como autenticada em {@code now}. */
   static void mark(HttpSession session, Instant now) {
     session.setAttribute(SIGNED_IN_AT, now);
     session.setAttribute(LAST_USED_AT, now);
   }
 
-  /** The marks of {@code session}, or {@code null} for a session that has not signed in. */
+  /** As marcas de {@code session}, ou {@code null} numa sessão que não entrou. */
   static BrowserSessionStart of(HttpSession session) {
     if (session.getAttribute(SIGNED_IN_AT) instanceof Instant signedIn
         && session.getAttribute(LAST_USED_AT) instanceof Instant lastUsed) {
@@ -39,7 +40,7 @@ record BrowserSessionStart(Instant signedInAt, Instant lastUsedAt) {
     return null;
   }
 
-  /** Renews the idle limit of {@code session}; the absolute limit is never renewed. */
+  /** Renova o limite de inatividade de {@code session}; o absoluto nunca é renovado. */
   static void recordUse(HttpSession session, Instant now) {
     session.setAttribute(LAST_USED_AT, now);
   }

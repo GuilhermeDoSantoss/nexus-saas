@@ -4,24 +4,24 @@ import com.guilhermedosantoss.nexus.projects.application.dto.CreatedProject;
 import com.guilhermedosantoss.nexus.projects.application.dto.ProjectDetails;
 
 /**
- * A project as the browser sees it: after creating it, in a list, when reading it and after
- * changing it. The body is the same for every member who may read the project (no role, permission
- * or assignment of the caller appears), so its version alone is a correct strong validator ({@code
- * ETag}); a field that varies by caller would have to join the tag (API-04). The version travels
- * only as the {@code ETag} header.
+ * Um projeto como o navegador o vê: depois de criá-lo, numa lista, ao lê-lo e depois de mudá-lo. O
+ * corpo é o mesmo para todo membro que pode ler o projeto (nenhum papel, permissão ou participação
+ * de quem chama aparece), então só a versão dele já é um validador forte correto ({@code ETag}); um
+ * campo que mudasse conforme quem chama teria de entrar na tag (API-04). A versão viaja só no
+ * cabeçalho {@code ETag}.
  *
- * @param id the server-generated identifier
- * @param name the normalized name
- * @param description the normalized description, or {@code null} when there is none
- * @param status {@code ACTIVE} or {@code ARCHIVED}
- * @param createdAt the database's time of the creation, ISO 8601 in UTC
- * @param updatedAt the database's time of the last change, ISO 8601 in UTC; equal to {@code
- *     createdAt} until the first change
+ * @param id o identificador gerado pelo servidor
+ * @param name o nome normalizado
+ * @param description a descrição normalizada, ou {@code null} quando não há
+ * @param status {@code ACTIVE} ou {@code ARCHIVED}
+ * @param createdAt a hora do banco na criação, em ISO 8601 e UTC
+ * @param updatedAt a hora do banco na última mudança, em ISO 8601 e UTC; igual a {@code createdAt}
+ *     até a primeira mudança
  */
 public record ProjectResponse(
     String id, String name, String description, String status, String createdAt, String updatedAt) {
 
-  // A new project's two times are the same column default of the same transaction.
+  // As duas datas de um projeto novo são o mesmo valor padrão de coluna, da mesma transação.
   static ProjectResponse of(CreatedProject project) {
     return new ProjectResponse(
         project.id().toString(),

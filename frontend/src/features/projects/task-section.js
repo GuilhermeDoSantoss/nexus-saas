@@ -1,28 +1,28 @@
 /**
- * The tasks of the project on screen: the two ways to see them, the filters, and what each role
- * does with them.
+ * As tarefas do projeto na tela: as duas formas de vê-las, os filtros e o que cada papel faz com
+ * elas.
  *
- * Part of the project page (project-page.js), which explains the rules the page follows. What is
- * specific to this part:
+ * Parte da página do projeto (project-page.js), que explica as regras da página. O que é próprio
+ * desta parte:
  *
- *   everyone who sees the project   sees every task of it, as a board (task-board.js) or as a
- *                                   list (task-list.js), and opens each (task-details.js)
- *   proprietário, administrador,    create, edit and assign tasks (task-form.js) and change the
- *   gestor                          state of any (task-move.js)
- *   membro                          changes the state of the tasks assigned to them
- *   leitor                          changes nothing
+ *   quem enxerga o projeto          vê todas as tarefas dele, em quadro (task-board.js) ou em lista
+ *                                   (task-list.js), e abre cada uma (task-details.js)
+ *   proprietário, administrador,    criam, editam e atribuem tarefas (task-form.js) e mudam a
+ *   gestor                          situação de qualquer uma (task-move.js)
+ *   membro                          muda a situação das tarefas atribuídas a ele
+ *   leitor                          não altera nada
  *
- * - What is offered is a courtesy (permissions.js); the backend judges each request.
- * - A change to a task changes nothing else on the page, so only the tasks are read again; after a
- *   change of state asked for on a card, only the columns involved. A refusal may be news about
- *   the project itself (archived) or about the person's role, and then the whole page is read
- *   again.
- * - The section stays out of the live region of the page, as the lists do (paged-list.js): a
- *   change of state would have the numbers of two columns read aloud next to the notice that
- *   already says what happened.
- * - Nothing is ever sent again by the page. A task that changed before a request reached it is
- *   shown as it is now, and the person decides.
- * - An archived project is read-only: its tasks are shown and nothing is offered.
+ * - O que é oferecido é uma cortesia (permissions.js); o backend julga cada requisição.
+ * - Mudar uma tarefa não muda mais nada na página, então só as tarefas são lidas de novo; depois de
+ *   uma mudança de situação pedida em um cartão, só as colunas envolvidas. Uma recusa pode ser
+ *   novidade sobre o próprio projeto (arquivado) ou sobre o papel da pessoa, e aí a página inteira
+ *   é lida de novo.
+ * - A seção fica fora da região viva da página, como as listas (paged-list.js): uma mudança de
+ *   situação faria os números de duas colunas serem lidos em voz alta junto do aviso que já diz o
+ *   que aconteceu.
+ * - A página nunca reenvia nada. Uma tarefa que mudou antes de uma requisição chegar a ela é
+ *   mostrada como está agora, e a pessoa decide.
+ * - Um projeto arquivado é só leitura: as tarefas dele são mostradas, e nada é oferecido.
  */
 import { Plus } from 'lucide';
 import { NAMES_UNAVAILABLE } from '../../shared/api/people-directory.js';
@@ -54,30 +54,31 @@ import { listTasks } from './tasks-api.js';
 /** @typedef {import('./tasks-api.js').TaskStatus} TaskStatus */
 /** @typedef {import('./projects-api.js').Project} Project */
 
-/** What a role that does not manage the tasks is told about what it can do with them. */
+/** O que se diz, a um papel que não administra as tarefas, sobre o que ele pode fazer com elas. */
 const ROLE_NOTES = {
   MEMBER:
     'Com o papel de membro, você muda a situação das tarefas atribuídas a você. As demais alterações ficam com quem administra o projeto.',
-  // The list of participants, on the same page, says why this role is not answered the names.
+  // A lista de participantes, na mesma página, diz por que este papel não recebe os nomes.
   VIEWER:
     'Com o papel de leitor, você acompanha as tarefas sem alterá-las, e cada responsável aparece pelo final do identificador.',
 };
 
 /**
- * Creates the tasks section of the page.
+ * Cria a seção de tarefas da página.
  *
  * @param {object} context
- * @param {import('../../shared/api/session-api.js').Session} context.session the signed-in session
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization the
- *   organization on screen, as the backend listed it for this person
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
- * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost} context.page
- *   what the section asks of the page
- * @param {import('../../shared/api/people-directory.js').PeopleDirectory} context.directory the names of the
- *   people of the organization
- * @param {() => Project} context.project the project as the page last read it; asked every time,
- *   because the page reads it again after each change
+ * @param {import('../../shared/api/session-api.js').Session} context.session a sessão da pessoa
+ *   conectada
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization a
+ *   organização na tela, como o backend a listou para esta pessoa
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por onde passa toda requisição da página
+ * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost}
+ *   context.page o que a seção pede à página
+ * @param {import('../../shared/api/people-directory.js').PeopleDirectory} context.directory os
+ *   nomes das pessoas da organização
+ * @param {() => Project} context.project o projeto como a página o leu por último; perguntado a
+ *   cada vez, porque a página o relê depois de cada mudança
  * @returns {{
  *   element: HTMLElement,
  *   create: HTMLButtonElement | null,
@@ -85,9 +86,9 @@ const ROLE_NOTES = {
  *   open: () => void,
  *   refresh: () => void,
  *   cancel: () => void,
- * }} `create` is the button that starts a creation, in the section already, for the page to hide
- *   with its other controls; `showProject` brings what the section says up to the status of the
- *   project; `open` reads the tasks, `refresh` reads them again, `cancel` drops what is in flight
+ * }} `create` é o botão que inicia uma criação, já na seção, para a página escondê-lo com os outros
+ *   controles; `showProject` põe o que a seção diz de acordo com a situação do projeto; `open` lê
+ *   as tarefas, `refresh` as lê de novo, `cancel` abandona o que está em andamento
  */
 export function createTaskSection({ session, organization, scope, page, directory, project }) {
   const { role } = organization;
@@ -99,10 +100,10 @@ export function createTaskSection({ session, organization, scope, page, director
   const people = createLatestOnly();
   let selection = taskSelectionInAddress();
 
-  /** Whose tasks the API is asked for; null for everybody's. */
+  /** De quem são as tarefas pedidas à API; null para as de todos. */
   const assigneeId = () => (selection.assignee === MINE ? ownId : selection.assignee);
 
-  // Lines above the tasks: what the role can do, and why entries have no name.
+  // Linhas acima das tarefas: o que o papel pode fazer, e por que há itens sem nome.
   const roleNote = el('p', { className: 'nx-people__note', text: ROLE_NOTES[role] });
   const namesNote = el('p', {
     className: 'nx-people__note',
@@ -111,15 +112,15 @@ export function createTaskSection({ session, organization, scope, page, director
   });
 
   /**
-   * The reads whose tasks on screen have an assignee without a name, each by the state it asked
-   * for (null for every state). Kept apart because the columns of the board are read apart: one
-   * whose tasks have no assignee knows nothing about the names missing in another.
+   * As leituras cujas tarefas na tela têm um responsável sem nome, cada uma pela situação que pediu
+   * (null para todas). Guardadas em separado porque as colunas do quadro são lidas em separado: uma
+   * cujas tarefas não têm responsável nada sabe dos nomes que faltam em outra.
    *
    * @type {Set<TaskStatus | null>}
    */
   const unnamed = new Set();
 
-  /** Reads one page of tasks, with the names of who does them. */
+  /** Lê uma página de tarefas, com os nomes de quem as faz. */
   async function loadPage({ status, cursor, limit, signal }) {
     const result = /** @type {{ items?: unknown } | null} */ (
       await listTasks(scope, projectId, {
@@ -134,7 +135,7 @@ export function createTaskSection({ session, organization, scope, page, director
       .map((task) => task?.assigneeId)
       .filter((id) => typeof id === 'string');
     const missing = (await directory.resolve(assignees, signal)) === 'unavailable';
-    // A read that was dropped meanwhile says nothing about what is on screen.
+    // Uma leitura abandonada no meio do caminho nada diz sobre o que está na tela.
     if (!signal.aborted) {
       if (missing) {
         unnamed.add(status);
@@ -147,21 +148,21 @@ export function createTaskSection({ session, organization, scope, page, director
   }
 
   /**
-   * Reads again the tasks a change touched.
+   * Lê de novo as tarefas que uma mudança tocou.
    *
-   * @param {TaskStatus[]} [statuses] the states involved; every one when not given
-   * @returns {Promise<void>} settles when they are drawn
+   * @param {TaskStatus[]} [statuses] as situações envolvidas; todas, quando não informadas
+   * @returns {Promise<void>} termina quando elas estão desenhadas
    */
   async function refreshTasks(statuses) {
-    // A change may settle after the page showed that it has nothing left to show.
+    // Uma mudança pode terminar depois de a página mostrar que não há mais nada a mostrar.
     if (!page.hasLeft()) {
       await view.refresh(statuses);
     }
   }
 
   /**
-   * What a dialog asks of the page: after a change only the tasks are read again; after a refusal
-   * the whole page is, because the reason may be in the project or in the person's role.
+   * O que um diálogo pede à página: depois de uma mudança, só as tarefas são lidas de novo; depois
+   * de uma recusa, a página inteira, porque o motivo pode estar no projeto ou no papel da pessoa.
    */
   function dialogContext() {
     let refused = false;
@@ -181,16 +182,17 @@ export function createTaskSection({ session, organization, scope, page, director
   }
 
   /**
-   * Makes a change of state asked for on a card, by its button or by a drop.
+   * Faz uma mudança de situação pedida em um cartão, pelo botão dele ou ao soltá-lo em outra
+   * coluna.
    *
-   * @param {Task} task the task as the card shows it
-   * @param {TaskStatus} to the state asked for
-   * @param {HTMLButtonElement} button the button of the card, which shows it is working
+   * @param {Task} task a tarefa como o cartão a mostra
+   * @param {TaskStatus} to a situação pedida
+   * @param {HTMLButtonElement} button o botão do cartão, que mostra que está trabalhando
    */
   async function move(task, to, button) {
-    // A card that is being changed, or was and is about to be redrawn, takes no other request: it
-    // would be about a state the task has already left. A drop does not go through the button, so
-    // the button being busy does not stop it.
+    // Um cartão que está sendo mudado, ou que foi e está para ser redesenhado, não aceita outro
+    // pedido: seria sobre uma situação que a tarefa já deixou. Soltar um cartão não passa pelo
+    // botão, então o botão ocupado não o impede.
     if (button.getAttribute('aria-busy') === 'true' || !(await confirmMove(task, to))) {
       return;
     }
@@ -211,7 +213,8 @@ export function createTaskSection({ session, organization, scope, page, director
       showToast({
         variant: 'success',
         title: made?.done ?? 'Tarefa atualizada',
-        // The title it has now: somebody may have renamed it since the card was drawn.
+        // O título que ela tem agora: alguém pode tê-la renomeado depois que o cartão foi
+        // desenhado.
         message: answer.value.title,
       });
     } else {
@@ -220,9 +223,10 @@ export function createTaskSection({ session, organization, scope, page, director
     await holdUntilRedrawn(button, refreshTasks([task.status, answer.value.status]));
   }
 
-  /** Opens the dialog of a task, and the edition when that is what the person goes on to. */
+  /** Abre o diálogo de uma tarefa, e a edição quando é para lá que a pessoa segue. */
   function open(task) {
-    // One context for both: a refusal met in the first is still news when the second closes.
+    // Um contexto para os dois: uma recusa recebida no primeiro ainda é novidade quando o segundo
+    // fecha.
     const context = dialogContext();
     openTaskDetails({
       scope,
@@ -245,12 +249,12 @@ export function createTaskSection({ session, organization, scope, page, director
 
   const actions = { ownId, directory, mayMove, open, move };
 
-  /** Whether a task is among the ones the filters in use let through. */
+  /** Diz se uma tarefa está entre as que os filtros em uso deixam passar. */
   const isShown = (task) =>
     (selection.assignee === null || task.assigneeId === assigneeId()) &&
     (selection.view === 'board' || selection.status === null || task.status === selection.status);
 
-  /** Opens the form that creates a task. */
+  /** Abre o formulário que cria uma tarefa. */
   function askCreation() {
     askTaskCreation(dialogContext(), (created) =>
       showToast({
@@ -263,16 +267,16 @@ export function createTaskSection({ session, organization, scope, page, director
     );
   }
 
-  /** Shows every task again, from the empty state of a filtered list. */
+  /** Volta a mostrar todas as tarefas, a partir do estado vazio de uma lista filtrada. */
   function clearFilters() {
     assignees.clear();
     select({ status: null, assignee: null }, { cleared: true });
-    // The button that was used is gone with the empty state: the focus goes to the filters the
-    // person has just cleared, not to the top of the document.
+    // O botão usado some com o estado vazio: o foco vai para os filtros que a pessoa acabou de
+    // limpar, e não para o topo do documento.
     assignees.element.querySelector('select')?.focus();
   }
 
-  /** What is on screen for the current selection: the board or the list, not yet read. */
+  /** O que está na tela para a seleção atual: o quadro ou a lista, ainda sem leitura. */
   function createView() {
     if (selection.view === 'board') {
       return createTaskBoard({ loadPage, actions, onFailure: page.leavesPage });
@@ -301,7 +305,7 @@ export function createTaskSection({ session, organization, scope, page, director
     onChange: (assignee) => select({ assignee }),
   });
   const filters = el('div', { className: 'nx-filters' });
-  /** The filter by state belongs to the list: the board has a column for each. */
+  /** O filtro por situação é da lista: o quadro tem uma coluna para cada uma. */
   const drawFilters = () =>
     render(
       filters,
@@ -311,22 +315,23 @@ export function createTaskSection({ session, organization, scope, page, director
   drawFilters();
 
   /**
-   * Changes what is being looked at: keeps it in the address and reads the tasks for it.
+   * Muda o que está sendo visto: guarda no endereço e lê as tarefas correspondentes.
    *
    * @param {Partial<import('./task-filters.js').TaskSelection>} change
    * @param {object} [options]
-   * @param {boolean} [options.cleared] whether the change did not come from the filters, which
-   *   then still show what was chosen before
+   * @param {boolean} [options.cleared] se a mudança não veio dos filtros, que nesse caso ainda
+   *   mostram o que estava escolhido antes
    */
   function select(change, { cleared = false } = {}) {
     selection = { ...selection, ...change };
     keepTaskSelection(selection);
-    // A filter the person is using is never redrawn: it has the focus.
+    // Um filtro que a pessoa está usando nunca é redesenhado: ele tem o foco.
     if ('view' in change || cleared) {
       drawFilters();
     }
     unnamed.clear();
-    // A new view for the new selection: the one on screen is dropped with what it had in flight.
+    // Uma vista nova para a seleção nova: a que está na tela é descartada com o que tinha em
+    // andamento.
     view.cancel();
     view = createView();
     render(holder, view.element);
@@ -334,10 +339,10 @@ export function createTaskSection({ session, organization, scope, page, director
   }
 
   /**
-   * Offers in the filter everybody who takes part in the project.
+   * Oferece no filtro todas as pessoas que participam do projeto.
    *
-   * A courtesy next to a list that is already correct: when the participants cannot be read, the
-   * filter keeps the choices it has and nothing is said.
+   * Uma cortesia ao lado de uma lista que já está certa: quando os participantes não podem ser
+   * lidos, o filtro mantém as opções que tem e nada é dito.
    */
   async function readPeople() {
     try {
@@ -385,7 +390,7 @@ export function createTaskSection({ session, organization, scope, page, director
     ],
   );
 
-  /** What the role can do is said only while something can be done. */
+  /** O que o papel pode fazer só é dito enquanto há algo a fazer. */
   const showProject = () => {
     roleNote.hidden = !ROLE_NOTES[role] || !active();
   };

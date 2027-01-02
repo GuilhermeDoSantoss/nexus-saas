@@ -26,20 +26,20 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link InvitationRepository} on PostgreSQL ({@code ACC-03}).
+ * O {@link InvitationRepository} sobre o PostgreSQL ({@code ACC-03}).
  *
- * <p>Every statement first asserts that the transaction carries the organization's context, then
- * runs under the {@code invitations_tenant_isolation} policy, so the {@code tenant_id} predicates
- * are a second line, never the only one. No statement selects {@code token_hash}: the runtime role
- * has no privilege on that column, and the hash leaves the application only in the insert.
+ * <p>Todo comando confirma antes que a transação tem o contexto da organização e então roda sob a
+ * política {@code invitations_tenant_isolation}, então as condições por {@code tenant_id} são uma
+ * segunda linha de defesa, nunca a única. Nenhum comando seleciona {@code token_hash}: a role de
+ * runtime não tem privilégio nessa coluna, e o hash só sai da aplicação na inserção.
  *
- * <p>Duplicates are decided by the partial unique index {@code invitations_one_pending_per_email}
- * and translated here; there is no "read, then insert".
+ * <p>As duplicatas são decididas pelo índice único parcial {@code
+ * invitations_one_pending_per_email} e traduzidas aqui; não há "ler e depois inserir".
  */
 @Component
 final class JdbcInvitationRepository implements InvitationRepository {
 
-  /** The partial unique index that allows one pending invitation per address. */
+  /** O índice único parcial que permite um convite pendente por endereço. */
   static final String ONE_PENDING_PER_EMAIL = "invitations_one_pending_per_email";
 
   private static final String COLUMNS =
@@ -71,8 +71,8 @@ final class JdbcInvitationRepository implements InvitationRepository {
   private static final String FIND =
       "select " + COLUMNS + " from public.invitations where tenant_id = :tenantId and id = :id";
 
-  // Only the PENDING to ACCEPTED transition with its acceptor; the trigger and the CHECK
-  // invitations_acceptance_consistent refuse anything else.
+  // Só a passagem de PENDING para ACCEPTED, com quem aceitou; o trigger e a CHECK
+  // invitations_acceptance_consistent recusam qualquer outra coisa.
   private static final String MARK_ACCEPTED =
       """
       update public.invitations
@@ -81,9 +81,10 @@ final class JdbcInvitationRepository implements InvitationRepository {
          and id = :id
       """;
 
-  // GOV-33: the pending, still valid invitations of one issuer, revoked by one statement. RETURNING
-  // yields exactly the rows this statement changed, so a row revoked or accepted meanwhile is
-  // neither changed nor audited twice. The second form keeps the roles the issuer may still grant.
+  // GOV-33: os convites pendentes e ainda válidos de quem os emitiu, revogados por um comando só. O
+  // RETURNING devolve exatamente as linhas que este comando mudou, então uma linha revogada ou
+  // aceita nesse meio-tempo não é alterada nem auditada duas vezes. A segunda forma mantém os
+  // papéis que a pessoa ainda pode conceder.
   private static final String REVOKE_ISSUED_BY =
       """
       update public.invitations
@@ -122,8 +123,9 @@ final class JdbcInvitationRepository implements InvitationRepository {
           + " where tenant_id = :tenantId"
           + " order by created_at desc, id desc limit :limit";
 
-  // Row comparison keeps the keyset exact for invitations created in the same instant, and lets the
-  // planner walk the (tenant_id, created_at, id) index backwards from the cursor.
+  // A comparação por linha mantém a continuação exata para convites criados no mesmo instante e
+  // deixa o planejador percorrer de trás para a frente, a partir do cursor, o índice (tenant_id,
+  // created_at, id).
   private static final String NEXT_PAGE =
       "select "
           + COLUMNS
@@ -201,7 +203,8 @@ final class JdbcInvitationRepository implements InvitationRepository {
             .param("acceptor", acceptor.value())
             .update();
     if (changed != 1) {
-      // Only called on a row locked in this transaction: anything else is a programming error.
+      // Só é chamado numa linha travada nesta transação: qualquer outra coisa é um erro de
+      // programação.
       throw new IllegalStateException("The locked invitation was not accepted");
     }
   }
@@ -216,7 +219,8 @@ final class JdbcInvitationRepository implements InvitationRepository {
             .param("status", status.name())
             .update();
     if (changed != 1) {
-      // Only called on a row locked in this transaction: anything else is a programming error.
+      // Só é chamado numa linha travada nesta transação: qualquer outra coisa é um erro de
+      // programação.
       throw new IllegalStateException("The locked invitation was not updated");
     }
   }
@@ -279,8 +283,8 @@ final class JdbcInvitationRepository implements InvitationRepository {
   }
 
   /**
-   * The constraint named by the server in the error, or null. Read from the server's own message
-   * (field {@code n}), never parsed from the localized text.
+   * A constraint que o servidor nomeia no erro, ou null. É lida da própria mensagem do servidor
+   * (campo {@code n}), nunca extraída do texto traduzido.
    */
   private static String violatedConstraint(DuplicateKeyException duplicate) {
     for (Throwable cause = duplicate; cause != null; cause = cause.getCause()) {

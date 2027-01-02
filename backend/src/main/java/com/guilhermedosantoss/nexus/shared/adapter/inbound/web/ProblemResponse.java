@@ -8,18 +8,19 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Declares, on a method of an {@code *API} interface, the error codes the route itself can answer
- * with one HTTP status (API-03). The OpenAPI contract is generated from these declarations: each
- * status becomes one {@code application/problem+json} response listing its codes, with one example
- * per code.
+ * Declara, num método de uma interface {@code *API}, os códigos de erro que a própria rota pode
+ * responder com um status HTTP (API-03). O contrato OpenAPI é gerado destas declarações: cada
+ * status vira uma resposta {@code application/problem+json} que lista os códigos dele, com um
+ * exemplo por código.
  *
- * <p>Only what is particular to the route goes here. The answers every route shares are added by
- * the contract's customizer from what the route is: authentication (401), CSRF for a change (403
- * {@code auth.csrf_rejected}), the organization of the path (404 {@code tenant.not_found}, 403
- * {@code tenant.suspended}), malformed requests and an unavailable database.
+ * <p>Só entra aqui o que é particular da rota. As respostas comuns a todas são acrescentadas pelo
+ * customizador do contrato, a partir do que a rota é: autenticação (401), CSRF numa escrita (403
+ * {@code auth.csrf_rejected}), a organização do caminho (404 {@code tenant.not_found}, 403 {@code
+ * tenant.suspended}), requisições malformadas e banco indisponível.
  *
- * <p>Every code must exist in {@code docs/api/ERROR_CATALOG.md} with this status; the contract test
- * fails otherwise, so the published contract can never name a code the API does not have.
+ * <p>Todo código precisa existir em {@code docs/api/ERROR_CATALOG.md} com este status; do
+ * contrário, o teste de contrato falha, então o contrato publicado nunca cita um código que a API
+ * não tem.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -27,9 +28,11 @@ import java.lang.annotation.Target;
 @Repeatable(ProblemResponses.class)
 public @interface ProblemResponse {
 
-  /** The HTTP status, e.g. {@code 409}. */
+  /** O status HTTP, por exemplo {@code 409}. */
   int status();
 
-  /** The stable codes answered with that status, e.g. {@code organization.last_owner}. */
+  /**
+   * Os códigos estáveis respondidos com esse status, por exemplo {@code organization.last_owner}.
+   */
   String[] codes();
 }

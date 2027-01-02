@@ -5,14 +5,14 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * No invitation with this identifier in the organization of the request ({@code ACC-03}); one of
- * another organization is equally not found.
+ * Não há convite com este identificador na organização da requisição ({@code ACC-03}); um de outra
+ * organização também não é encontrado.
  */
 public final class InvitationNotFoundException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("invitation.not_found");
 
   public InvitationNotFoundException() {

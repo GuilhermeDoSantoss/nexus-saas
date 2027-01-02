@@ -1,4 +1,4 @@
-# Secrets and local environment — never commit real credentials
+# Segredos e ambiente local: nunca versione credenciais reais
 .env
 .env.*
 !.env.example
@@ -10,7 +10,7 @@
 # Gradle
 .gradle/
 build/
-# Jar handed to the image build by the CI pipeline (FND-13)
+# O jar que o CI entrega para a construção da imagem (FND-13)
 image-input/
 !gradle/wrapper/gradle-wrapper.jar
 
@@ -22,23 +22,23 @@ frontend/playwright-report/
 frontend/blob-report/
 .vite/
 
-# IDEs and editors
+# IDEs e editores
 .idea/
 *.iml
 .vscode/
 *.swp
 
-# OS
+# Sistema operacional
 .DS_Store
 Thumbs.db
 
-# Logs and local data
+# Logs e dados locais
 *.log
 logs/
 tmp/
 
-# Database backups hold customer data and never belong in the repository (VAL-03); the backup
-# script also refuses to write inside it.
+# Backups de banco contêm dados de clientes e nunca pertencem ao repositório (VAL-03). O script de
+# backup também se recusa a gravar dentro dele.
 *.dump
 *.dump.partial
 *.restore.list

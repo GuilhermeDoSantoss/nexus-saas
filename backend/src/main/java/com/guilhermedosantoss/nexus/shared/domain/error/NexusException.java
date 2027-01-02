@@ -3,23 +3,23 @@ package com.guilhermedosantoss.nexus.shared.domain.error;
 import java.util.Objects;
 
 /**
- * Base class of every failure that domain and application code report on purpose.
+ * Classe base de toda falha que o código de domínio e de aplicação comunica de propósito.
  *
- * <p>It exists so that the composition root can translate any business failure into a response
- * without knowing each concrete exception: the {@link #code()} identifies the situation, the {@link
- * #category()} says how the caller may react, and {@link #detail()} explains it. Domain failures
- * (invariants of aggregates and value objects) and application failures (authorization, missing
- * resources, stale versions) extend this same class; they are told apart by the package they live
- * in and by their category, not by a parallel hierarchy.
+ * <p>Existe para que a raiz de composição traduza qualquer falha de negócio em resposta sem
+ * conhecer cada exceção concreta: {@link #code()} identifica a situação, {@link #category()} diz
+ * como quem chama pode reagir, e {@link #detail()} explica. Falhas de domínio (invariantes de
+ * aggregates e de value objects) e de aplicação (autorização, recurso inexistente, versão antiga)
+ * estendem esta mesma classe; o que as distingue é o pacote em que vivem e a categoria, não uma
+ * hierarquia paralela.
  *
- * <p><strong>The detail is public.</strong> It is returned to API callers as written. It must
- * describe the situation in terms the caller already knows and must never contain data of another
- * tenant, SQL, internal identifiers, credentials or payment data. Diagnostic context belongs in the
- * log entry, which is correlated with the response by the correlation id.
+ * <p><strong>O detalhe é público.</strong> Ele volta a quem chama a API como foi escrito. Tem de
+ * descrever a situação em termos que quem chama já conhece, e nunca pode conter dado de outra
+ * organização, SQL, identificador interno, credencial ou dado de pagamento. O contexto de
+ * diagnóstico pertence ao registro de log, que se liga à resposta pelo identificador de correlação.
  *
- * <p>Anything that is not a deliberate business failure (a bug, a broken invariant of the code
- * itself) must not extend this class: it is reported as an unexpected error and hides its message
- * from the caller.
+ * <p>O que não é uma falha deliberada de negócio (um bug, uma invariante quebrada do próprio
+ * código) não pode estender esta classe: é comunicado como erro inesperado e esconde a mensagem de
+ * quem chama.
  */
 public abstract class NexusException extends RuntimeException {
 
@@ -29,25 +29,25 @@ public abstract class NexusException extends RuntimeException {
   private final ErrorCategory category;
 
   /**
-   * Creates a failure.
+   * Cria uma falha.
    *
-   * @param code stable identifier of the situation
-   * @param category how the caller may react
-   * @param detail explanation that is safe to show to the caller
+   * @param code identificador estável da situação
+   * @param category como quem chama pode reagir
+   * @param detail explicação que é seguro mostrar a quem chama
    */
   protected NexusException(ErrorCode code, ErrorCategory category, String detail) {
     this(code, category, detail, null);
   }
 
   /**
-   * Creates a failure caused by another exception. The cause is never exposed to the caller. It is
-   * also not logged by the edge unless the failure is reported as a server error: a module that
-   * needs the cause in the log for a client error logs it where the failure is raised.
+   * Cria uma falha causada por outra exceção. A causa nunca é mostrada a quem chama. A borda também
+   * não a registra, a menos que a falha seja comunicada como erro do servidor: o módulo que
+   * precisar da causa no log de um erro de quem chama a registra onde a falha é lançada.
    *
-   * @param code stable identifier of the situation
-   * @param category how the caller may react
-   * @param detail explanation that is safe to show to the caller
-   * @param cause underlying exception, or {@code null}
+   * @param code identificador estável da situação
+   * @param category como quem chama pode reagir
+   * @param detail explicação que é seguro mostrar a quem chama
+   * @param cause exceção de origem, ou {@code null}
    */
   protected NexusException(ErrorCode code, ErrorCategory category, String detail, Throwable cause) {
     super(Objects.requireNonNull(detail, "detail"), cause);
@@ -55,17 +55,17 @@ public abstract class NexusException extends RuntimeException {
     this.category = Objects.requireNonNull(category, "category");
   }
 
-  /** Stable identifier of the situation; part of the public API contract. */
+  /** Identificador estável da situação; faz parte do contrato público da API. */
   public final ErrorCode code() {
     return code;
   }
 
-  /** How the caller may react; decides the HTTP status at the edge. */
+  /** Como quem chama pode reagir; decide o status HTTP na borda. */
   public final ErrorCategory category() {
     return category;
   }
 
-  /** Explanation that is safe to show to the caller. Same text as {@link #getMessage()}. */
+  /** Explicação que é seguro mostrar a quem chama. O mesmo texto de {@link #getMessage()}. */
   public final String detail() {
     return getMessage();
   }

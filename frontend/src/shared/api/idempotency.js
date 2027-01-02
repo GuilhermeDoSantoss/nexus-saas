@@ -1,34 +1,34 @@
 /**
- * Idempotency keys: one key per intent of the person, not one per request.
+ * Chaves de idempotência: uma por intenção da pessoa, e não uma por requisição.
  *
- * A creation that the API protects with `Idempotency-Key` (an organization, later a payment) is
- * carried out once however many times the same request arrives. The key is what makes two
- * requests "the same": the person presses the button, the answer is lost on the way, they press
- * again, and the second request must carry the key of the first, or the API would create a second
- * organization.
+ * Uma criação que a API protege com `Idempotency-Key` (uma organização, um pagamento) é feita uma
+ * vez, não importa quantas vezes a mesma requisição chegue. É a chave que faz duas requisições
+ * serem "a mesma": a pessoa aperta o botão, a resposta se perde no caminho, ela aperta de novo, e a
+ * segunda precisa levar a chave da primeira, ou a API criaria uma segunda organização.
  *
- * The key therefore belongs to what the person asked for, and lives as long as that does:
+ * Por isso a chave pertence ao que a pessoa pediu, e vive enquanto isso durar:
  *
- *   same content, sent again   same key: the API answers what it answered the first time;
- *   content edited             new key: it is another request, and the API refuses a known key
- *                              with another body (`409 provisioning.idempotency_key_reused`);
- *   confirmed                  the intent is over; the next submission starts a new one.
+ *   mesmo conteúdo, de novo   mesma chave: a API responde o que respondeu na primeira vez;
+ *   conteúdo editado          chave nova: é outro pedido, e a API recusa uma chave conhecida com
+ *                             outro corpo (`409 provisioning.idempotency_key_reused`);
+ *   confirmado                a intenção acabou; o próximo envio começa uma nova.
  *
- * Keys are kept in memory only. A page reload forgets the intent, which is the safe direction:
- * a forgotten key can at worst create something twice after the person asked twice, while a key
- * kept in storage could silently swallow a request they really meant to repeat.
+ * As chaves ficam só na memória. Uma recarga da página esquece a intenção, que é a direção segura:
+ * uma chave esquecida pode, no pior caso, criar algo duas vezes depois de a pessoa pedir duas
+ * vezes, e uma guardada no armazenamento poderia engolir em silêncio um pedido que ela queria mesmo
+ * repetir.
  */
 
-/** Sixteen random bytes as text: 32 characters, within the 16 to 128 the API accepts. */
+/** Dezesseis bytes aleatórios como texto: 32 caracteres, dentro dos 16 a 128 que a API aceita. */
 const KEY_BYTES = 16;
 
 /**
- * A new key, unpredictable and unique for practical purposes.
+ * Uma chave nova, imprevisível e, para fins práticos, única.
  *
- * `crypto.getRandomValues` is used instead of `crypto.randomUUID` because the latter only exists
- * in secure contexts, and the interface must also run over plain HTTP in a local environment.
+ * `crypto.getRandomValues` é usado em vez de `crypto.randomUUID` porque este só existe em contextos
+ * seguros, e a interface também precisa rodar por HTTP simples em um ambiente local.
  *
- * @returns {string} 32 hexadecimal characters
+ * @returns {string} 32 caracteres hexadecimais
  */
 export function newIdempotencyKey() {
   const bytes = crypto.getRandomValues(new Uint8Array(KEY_BYTES));
@@ -36,12 +36,12 @@ export function newIdempotencyKey() {
 }
 
 /**
- * Follows one intent of the person across the requests that carry it.
+ * Acompanha uma intenção da pessoa pelas requisições que a levam.
  *
- * @returns {{ keyFor: (body: unknown) => string, complete: () => void }} `keyFor` gives the key
- *   to send with `body`: the same key while the body is the same, a new one when it changed.
- *   `complete` ends the intent once the API confirmed it, so that submitting the same content
- *   again later is a new request and not a replay.
+ * @returns {{ keyFor: (body: unknown) => string, complete: () => void }} `keyFor` dá a chave a
+ *   enviar com `body`: a mesma enquanto o corpo for o mesmo, uma nova quando ele mudou. `complete`
+ *   encerra a intenção depois que a API a confirmou, para que enviar o mesmo conteúdo mais tarde
+ *   seja um pedido novo, e não uma repetição.
  */
 export function createIdempotentIntent() {
   /** @type {string | null} */
@@ -51,7 +51,7 @@ export function createIdempotentIntent() {
 
   return {
     keyFor(body) {
-      // Compared as the text that goes on the wire: what the API sees is what must match.
+      // Comparado como o texto que vai pela rede: o que precisa coincidir é o que a API vê.
       const serialized = JSON.stringify(body);
       if (key === null || serialized !== sentBody) {
         key = newIdempotencyKey();

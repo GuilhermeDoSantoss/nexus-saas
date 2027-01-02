@@ -6,8 +6,8 @@ import com.guilhermedosantoss.nexus.shared.application.dto.KeysetSlice;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * A page of a project's tasks for an integration ({@code API-07}), with the browser API's filters.
- * A project absent from the organization answers {@link ProjectNotFoundException}.
+ * Uma página das tarefas de um projeto para uma integração ({@code API-07}), com os filtros da API
+ * do navegador. Um projeto que não está na organização responde {@link ProjectNotFoundException}.
  */
 public interface ListTasksForIntegrationUseCase
     extends UseCase<IntegrationTasksQuery, KeysetSlice<TaskDetails>> {}

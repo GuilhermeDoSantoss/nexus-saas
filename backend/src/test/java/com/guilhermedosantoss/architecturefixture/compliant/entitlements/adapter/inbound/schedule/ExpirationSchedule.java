@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.compliant.entitlements.adapte
 
 import com.guilhermedosantoss.architecturefixture.compliant.entitlements.application.usecase.RecordPlanExpirationUseCase;
 
-/** The clock of this module starts the routine of this module. */
+/** O relógio deste módulo inicia a rotina deste módulo. */
 public final class ExpirationSchedule {
 
   private final RecordPlanExpirationUseCase recordPlanExpiration;

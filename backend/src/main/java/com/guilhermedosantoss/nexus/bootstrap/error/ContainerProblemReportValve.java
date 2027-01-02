@@ -20,25 +20,29 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The servlet container's own error report, in the application's error format (RFC 9457).
+ * O relatório de erros do próprio contêiner de servlets, no formato de erro da aplicação (RFC
+ * 9457).
  *
- * <p>Why it exists: Tomcat refuses some requests while it is still reading them, before the
- * application, its filters or its security chains see anything: a request header block above the
- * configured maximum, an encoded slash ({@code %2F}) in the path. Its default report for those is
- * an HTML page with none of the application's security headers, the one kind of answer that broke
- * the promise of a single error format (found by the adversarial campaign, {@code SEC-03}).
+ * <p>Por que existe: o Tomcat recusa algumas requisições enquanto ainda as lê, antes de a
+ * aplicação, os filtros ou as cadeias de segurança verem qualquer coisa: um bloco de cabeçalhos
+ * acima do máximo configurado, uma barra codificada ({@code %2F}) no caminho. O relatório padrão
+ * dele para esses casos é uma página HTML sem nenhum dos cabeçalhos de segurança da aplicação, o
+ * único tipo de resposta que quebrava a promessa de um só formato de erro (achado da campanha
+ * adversarial, {@code SEC-03}).
  *
- * <p>What it writes: the problem {@link ProblemDetailFactory#forStatus} builds for the status, the
- * same document {@link ContainerErrorController} sends a program for a bare status, with a
- * correlation id generated here (the filter that assigns one never ran), and the headers of {@link
- * com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders#outsideTheSecurityChains()}. The
- * refusal is also logged and counted like any other problem.
+ * <p>O que escreve: o problema que {@link ProblemDetailFactory#forStatus} monta para o status, o
+ * mesmo documento que {@link ContainerErrorController} envia a um programa quando só há um status,
+ * com um identificador de correlação gerado aqui (o filtro que o atribui não rodou), e os
+ * cabeçalhos de {@link
+ * com.guilhermedosantoss.nexus.bootstrap.web.ApiResponseHeaders#outsideTheSecurityChains()}. A
+ * recusa também é registrada no log e contada como qualquer outro problema.
  *
- * <p>When it writes nothing, like the default report: a status below {@code 400}, a response that
- * already has content (every error the application renders itself), a response not marked as an
- * error, or a connection that can no longer be written to.
+ * <p>Quando não escreve nada, como o relatório padrão: um status abaixo de {@code 400}, uma
+ * resposta que já tem conteúdo (todo erro que a própria aplicação monta), uma resposta que ninguém
+ * marcou como erro ou uma conexão em que já não se pode escrever.
  *
- * <p>Thread safety: Tomcat calls one instance from every request thread; it keeps no mutable state.
+ * <p>Concorrência: o Tomcat chama uma única instância a partir de todas as threads de requisição;
+ * ela não guarda estado mutável.
  */
 final class ContainerProblemReportValve extends ErrorReportValve {
 
@@ -61,9 +65,9 @@ final class ContainerProblemReportValve extends ErrorReportValve {
   @Override
   protected void report(Request request, Response response, Throwable throwable) {
     int status = response.getStatus();
-    // The same guards as the default report: nothing to add to a success, to a body already
-    // written, or to a response nobody marked as an error; and nothing to write when the
-    // connection is already unusable.
+    // As mesmas condições do relatório padrão: nada a acrescentar a um sucesso, a um corpo já
+    // escrito ou a uma resposta que ninguém marcou como erro; e nada a escrever quando a conexão já
+    // não serve.
     if (status < 400 || response.getContentWritten() > 0 || !response.setErrorReported()) {
       return;
     }
@@ -94,13 +98,13 @@ final class ContainerProblemReportValve extends ErrorReportValve {
         response.finishResponse();
       }
     } catch (IOException | IllegalStateException | JacksonException unwritable) {
-      // The client went away or the response cannot take a body any more: there is no one left to
-      // answer, and the refusal itself was already logged above.
+      // O cliente foi embora, ou a resposta já não aceita corpo: não há mais a quem responder, e a
+      // recusa em si já foi registrada acima.
     }
   }
 
-  // The JSON members, written explicitly: ProblemDetail flattens its extensions only through the
-  // MVC message converters, which this container-level path does not use.
+  // Os membros do JSON, escritos um a um: o ProblemDetail só achata as extensões pelos conversores
+  // de mensagem do MVC, que este caminho, no nível do contêiner, não usa.
   private static Map<String, Object> members(ProblemDetail problem) {
     Map<String, Object> members = new LinkedHashMap<>();
     members.put("type", String.valueOf(problem.getType()));

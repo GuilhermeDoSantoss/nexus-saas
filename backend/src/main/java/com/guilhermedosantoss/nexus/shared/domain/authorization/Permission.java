@@ -1,127 +1,128 @@
 package com.guilhermedosantoss.nexus.shared.domain.authorization;
 
 /**
- * An action a member may ask to perform inside the organization of its tenant context ({@code
+ * Uma ação que um membro pode pedir dentro da organização do seu contexto de tenant ({@code
  * ACC-01}).
  *
- * <p>The catalogue is closed and explicit. Every constant is classified for every role by the
- * permission matrix of the {@code access} module; a constant added here without a classification
- * fails the application at startup and the build in the matrix tests, so a new action can never be
- * granted by omission. Nothing is compared as text: callers name a constant.
+ * <p>O catálogo é fechado e explícito. Toda constante é classificada para todo papel pela matriz de
+ * permissões do módulo {@code access}; uma acrescentada aqui sem classificação faz a aplicação
+ * falhar na subida e o build falhar nos testes da matriz, então uma ação nova nunca é concedida por
+ * omissão. Nada é comparado como texto: quem chama nomeia uma constante.
  *
- * <p>Permissions say what a role may do in general. Several of them are granted to some roles only
- * under a condition on the resource (a project the member is assigned to, a task the member is
- * responsible for, a target that is not an OWNER); the use case states the facts it verified with
- * {@link ResourceFacts} and the matrix evaluates the condition. Business invariants that depend on
- * other rows of the database, such as "never remove the last OWNER", are not permissions: the use
- * case that changes memberships enforces them inside its transaction.
+ * <p>As permissões dizem o que um papel pode fazer em geral. Várias delas só são concedidas a
+ * alguns papéis sob uma condição do recurso (um projeto de que o membro participa, uma tarefa de
+ * que ele é responsável, um alvo que não é OWNER); o caso de uso informa os fatos que conferiu com
+ * {@link ResourceFacts}, e a matriz avalia a condição. Invariantes de negócio que dependem de
+ * outras linhas do banco, como "nunca remover o último OWNER", não são permissões: quem as impõe é
+ * o caso de uso que altera as memberships, dentro da transação dele.
  */
 public enum Permission {
 
-  // Organization, plan and payments
+  // Organização, plano e pagamentos
 
   /**
-   * Read the organization's basic data: identifier, name, slug and status, the same projection
-   * every member already receives in the list of their own organizations (UC-ORG-02). Nothing
-   * administrative or financial.
+   * Ler os dados básicos da organização: identificador, nome, slug e status, a mesma projeção que
+   * todo membro já recebe na lista das próprias organizações (UC-ORG-02). Nada administrativo ou
+   * financeiro.
    */
   ORGANIZATION_READ,
 
-  /** Change the settings the organization may change (display name). */
+  /** Alterar as configurações que a organização pode alterar (o nome de exibição). */
   ORGANIZATION_UPDATE_SETTINGS,
 
   /**
-   * Read the operational plan information: current plan, active project limit, used and available
-   * projects. Never payments, provider references or payer data, which are {@link #PAYMENT_READ}.
+   * Ler as informações operacionais do plano: plano atual, limite de projetos ativos, projetos
+   * usados e disponíveis. Nunca pagamentos, referências do provedor ou dados do pagador, que são
+   * {@link #PAYMENT_READ}.
    */
   PLAN_READ_USAGE,
 
-  /** Contract the PRO plan, which creates a payment. */
+  /** Contratar o plano PRO, o que cria um pagamento. */
   PLAN_SUBSCRIBE,
 
-  /** Read payments and the payment history. */
+  /** Ler os pagamentos e o histórico deles. */
   PAYMENT_READ,
 
-  /** Read the audit trail of the organization. */
+  /** Ler a trilha de auditoria da organização. */
   AUDIT_READ,
 
-  // Members and invitations
+  // Membros e convites
 
   /**
-   * List the members with their role and membership status, the view of those who manage work. Not
-   * permission to administer them.
+   * Listar os membros com papel e situação da membership, a visão de quem administra o trabalho.
+   * Não é permissão para administrá-los.
    */
   MEMBER_LIST,
 
   /**
-   * List the collaborators of the organization in the restricted collaboration view: public
-   * identifier and display name only, never e-mail, issuer, subject or administrative data.
+   * Listar os colaboradores da organização na visão restrita de colaboração: só identificador
+   * público e nome de exibição, nunca e-mail, emissor, subject ou dado administrativo.
    */
   MEMBER_LIST_COLLABORATORS,
 
   /**
-   * List the invitations of the organization, pending or not, including those for OWNER (GOV-29):
-   * address, role, status, validity and who invited. Never the token or its hash.
+   * Listar os convites da organização, pendentes ou não, inclusive os de OWNER (GOV-29): endereço,
+   * papel, situação, validade e quem convidou. Nunca o token nem o hash dele.
    */
   INVITATION_LIST,
 
-  /** Invite a person with a role. Facts: the invited role. */
+  /** Convidar uma pessoa com um papel. Fatos: o papel do convite. */
   INVITATION_CREATE,
 
-  /** Revoke a pending invitation. Facts: the invited role. */
+  /** Revogar um convite pendente. Fatos: o papel do convite. */
   INVITATION_REVOKE,
 
-  /** Change the role of a member. Facts: the member's current role and the new role. */
+  /** Trocar o papel de um membro. Fatos: o papel atual do membro e o novo. */
   MEMBER_CHANGE_ROLE,
 
-  /** Remove a member. Facts: the member's current role. */
+  /** Remover um membro. Fatos: o papel atual do membro. */
   MEMBER_REMOVE,
 
-  // Projects
+  // Projetos
 
-  /** Create a project. */
+  /** Criar um projeto. */
   PROJECT_CREATE,
 
-  /** List and read projects. Facts: whether the member is assigned to the project. */
+  /** Listar e ler projetos. Fatos: se o membro participa do projeto. */
   PROJECT_READ,
 
-  /** Update a project. Facts: whether the member is assigned to the project. */
+  /** Alterar um projeto. Fatos: se o membro participa do projeto. */
   PROJECT_UPDATE,
 
-  /** Archive a project. Facts: whether the member is assigned to the project. */
+  /** Arquivar um projeto. Fatos: se o membro participa do projeto. */
   PROJECT_ARCHIVE,
 
-  /** Assign or remove members of a project. Facts: whether the member is assigned to it. */
+  /** Incluir ou remover participantes de um projeto. Fatos: se o membro participa dele. */
   PROJECT_MANAGE_MEMBERS,
 
-  /** Read the history of a project. Facts: whether the member is assigned to it. */
+  /** Ler o histórico de um projeto. Fatos: se o membro participa dele. */
   PROJECT_READ_HISTORY,
 
-  // Tasks
+  // Tarefas
 
-  /** List and read tasks. Facts: whether the member is assigned to the task's project. */
+  /** Listar e ler tarefas. Fatos: se o membro participa do projeto da tarefa. */
   TASK_READ,
 
-  /** Create a task. Facts: whether the member is assigned to the project. */
+  /** Criar uma tarefa. Fatos: se o membro participa do projeto. */
   TASK_CREATE,
 
-  /** Update any field of a task. Facts: whether the member is assigned to the project. */
+  /** Alterar qualquer campo de uma tarefa. Fatos: se o membro participa do projeto. */
   TASK_UPDATE,
 
-  /** Assign or reassign the person responsible for a task. Facts: project assignment. */
+  /** Definir ou trocar o responsável por uma tarefa. Fatos: a participação no projeto. */
   TASK_ASSIGN,
 
   /**
-   * Update the status of a task, which is its progress (GOV-05), nothing else. Facts: project
-   * assignment and whether the member is the person responsible for the task.
+   * Mudar a situação de uma tarefa, que é o progresso dela (GOV-05), e nada mais. Fatos: a
+   * participação no projeto e se o membro é o responsável pela tarefa.
    */
   TASK_UPDATE_PROGRESS,
 
   /**
-   * Be the person responsible for a task (TSK-03). Not an action the member asks for: the use case
-   * that assigns a task, or reopens one, asks it about the assignee's role, so who may hold tasks
-   * is decided by this matrix like everything else. Facts: whether the assignee takes part in the
-   * task's project. A VIEWER reads and never holds a task: it could never move it.
+   * Ser o responsável por uma tarefa (TSK-03). Não é uma ação que o membro pede: o caso de uso que
+   * atribui uma tarefa, ou reabre uma, pergunta isto sobre o papel do responsável, então quem pode
+   * ter tarefas é decidido por esta matriz, como todo o resto. Fatos: se o responsável participa do
+   * projeto da tarefa. Um VIEWER lê e nunca tem uma tarefa: jamais poderia movê-la.
    */
   TASK_HOLD_ASSIGNMENT
 }

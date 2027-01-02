@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 /**
- * Applies every architecture rule to the production code. A violation fails the build: there is no
- * baseline of tolerated violations and no per-class exception list.
+ * Aplica todas as regras de arquitetura ao código de produção. Uma violação reprova o build: não há
+ * uma base de violações toleradas nem uma lista de exceções por classe.
  */
 class ModularMonolithArchitectureTest {
 
@@ -40,7 +40,8 @@ class ModularMonolithArchitectureTest {
 
   @Test
   void productionClassesWereActuallyImported() {
-    // Guards against a silently empty import, which would make every rule below pass vacuously.
+    // Protege contra uma importação vazia, que faria todas as regras abaixo passarem sem dizer
+    // nada.
     assertThat(PRODUCTION_CLASSES.contain(NexusApplication.class)).isTrue();
     assertThat(PRODUCTION_CLASSES)
         .noneMatch(javaClass -> javaClass.getPackageName().contains(".architecture"));

@@ -16,31 +16,30 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Revokes the pending invitations a member issued and may no longer grant, in the transaction that
- * took the authority away ({@code GOV-33}, alternative A, approved 2026-12-23).
+ * Revoga os convites pendentes que um membro emitiu e não pode mais conceder, na transação que
+ * tirou a autoridade dele ({@code GOV-33}, alternativa A, aprovada em 2026-12-23).
  *
- * <p><b>Why here and not at acceptance.</b> Acceptance already refuses an invitation whose issuer
- * lacks the authority (ADR-017), but that refusal is rolled back with everything else, so the
- * invitation would become valid again the day the issuer regains the role. Revoking at the moment
- * of the loss makes the decision permanent: {@code REVOKED} is terminal, and a regained role needs
- * a new invitation.
+ * <p><b>Por que aqui, e não na aceitação.</b> A aceitação já recusa um convite cujo emissor não tem
+ * a autoridade (ADR-017), mas essa recusa é desfeita com todo o resto, então o convite voltaria a
+ * valer no dia em que o emissor recuperasse o papel. Revogar no momento da perda torna a decisão
+ * permanente: {@code REVOKED} é final, e um papel recuperado precisa de um novo convite.
  *
- * <p><b>Who calls, and when.</b> The two operations that can take authority away, changing a
- * member's role and removing a member ({@code ACC-02}), after storing the new membership and inside
- * the same tenant transaction. Their lock on the membership rows (the actor, the issuer and every
- * active OWNER) is held, and every other operation on invitations (creation, revocation,
- * acceptance) takes the same OWNER rows first, so none interleaves: the order is memberships, then
- * invitations, the approved one.
+ * <p><b>Quem chama, e quando.</b> As duas operações que podem tirar autoridade, mudar o papel de um
+ * membro e remover um membro ({@code ACC-02}), depois de gravar a nova membership e dentro da mesma
+ * transação de tenant. O lock delas nas linhas de membership (quem age, o emissor e todo OWNER
+ * ativo) ainda vale, e toda outra operação sobre convites (criação, revogação, aceitação) pega
+ * antes as mesmas linhas de OWNER, então nenhuma se intercala: a ordem é memberships, depois
+ * convites, a aprovada.
  *
- * <p><b>What changes.</b> Only pending invitations of this issuer in this organization, still
- * valid, whose role is outside what the issuer may now grant ({@link InvitationAuthority}, the same
- * rule as creation). A promotion that keeps every role grantable touches nothing and reads nothing.
- * Expired invitations keep their meaning; accepted and revoked ones are history.
+ * <p><b>O que muda.</b> Só convites pendentes deste emissor nesta organização, ainda válidos, cujo
+ * papel está fora do que ele pode conceder agora ({@link InvitationAuthority}, a mesma regra da
+ * criação). Uma promoção que mantém todo papel concedível não toca nem lê nada. Convites vencidos
+ * mantêm o significado deles; aceitos e revogados são histórico.
  *
- * <p><b>Audit.</b> One {@code invitation.revoked_on_authority_loss} event per invitation actually
- * revoked, attributed to whoever changed the membership, written in one statement; the request's
- * correlation identifier ties them to the membership event. Nothing is written when nothing
- * changed. A failure anywhere rolls back the membership change too.
+ * <p><b>Auditoria.</b> Um evento {@code invitation.revoked_on_authority_loss} por convite de fato
+ * revogado, atribuído a quem mudou a membership, gravados num comando só; o identificador de
+ * correlação da requisição os liga ao evento da membership. Nada é gravado quando nada mudou. Uma
+ * falha em qualquer ponto desfaz também a mudança da membership.
  */
 public final class IssuedInvitationRevocation {
 
@@ -61,12 +60,12 @@ public final class IssuedInvitationRevocation {
   }
 
   /**
-   * After a role change: revokes what the member may no longer grant. When the new role grants
-   * everything the previous one did (a promotion, or a change between roles that grant nothing),
-   * nothing could have become ungrantable, so nothing is read or written.
+   * Depois de uma mudança de papel: revoga o que o membro não pode mais conceder. Quando o papel
+   * novo concede tudo o que o anterior concedia (uma promoção, ou uma mudança entre papéis que não
+   * concedem nada), nada pode ter deixado de ser concedível, então nada é lido nem gravado.
    *
-   * @param previousRole the role the member held before the change
-   * @return the invitations revoked, in ascending order
+   * @param previousRole o papel que o membro tinha antes da mudança
+   * @return os convites revogados, em ordem crescente
    */
   List<UUID> afterRoleChange(
       TenantContext context, Membership issuer, MembershipRole previousRole) {
@@ -78,12 +77,12 @@ public final class IssuedInvitationRevocation {
   }
 
   /**
-   * Revokes what {@code issuer}, as it now stands, may no longer grant. Used as such after a
-   * removal, where nothing remains grantable.
+   * Revoga o que {@code issuer}, como está agora, não pode mais conceder. É usado diretamente
+   * depois de uma remoção, em que nada continua concedível.
    *
-   * @param context the transaction's context: its identity is the one who changed the membership
-   * @param issuer the membership as just stored (new role, or revoked)
-   * @return the invitations revoked, in ascending order
+   * @param context o contexto da transação: a identidade dele é quem mudou a membership
+   * @param issuer a membership como acabou de ser gravada (papel novo, ou revogada)
+   * @return os convites revogados, em ordem crescente
    */
   List<UUID> afterAuthorityChange(TenantContext context, Membership issuer) {
     Objects.requireNonNull(context, "context");

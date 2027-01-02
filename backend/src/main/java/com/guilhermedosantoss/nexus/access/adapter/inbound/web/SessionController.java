@@ -6,13 +6,13 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Describes the current browser session.
+ * Descreve a sessão atual do navegador.
  *
- * <p>No use case behind it on purpose: there is nothing to decide or to read. The identity was
- * registered when the session was established, and the principal already carries it. The controller
- * only converts that principal into the transport type. The session deliberately does not list
- * organizations: that read belongs to the owning module, behind {@code GET
- * /app/api/v1/organizations} ({@code OrganizationAPI}, {@code ORG-03}).
+ * <p>Não há caso de uso por trás, de propósito: não há nada a decidir nem a ler. A identidade foi
+ * registrada quando a sessão foi estabelecida, e o principal já a leva. O controller só converte
+ * esse principal no tipo de transporte. A sessão não lista organizações, também de propósito: essa
+ * leitura é do módulo dono, em {@code GET /app/api/v1/organizations} ({@code OrganizationAPI},
+ * {@code ORG-03}).
  */
 @RestController
 class SessionController implements SessionAPI {
@@ -25,8 +25,8 @@ class SessionController implements SessionAPI {
 
   @Override
   public SessionResponse currentSession(AuthenticatedBrowserUser user) {
-    // The chain admits only sessions established by the browser login, whose principal is always
-    // this type. Anything else is refused as unauthenticated instead of being described.
+    // A cadeia só admite sessões estabelecidas pela entrada do navegador, cujo principal é sempre
+    // deste tipo. Qualquer outra coisa é recusada como falta de autenticação, em vez de descrita.
     if (user == null) {
       throw new InsufficientAuthenticationException("No browser session");
     }

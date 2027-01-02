@@ -1,6 +1,6 @@
--- Creates <fn_schema>.memberships_of_principal. The caller sets :fn_schema. The body is identical in
--- every alternative: exact-match lookup by (issuer, subject), four output columns, schema-qualified
--- references, search_path pinned with pg_temp last.
+-- Cria <fn_schema>.memberships_of_principal. Quem chama define :fn_schema. O corpo é idêntico em
+-- todas as alternativas: busca exata por (issuer, subject), quatro colunas de saída, referências
+-- com o schema no nome e search_path fixado com pg_temp por último.
 create function :fn_schema.memberships_of_principal(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql

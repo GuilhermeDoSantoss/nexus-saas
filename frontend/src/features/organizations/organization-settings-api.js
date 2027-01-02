@@ -1,33 +1,33 @@
 /**
- * One organization, and the change of its name.
+ * Uma organização, e a mudança do nome dela.
  *
- * Backend contract (openapi/nexus-api.yaml), under `/app/api/v1/organizations/{tenantId}`:
+ * Contrato do backend (openapi/nexus-api.yaml), sob `/app/api/v1/organizations/{tenantId}`:
  *
- *   GET    the organization as the person sees it, for every role, with the `ETag` of its version.
- *   PATCH  `{ name }` with `If-Match`, for a proprietário. `412 organization.version_mismatch` when
- *          the version is no longer the one named; a name equal to the current one changes nothing
- *          and is a success.
+ *   GET    a organização como a pessoa a vê, para todos os papéis, com a `ETag` da versão.
+ *   PATCH  `{ name }` com `If-Match`, para um proprietário. `412 organization.version_mismatch`
+ *          quando a versão não é mais a nomeada; um nome igual ao atual não muda nada e é um
+ *          sucesso.
  *
- * The tag names the version of the organization and the role it was answered to. It is handed back
- * exactly as it was received. Who may change the name is judged before the version: a person who
- * lost the role is answered `403`, and never learns whether the version was the current one.
+ * A etiqueta nomeia a versão da organização e o papel a quem ela foi respondida. É devolvida
+ * exatamente como foi recebida. Quem pode mudar o nome é julgado antes da versão: uma pessoa que
+ * perdeu o papel recebe `403`, e nunca descobre se a versão era a atual.
  *
- * Nothing else of an organization can be changed: the short name and the identifier are
- * definitive, and the status belongs to the operators of the platform.
+ * Mais nada de uma organização pode ser mudado: o nome curto e o identificador são definitivos, e a
+ * situação cabe aos operadores da plataforma.
  */
 
 /** @typedef {import('../../shared/api/organization-scope.js').OrganizationScope} OrganizationScope */
 /** @typedef {import('../../shared/api/organizations-api.js').MyOrganization} MyOrganization */
 
 /**
- * Reads the organization of a scope.
+ * Lê a organização de um escopo.
  *
- * @param {OrganizationScope} scope the organization on screen
+ * @param {OrganizationScope} scope a organização na tela
  * @param {object} [options]
- * @param {AbortSignal} [options.signal] cancels the request when aborted
- * @returns {Promise<{ value: MyOrganization, etag: string }>} `role` is the one the person has now
+ * @param {AbortSignal} [options.signal] cancela a requisição quando abortado
+ * @returns {Promise<{ value: MyOrganization, etag: string }>} `role` é o que a pessoa tem agora
  * @throws {import('../../shared/api/problem.js').ApiError} `403 tenant.suspended`, `404
- *   tenant.not_found`, or a failure of the service
+ *   tenant.not_found`, ou uma falha do serviço
  */
 export async function readOrganization(scope, { signal } = {}) {
   return /** @type {{ value: MyOrganization, etag: string }} */ (
@@ -36,14 +36,14 @@ export async function readOrganization(scope, { signal } = {}) {
 }
 
 /**
- * Changes the name of the organization.
+ * Muda o nome da organização.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} name the new name, 1 to 150 characters
- * @param {string} etag the tag of the version the person saw
- * @returns {Promise<{ value: MyOrganization, etag: string }>} the organization as stored
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} name o novo nome, de 1 a 150 caracteres
+ * @param {string} etag a etiqueta da versão que a pessoa viu
+ * @returns {Promise<{ value: MyOrganization, etag: string }>} a organização como foi guardada
  * @throws {import('../../shared/api/problem.js').ApiError} `400 organization.invalid_name`, `403`
- *   for a role that does not change it, `409 organization.membership_changed_concurrently`, `412
+ *   para um papel que não o muda, `409 organization.membership_changed_concurrently`, `412
  *   organization.version_mismatch`
  */
 export async function renameOrganization(scope, name, etag) {

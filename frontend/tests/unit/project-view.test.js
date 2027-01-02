@@ -1,8 +1,8 @@
 /**
- * What the screens of projects share: the status of a project, how a description is read from a
- * form (the same normalization the API applies, so that a value that only differs by spaces is
- * never sent as a change), the checks of the name and of the description, and the texts of the
- * refusals.
+ * O que as telas de projetos compartilham: a situação de um projeto, como uma descrição é lida de
+ * um formulário (a mesma normalização que a API aplica, para que um valor que só difere por espaços
+ * nunca seja enviado como mudança), as conferências do nome e da descrição, e os textos das
+ * recusas.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -63,7 +63,7 @@ describe('nameProblem', () => {
   });
 
   it('counts characters as a person sees them, not the units that store them', () => {
-    // Each of these takes two units of a JavaScript string and is one character for the API.
+    // Cada um destes ocupa duas unidades de um texto de JavaScript e é um caractere para a API.
     expect(nameProblem('😀'.repeat(NAME_MAX_LENGTH))).toBeNull();
   });
 });
@@ -88,7 +88,7 @@ describe('the texts of the refusals', () => {
   });
 
   it('name, for a refusal the form could not foresee, the characters the API does not take', () => {
-    // The lengths are checked before sending: what is left for the API to refuse is a character.
+    // Os comprimentos são conferidos antes do envio: o que resta à API recusar é um caractere.
     expect(PROJECT_FIELDS_BY_CODE['project.invalid_name'].message).toContain(
       'sem caracteres de controle',
     );
@@ -98,8 +98,8 @@ describe('the texts of the refusals', () => {
   });
 
   it('has a title and a message for every refusal a change to a project can get', () => {
-    // A project that is gone is not here on purpose: it ends the page that shows it, and that
-    // page draws a state of its own instead of a notice (project-page.js).
+    // Um projeto que não existe mais não está aqui de propósito: ele encerra a página que o mostra,
+    // e ela desenha um estado próprio em vez de um aviso (project-page.js).
     expect(Object.keys(PROJECT_MESSAGES).sort()).toEqual([
       'authorization.permission_denied',
       'project.archived',

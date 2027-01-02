@@ -1,19 +1,19 @@
 /**
- * Sign-in of the synthetic people of the local realm, for the tests that run against the real
- * application and the real identity provider (the `runtime` project).
+ * O login das pessoas sintéticas do realm local, para os testes que rodam contra a aplicação real e
+ * o provedor de identidade real (o projeto `runtime`).
  *
- * The people are the ones the local realm declares (infra/keycloak/realm/nexus-realm.json); they
- * exist nowhere else. Their password comes from NEXUS_SYNTHETIC_USER_PASSWORD (it is in `.env`).
- * It is typed into the provider's own form, on the provider's origin, and is never printed, logged
- * or attached to a report.
+ * As pessoas são as que o realm local declara (infra/keycloak/realm/nexus-realm.json); não existem
+ * em mais lugar nenhum. A senha delas vem de NEXUS_SYNTHETIC_USER_PASSWORD (está no `.env`). Ela é
+ * digitada no formulário do próprio provedor, na origem do provedor, e nunca é impressa, registrada
+ * em log nem anexada a um relatório.
  */
 import { expect } from '@playwright/test';
 
 /**
  * @typedef {object} SyntheticPerson
- * @property {string} username the name typed at the provider
- * @property {string} name the display name the provider sends, as the interface shows it
- * @property {string} email the address of the account, the one an invitation has to be sent to
+ * @property {string} username o nome digitado no provedor
+ * @property {string} name o nome de exibição que o provedor envia, como a interface o mostra
+ * @property {string} email o endereço da conta, o que precisa receber um convite
  */
 
 /** @type {SyntheticPerson} */
@@ -40,14 +40,14 @@ export const CARLA = {
 const PASSWORD = process.env.NEXUS_SYNTHETIC_USER_PASSWORD ?? '';
 
 /**
- * Where the start page sends a signed-in person, by how many organizations they have (see
- * src/features/home/start-destination.js). A sign-in is over when the browser is on one of them:
- * the start page itself (`/home`) shows nothing and is left at once.
+ * Para onde a página de início manda uma pessoa conectada, conforme quantas organizações ela tem
+ * (veja src/features/home/start-destination.js). Um login termina quando o navegador está em uma
+ * delas: a própria página de início (`/home`) não mostra nada e é deixada na hora.
  */
 const DESTINATIONS = ['/overview', '/organizations', '/new-organization'];
 
 /**
- * Waits until the page is on the application page the sign-in leads to.
+ * Espera até a página estar na página da aplicação a que o login leva.
  *
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<void>}
@@ -57,11 +57,11 @@ export function arrival(page) {
 }
 
 /**
- * Fills the provider's sign-in form on the page that is showing it.
+ * Preenche o formulário de login do provedor na página que o está mostrando.
  *
- * @param {import('@playwright/test').Page} page a page on the provider's sign-in form
- * @param {SyntheticPerson} person who signs in
- * @returns {Promise<void>} resolves once the form was submitted
+ * @param {import('@playwright/test').Page} page uma página no formulário de login do provedor
+ * @param {SyntheticPerson} person quem entra
+ * @returns {Promise<void>} termina quando o formulário foi enviado
  */
 async function submitProviderForm(page, person) {
   expect(PASSWORD, 'NEXUS_SYNTHETIC_USER_PASSWORD must be set (it is in .env)').not.toBe('');
@@ -71,33 +71,33 @@ async function submitProviderForm(page, person) {
 }
 
 /**
- * Signs in at the identity provider's form, starting from the entry page.
+ * Entra pelo formulário do provedor de identidade, a partir da página de entrada.
  *
- * @param {import('@playwright/test').Page} page a page of a browser that has no session
- * @param {SyntheticPerson} [person] who signs in; Ana when omitted
- * @returns {Promise<void>} resolves once the browser is back on the application, on the page the
- *   start page chose for this person
+ * @param {import('@playwright/test').Page} page uma página de um navegador que não tem sessão
+ * @param {SyntheticPerson} [person] quem entra; sem ela, a Ana
+ * @returns {Promise<void>} termina quando o navegador voltou à aplicação, na página que a de início
+ *   escolheu para esta pessoa
  */
 export async function signIn(page, person = ANA) {
   await page.goto('/');
   await page.getByRole('link', { name: 'Entrar' }).first().click();
-  // The provider's own page, on its own origin: the application never sees the password.
+  // A página do próprio provedor, na origem dele: a aplicação nunca vê a senha.
   await expect(page).toHaveURL(/\/realms\/nexus\/protocol\/openid-connect\/auth/);
   await submitProviderForm(page, person);
   await arrival(page);
 }
 
 /**
- * Follows a sign-in that was already started on a page (a tab opened by a "sign in in a new tab"
- * link) until the application page it leads to.
+ * Acompanha um login já iniciado em uma página (uma aba aberta por um link de entrar em outra aba)
+ * até a página da aplicação a que ele leva.
  *
- * The provider keeps its own session, so it normally sends the browser straight back without
- * asking anything; when that session is gone too, or never existed in this browser, it shows the
- * form, which is then filled.
+ * O provedor mantém a própria sessão, e por isso normalmente devolve o navegador na hora, sem
+ * perguntar nada; quando essa sessão também acabou, ou nunca existiu neste navegador, ele mostra o
+ * formulário, que então é preenchido.
  *
- * @param {import('@playwright/test').Page} page a page that was sent to the sign-in route
- * @param {SyntheticPerson} [person] who signs in when the provider asks; Ana when omitted
- * @returns {Promise<void>} resolves once the page is on the application
+ * @param {import('@playwright/test').Page} page uma página que foi mandada para a rota de login
+ * @param {SyntheticPerson} [person] quem entra quando o provedor pergunta; sem ela, a Ana
+ * @returns {Promise<void>} termina quando a página está na aplicação
  */
 export async function finishSignIn(page, person = ANA) {
   const form = page.locator('#kc-login');

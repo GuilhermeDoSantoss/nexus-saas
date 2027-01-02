@@ -17,11 +17,11 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.ModelAndView;
 
 /**
- * Decisions of the filter that translates failures raised before the controllers: what it hands to
- * the exception resolver and, just as important, what it must leave to the servlet container.
+ * As decisões do filtro que traduz falhas levantadas antes dos controllers: o que ele entrega a
+ * quem resolve exceções e, tão importante quanto, o que tem de deixar para o contêiner de servlets.
  *
- * <p>The rendering itself (status, body, single correlated log entry) is proven over HTTP by {@code
- * ProblemDetailsIntegrationTest} and {@code IdentityProviderOutageIntegrationTest}.
+ * <p>A própria resposta (status, corpo, uma única entrada de log correlacionada) está provada por
+ * HTTP em {@code ProblemDetailsIntegrationTest} e {@code IdentityProviderOutageIntegrationTest}.
  */
 class ProblemTranslationFilterTest {
 
@@ -51,7 +51,7 @@ class ProblemTranslationFilterTest {
     assertThat(handedOver).containsExactly(failure);
   }
 
-  /** The dispatcher servlet wraps what it could not handle; the cause is what gets classified. */
+  /** O servlet de despacho envolve o que não soube tratar; o que se classifica é a causa. */
   @Test
   void wrappedFailureIsUnwrappedBeforeItIsClassified() throws Exception {
     IllegalStateException cause = new IllegalStateException("root cause");
@@ -62,7 +62,7 @@ class ProblemTranslationFilterTest {
     assertThat(handedOver).containsExactly(cause);
   }
 
-  /** Content buffered before the failure must not precede the error document in the body. */
+  /** O conteúdo acumulado antes da falha não pode vir antes do documento de erro no corpo. */
   @Test
   void contentBufferedBeforeTheFailureIsDiscarded() throws Exception {
     FilterChain writesThenFails =
@@ -77,8 +77,9 @@ class ProblemTranslationFilterTest {
   }
 
   /**
-   * A filter that refuses before the security chains leaves an answer no chain gave headers to.
-   * What a chain did write stays: a second policy would be enforced together with the first.
+   * Um filtro que recusa antes das cadeias de segurança deixa uma resposta a que nenhuma delas deu
+   * cabeçalhos. O que uma cadeia escreveu fica: uma segunda política seria imposta junto com a
+   * primeira.
    */
   @Test
   void securityHeadersNoChainWroteAreAddedAndTheOthersKept() throws Exception {
@@ -100,7 +101,7 @@ class ProblemTranslationFilterTest {
         });
   }
 
-  /** Nothing can be rewritten once the status line is on the wire; the container must decide. */
+  /** Nada pode ser reescrito depois que a linha de status saiu; quem decide é o contêiner. */
   @Test
   void failureAfterTheResponseIsCommittedPropagatesUnchanged() {
     IllegalStateException failure = new IllegalStateException("failed while streaming");
@@ -124,8 +125,8 @@ class ProblemTranslationFilterTest {
   }
 
   /**
-   * An I/O failure in the chain almost always means the client closed the connection. Rendering an
-   * error for nobody would only log a server error that never happened.
+   * Uma falha de E/S na cadeia quase sempre significa que o cliente fechou a conexão. Montar um
+   * erro para ninguém só registraria um erro do servidor que nunca aconteceu.
    */
   @Test
   void ioFailureIsNotTranslated() {
@@ -143,9 +144,7 @@ class ProblemTranslationFilterTest {
     assertThat(handedOver).isEmpty();
   }
 
-  /**
-   * A {@code java.lang.Error} arrives wrapped by the container and is never an application error.
-   */
+  /** Um {@code java.lang.Error} chega envolvido pelo contêiner e nunca é um erro da aplicação. */
   @Test
   void errorIsLeftToTheContainer() {
     ServletException wrapper = new ServletException("filter failed", new LinkageError("broken"));

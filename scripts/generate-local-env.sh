@@ -1,7 +1,7 @@
 #!/bin/sh
-# Creates `.env` from `.env.example`, replacing every placeholder with a random value.
-# Refuses to overwrite an existing `.env`: local credentials are never regenerated silently,
-# because the PostgreSQL volume keeps the passwords it was initialised with.
+# Cria o `.env` a partir do `.env.example`, trocando cada valor provisório por um aleatório. Recusa
+# sobrescrever um `.env` existente: credenciais locais nunca são geradas de novo em silêncio, porque
+# o volume do PostgreSQL guarda as senhas com que foi inicializado.
 set -eu
 
 cd "$(dirname "$0")/.."

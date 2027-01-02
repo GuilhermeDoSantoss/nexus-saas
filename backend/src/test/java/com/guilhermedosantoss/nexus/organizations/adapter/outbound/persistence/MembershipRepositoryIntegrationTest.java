@@ -41,17 +41,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /**
- * The membership repository as wired in the application, on real PostgreSQL, as the runtime role
- * ({@code ORG-06}).
+ * O repositório de memberships como a aplicação o monta, num PostgreSQL real, como a role de
+ * runtime ({@code ORG-06}).
  *
- * <p>Each test starts from three new organizations (A, B, C) and four new identities, created
- * through the production repositories, so that a membership always points at rows that really
- * exist. Covered: independent memberships of one person in several organizations, uniqueness of
- * (organization, identity) decided by the primary key (also under concurrency, without sleeps), the
- * difference between "already a member" and any other integrity failure, the refusal to work
- * outside the transaction of the organization named, rollback, and the mapping of a stored revoked
- * membership. Rows are inspected and prepared by the container superuser, which Row-Level Security
- * does not filter.
+ * <p>Cada teste parte de três organizações novas (A, B, C) e quatro identidades novas, criadas
+ * pelos repositórios de produção, para uma membership sempre apontar para linhas que existem de
+ * verdade. Cobre: memberships independentes de uma pessoa em várias organizações, a unicidade de
+ * (organização, identidade) decidida pela chave primária (também sob concorrência, sem esperas
+ * fixas), a diferença entre "já é membro" e qualquer outra falha de integridade, a recusa de
+ * trabalhar fora da transação da organização nomeada, a transação desfeita e o mapeamento de uma
+ * membership revogada gravada. As linhas são conferidas e preparadas pelo superusuário do
+ * contêiner, que o Row-Level Security não filtra.
  */
 @IntegrationTest
 class MembershipRepositoryIntegrationTest {
@@ -93,7 +93,7 @@ class MembershipRepositoryIntegrationTest {
     assertThat(read.status()).isEqualTo(MembershipStatus.ACTIVE);
   }
 
-  /** One person, three organizations, three independent roles: none leaks into another. */
+  /** Uma pessoa, três organizações, três papéis independentes: nenhum vaza para outra. */
   @Test
   void onePersonHoldsIndependentRolesInSeveralOrganizations() {
     IdentityId person = people.get(0);
@@ -131,8 +131,8 @@ class MembershipRepositoryIntegrationTest {
   }
 
   /**
-   * A revoked link still counts: a second grant for the same pair is refused. Coming back is the
-   * invitation's reactivation of this same row, never a new insert.
+   * Um vínculo revogado ainda conta: uma segunda concessão para o mesmo par é recusada. Voltar é a
+   * reativação desta mesma linha pelo convite, nunca uma inserção nova.
    */
   @Test
   void aRevokedMembershipBlocksASecondGrant() throws SQLException {
@@ -145,7 +145,8 @@ class MembershipRepositoryIntegrationTest {
   }
 
   /**
-   * Only the primary key means "already a member": an unknown identity is a defect, not a conflict.
+   * Só a chave primária significa "já é membro": uma identidade desconhecida é um defeito, e não um
+   * conflito.
    */
   @Test
   void anUnknownIdentityIsAnIntegrityFailureNotADuplicate() {
@@ -159,8 +160,8 @@ class MembershipRepositoryIntegrationTest {
   }
 
   /**
-   * The repository refuses to write a membership of B inside the transaction of A, and to read
-   * outside any tenant transaction: a cross-organization link cannot even be attempted.
+   * O repositório se recusa a gravar uma membership de B dentro da transação de A, e a ler fora de
+   * qualquer transação de tenant: um vínculo entre organizações nem pode ser tentado.
    */
   @Test
   void theRepositoryRefusesToWorkOutsideTheTransactionOfTheOrganizationNamed() {
@@ -202,8 +203,8 @@ class MembershipRepositoryIntegrationTest {
   }
 
   /**
-   * Four grants of the same membership (one per connection of the test pool) are released together
-   * by a barrier. Exactly one wins; the others are told the person is already a member.
+   * Quatro concessões da mesma membership (uma por conexão do pool de teste) são liberadas juntas
+   * por uma barreira. Exatamente uma vence; às outras se diz que a pessoa já é membro.
    */
   @Test
   void concurrentGrantsOfTheSameMembershipEndWithExactlyOne() throws Exception {
@@ -216,7 +217,7 @@ class MembershipRepositoryIntegrationTest {
     assertThat(rows(organizationA, people.get(3))).isEqualTo(1);
   }
 
-  /** Distinct memberships never contend, even in the same organization or for the same person. */
+  /** Memberships distintas nunca disputam, nem na mesma organização nem para a mesma pessoa. */
   @Test
   void concurrentGrantsOfDistinctMembershipsAllSucceed() throws Exception {
     List<Runnable> grants =
@@ -270,7 +271,7 @@ class MembershipRepositoryIntegrationTest {
     return transactions.read(context(tenant), () -> memberships.find(tenant, person)).orElseThrow();
   }
 
-  /** The actor of the context is irrelevant to persistence; any identity serves. */
+  /** O autor do contexto é irrelevante para a persistência; qualquer identidade serve. */
   private static TenantContext context(TenantId tenant) {
     return new TenantContext(tenant, new IdentityId(UUID.randomUUID()));
   }
@@ -280,7 +281,7 @@ class MembershipRepositoryIntegrationTest {
   }
 
   /**
-   * Runs {@code count} actions released together by a barrier; null for each one that succeeded.
+   * Roda {@code count} ações liberadas juntas por uma barreira; null para cada uma que deu certo.
    */
   private static List<Throwable> concurrently(int count, ActionAt actions) throws Exception {
     CyclicBarrier start = new CyclicBarrier(count);

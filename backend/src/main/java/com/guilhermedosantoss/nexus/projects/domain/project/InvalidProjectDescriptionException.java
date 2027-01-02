@@ -5,19 +5,19 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A project description supplied from outside breaks the rule of {@link ProjectDescription}.
+ * Uma descrição de projeto vinda de fora viola a regra de {@link ProjectDescription}.
  *
- * <p>The detail is constant: it states the rule and never repeats the rejected value, which is
- * customer input and may carry anything.
+ * <p>O detalhe é constante: diz a regra e nunca repete o valor recusado, que é entrada do cliente e
+ * pode trazer qualquer coisa.
  */
 public final class InvalidProjectDescriptionException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("project.invalid_description");
 
-  /** Only {@link ProjectDescription} decides this. */
+  /** Só {@link ProjectDescription} decide isto. */
   InvalidProjectDescriptionException() {
     super(
         CODE,

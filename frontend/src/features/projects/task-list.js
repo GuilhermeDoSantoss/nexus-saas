@@ -1,9 +1,9 @@
 /**
- * The list: the tasks of a project one under the other, newest first, with the state written on
- * each.
+ * A lista: as tarefas de um projeto uma abaixo da outra, as mais novas primeiro, com a situação
+ * escrita em cada uma.
  *
- * It is not a lesser board. Everything the board does is done here with the same buttons and the
- * same dialog, and it is what opens by default where the columns do not fit (task-filters.js).
+ * Ela não é um quadro menor. Tudo o que o quadro faz é feito aqui com os mesmos botões e o mesmo
+ * diálogo, e é ela que abre por padrão onde as colunas não cabem (task-filters.js).
  */
 import { ListChecks, SearchX } from 'lucide';
 import { emptyState } from '../../shared/components/empty-state.js';
@@ -14,24 +14,24 @@ import { taskEntry } from './task-card.js';
 /** @typedef {import('./tasks-api.js').Task} Task */
 
 /**
- * Creates the list.
+ * Cria a lista.
  *
  * @param {object} options
- * @param {(page: { cursor: string | null, limit: number, signal: AbortSignal }) => Promise<unknown>} options.loadPage
- *   reads one page of the tasks, with the filters in use
- * @param {import('./task-card.js').TaskActions} options.actions what an entry asks of the screen
- * @param {(error: unknown) => boolean} options.onFailure asked first about a read that failed
- *   (paged-list.js)
- * @param {boolean} options.filtered whether a filter is in use: an empty list then says so
- * @param {() => string} options.emptyText what to say of a project with no task at all; asked
- *   when it is shown, because who may create one depends on the project being active
- * @param {() => void} options.onClearFilters shows every task again
+ * @param {(page: { cursor: string | null, limit: number, signal: AbortSignal }) =>
+ *   Promise<unknown>} options.loadPage lê uma página das tarefas, com os filtros em uso
+ * @param {import('./task-card.js').TaskActions} options.actions o que um item pede à tela
+ * @param {(error: unknown) => boolean} options.onFailure perguntada primeiro sobre uma leitura que
+ *   falhou (paged-list.js)
+ * @param {boolean} options.filtered se há um filtro em uso: uma lista vazia então diz isso
+ * @param {() => string} options.emptyText o que dizer de um projeto sem nenhuma tarefa; perguntado
+ *   quando é mostrado, porque quem pode criar uma depende de o projeto estar ativo
+ * @param {() => void} options.onClearFilters mostra todas as tarefas de novo
  * @returns {{
  *   element: HTMLElement,
  *   open: () => void,
  *   refresh: () => Promise<void>,
  *   cancel: () => void,
- * }} `refresh` settles when the list is drawn
+ * }} `refresh` termina quando a lista está desenhada
  */
 export function createTaskList({
   loadPage,
@@ -41,7 +41,7 @@ export function createTaskList({
   emptyText,
   onClearFilters,
 }) {
-  /** What an empty list shows when the filters may be the reason. */
+  /** O que uma lista vazia mostra quando o motivo podem ser os filtros. */
   function nothingMatches() {
     const clear = el('button', {
       className: 'btn btn-secondary',

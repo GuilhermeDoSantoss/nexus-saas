@@ -3,7 +3,7 @@
 \c nexus nexus_migrator
 select current_user, session_user;
 begin;
--- The runtime has to read identities itself now.
+-- Agora a própria role de runtime tem de ler identities.
 grant select (id, issuer, subject) on public.identities to nexus_app;
 create policy identities_self_by_principal on public.identities
   for select
@@ -50,7 +50,7 @@ commit;
 begin;
 select set_config('app.tenant_id', :'tenant_a', true);
 select set_config('app.principal_issuer', :'issuer', true), set_config('app.principal_subject', :'subject_1', true);
--- "members of the current tenant": tenant A has exactly one membership
+-- "membros da organização atual": a organização A tem exatamente uma membership
 select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
 select count(*) as members_counted_for_tenant_a from public.memberships;
 select count(*) filter (where tenant_id = :'tenant_b'::uuid) = 1 as ok from public.memberships \gset
@@ -58,7 +58,8 @@ select count(*) filter (where tenant_id = :'tenant_b'::uuid) = 1 as ok from publ
 select id, slug, status from public.tenants order by slug;
 select count(*) = 2 as ok from public.tenants \gset
 \echo CHECK [:ok] D: the tenant-scoped transaction also sees the organization row of tenant B
--- Writes stay confined: the extra policies are FOR SELECT, the tenant policy still governs UPDATE.
+-- As escritas continuam contidas: as políticas a mais são FOR SELECT, e a da organização ainda rege
+-- o UPDATE.
 update public.memberships set role = 'OWNER' where tenant_id = :'tenant_b'::uuid;
 rollback;
 

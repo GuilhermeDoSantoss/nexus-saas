@@ -4,22 +4,22 @@ import com.guilhermedosantoss.nexus.projects.domain.text.BoundedText;
 import java.util.Optional;
 
 /**
- * The optional description of a task: several lines, normalized to NFC with line feeds, 1 to
- * {@value #MAXIMUM_LENGTH} code points, the line feed being the only control character kept. The
- * same rule as a project description ({@link BoundedText}); mirrored by the {@code
- * tasks_description_valid} constraint.
+ * A descrição opcional de uma tarefa: várias linhas, normalizada para NFC com quebras LF, de 1 a
+ * {@value #MAXIMUM_LENGTH} code points, com o LF como único caractere de controle mantido. É a
+ * mesma regra da descrição de um projeto ({@link BoundedText}); a constraint {@code
+ * tasks_description_valid} a repete.
  *
- * @param value the normalized description
+ * @param value a descrição normalizada
  */
 public record TaskDescription(String value) {
 
-  /** Upper bound in code points, mirrored by the {@code tasks_description_valid} constraint. */
+  /** Limite superior em code points, repetido pela constraint {@code tasks_description_valid}. */
   public static final int MAXIMUM_LENGTH = 2000;
 
   /**
-   * Accepts only an already normalized, valid value; use {@link #of(String)} for input.
+   * Só aceita um valor válido e já normalizado; para entrada, use {@link #of(String)}.
    *
-   * @throws InvalidTaskDescriptionException if it is not
+   * @throws InvalidTaskDescriptionException se não é
    */
   public TaskDescription {
     if (value == null
@@ -30,9 +30,9 @@ public record TaskDescription(String value) {
   }
 
   /**
-   * The description supplied from outside, or empty when it is absent or blank.
+   * A descrição vinda de fora, ou vazio quando está ausente ou em branco.
    *
-   * @throws InvalidTaskDescriptionException if what remains breaks the rule
+   * @throws InvalidTaskDescriptionException se o que resta viola a regra
    */
   public static Optional<TaskDescription> of(String text) {
     if (text == null) {

@@ -1,9 +1,9 @@
 /*
- * Element defaults shared by every page: typography, links, the focus indicator, the skip link and
- * the motion and touch preferences of the person using the product.
+ * Padrões dos elementos, comuns a todas as páginas: tipografia, links, indicador de foco, link de
+ * pular conteúdo e as preferências de movimento e de toque de quem usa o produto.
  */
 html {
-  /* Anchors and focused elements never end up hidden under the sticky application header. */
+  /* Âncoras e elementos focados nunca terminam escondidos sob o cabeçalho fixo da aplicação. */
   scroll-padding-top: calc(var(--nx-header-height) + var(--nx-space-4));
   text-size-adjust: 100%;
 }
@@ -50,7 +50,10 @@ p {
   text-wrap: pretty;
 }
 
-/* Links inside text keep the underline: color alone must not be what identifies a link. */
+/*
+ * Links dentro de um texto mantêm o sublinhado: a cor sozinha não pode ser o que identifica um
+ * link.
+ */
 a {
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
@@ -58,9 +61,10 @@ a {
 }
 
 /*
- * One focus indicator for the whole product, shown for keyboard focus only (`:focus-visible`):
- * a two-tone ring that stays visible on white, on the page background and on colored buttons.
- * Bootstrap components that draw their own ring are pointed at the same token in the theme.
+ * Um indicador de foco para o produto inteiro, mostrado só para o foco do teclado
+ * (`:focus-visible`): um anel de dois tons que continua visível sobre o branco, sobre o fundo da
+ * página e sobre botões coloridos. Os componentes do Bootstrap que desenham o próprio anel são
+ * apontados para o mesmo token no tema.
  */
 :focus-visible {
   outline: 2px solid var(--nx-color-focus);
@@ -76,8 +80,8 @@ a {
 }
 
 /*
- * First focusable element of every page: lets keyboard and screen reader users jump over the
- * header. Off screen until it receives focus.
+ * Primeiro elemento focável de toda página: deixa quem usa teclado ou leitor de tela pular o
+ * cabeçalho. Fica fora da tela até receber o foco.
  */
 .nx-skip-link {
   position: absolute;
@@ -98,12 +102,15 @@ a {
   transform: translateY(0);
 }
 
-/* The target of the skip link receives focus programmatically and needs no ring of its own. */
+/* O alvo do link de pular conteúdo recebe o foco por script e não precisa de anel próprio. */
 main:focus {
   outline: 0;
 }
 
-/* Identifiers and other machine values: monospaced and allowed to break, so they never overflow. */
+/*
+ * Identificadores e outros valores de máquina: em fonte monoespaçada e com quebra permitida, para
+ * nunca transbordarem.
+ */
 .nx-code {
   font-family: var(--nx-font-mono);
   font-size: 0.92em;
@@ -111,8 +118,8 @@ main:focus {
 }
 
 /*
- * Touch screens: every button and field reaches 44 px, the size a finger hits reliably. Desktop
- * pointers keep the denser 38 px.
+ * Telas de toque: todo botão e todo campo chega a 44 px, o tamanho que um dedo acerta com
+ * segurança. O ponteiro de mesa mantém os 38 px, mais densos.
  */
 @media (pointer: coarse) {
   :root {
@@ -122,8 +129,8 @@ main:focus {
 }
 
 /*
- * People who asked the system for less motion get none: transitions and animations end at once,
- * so state still changes but nothing slides, fades or pulses.
+ * Quem pediu menos movimento ao sistema não recebe nenhum: transições e animações terminam na hora.
+ * O estado ainda muda, mas nada desliza, esmaece ou pulsa.
  */
 @media (prefers-reduced-motion: reduce) {
   *,

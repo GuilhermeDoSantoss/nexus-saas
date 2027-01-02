@@ -1,15 +1,15 @@
 /**
- * Entry page (`/`): adapts the calls to action to the visitor's session.
+ * Página de entrada (`/`): adapta as chamadas à ação à sessão de quem visita.
  *
- * Depends on `GET /app/api/v1/session` only, and calls it only for a browser that has already used
- * the application. The page is complete without this script; what it adds is:
+ * Depende só de `GET /app/api/v1/session`, e só a chama em um navegador que já usou a aplicação. A
+ * página é completa sem este script; o que ele acrescenta é:
  *
- *   signed out (default)  "Entrar" starts the sign-in at the backend;
- *   signed in             the same buttons become "Ir para o início";
- *   session ended         a notice explains why the person is back here (`?session=expired`).
+ *   sem sessão (padrão)  "Entrar" inicia o login no backend;
+ *   com sessão           os mesmos botões viram "Ir para o início";
+ *   sessão encerrada     um aviso explica por que a pessoa voltou para cá (`?session=expired`).
  *
- * A failure to read the session is not shown: this is a public page, and "Entrar" still works.
- * Nothing here decides access; the start page and the API check the session again.
+ * Uma falha ao ler a sessão não é mostrada: esta é uma página pública, e "Entrar" continua
+ * funcionando. Nada aqui decide acesso; a página de início e a API conferem a sessão de novo.
  */
 import { CircleAlert } from 'lucide';
 import { icon } from '../../shared/components/icon.js';
@@ -18,13 +18,13 @@ import { HOME_PATH, readSession } from '../../shared/api/session-api.js';
 import { el, render } from '../../shared/utils/dom.js';
 
 /**
- * Value of the `session` query parameter the start page uses when it sends an expired session
- * back here. The parameter is only ever compared with this constant; it is never written to the
- * page, so it cannot carry markup or choose a destination.
+ * O valor do parâmetro `session` que a página de início usa quando manda uma sessão encerrada de
+ * volta para cá. O parâmetro só é comparado com esta constante; ele nunca é escrito na página, e
+ * por isso não pode trazer marcação nem escolher um destino.
  */
 const EXPIRED = 'expired';
 
-/** Tells a person who was sent back from an internal page why that happened. */
+/** Diz a quem foi mandado de volta de uma página interna por que isso aconteceu. */
 function showSessionNotice() {
   const notice = document.getElementById('entry-notice');
   if (!notice || new URLSearchParams(window.location.search).get('session') !== EXPIRED) {
@@ -42,14 +42,14 @@ function showSessionNotice() {
 }
 
 /**
- * Points the sign-in buttons at the start page when the visitor already has a session.
+ * Aponta os botões de entrar para a página de início quando quem visita já tem uma sessão.
  *
- * The session is only asked for when the browser holds the CSRF cookie, which the backend issues
- * on the first answer of the browser API: its absence means this browser has not used the
- * application, so there is no session to find. A first-time visitor therefore causes no API
- * request at all, which keeps the public page out of the anonymous request budget and the console
- * free of an expected `401`. The cookie is a hint to skip a request, never a proof of a session:
- * with it present, the backend is still the one that answers.
+ * A sessão só é perguntada quando o navegador tem o cookie de CSRF, que o backend emite na primeira
+ * resposta da API do navegador: a ausência dele quer dizer que este navegador não usou a aplicação,
+ * e então não há sessão a encontrar. Por isso um primeiro visitante não causa nenhuma requisição à
+ * API, o que mantém a página pública fora da cota de requisições anônimas e o console sem um `401`
+ * esperado. O cookie é uma pista para poupar uma requisição, nunca a prova de uma sessão: com ele
+ * presente, quem responde ainda é o backend.
  */
 async function reflectSession() {
   if (readCsrfToken() === null) {

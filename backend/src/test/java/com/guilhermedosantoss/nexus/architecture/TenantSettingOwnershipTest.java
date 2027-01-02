@@ -14,18 +14,18 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Only the tenant transaction runner may name the database setting that carries the tenant.
+ * Só quem executa a transação de tenant pode nomear a configuração do banco que leva o tenant.
  *
- * <p>The setting {@code app.tenant_id} decides which rows Row-Level Security shows. A second class
- * able to write it could move a running transaction to another tenant without going through the
- * checks of the runner, so the name of the setting and the function that writes it must appear in
- * exactly one production class.
+ * <p>A configuração {@code app.tenant_id} decide quais linhas o Row-Level Security mostra. Uma
+ * segunda classe capaz de gravá-la poderia levar uma transação em andamento para outro tenant sem
+ * passar pelas conferências do executor, então o nome da configuração e a função que a grava têm de
+ * aparecer em exatamente uma classe de produção.
  *
- * <p>The check reads the compiled classes, not the sources: string constants (including text blocks
- * and compile-time concatenations) are stored in the class file, while comments and Javadoc are
- * not, so documentation may mention the setting freely. It does not catch a name assembled at run
- * time, which would be a deliberate evasion rather than a mistake. Migrations are not classes and
- * are expected to use the setting in their policies.
+ * <p>A conferência lê as classes compiladas, e não os fontes: as constantes de texto (inclusive
+ * blocos de texto e concatenações feitas na compilação) ficam no arquivo da classe, e os
+ * comentários e o Javadoc não, então a documentação pode citar a configuração à vontade. Ela não
+ * apanha um nome montado durante a execução, o que seria uma evasão proposital, e não um engano. As
+ * migrations não são classes, e espera-se que usem a configuração nas políticas delas.
  */
 class TenantSettingOwnershipTest {
 
@@ -42,7 +42,10 @@ class TenantSettingOwnershipTest {
         .containsExactly(ONLY_OWNER);
   }
 
-  /** Proves the scan is not blind: a fixture class with the literal is found among the tests. */
+  /**
+   * Prova que a varredura não é cega: uma classe de exemplo com o texto é encontrada entre os
+   * testes.
+   */
   @Test
   void theScanFindsAClassThatNamesTheSetting() {
     Path testClasses = classesDirectoryOf(TenantSettingOwnershipTest.class);
@@ -61,7 +64,9 @@ class TenantSettingOwnershipTest {
     }
   }
 
-  /** File names of the classes under {@code root} whose constant pool contains the literal. */
+  /**
+   * Os nomes de arquivo das classes sob {@code root} cujo conjunto de constantes contém o texto.
+   */
   private static List<String> classFilesContaining(Path root, String literal) {
     try (Stream<Path> files = Files.walk(root)) {
       return files
@@ -77,7 +82,7 @@ class TenantSettingOwnershipTest {
 
   private static boolean contains(Path classFile, String literal) {
     try {
-      // The literals are ASCII, which the class file format stores byte for byte.
+      // Os textos são ASCII, que o formato do arquivo de classe guarda byte a byte.
       return new String(Files.readAllBytes(classFile), StandardCharsets.ISO_8859_1)
           .contains(literal);
     } catch (IOException failure) {

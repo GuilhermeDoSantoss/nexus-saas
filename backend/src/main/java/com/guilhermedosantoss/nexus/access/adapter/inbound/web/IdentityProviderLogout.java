@@ -5,19 +5,19 @@ import java.util.Objects;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * The identity provider's logout address offered to the browser after a local logout ({@code
- * IAM-02}).
+ * O endereço de saída do provedor de identidade, oferecido ao navegador depois da saída local
+ * ({@code IAM-02}).
  *
- * <p>Logging out of the application ends the local session only. The provider keeps its own session
- * (single sign-on), and ending it is a browser navigation to this address, which the provider may
- * confirm with the user. The application never claims to have done it.
+ * <p>Sair da aplicação só encerra a sessão local. O provedor mantém a dele (a entrada única), e
+ * encerrá-la é uma navegação do navegador até este endereço, que o provedor pode confirmar com a
+ * pessoa. A aplicação nunca afirma ter feito isso.
  *
- * <p>The address carries {@code client_id} and {@code post_logout_redirect_uri} and deliberately no
- * {@code id_token_hint}: a token in a URL ends up in the browser history, in proxy logs and in the
- * {@code Referer} header. The provider validates the return address against the client's registered
- * list using {@code client_id} alone.
+ * <p>O endereço leva {@code client_id} e {@code post_logout_redirect_uri} e, de propósito, nenhum
+ * {@code id_token_hint}: um token numa URL acaba no histórico do navegador, em logs de proxies e no
+ * cabeçalho {@code Referer}. O provedor confere o endereço de volta na lista registrada do cliente
+ * só com o {@code client_id}.
  *
- * @param url the complete logout address, with its query parameters already encoded
+ * @param url o endereço de saída completo, com os parâmetros já codificados
  */
 public record IdentityProviderLogout(URI url) {
 
@@ -25,7 +25,10 @@ public record IdentityProviderLogout(URI url) {
     Objects.requireNonNull(url, "url");
   }
 
-  /** Builds the address from the provider's end-session endpoint and the client's settings. */
+  /**
+   * Monta o endereço a partir do endpoint de encerramento de sessão do provedor e das configurações
+   * do cliente.
+   */
   public static IdentityProviderLogout of(
       URI endSessionUri, String clientId, String postLogoutRedirectUri) {
     URI url =

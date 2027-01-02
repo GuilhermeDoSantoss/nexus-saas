@@ -7,16 +7,16 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * Asks for the administrative member list of the organization the access was resolved for.
+ * Pede a lista administrativa de membros da organização para a qual o acesso foi resolvido.
  *
- * @param access the caller's resolved access; the organization is its tenant, never a parameter
- * @param status which memberships: active ones, or the revoked history
- * @param page which page
+ * @param access o acesso já resolvido de quem chama; a organização é a dele, nunca um parâmetro
+ * @param status quais memberships: as ativas ou o histórico das revogadas
+ * @param page qual página
  */
 public record ListMembersQuery(
     TenantAccess access, MembershipStatus status, PageRequest<IdentityId> page) {
 
-  /** Rejects an incomplete query. */
+  /** Recusa uma consulta incompleta. */
   public ListMembersQuery {
     Objects.requireNonNull(access, "access");
     Objects.requireNonNull(status, "status");

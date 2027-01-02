@@ -27,29 +27,31 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Default {@link CreateTaskUseCase}.
+ * O {@link CreateTaskUseCase} padrão.
  *
- * <p><b>Order, and why.</b>
+ * <p><b>A ordem, e o motivo dela.</b>
  *
  * <ol>
- *   <li>Before any connection: the permission matrix with the most favourable fact ({@code
- *       TASK_CREATE} in a project the caller is assigned to). MEMBER and VIEWER create no task
- *       anywhere and are refused here with {@code 403}. Title and description are validated by the
- *       domain ({@code 400}).
- *   <li>In one read-write tenant transaction, in the lock order of ADR-006 ({@code projects →
- *       memberships → tasks}): the project {@code FOR SHARE} with the caller's assignment, so it
- *       cannot be archived until commit while other tasks of it are still written concurrently;
- *       then the caller's and the assignee's memberships together {@code FOR SHARE}.
- *   <li>The matrix again with the locked role: a caller who does not read the project gets {@code
- *       404}, one who reads it but may not create tasks {@code 403}, one whose membership ended
- *       {@code 404 tenant.not_found}.
- *   <li>An archived project refuses ({@code 409}).
- *   <li>The assignee, if any, must be eligible ({@link TaskAssigneeEligibility}): an active
- *       membership and a participation in the project ({@code 422 task.assignee_not_participant}),
- *       and a role that may hold tasks ({@code 422 task.assignee_not_eligible} for a VIEWER,
- *       TSK-03); the database checks the participation again ({@code tasks_assignee_fkey}).
- *   <li>The task is inserted, born {@code TODO} at version 0, and {@code task.created} is recorded,
- *       last. Any failure rolls the whole transaction back.
+ *   <li>Antes de qualquer conexão: a matriz de permissões com o fato mais favorável ({@code
+ *       TASK_CREATE} num projeto de que se participa). MEMBER e VIEWER não criam tarefa em lugar
+ *       nenhum e são recusados aqui com {@code 403}. O título e a descrição são validados pelo
+ *       domínio ({@code 400}).
+ *   <li>Numa transação de tenant de escrita, na ordem de locks da ADR-006 ({@code projects →
+ *       memberships → tasks}): o projeto {@code FOR SHARE}, com a participação de quem chama, para
+ *       ele não poder ser arquivado até a confirmação enquanto outras tarefas dele continuam sendo
+ *       gravadas ao mesmo tempo; depois as memberships de quem chama e do responsável, juntas,
+ *       {@code FOR SHARE}.
+ *   <li>A matriz de novo, com o papel travado: quem não lê o projeto recebe {@code 404}; quem o lê
+ *       e não pode criar tarefas, {@code 403}; quem teve a membership terminada, {@code 404
+ *       tenant.not_found}.
+ *   <li>Um projeto arquivado recusa ({@code 409}).
+ *   <li>O responsável, se houver, tem de poder sê-lo ({@link TaskAssigneeEligibility}): uma
+ *       membership ativa e uma participação no projeto ({@code 422 task.assignee_not_participant})
+ *       e um papel que pode ser responsável por tarefas ({@code 422 task.assignee_not_eligible}
+ *       para um VIEWER, TSK-03); o banco confere a participação de novo ({@code
+ *       tasks_assignee_fkey}).
+ *   <li>A tarefa é inserida, nasce {@code TODO} na versão 0, e {@code task.created} é registrado,
+ *       por último. Qualquer falha desfaz a transação inteira.
  * </ol>
  */
 public final class DefaultCreateTaskUseCase implements CreateTaskUseCase {

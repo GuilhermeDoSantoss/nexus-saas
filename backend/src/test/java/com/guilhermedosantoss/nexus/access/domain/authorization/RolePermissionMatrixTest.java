@@ -19,27 +19,26 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Every cell of the permission matrix against an expectation written independently of it ({@code
+ * Toda célula da matriz de permissões contra uma expectativa escrita sem depender dela ({@code
  * ACC-01}).
  *
- * <p>The expected table below is transcribed by hand from the access matrix of the product ({@code
- * docs/product/ACCESS_CONTROL_MATRIX.md}) and decisions {@code GOV-16}, {@code GOV-25} and the
- * VIEWER restriction of {@code TSK-03}; it is not read from the implementation. Each cell is a
- * code:
+ * <p>A tabela esperada abaixo foi transcrita à mão da matriz de acesso do produto ({@code
+ * docs/product/ACCESS_CONTROL_MATRIX.md}), das decisões {@code GOV-16} e {@code GOV-25} e da
+ * restrição de VIEWER de {@code TSK-03}; não é lida da implementação. Cada célula é um código:
  *
  * <ul>
- *   <li>{@code Y} allowed on any resource; {@code -} denied for the role;
- *   <li>{@code P} allowed only on a project the member is assigned to (N4);
- *   <li>{@code PR} allowed only on a task of an assigned project the member is responsible for
- *       (N5);
- *   <li>{@code G} allowed only if the role granted is not OWNER (N1, the limit of an ADMIN);
- *   <li>{@code T} allowed only if the member acted upon is not an OWNER (N2);
- *   <li>{@code TG} both of the above (N2).
+ *   <li>{@code Y}, permitida em qualquer recurso; {@code -}, negada ao papel;
+ *   <li>{@code P}, permitida só num projeto de que o membro participa (N4);
+ *   <li>{@code PR}, permitida só numa tarefa de um projeto de que o membro participa e pela qual é
+ *       responsável (N5);
+ *   <li>{@code G}, permitida só se o papel concedido não é OWNER (N1, o limite de um ADMIN);
+ *   <li>{@code T}, permitida só se o membro alcançado não é um OWNER (N2);
+ *   <li>{@code TG}, as duas condições acima (N2).
  * </ul>
  *
- * <p>For every one of the 120 cells three questions are asked: with no facts, with facts that
- * satisfy every condition of the code, and with facts that break each condition in turn. A cell
- * transcribed differently from the implementation fails at least one of them.
+ * <p>Para cada uma das 120 células são feitas três perguntas: sem fato nenhum, com fatos que
+ * satisfazem todas as condições do código, e com fatos que quebram uma condição de cada vez. Uma
+ * célula transcrita de forma diferente da implementação falha em pelo menos uma delas.
  */
 class RolePermissionMatrixTest {
 
@@ -83,7 +82,7 @@ class RolePermissionMatrixTest {
 
   private final RolePermissionMatrix matrix = RolePermissionMatrix.standard();
 
-  /** One case per cell of the expected table. */
+  /** Um caso por célula da tabela esperada. */
   static Stream<Arguments> cells() {
     List<Arguments> cells = new ArrayList<>();
     expected()
@@ -92,7 +91,7 @@ class RolePermissionMatrixTest {
     return cells.stream();
   }
 
-  // ------------------------------------------------------------------ every cell
+  // ------------------------------------------------------------------------------ todas as células
 
   @ParameterizedTest(name = "{0} / {1} = {2}")
   @MethodSource("cells")
@@ -129,9 +128,9 @@ class RolePermissionMatrixTest {
     }
   }
 
-  // ------------------------------------------------------------------ completeness
+  // ------------------------------------------------------------------------------------ completude
 
-  /** A permission or a role added later without an expectation fails here first. */
+  /** Uma permissão ou um papel acrescentado depois sem uma expectativa falha primeiro aqui. */
   @Test
   void theExpectedTableCoversEveryPermissionAndEveryRole() {
     assertThat(expected().keySet()).containsExactlyInAnyOrder(Permission.values());
@@ -140,7 +139,10 @@ class RolePermissionMatrixTest {
         .forEach(row -> assertThat(row.keySet()).containsExactlyInAnyOrder(TenantRole.values()));
   }
 
-  /** A matrix that forgets a permission, a role in a row, or the rule of a cell cannot be built. */
+  /**
+   * Uma matriz que esquece uma permissão, um papel numa linha ou a regra de uma célula não pode ser
+   * montada.
+   */
   @Test
   void anIncompleteMatrixCannotBeBuilt() {
     Map<Permission, Map<TenantRole, Rule>> missingRow = completeTable();
@@ -162,7 +164,7 @@ class RolePermissionMatrixTest {
         .hasMessageContaining("ADMIN");
   }
 
-  // ------------------------------------------------------------------ named scenarios
+  // ----------------------------------------------------------------------------- cenários nomeados
 
   @Test
   void anAdminCannotSubscribeToAPlanNorReadPayments() {
@@ -189,7 +191,7 @@ class RolePermissionMatrixTest {
                 Permission.INVITATION_CREATE,
                 ResourceFacts.invitation(TenantRole.OWNER)))
         .isEqualTo(AuthorizationDecision.DENIED_FOR_RESOURCE);
-    // The exact limit (GOV-16): another ADMIN is a member the ADMIN may act on.
+    // O limite exato (GOV-16): outro ADMIN é um membro que o ADMIN pode alcançar.
     assertAllowed(
         TenantRole.ADMIN,
         Permission.MEMBER_CHANGE_ROLE,
@@ -198,7 +200,10 @@ class RolePermissionMatrixTest {
         TenantRole.ADMIN, Permission.MEMBER_REMOVE, ResourceFacts.member(TenantRole.ADMIN));
   }
 
-  /** Raising one's own role to OWNER is a grant of OWNER, denied like any other for an ADMIN. */
+  /**
+   * Elevar o próprio papel a OWNER é conceder OWNER, negado a um ADMIN como qualquer outra
+   * concessão dessas.
+   */
   @Test
   void anAdminCannotRaiseItsOwnRoleToOwner() {
     assertThat(
@@ -209,7 +214,7 @@ class RolePermissionMatrixTest {
         .isEqualTo(AuthorizationDecision.DENIED_FOR_RESOURCE);
   }
 
-  /** Roles without member administration cannot change any role, their own included. */
+  /** Papéis sem administração de membros não mudam papel nenhum, nem o próprio. */
   @Test
   void rolesWithoutMemberAdministrationChangeNoRole() {
     for (TenantRole role : List.of(TenantRole.MANAGER, TenantRole.MEMBER, TenantRole.VIEWER)) {
@@ -224,9 +229,9 @@ class RolePermissionMatrixTest {
   }
 
   /**
-   * An organization may have several OWNERs (GOV-25, decision C): only an OWNER promotes to OWNER,
-   * and the matrix lets it act on another OWNER. Keeping at least one OWNER is the invariant of the
-   * use case that changes memberships, not a cell.
+   * Uma organização pode ter vários OWNERs (GOV-25, decisão C): só um OWNER promove a OWNER, e a
+   * matriz o deixa agir sobre outro OWNER. Manter pelo menos um OWNER é o invariante do caso de uso
+   * que muda memberships, e não uma célula.
    */
   @Test
   void onlyAnOwnerGrantsOwner() {
@@ -238,7 +243,7 @@ class RolePermissionMatrixTest {
         TenantRole.OWNER, Permission.INVITATION_CREATE, ResourceFacts.invitation(TenantRole.OWNER));
     for (TenantRole role :
         List.of(TenantRole.ADMIN, TenantRole.MANAGER, TenantRole.MEMBER, TenantRole.VIEWER)) {
-      // The ADMIN is refused by the condition of its cell, the others by the role itself.
+      // O ADMIN é recusado pela condição da célula dele; os outros, pelo próprio papel.
       assertThat(
               decide(
                       role,
@@ -262,9 +267,9 @@ class RolePermissionMatrixTest {
   }
 
   /**
-   * Listing members is not administering them (GOV-25, decision A): the MANAGER lists them with
-   * roles and status, the MEMBER only sees the collaboration view, the VIEWER sees neither, and
-   * none of the three may change a membership.
+   * Listar membros não é administrá-los (GOV-25, decisão A): o MANAGER os lista com papéis e
+   * situação, o MEMBER só vê a visão de colaboração, o VIEWER não vê nenhuma das duas, e nenhum dos
+   * três pode mudar uma membership.
    */
   @Test
   void listingMembersGrantsNoAdministration() {
@@ -296,8 +301,8 @@ class RolePermissionMatrixTest {
   }
 
   /**
-   * Operational plan information is read by every member (decision B); contracting the plan and
-   * reading payments stay with the OWNER (decision E).
+   * As informações operacionais do plano são lidas por todo membro (decisão B); contratar o plano e
+   * ler pagamentos ficam com o OWNER (decisão E).
    */
   @Test
   void everyMemberReadsThePlanButOnlyTheOwnerTouchesMoney() {
@@ -342,7 +347,7 @@ class RolePermissionMatrixTest {
         TenantRole.MEMBER, Permission.TASK_UPDATE_PROGRESS, ResourceFacts.task(true, true));
   }
 
-  /** A VIEWER may write nothing, on any resource, with any facts. */
+  /** Um VIEWER não pode gravar nada, em recurso nenhum, com fato nenhum. */
   @Test
   void aViewerWritesNothing() {
     List<ResourceFacts> everyFact =
@@ -354,7 +359,7 @@ class RolePermissionMatrixTest {
             ResourceFacts.roleChange(TenantRole.VIEWER, TenantRole.VIEWER),
             ResourceFacts.invitation(TenantRole.VIEWER));
     for (Permission permission : Permission.values()) {
-      // The reads a VIEWER is granted; everything else is a write and must stay denied.
+      // As leituras concedidas a um VIEWER; todo o resto é escrita e tem de continuar negado.
       if (permission == Permission.PROJECT_READ
           || permission == Permission.TASK_READ
           || permission == Permission.PLAN_READ_USAGE
@@ -370,8 +375,8 @@ class RolePermissionMatrixTest {
   }
 
   /**
-   * OWNER and ADMIN read every project, assigned or not; facts never restrict an unconditional
-   * cell.
+   * OWNER e ADMIN leem todo projeto, participem dele ou não; os fatos nunca restringem uma célula
+   * sem condição.
    */
   @Test
   void ownerAndAdminAreNotLimitedToAssignedProjects() {
@@ -391,7 +396,10 @@ class RolePermissionMatrixTest {
         .isThrownBy(() -> matrix.decide(TenantRole.OWNER, Permission.TASK_READ, null));
   }
 
-  /** The cells are frozen: the conditions of a rule cannot be changed after the matrix is built. */
+  /**
+   * As células são congeladas: as condições de uma regra não podem ser mudadas depois de a matriz
+   * ser montada.
+   */
   @Test
   void rulesAreImmutable() {
     Rule rule = Rule.allowIf(Condition.ASSIGNED_TO_PROJECT);
@@ -401,7 +409,7 @@ class RolePermissionMatrixTest {
     assertThat(RolePermissionMatrix.standard()).isSameAs(RolePermissionMatrix.standard());
   }
 
-  // ------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private AuthorizationDecision decide(
       TenantRole role, Permission permission, ResourceFacts facts) {
@@ -420,7 +428,7 @@ class RolePermissionMatrixTest {
         .isEqualTo(AuthorizationDecision.DENIED_FOR_ROLE);
   }
 
-  /** Facts under which the code's conditions all hold. */
+  /** Fatos com que todas as condições do código valem. */
   private static ResourceFacts satisfying(String code) {
     return switch (code) {
       case "Y", "-" -> ResourceFacts.none();
@@ -433,7 +441,7 @@ class RolePermissionMatrixTest {
     };
   }
 
-  /** Facts that break one condition of the code at a time; empty for unconditional codes. */
+  /** Fatos que quebram uma condição do código de cada vez; vazio para códigos sem condição. */
   private static List<ResourceFacts> breaking(String code) {
     return switch (code) {
       case "Y", "-" -> List.of();

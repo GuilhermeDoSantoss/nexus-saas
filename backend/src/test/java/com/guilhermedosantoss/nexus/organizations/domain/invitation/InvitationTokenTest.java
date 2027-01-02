@@ -9,7 +9,10 @@ import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** The invitation token: 256 random bits, URL safe, stored only as SHA-256 ({@code ACC-03}). */
+/**
+ * O token do convite: 256 bits aleatórios, seguro para URL, gravado só como SHA-256 ({@code
+ * ACC-03}).
+ */
 class InvitationTokenTest {
 
   @Test
@@ -47,7 +50,9 @@ class InvitationTokenTest {
     assertThat(token.toString()).doesNotContain(token.value()).contains("redacted");
   }
 
-  /** Only the shape of a generated token parses ({@code ACC-04}); anything else is no token. */
+  /**
+   * Só a forma de um token gerado é aceita ({@code ACC-04}); qualquer outra coisa não é um token.
+   */
   @Test
   void parsesOnlyTheShapeOfAGeneratedToken() {
     InvitationToken generated = InvitationToken.generate();

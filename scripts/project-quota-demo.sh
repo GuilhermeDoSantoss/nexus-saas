@@ -1,25 +1,24 @@
 #!/usr/bin/env bash
+# Demonstração em laboratório da criação de projetos dentro da quota do plano (PRJ-01, ENT-02,
+# ENT-03) e do arquivamento, que devolve uma vaga (PRJ-04). Duas pessoas sintéticas entram pelo
+# provedor de identidade real, cada uma cria uma organização (plano FREE, 5 projetos ativos) e
+# depois cria projetos pela API real do navegador, com sessão e CSRF. Ana preenche as cinco vagas da
+# Empresa A, tem o sexto projeto recusado, arquiva um e cria o sexto na vaga que ele liberou. A
+# Empresa B, de Bruno, mantém a própria quota, não é alcançada a partir da A e resolve uma rajada de
+# criações simultâneas sem passar do limite. O banco é inspecionado para mostrar o que ficou
+# gravado.
 #
-# Laboratory demonstration of project creation within the plan's quota (PRJ-01, ENT-02, ENT-03)
-# and of archiving, which gives a slot back (PRJ-04):
-# two synthetic people sign in through the real identity provider, each creates an organization
-# (FREE plan, 5 active projects), and then creates projects through the real browser API, with
-# session and CSRF. Ana fills Empresa A's five slots and is refused the sixth, archives one project
-# and creates the sixth in the slot it freed; Bruno's Empresa B
-# keeps its own quota, cannot be reached from A, and resolves a burst of parallel creations
-# without passing its limit. The database is inspected to show what was stored.
-#
-# Usage (with the Compose environment running: docker compose up --detach --wait):
+# Uso (com o ambiente do Compose em execução: docker compose up --detach --wait):
 #   scripts/project-quota-demo.sh
 #
-# Two kinds of evidence, labelled in the output:
-#   HTTP  what the browser API answered (status, problem code, Location, ETag);
-#   DB    what PostgreSQL holds, read by the container's administrator, and what the runtime role
-#         (nexus_app) sees inside each organization's context.
+# Dois tipos de evidência, identificados na saída:
+#   HTTP  o que a API do navegador respondeu (status, código do problema, Location, ETag);
+#   DB    o que o PostgreSQL guarda, lido pelo administrador do contêiner, e o que a role de
+#         execução (nexus_app) vê no contexto de cada organização.
 #
-# Data is synthetic: Ana and Bruno are created in the local realm for this run and deleted at the
-# end (scripts/lib/laboratory-identities.sh). Nothing secret is printed: no cookie, token, password or idempotency key.
-# Exit status 1 if any check fails.
+# Os dados são sintéticos: Ana e Bruno são criados no realm local para esta execução e apagados no
+# fim (scripts/lib/laboratory-identities.sh). Nada secreto é impresso: nem cookie, token, senha ou
+# chave de idempotência. O status de saída é 1 se alguma verificação falhar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
@@ -34,7 +33,7 @@ jars=$(mktemp -d)
 trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -43,13 +42,13 @@ check() { # check <label> <expected> <actual>
   fi
 }
 
-browser() { # browser <person> <curl args...>: one cookie jar per person, redirects not followed
+browser() { # browser <pessoa> <args do curl...>: cookies por pessoa, sem seguir redirecionamentos
   local person=$1
   shift
   curl -sS --noproxy '*' --max-time 30 -c "$jars/$person" -b "$jars/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization page action callback
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   page=$(browser "$1" "$authorization")
@@ -64,16 +63,16 @@ sign_in() { # sign_in <person> <username>
 
 csrf_of() { awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1"; }
 
-organization() { # organization <person> <name> <slug>: prints the new organization's id
+organization() { # organization <pessoa> <nome> <slug>: imprime o identificador da organização nova
   browser "$1" -X POST "$APP/app/api/v1/organizations" \
     -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(csrf_of "$1")" \
     -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
     --data "{\"name\":\"$2\",\"slug\":\"$3\"}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
 }
 
-# project <person> <organization> <name> <headers file>: prints "<body> <status>"; the response
-# headers go to the file. Reads the CSRF token once, before the call, so parallel calls of the
-# same person never write the cookie jar concurrently.
+# project <pessoa> <organização> <nome> <arquivo de cabeçalhos>: imprime "<corpo> <status>", e os
+# cabeçalhos da resposta vão para o arquivo. Lê o token CSRF uma vez, antes da chamada, para que
+# chamadas simultâneas da mesma pessoa nunca escrevam os cookies ao mesmo tempo.
 project() {
   local token=${5:-$(csrf_of "$1")}
   curl -sS --noproxy '*' --max-time 30 -b "$jars/$1" -D "$4" -w ' %{http_code}' \
@@ -87,7 +86,7 @@ field_of() { printf '%s' "${1% *}" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"; 
 header_of() { tr -d '\r' <"$1" | sed -n "s/^$2: //Ip" | head -n 1; }
 
 admin() { docker compose exec -T postgres psql -U postgres -d nexus -At -c "$1"; }
-as_runtime() { # as_runtime <organization> <sql>: as nexus_app, inside that organization's context
+as_runtime() { # as_runtime <organização> <sql>: como nexus_app, no contexto dessa organização
   printf "begin;\nselect set_config('app.tenant_id', '%s', true) \\gset\n%s;\nrollback;\n" "$1" "$2" \
     | docker compose exec -T -e PGPASSWORD="$NEXUS_DB_APP_PASSWORD" postgres \
       psql -h localhost -U nexus_app -d nexus -At -q -v ON_ERROR_STOP=1 2>&1 | tail -n 1 || true
@@ -131,7 +130,7 @@ check "DB    A: nothing named Projeto 6" 0 \
   "$(admin "select count(*) from projects where tenant_id = '$org_a' and name = 'Projeto 6'")"
 
 echo "== HTTP  Ana archives one project and the slot comes back (PRJ-04)"
-archive() { # archive <person> <organization> <project> <if-match>: prints the status
+archive() { # archive <pessoa> <organização> <projeto> <if-match>: imprime o status
   curl -sS --noproxy '*' --max-time 30 -b "$jars/$1" -o /dev/null -w '%{http_code}' \
     -X DELETE "$APP/app/api/v1/organizations/$2/projects/$3" \
     -H "X-XSRF-TOKEN: $(csrf_of "$1")" -H "If-Match: $4"

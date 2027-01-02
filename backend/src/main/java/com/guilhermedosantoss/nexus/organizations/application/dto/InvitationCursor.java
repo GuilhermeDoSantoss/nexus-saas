@@ -5,9 +5,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Position in the newest-first listing of invitations: the creation instant and the identifier of
- * the last invitation shown. The identifier breaks ties between invitations created in the same
- * instant, so no invitation is skipped or repeated between pages.
+ * Posição na listagem de convites, do mais recente ao mais antigo: o instante de criação e o
+ * identificador do último convite mostrado. O identificador desempata convites criados no mesmo
+ * instante, para nenhum ser pulado ou repetido entre páginas.
  */
 public record InvitationCursor(Instant createdAt, UUID id) {
 

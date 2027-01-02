@@ -9,20 +9,22 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.List;
 
 /**
- * Reads the audit trail (AUD-03), apart from {@link AuditTrail}, which only appends: the read side
- * needs no write and the write side no read. Runs inside the read-only tenant transaction of {@code
- * tenantId}; Row-Level Security keeps every row of another organization out of reach.
+ * Lê a trilha de auditoria (AUD-03), à parte de {@link AuditTrail}, que só acrescenta: a leitura
+ * não precisa de escrita, nem a escrita de leitura. Roda dentro da transação de tenant só de
+ * leitura de {@code tenantId}; o Row-Level Security mantém fora de alcance toda linha de outra
+ * organização.
  */
 public interface AuditTrailQueries {
 
   /**
-   * At most {@code page.rowsToRead()} events of the organization that match {@code filter}, newest
-   * first, ties by identifier descending, strictly after {@code page.after()} when present. One
-   * statement: the filters are applied before the limit, so a filtered page is never short because
-   * unmatched rows were counted. The author's name is left empty for the caller to fill.
+   * No máximo {@code page.rowsToRead()} eventos da organização que atendem a {@code filter}, do
+   * mais recente ao mais antigo, com empate pelo identificador em ordem decrescente, estritamente
+   * depois de {@code page.after()} quando presente. É um comando só: os filtros são aplicados antes
+   * do limite, então uma página filtrada nunca fica curta por ter contado linhas que não atendiam.
+   * O nome do autor fica vazio para quem chama preencher.
    *
-   * <p>Financial events ({@link AuditAction#financial()}) are never among them, not even when the
-   * filter names one: the answer is then empty, as for anything that did not happen.
+   * <p>Eventos financeiros ({@link AuditAction#financial()}) nunca estão entre eles, nem quando o
+   * filtro nomeia um: a resposta é vazia, como para qualquer coisa que não aconteceu.
    */
   List<AuditEntry> page(TenantId tenantId, AuditFilter filter, PageRequest<AuditCursor> page);
 }

@@ -32,9 +32,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The invitation endpoints ({@code ACC-03}) end to end: browser session, CSRF, tenant resolution
- * from the path, the permission matrix, PostgreSQL with row-level security and the problem details
- * contract. Asserts the exact response fields, so a token or hash added to a listing fails here.
+ * Os endpoints de convites ({@code ACC-03}) de ponta a ponta: sessão do navegador, CSRF, resolução
+ * do tenant pelo caminho, a matriz de permissões, o PostgreSQL com Row-Level Security e o contrato
+ * de problem details. Confere os campos exatos da resposta, então um token ou um hash acrescentado
+ * a uma listagem falha aqui.
  */
 @IntegrationTest
 class InvitationHttpIntegrationTest {
@@ -68,7 +69,7 @@ class InvitationHttpIntegrationTest {
     scenario.grant(other, signIn("gabriel"), MembershipRole.OWNER);
   }
 
-  /** The creation answers 201, Location, no-store and the token once; the listing never has it. */
+  /** A criação responde 201, Location, no-store e o token uma única vez; a listagem nunca o tem. */
   @Test
   void createdOnceWithTheTokenThenListedWithoutIt() throws SQLException {
     HttpResponse<String> created =
@@ -127,7 +128,7 @@ class InvitationHttpIntegrationTest {
         "invitation.invalid_cursor");
   }
 
-  /** The matrix through HTTP: ADMIN never invites an OWNER; a MEMBER neither invites nor lists. */
+  /** A matriz por HTTP: um ADMIN nunca convida um OWNER; um MEMBER não convida nem lista. */
   @Test
   void permissionsHoldThroughHttp() {
     assertProblem(
@@ -158,9 +159,7 @@ class InvitationHttpIntegrationTest {
     assertProblem(delete("carla", organization, id), 409, "invitation.not_pending");
   }
 
-  /**
-   * Another organization's invitation, a malformed or unknown id: the same 404, nothing changed.
-   */
+  /** O convite de outra organização, um id malformado ou desconhecido: o mesmo 404, nada muda. */
   @Test
   void aForeignUnknownOrMalformedInvitationIsNotFound() throws SQLException {
     String foreign =
@@ -195,7 +194,7 @@ class InvitationHttpIntegrationTest {
     assertThat(response.body()).doesNotContain("token\"");
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private IdentityId signIn(String label) {
     BrowserSession browser = new BrowserSession(port);

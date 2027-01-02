@@ -1,41 +1,55 @@
 /*
- * Structural rules shared by the light and the dark variant. Colours never live here: they come
- * from <theme>.json (Mermaid themeVariables) and <theme>.classes.mmd (classDef).
+ * Regras estruturais divididas pela variante clara e pela escura. Cor nunca fica aqui: vem de
+ * <tema>.json (themeVariables do Mermaid) e de <tema>.classes.mmd (classDef).
  *
- * The render script passes this file to mermaid-cli with --cssFile. Mermaid scopes every selector
- * under the id of the generated <svg>, after its own rules, so plain selectors are enough.
+ * O script de renderização passa este arquivo ao mermaid-cli com --cssFile. O Mermaid restringe
+ * todo seletor ao id do <svg> gerado, depois das próprias regras, então seletores simples bastam.
  */
 
-/* Mermaid draws edge-label backgrounds half transparent, which lets the line show through the text. */
+/*
+ * O Mermaid desenha o fundo dos rótulos das setas meio transparente, o que deixa a linha aparecer
+ * através do texto.
+ */
 .edgeLabel rect,
 .edgeLabel .background {
   opacity: 1;
 }
 
-/* Edge labels are secondary information: one step smaller than node text, never below 13px. */
+/*
+ * Os rótulos das setas são informação secundária: um passo menores que o texto dos nós, nunca
+ * abaixo de 13px.
+ */
 .edgeLabel text {
   font-size: 13px;
 }
 
-/* Boundary titles stand out from the nodes they contain. */
+/* Os títulos das fronteiras se destacam dos nós que elas contêm. */
 .cluster-label tspan {
   font-weight: bold;
 }
 
-/* The legend is secondary: its title (which also explains the arrow styles) is plain and small. */
+/*
+ * A legenda é secundária: o título dela (que também explica os estilos das setas) é simples e
+ * pequeno.
+ */
 .cluster.legendBox .cluster-label tspan {
   font-weight: normal;
   font-size: 13px;
 }
 
-/* "Planned" relations: a clearly dashed line instead of Mermaid's faint 2px dots. */
+/*
+ * Relações "previstas": uma linha claramente tracejada no lugar dos pontos fracos de 2px do
+ * Mermaid.
+ */
 .flowchart-link.edge-pattern-dotted {
   stroke-dasharray: 6 4;
   stroke-width: 1.4px;
 }
 
-/* Legend entries and free-standing notes are secondary too. Their node ids start with "legend"
-   or "note" by convention (see README.md), which is how they are selected here. */
+/*
+ * Os itens da legenda e as notas soltas também são secundários. Os ids dos nós deles começam com
+ * "legend" ou "note" por convenção (veja o README.md), e é assim que são selecionados aqui.
+ */
 .node[id*="-flowchart-legend"] text,
 .node[id*="-flowchart-note"] text {
   font-size: 13px;

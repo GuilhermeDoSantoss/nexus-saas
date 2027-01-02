@@ -32,11 +32,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The blueprint's {@code usage} and {@code subscription} reads over real HTTP and PostgreSQL
- * (ENT-05): the FREE baseline of a new organization, a PRO period in force with its dates, a full
- * plan that is not exceeded, the state after PRO ends with projects above FREE, organization B
- * never mixed into A's answer, and no caching. The refusals of the route (no session, other
- * organization, suspended) are cells of the authorization suite.
+ * As leituras {@code usage} e {@code subscription} do blueprint, por HTTP real e com o PostgreSQL
+ * (ENT-05): o FREE de base de uma organização nova, um período PRO em vigor com as datas dele, um
+ * plano cheio que não foi excedido, o estado depois do fim do PRO com projetos acima do FREE, a
+ * organização B nunca misturada na resposta de A, e nenhum cache. As recusas da rota (sem sessão,
+ * outra organização, suspensa) são células da suíte de autorização.
  */
 @IntegrationTest
 class EntitlementHttpIntegrationTest {
@@ -77,11 +77,15 @@ class EntitlementHttpIntegrationTest {
                     .get("identityId")
                     .asString()));
     scenario.grant(a, viewerId, MembershipRole.VIEWER);
-    // The same person in B, so B's projects can be hers too and must still never count for A.
+    // A mesma pessoa em B, para os projetos de B também poderem ser dela e, mesmo assim, nunca
+    // contarem em A.
     scenario.grant(b, viewerId, MembershipRole.OWNER);
   }
 
-  /** A new organization: FREE, no period, 0 of 5, not over; neither answer is cached. */
+  /**
+   * Uma organização nova: FREE, sem período, 0 de 5, sem excesso; nenhuma das respostas fica em
+   * cache.
+   */
   @Test
   void aNewOrganizationIsOnFreeWithEveryFreeSlot() {
     HttpResponse<String> usage = viewer.get(usage(a));
@@ -105,8 +109,8 @@ class EntitlementHttpIntegrationTest {
   }
 
   /**
-   * A PRO period in force shows PRO, its dates and 50; after a PRO period ends with eight active
-   * projects, FREE, 0 slots, over the limit. B's projects never count for A.
+   * Um período PRO em vigor mostra PRO, as datas dele e 50; depois de um período PRO terminar com
+   * oito projetos ativos, FREE, 0 vagas, acima do limite. Os projetos de B nunca contam em A.
    */
   @Test
   void aPaidPeriodAndItsEndAreReflected() throws SQLException {
@@ -135,7 +139,7 @@ class EntitlementHttpIntegrationTest {
     assertThat(after.get("overLimit").asBoolean()).isTrue();
   }
 
-  /** Exactly at the FREE limit: no slot left, but not over the limit (ADR-012). */
+  /** Exatamente no limite do FREE: nenhuma vaga, mas não acima do limite (ADR-012). */
   @Test
   void aFullPlanIsNotAnExceededPlan() throws SQLException {
     ProjectQuotaScenario.occupy(a, viewerId, 5);
@@ -154,7 +158,7 @@ class EntitlementHttpIntegrationTest {
     return EntitlementAPI.SUBSCRIPTION_PATH.replace("{tenantId}", tenant.toString());
   }
 
-  // Moves every paid period of the organization into the past, as if it had run out.
+  // Leva todo período pago da organização para o passado, como se tivesse acabado.
   private static void endPaidPeriods(TenantId tenant) throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement =

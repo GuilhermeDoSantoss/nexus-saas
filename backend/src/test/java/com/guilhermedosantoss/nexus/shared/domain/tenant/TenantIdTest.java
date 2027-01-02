@@ -12,11 +12,11 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Pins what counts as a tenant identifier.
+ * Fixa o que conta como identificador de organização.
  *
- * <p>This value is the first barrier between a route segment typed by a client and the database
- * session setting that drives Row-Level Security, so both the accepted form and the way a rejection
- * is reported are part of the security contract.
+ * <p>Este valor é a primeira barreira entre um segmento de rota digitado por um cliente e a
+ * configuração da sessão do banco que comanda a Row-Level Security, então tanto a forma aceita
+ * quanto o modo de relatar uma recusa fazem parte do contrato de segurança.
  */
 class TenantIdTest {
 
@@ -30,7 +30,10 @@ class TenantIdTest {
     assertThat(tenantId).hasToString(CANONICAL);
   }
 
-  /** The text form is what reaches the database setting, so it must not depend on input case. */
+  /**
+   * A forma em texto é a que chega à configuração do banco, então não pode depender de maiúsculas e
+   * minúsculas da entrada.
+   */
   @Test
   void normalizesLetterCaseSoOneTenantHasOneTextForm() {
     TenantId fromUpperCase = TenantId.parse(CANONICAL.toUpperCase());
@@ -46,8 +49,8 @@ class TenantIdTest {
   }
 
   /**
-   * Each value is something a client can put in a route. The lenient forms matter most: {@code
-   * UUID.fromString} would accept the shortened one, giving one tenant two spellings.
+   * Cada valor é algo que um cliente pode pôr numa rota. As formas tolerantes são as que mais
+   * importam: {@code UUID.fromString} aceitaria a encurtada, dando duas grafias a uma organização.
    */
   @ParameterizedTest
   @NullSource
@@ -64,7 +67,7 @@ class TenantIdTest {
         "{6f1c1c62-4b1e-4a57-9d3c-0d3a5c0a7b11}",
         "1-1-4-8-1",
         "6f1c1c62-4b1e-4a57-9d3c-0d3a5c0a7g11",
-        // Other versions and variants: well formed, but not what the platform issues.
+        // Outras versões e variantes: bem formadas, mas não são o que a plataforma emite.
         "00000000-0000-0000-0000-000000000000",
         "6f1c1c62-4b1e-1a57-9d3c-0d3a5c0a7b11",
         "6f1c1c62-4b1e-7a57-9d3c-0d3a5c0a7b11",
@@ -81,7 +84,7 @@ class TenantIdTest {
     assertThat(failure.category()).isEqualTo(ErrorCategory.INVALID_INPUT);
   }
 
-  /** The rejected text is attacker-controlled: echoing it would reflect input into responses. */
+  /** O texto recusado é controlado por quem ataca: repeti-lo refletiria a entrada nas respostas. */
   @Test
   void rejectionNeverRepeatsTheSuppliedText() {
     String hostile = "<script>alert(1)</script>";
@@ -94,9 +97,7 @@ class TenantIdTest {
         .doesNotContain(hostile);
   }
 
-  /**
-   * A well-formed UUID of another version is rejected by the constructor too, not only by parse.
-   */
+  /** Um UUID bem formado de outra versão é recusado também pelo construtor, não só por parse. */
   @Test
   void constructorRejectsOtherVersions() {
     UUID nameBased = UUID.nameUUIDFromBytes(new byte[] {1});
@@ -107,7 +108,7 @@ class TenantIdTest {
     assertThat(failure).isNotNull();
   }
 
-  /** A null UUID object is a programming error, not client input, and is reported as such. */
+  /** Um objeto UUID nulo é erro de programação, não entrada de cliente, e é relatado assim. */
   @Test
   void constructorRejectsNull() {
     assertThatNullPointerException().isThrownBy(() -> new TenantId(null));

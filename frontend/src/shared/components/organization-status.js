@@ -1,8 +1,9 @@
 /**
- * The badge with the situation of an organization, written the same way wherever its data are.
+ * O selo com a situação de uma organização, escrito do mesmo jeito onde quer que os dados dela
+ * apareçam.
  *
- * Always a word, and the color only reinforces it. A status added to the backend before the
- * interface learned its name is said to be unknown, never shown as its code.
+ * É sempre uma palavra, e a cor só a reforça. De uma situação acrescentada ao backend antes de a
+ * interface aprender o nome dela, diz-se que é desconhecida, e o código nunca é mostrado.
  */
 import { el } from '../utils/dom.js';
 
@@ -11,13 +12,13 @@ const STATUSES = {
   SUSPENDED: { label: 'Suspensa', className: 'nx-badge--warning' },
 };
 
-/** What is shown for a status without a name here: the neutral badge. */
+/** O que é mostrado para uma situação sem nome aqui: o selo neutro. */
 const UNKNOWN_STATUS = { label: 'Não informada', className: '' };
 
 /**
- * Creates the badge.
+ * Cria o selo.
  *
- * @param {unknown} code the status as the API names it; never assumed to be active
+ * @param {unknown} code a situação como a API a nomeia; nunca se presume que esteja ativa
  * @returns {HTMLElement}
  */
 export function organizationStatusBadge(code) {

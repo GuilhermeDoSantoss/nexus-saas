@@ -1,9 +1,10 @@
 /**
- * Persistence adapter of the shared kernel: the Spring JDBC implementation of the tenant-scoped
- * transaction boundary.
+ * Adaptador de persistência do núcleo compartilhado: a implementação, com Spring JDBC, da fronteira
+ * de transação restrita a uma organização.
  *
- * <p>This is the only package of the application allowed to demarcate database transactions and the
- * only one that names the database setting that carries the tenant. Both restrictions are enforced
- * by tests, because a second place doing either would be a second place able to mix tenants.
+ * <p>É o único pacote da aplicação que pode demarcar transações de banco e o único que cita a
+ * configuração do banco que leva a organização. As duas restrições são cobradas por testes, porque
+ * um segundo lugar fazendo qualquer das duas coisas seria um segundo lugar capaz de misturar
+ * organizações.
  */
 package com.guilhermedosantoss.nexus.shared.adapter.outbound.persistence;

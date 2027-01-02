@@ -5,21 +5,21 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A tenant identifier supplied from outside is not a UUID version 4.
+ * Um identificador de organização vindo de fora não é um UUID versão 4.
  *
- * <p>It is a published failure because the tenant identifier is part of every tenant-scoped route:
- * the caller must be told that the request can never succeed as written. The detail is constant on
- * purpose. It does not repeat the rejected value and does not say whether any tenant exists, so the
- * answer is the same for every malformed input.
+ * <p>É uma falha publicada porque o identificador da organização faz parte de toda rota restrita a
+ * uma: quem chama precisa saber que a requisição, como está escrita, nunca pode dar certo. O texto
+ * é constante de propósito. Ele não repete o valor recusado nem diz se alguma organização existe,
+ * então a resposta é a mesma para toda entrada malformada.
  */
 public final class InvalidTenantIdException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("tenant.invalid_identifier");
 
-  /** Only {@link TenantId} decides that an identifier is invalid. */
+  /** Só {@link TenantId} decide que um identificador é inválido. */
   InvalidTenantIdException() {
     super(CODE, ErrorCategory.INVALID_INPUT, "The tenant identifier must be a UUID version 4.");
   }

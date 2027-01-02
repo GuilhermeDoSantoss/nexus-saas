@@ -4,30 +4,32 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * One field of a partial update (PRJ-03): left as it is, or replaced by a value that may be {@code
- * null}. Two states a plain nullable field cannot tell apart: a field the client did not send must
- * keep its stored value, while a field sent as {@code null} asks for a value to be removed, which
- * is valid for an optional field (the description) and invalid for a required one (the name).
+ * Um campo de uma mudança parcial (PRJ-03): deixado como está, ou substituído por um valor que pode
+ * ser {@code null}. São dois estados que um campo anulável comum não distingue: um campo que o
+ * cliente não enviou tem de manter o valor gravado, enquanto um campo enviado como {@code null}
+ * pede a retirada do valor, o que é válido num campo opcional (a descrição) e inválido num
+ * obrigatório (o nome).
  *
- * @param requested whether the client sent the field
- * @param value the value sent, possibly {@code null}; meaningless when not requested
- * @param <T> the field's type
+ * @param requested se o cliente enviou o campo
+ * @param value o valor enviado, possivelmente {@code null}; sem significado quando não foi pedido
+ * @param <T> o tipo do campo
  */
 public record FieldChange<T>(boolean requested, T value) {
 
-  /** The field was not sent: keep the stored value. */
+  /** O campo não foi enviado: manter o valor gravado. */
   public static <T> FieldChange<T> keep() {
     return new FieldChange<>(false, null);
   }
 
-  /** The field was sent with {@code value}, possibly {@code null}. */
+  /** O campo foi enviado com {@code value}, possivelmente {@code null}. */
   public static <T> FieldChange<T> to(T value) {
     return new FieldChange<>(true, value);
   }
 
   /**
-   * The same change with its value converted: a field not sent stays not sent, a {@code null} stays
-   * {@code null}, any other value goes through {@code mapper}, which may refuse it by throwing.
+   * A mesma mudança com o valor convertido: um campo não enviado continua não enviado, um {@code
+   * null} continua {@code null}, e qualquer outro valor passa por {@code mapper}, que pode
+   * recusá-lo lançando uma exceção.
    */
   public <R> FieldChange<R> map(Function<? super T, ? extends R> mapper) {
     Objects.requireNonNull(mapper, "mapper");

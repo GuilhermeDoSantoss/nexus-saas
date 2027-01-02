@@ -14,50 +14,54 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Holds the identity provider's signing keys and decides when the provider may be asked again.
+ * Guarda as chaves de assinatura do provedor de identidade e decide quando ele pode ser consultado
+ * de novo.
  *
- * <p>Why it exists ({@code SEC-06}): the key id that selects the verification key comes from the
- * token header, which anyone can write. The framework's default source fetched the key set again
- * for every key id it did not know, with a 30-second HTTP timeout, so an anonymous client could
- * make the application call the provider once per request and, with a slow provider, hold a request
- * thread per forged token. This source keeps the following invariants:
+ * <p>Por que existe ({@code SEC-06}): o identificador que escolhe a chave de verificação vem do
+ * cabeçalho do token, que qualquer um pode escrever. A fonte padrão do framework buscava o conjunto
+ * de chaves de novo a cada identificador desconhecido, com limite HTTP de 30 segundos. Assim, um
+ * cliente anônimo podia fazer a aplicação chamar o provedor uma vez por requisição e, com um
+ * provedor lento, prender uma thread por token forjado. Esta fonte mantém estas invariantes:
  *
  * <ul>
- *   <li><b>At most one attempt per {@code minimumRefreshInterval}</b>, whatever triggers it: keys
- *       too old, an unknown key id, or a previous failure. Between attempts the keys already held
- *       are answered; a token whose key is not among them is refused as invalid (401).
- *   <li><b>At most one attempt at a time.</b> A caller that holds usable keys never waits for
- *       another caller's attempt. A caller with nothing usable waits at most one attempt budget.
- *   <li><b>Bounded trust in old keys.</b> Keys older than {@code timeToLive} are refreshed before
- *       use; if the refresh fails they remain usable until {@code maximumStaleness}, so a provider
- *       outage does not lock out valid tokens immediately. Past that age the source reports the
- *       provider as unavailable (503) rather than accepting keys the provider may have withdrawn.
+ *   <li><b>No máximo uma tentativa por {@code minimumRefreshInterval}</b>, seja o que for que a
+ *       provoque: chaves velhas demais, um identificador desconhecido ou uma falha anterior. Entre
+ *       tentativas, responde-se com as chaves já guardadas; um token cuja chave não está entre elas
+ *       é recusado como inválido (401).
+ *   <li><b>No máximo uma tentativa por vez.</b> Quem tem chaves utilizáveis nunca espera a
+ *       tentativa de outro. Quem não tem nada utilizável espera no máximo a duração prevista de uma
+ *       tentativa.
+ *   <li><b>Confiança limitada em chaves antigas.</b> Chaves mais velhas do que {@code timeToLive}
+ *       são renovadas antes do uso; se a renovação falhar, continuam utilizáveis até {@code
+ *       maximumStaleness}, para uma queda do provedor não barrar na hora tokens válidos. Passada
+ *       essa idade, a fonte comunica o provedor como indisponível (503), em vez de aceitar chaves
+ *       que ele pode ter retirado.
  * </ul>
  *
- * <p>Order of the checks matters: the cheap path (fresh keys that satisfy the caller) runs without
- * the lock; the lock is only taken to decide on, and perform, an attempt. The decision is repeated
- * under the lock because another caller may have refreshed in the meantime.
+ * <p>A ordem das conferências importa: o caminho barato (chaves recentes que atendem quem chama)
+ * roda sem a trava, que só é tomada para decidir uma tentativa e fazê-la. A decisão é repetida sob
+ * a trava, porque outro pode ter renovado as chaves nesse meio-tempo.
  *
- * <p>Error behaviour: a failed attempt is reported with a {@link RemoteKeySourceException}, which
- * the decoder turns into "provider unavailable". Messages describe the kind of failure only; text
- * written by the provider never reaches them (see {@link HttpKeySetFetcher}).
+ * <p>Em erro: uma tentativa que falha é comunicada por {@link RemoteKeySourceException}, que o
+ * decodificador transforma em "provedor indisponível". As mensagens descrevem só o tipo da falha;
+ * texto escrito pelo provedor nunca chega a elas (ver {@link HttpKeySetFetcher}).
  *
- * <p>Times come from the caller ({@code currentTime}, in epoch milliseconds), which makes every
- * rule testable without sleeping.
+ * <p>O horário vem de quem chama ({@code currentTime}, em milissegundos desde a época Unix), o que
+ * torna toda regra testável sem espera.
  */
 final class BoundedKeySetSource implements JWKSetSource<SecurityContext> {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(BoundedKeySetSource.class);
 
-  /** One attempt to obtain the key set from the provider. */
+  /** Uma tentativa de obter do provedor o conjunto de chaves. */
   @FunctionalInterface
   interface KeySetFetcher {
     /**
-     * Fetches and parses the key set.
+     * Busca e interpreta o conjunto de chaves.
      *
-     * @throws RemoteKeySourceException if the provider could not be reached, did not answer in
-     *     time, answered an error or returned something that is not a key set. The message must not
-     *     contain text received from the provider
+     * @throws RemoteKeySourceException se o provedor não pôde ser alcançado, não respondeu a tempo,
+     *     respondeu um erro ou devolveu algo que não é um conjunto de chaves. A mensagem não pode
+     *     conter texto recebido do provedor
      */
     JWKSet fetch() throws RemoteKeySourceException;
   }
@@ -71,10 +75,12 @@ final class BoundedKeySetSource implements JWKSetSource<SecurityContext> {
   private final long attemptBudget;
   private final ReentrantLock attempt = new ReentrantLock();
 
-  /** Last key set obtained; {@code null} until the first successful attempt. */
+  /** O último conjunto de chaves obtido; {@code null} até a primeira tentativa que der certo. */
   private volatile Snapshot held;
 
-  /** Earliest time of the next attempt. Read and written only while holding {@link #attempt}. */
+  /**
+   * O horário mais cedo da próxima tentativa. Só é lido e escrito por quem detém {@link #attempt}.
+   */
   private long nextAttemptAllowedAt = Long.MIN_VALUE;
 
   BoundedKeySetSource(KeySetFetcher fetcher, IdentityProviderKeySettings settings) {
@@ -93,10 +99,11 @@ final class BoundedKeySetSource implements JWKSetSource<SecurityContext> {
     if (satisfies(seen, refreshEvaluator, currentTime)) {
       return seen.keys();
     }
-    // A refresh is wanted: no keys yet, keys past their time to live, or a key id they lack.
+    // Uma renovação é desejada: ainda não há chaves, elas passaram do prazo ou falta nelas um
+    // identificador.
     if (usable(seen, currentTime)) {
       if (!attempt.tryLock()) {
-        // Someone else is talking to the provider; answer with what is held instead of queueing.
+        // Outro já está falando com o provedor; responde com o que há, em vez de entrar na fila.
         return seen.keys();
       }
     } else if (!lockWithinBudget()) {
@@ -113,17 +120,17 @@ final class BoundedKeySetSource implements JWKSetSource<SecurityContext> {
       throws KeySourceException {
     Snapshot latest = held;
     if (satisfies(latest, refreshEvaluator, currentTime)) {
-      // Refreshed by another caller while this one waited for the lock.
+      // Renovadas por outro enquanto este esperava a trava.
       return latest.keys();
     }
     if (currentTime < nextAttemptAllowedAt) {
-      // Inside the minimum interval: never contact the provider, whatever the caller asked for.
+      // Dentro do intervalo mínimo: nunca procura o provedor, seja o que for que tenha sido pedido.
       if (usable(latest, currentTime)) {
         return latest.keys();
       }
       throw unavailable("the previous attempt failed less than the minimum refresh interval ago");
     }
-    // Set before the attempt so that a failure also counts against the interval.
+    // É escrito antes da tentativa, para uma falha também contar no intervalo.
     nextAttemptAllowedAt = currentTime + minimumRefreshInterval;
     try {
       JWKSet fetched = fetcher.fetch();
@@ -165,7 +172,7 @@ final class BoundedKeySetSource implements JWKSetSource<SecurityContext> {
     return new RemoteKeySourceException("Identity provider key set unavailable: " + reason, null);
   }
 
-  /** Nothing to release: the fetcher opens and closes one connection per attempt. */
+  /** Nada a liberar: o buscador abre e fecha uma conexão por tentativa. */
   @Override
   public void close() {}
 }

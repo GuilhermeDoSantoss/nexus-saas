@@ -45,10 +45,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Creating a task against the real permission matrix with recording stand-ins (TSK-02): the lock
- * order (project for share, then the membership pair), what is refused before any transaction, the
- * decision with the locked role, the archived project, the assignee's eligibility, and the audit
- * event last. The database behaviour is proven in {@code TaskCreationIntegrationTest}.
+ * Criar uma tarefa com a matriz de permissões real e substitutos que registram (TSK-02): a ordem de
+ * locks (o projeto, compartilhado, e depois o par de memberships), o que é recusado antes de
+ * qualquer transação, a decisão com o papel travado, o projeto arquivado, a elegibilidade do
+ * responsável, e o evento de auditoria por último. O comportamento do banco está provado em {@code
+ * TaskCreationAndReadingIntegrationTest}.
  */
 class DefaultCreateTaskUseCaseTest {
 
@@ -197,7 +198,9 @@ class DefaultCreateTaskUseCaseTest {
     assertThat(events).doesNotContain("insert");
   }
 
-  /** A participant whose role cannot hold tasks (VIEWER) is refused as assignee (TSK-03). */
+  /**
+   * Um participante cujo papel não pode ter tarefas (VIEWER) é recusado como responsável (TSK-03).
+   */
   @Test
   void aViewerParticipantCannotBeTheAssignee() {
     assigneeAtCommit = Optional.of(TenantRole.VIEWER);

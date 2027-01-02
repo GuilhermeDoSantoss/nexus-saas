@@ -1,15 +1,15 @@
 package com.guilhermedosantoss.nexus.shared.application.usecase;
 
 /**
- * Inbound port for a use case that receives an input and produces an output.
+ * Porta de entrada de um caso de uso que recebe uma entrada e produz uma saída.
  *
- * <p>One use case models one user intention and has exactly one responsibility. The interface lives
- * in {@code application.usecase} of the owning module and is the only way other modules and
- * adapters may trigger that behaviour; the implementation is named {@code Default*}.
+ * <p>Um caso de uso modela uma intenção do usuário e tem exatamente uma responsabilidade. A
+ * interface vive em {@code application.usecase} do módulo dono e é o único jeito de outros módulos
+ * e os adaptadores provocarem esse comportamento; a implementação se chama {@code Default*}.
  *
- * @param <IN> immutable input record, already carrying the resolved tenant context when the use
- *     case is tenant-scoped
- * @param <OUT> immutable output record; never a transport DTO or a persistence row
+ * @param <IN> record imutável de entrada, que já leva o contexto de tenant resolvido quando o caso
+ *     de uso é restrito a uma organização
+ * @param <OUT> record imutável de saída; nunca um DTO de transporte nem uma linha do banco
  */
 @FunctionalInterface
 public interface UseCase<IN, OUT> {

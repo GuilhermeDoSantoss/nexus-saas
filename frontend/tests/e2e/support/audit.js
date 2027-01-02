@@ -1,19 +1,20 @@
 /**
- * A simulated audit trail of one organization, and the names of its people.
+ * Uma trilha de auditoria simulada de uma organização, e os nomes das pessoas dela.
  *
- * It answers as the contract says (openapi/nexus-api.yaml, docs/architecture/AUDIT.md): newest
- * first, filters exact and combined, the start of the period included and its end not, and a
- * cursor that only continues the filters it was issued for. A filter with a shape the contract
- * refuses gets the refusal, so a page that sent one would fail its test instead of being served.
+ * Ela responde como o contrato diz (openapi/nexus-api.yaml, docs/architecture/AUDIT.md): os eventos
+ * mais novos primeiro, filtros exatos e somados, o começo do período incluído e o fim não, e um
+ * cursor que só continua os filtros para os quais foi emitido. Um filtro com uma forma que o
+ * contrato recusa recebe a recusa, e assim uma página que enviasse um reprovaria no teste em vez de
+ * ser atendida.
  *
- * What the role changes is done here too: the trail refuses everybody but a proprietário and an
- * administrador, and the names refuse a leitor.
+ * O que o papel muda também é feito aqui: a trilha recusa todos, menos um proprietário e um
+ * administrador, e os nomes recusam um leitor.
  */
 import { problem } from './backend.js';
 import { ANA, BRUNO, CARLA, DAVI, ELISA, REMOVED, UNNAMED } from './people.js';
 import { ARCHIVE_ID, PORTAL_ID } from './workspace.js';
 
-/** The task and the invitation of the events. */
+/** A tarefa e o convite dos eventos. */
 export const TASK_ID = 'e2000000-0000-4000-8000-00000000c3d4';
 export const INVITATION_ID = 'c0a80101-0000-4000-8000-00000000e5f6';
 
@@ -29,7 +30,7 @@ const NOW = Date.parse('2027-01-20T15:00:00Z');
 
 let sequence = 0;
 
-/** One event, as the trail answers it. */
+/** Um evento, como a trilha o responde. */
 export function auditEvent(hoursAgo, action, resourceType, resourceId, actor, roles = {}) {
   sequence += 1;
   return {
@@ -46,10 +47,10 @@ export function auditEvent(hoursAgo, action, resourceType, resourceId, actor, ro
 }
 
 /**
- * Events of every type of item, newest first: the acts of the person, of others, of somebody
- * without a name, on somebody who left, and of the team that operates the platform.
+ * Eventos de todo tipo de item, os mais novos primeiro: os atos da pessoa, de outras, de alguém sem
+ * nome, sobre alguém que saiu, e da equipe que opera a plataforma.
  *
- * @param {string} tenantId the organization
+ * @param {string} tenantId a organização
  * @returns {object[]}
  */
 export function auditEvents(tenantId) {
@@ -78,7 +79,9 @@ export function auditEvents(tenantId) {
 
 const UUID = '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 
-/** The form the contract takes of each parameter. Any other parameter is a defect of the page. */
+/**
+ * A forma que o contrato aceita de cada parâmetro. Qualquer outro parâmetro é um defeito da página.
+ */
 const PARAMETERS = {
   action: /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/,
   resourceType: /^[a-z][a-z_]*$/,
@@ -90,12 +93,12 @@ const PARAMETERS = {
 };
 
 /**
- * Starts the simulated trail of an organization.
+ * Inicia a trilha simulada de uma organização.
  *
  * @param {import('@playwright/test').Page} page
- * @param {{ id: string, role: string }} organization the organization, with the person's role
- * @param {{ events?: object[], people?: object[] }} [state] the events, newest first, and the
- *   people of the organization
+ * @param {{ id: string, role: string }} organization a organização, com o papel da pessoa
+ * @param {{ events?: object[], people?: object[] }} [state] os eventos, os mais novos primeiro, e
+ *   as pessoas da organização
  * @returns {Promise<{
  *   events: object[],
  *   people: object[],
@@ -103,8 +106,8 @@ const PARAMETERS = {
  *   queries: () => Array<Record<string, string>>,
  *   refuseNext: (resource: 'audit' | 'collaborators', answer: object) => void,
  *   hold: (resource: 'audit' | 'collaborators') => { release: () => void },
- * }>} the state, what was asked (`requests` as path and query inside the organization, `queries`
- *   the parameters of each reading of the trail), and two ways to shape the next answer
+ * }>} o estado, o que foi pedido (`requests` como caminho e consulta dentro da organização,
+ *   `queries` os parâmetros de cada leitura da trilha), e duas formas de moldar a próxima resposta
  */
 export async function simulateAudit(page, { id, role }, state = {}) {
   /** @type {Array<{ resource: string, answer?: object, wait?: Promise<void> }>} */
@@ -129,7 +132,7 @@ export async function simulateAudit(page, { id, role }, state = {}) {
     },
   };
 
-  /** The page of the trail for a query, or its refusal. */
+  /** A página da trilha para uma consulta, ou a recusa dela. */
   function audit(query) {
     if (!['OWNER', 'ADMIN'].includes(role)) {
       return problem(403, 'authorization.permission_denied');
@@ -191,10 +194,10 @@ export async function simulateAudit(page, { id, role }, state = {}) {
     }
     const next = overrides.findIndex((override) => override.resource === resource);
     const [override] = next === -1 ? [] : overrides.splice(next, 1);
-    // Judged when it arrives, as the backend does: what is held is the answer, not the question.
+    // Julgado quando chega, como o backend faz: o que fica retido é a resposta, não a pergunta.
     const answer = override?.answer ?? answers[resource](url.searchParams);
     await override?.wait;
-    // A request the page gave up on has nobody left to answer.
+    // Uma requisição de que a página desistiu não tem mais a quem responder.
     await route.fulfill(answer).catch(() => {});
   });
   return trail;

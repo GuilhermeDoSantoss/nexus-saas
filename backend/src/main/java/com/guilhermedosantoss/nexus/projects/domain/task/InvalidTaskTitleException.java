@@ -4,15 +4,15 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory;
 import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
-/** A task title that breaks the rule of {@link TaskTitle}; answered as {@code 400}. */
+/** Um título de tarefa que viola a regra de {@link TaskTitle}; é respondida como {@code 400}. */
 public final class InvalidTaskTitleException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("task.invalid_title");
 
-  /** Only {@link TaskTitle} decides this. */
+  /** Só {@link TaskTitle} decide isto. */
   InvalidTaskTitleException() {
     super(
         CODE,

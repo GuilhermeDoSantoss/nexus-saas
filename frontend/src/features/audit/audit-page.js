@@ -1,31 +1,31 @@
 /**
- * The audit trail of one organization (`/audit?organization=<id>`).
+ * A trilha de auditoria de uma organização (`/audit?organization=<id>`).
  *
- * Who did what, to which item, and when, newest first, for whoever administers the organization.
- * This module is the page: which state it starts in and its layout. The filters and the events
- * are in event-list.js.
+ * Quem fez o quê, em que item e quando, os eventos mais novos primeiro, para quem administra a
+ * organização. Este módulo é a página: em que estado ela começa e o layout dela. Os filtros e os
+ * eventos ficam em event-list.js.
  *
- * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations` (app-page.js), on
- * `GET …/audit` (audit-trail.js) and on `GET …/collaborators` for the names of the people an event
- * was done to (people-directory.js). States of the page:
+ * Depende de `GET /app/api/v1/session` e `GET /app/api/v1/organizations` (app-page.js), de `GET
+ * …/audit` (audit-trail.js) e de `GET …/collaborators`, para os nomes das pessoas a quem um evento
+ * foi feito (people-directory.js). Estados da página:
  *
- *   loading        the skeleton already in the document;
- *   content        the filters and the list, with its own loading, empty and error states;
- *   no permission  the person's role does not read the trail: said plainly, with the way back,
- *                  and nothing is asked of the API;
- *   suspended      the organization is suspended: named, explained, nothing else shown;
- *   not found      the address names no organization of this person.
+ *   carregando      o esqueleto que já está no documento;
+ *   conteúdo        os filtros e a lista, com os próprios estados de carregamento, vazio e erro;
+ *   sem permissão   o papel da pessoa não lê a trilha: dito com clareza, com o caminho de volta, e
+ *                   nada é pedido à API;
+ *   suspensa        a organização está suspensa: nomeada, explicada, e nada mais é mostrado;
+ *   não encontrada  o endereço não nomeia nenhuma organização desta pessoa.
  *
- * Rules that matter when changing this:
+ * Regras que importam ao mudar isto:
  *
- * - The page only reads. Nothing here, nor in the API, changes or removes an event.
- * - The trail is administrative and carries no financial data. An action or a type of item this
- *   page has no words for is said to be unknown, never shown as its code: whatever the backend
- *   starts recording appears here only after somebody decided how.
- * - The organization comes from the address, is bound to an organization scope, and every request
- *   goes through that scope.
- * - The role was read when the page opened. Whoever loses it meanwhile is refused by the backend,
- *   and the list says so.
+ * - A página só lê. Nada aqui, nem na API, muda ou remove um evento.
+ * - A trilha é administrativa e não traz dados financeiros. De uma ação ou um tipo de item para o
+ *   qual esta página não tem palavras, ela diz que é desconhecido, e nunca mostra o código: o que o
+ *   backend passar a registrar só aparece aqui depois que alguém decidir como.
+ * - A organização vem do endereço, fica presa a um escopo de organização, e toda requisição passa
+ *   por esse escopo.
+ * - O papel foi lido quando a página abriu. Quem o perder nesse meio-tempo é recusado pelo backend,
+ *   e a lista diz isso.
  */
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
 import { createPeopleDirectory } from '../../shared/api/people-directory.js';
@@ -45,18 +45,18 @@ const content = /** @type {HTMLElement} */ (document.getElementById('audit-conte
 const header = /** @type {HTMLElement} */ (document.getElementById('app-header'));
 const navigation = /** @type {HTMLElement} */ (document.getElementById('section-nav'));
 
-/** The title the document has while it names no organization, as audit.html declares it. */
+/** O título do documento enquanto ele não nomeia nenhuma organização, como audit.html o declara. */
 const PAGE_TITLE = document.title;
 
 /**
- * Draws the page for a person whose role reads the trail.
+ * Desenha a página para uma pessoa cujo papel lê a trilha.
  *
  * @param {object} context
- * @param {import('../../shared/api/session-api.js').Session} context.session the signed-in session
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization the
- *   organization on screen, as the backend listed it for this person
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
+ * @param {import('../../shared/api/session-api.js').Session} context.session a sessão em uso
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization a
+ *   organização na tela, como o backend a listou para esta pessoa
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por que passa toda requisição da página
  * @returns {void}
  */
 function showTrail({ session, organization, scope }) {
@@ -77,7 +77,7 @@ function showTrail({ session, organization, scope }) {
   });
   const events = createEventList({ session, organization, scope, directory, page });
 
-  // The name was typed by whoever created the organization: written as text everywhere.
+  // O nome foi digitado por quem criou a organização: escrito como texto em todo lugar.
   document.title = `Auditoria · ${organization.name} · Nexus`;
   showContent(
     content,
@@ -108,14 +108,14 @@ function showTrail({ session, organization, scope }) {
 }
 
 /**
- * Decides which state the page starts in and draws it.
+ * Decide em que estado a página começa e o desenha.
  *
- * Nothing is requested for an address that names no organization of this person, for a suspended
- * one, or for a role that could only be refused.
+ * Nada é pedido para um endereço que não nomeia nenhuma organização desta pessoa, para uma
+ * suspensa, ou para um papel que só poderia ser recusado.
  *
- * @param {import('../../shared/components/app-page.js').AppPage} page the session and the person's
- *   organizations
- * @param {string | null} organizationId the identifier in the address, already checked for form
+ * @param {import('../../shared/components/app-page.js').AppPage} page a sessão e as organizações da
+ *   pessoa
+ * @param {string | null} organizationId o identificador do endereço, com a forma já conferida
  * @returns {void}
  */
 function start(page, organizationId) {
@@ -141,7 +141,7 @@ function start(page, organizationId) {
     return;
   }
   const scope = createOrganizationScope(organization.id);
-  // Leaving the page closes the scope: nothing in flight is delivered to a page on its way out.
+  // Sair da página fecha o escopo: nada em andamento é entregue a uma página que está saindo.
   window.addEventListener('pagehide', () => scope.close(), { once: true });
   showTrail({ session: page.session, organization, scope });
 }

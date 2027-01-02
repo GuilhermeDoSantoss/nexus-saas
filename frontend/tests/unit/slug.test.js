@@ -1,6 +1,6 @@
 /**
- * The short name of an organization: the suggestion made from the name and the check made before
- * the request. The backend decides; these keep the form from sending what it would refuse.
+ * O nome curto de uma organização: a sugestão feita a partir do nome e a conferência feita antes da
+ * requisição. Quem decide é o backend; estas evitam que o formulário envie o que ele recusaria.
  */
 import { describe, expect, it } from 'vitest';
 import {

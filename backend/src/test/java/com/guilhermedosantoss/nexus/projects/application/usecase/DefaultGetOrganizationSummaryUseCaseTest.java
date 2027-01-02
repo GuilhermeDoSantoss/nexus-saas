@@ -33,10 +33,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * The summary of an organization against the real permission matrix, with recording stand-ins for
- * the queries: the scope each role gets, everything read in one read-only transaction, the reader
- * and the day passed on untouched, and nothing counted when the matrix refuses. The SQL is proven
- * against PostgreSQL in {@code OrganizationSummaryIntegrationTest}.
+ * O resumo de uma organização com a matriz de permissões real e substitutos que registram no lugar
+ * das consultas: o alcance que cada papel recebe, tudo lido numa transação só de leitura, quem lê e
+ * o dia repassados sem mudança, e nada contado quando a matriz recusa. O SQL está provado no
+ * PostgreSQL em {@code OrganizationSummaryIntegrationTest}.
  */
 class DefaultGetOrganizationSummaryUseCaseTest {
 
@@ -90,7 +90,9 @@ class DefaultGetOrganizationSummaryUseCaseTest {
         .containsExactly("begin", "indicators " + scope + " 2026-12-28", "members", "end");
   }
 
-  /** The count of members is {@code organizations}' decision: an empty answer passes as it is. */
+  /**
+   * A contagem de membros é decisão de {@code organizations}: uma resposta vazia passa como está.
+   */
   @Test
   void anUnknownNumberOfMembersIsNeverTurnedIntoZero() {
     OrganizationSummary summary =
@@ -102,8 +104,8 @@ class DefaultGetOrganizationSummaryUseCaseTest {
   }
 
   /**
-   * If the matrix ever stopped giving a role the projects, or gave it the projects without their
-   * tasks, the summary refuses before any statement instead of telling how much work exists.
+   * Se a matriz um dia deixasse de dar os projetos a um papel, ou desse os projetos sem as tarefas
+   * deles, o resumo recusa antes de qualquer comando, em vez de dizer quanto trabalho existe.
    */
   @ParameterizedTest
   @EnumSource(
@@ -132,7 +134,7 @@ class DefaultGetOrganizationSummaryUseCaseTest {
         .execute(new GetOrganizationSummaryQuery(access(role), TODAY));
   }
 
-  // The real matrix, except that one permission is refused to everyone.
+  // A matriz real, com a diferença de que uma permissão é recusada a todos.
   private PermissionGuard withholding(Permission withheld) {
     return new PermissionGuard() {
       @Override

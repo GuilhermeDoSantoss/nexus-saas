@@ -14,9 +14,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The audit action catalog (AUD-04): every entry fits the trail's closed shapes, codes are unique,
- * and the identifier shapes accept generated UUIDs and refuse everything that could carry personal
- * or secret data, without repeating the refused value in the error.
+ * O catálogo de ações da auditoria (AUD-04): toda entrada cabe nas formas fechadas da trilha, os
+ * códigos são únicos, e as formas de identificador aceitam UUIDs gerados e recusam tudo o que
+ * poderia levar dado pessoal ou secreto, sem repetir no erro o valor recusado.
  */
 class AuditActionTest {
 
@@ -27,8 +27,8 @@ class AuditActionTest {
   void everyEntryFitsTheShapesTheTrailStores(AuditAction action) {
     assertThat(AuditShapes.isAction(action.code())).as(action.code()).isTrue();
     assertThat(AuditShapes.isResourceType(action.resourceType())).as(action.code()).isTrue();
-    // The resource type names the aggregate the action belongs to: project.member_* is about a
-    // project_member, never about something unrelated.
+    // O tipo de recurso nomeia o aggregate a que a ação pertence: project.member_* é sobre um
+    // project_member, nunca sobre outra coisa.
     assertThat(action.resourceType())
         .startsWith(action.code().substring(0, action.code().indexOf('.')));
     assertThat(AuditAction.ofCode(action.code())).contains(action);
@@ -42,7 +42,7 @@ class AuditActionTest {
     assertThat(AuditAction.ofCode("organization.deleted")).isEmpty();
   }
 
-  /** Both ways: whatever is called a payment is financial, and nothing else is. */
+  /** Nos dois sentidos: tudo o que se chama de pagamento é financeiro, e nada mais é. */
   @ParameterizedTest
   @EnumSource(AuditAction.class)
   void theEventsOfAPaymentAreTheFinancialOnes(AuditAction action) {
@@ -60,8 +60,8 @@ class AuditActionTest {
   }
 
   /**
-   * What must never become a resource identifier: e-mail, names, tokens and JWTs, card and document
-   * numbers, free text, and other spellings of a UUID (one spelling per resource).
+   * O que nunca pode virar identificador de recurso: e-mail, nomes, tokens e JWTs, números de
+   * cartão e de documento, texto livre e outras grafias de um UUID (uma grafia só por recurso).
    */
   @ParameterizedTest
   @ValueSource(

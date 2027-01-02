@@ -22,9 +22,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Which role changes release a member's open tasks (TSK-03), decided by the real matrix: only a
- * change from a role that may hold tasks to one that may not (VIEWER). Each released task is
- * audited with the administrator as actor; a promotion releases and restores nothing.
+ * Quais mudanças de papel liberam as tarefas abertas de um membro (TSK-03), decidido pela matriz
+ * real: só a mudança de um papel que pode ter tarefas para um que não pode (VIEWER). Cada tarefa
+ * liberada vai para a auditoria com o administrador como autor; uma promoção não libera nem devolve
+ * nada.
  */
 class ReleaseTasksOnRoleChangeTest {
 

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** An amount is a positive whole number of cents of one currency, and equality is exact. */
+/** Um valor é um número inteiro e positivo de centavos de uma moeda, e a igualdade é exata. */
 class MoneyTest {
 
   @Test
@@ -22,7 +22,7 @@ class MoneyTest {
     assertThat(Money.brl(4990).currency().getCurrencyCode()).isEqualTo("BRL");
   }
 
-  /** One cent less, one cent more or another currency is not the price. */
+  /** Um centavo a menos, um centavo a mais ou outra moeda não é o preço. */
   @Test
   void anyDifferenceIsAnotherAmount() {
     assertThat(Money.brl(4990))
@@ -43,8 +43,8 @@ class MoneyTest {
   }
 
   /**
-   * No way in or out through a binary fraction: neither a constructor nor a method of the type
-   * takes or returns a {@code float} or a {@code double}, primitive or boxed.
+   * Não há entrada nem saída por uma fração binária: nem construtor nem método do tipo recebe ou
+   * devolve {@code float} ou {@code double}, primitivo ou encaixotado.
    */
   @Test
   void noBinaryFractionEntersOrLeaves() {

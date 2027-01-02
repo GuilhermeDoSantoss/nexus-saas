@@ -1,8 +1,8 @@
 /**
- * Application layer of the {@code audit} module: use cases (inbound ports), outbound ports and the
- * input/output records exchanged with callers.
+ * Camada de aplicação do módulo {@code audit}: casos de uso (portas de entrada), portas de saída e
+ * os records de entrada e saída trocados com quem chama.
  *
- * <p>Framework-free. Other modules may depend only on {@code application.usecase} and {@code
- * application.dto} of this module.
+ * <p>Não depende de framework. Os outros módulos só podem depender de {@code application.usecase} e
+ * {@code application.dto} deste.
  */
 package com.guilhermedosantoss.nexus.audit.application;

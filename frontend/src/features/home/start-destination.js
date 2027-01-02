@@ -1,15 +1,15 @@
 /**
- * Where a signed-in person starts, given the organizations they belong to.
+ * Por onde uma pessoa conectada começa, dadas as organizações a que pertence.
  *
- * Kept apart from the page that performs the navigation so the rule can be tested without a
- * browser, and so the rule has one home: it is the product decision of the first-access journey
+ * Separado da página que faz a navegação para a regra poder ser testada sem um navegador, e para
+ * ela ter um lugar só: é a decisão de produto da jornada do primeiro acesso
  * (docs/product/USER_JOURNEYS.md, J1).
  *
- *   no organization           the form that creates one: there is nothing else to show yet;
- *   exactly one, active       that organization, without a stop at a list with a single line;
- *   anything else             the list, where the person chooses. A single organization that is
- *                             suspended also goes to the list, which says that it is suspended and
- *                             what that means, instead of opening a page that only refuses.
+ *   nenhuma organização      o formulário que cria uma: ainda não há outra coisa a mostrar;
+ *   exatamente uma, ativa    essa organização, sem parar em uma lista de uma linha só;
+ *   qualquer outro caso      a lista, onde a pessoa escolhe. Uma organização só, mas suspensa,
+ *                            também vai para a lista, que diz que ela está suspensa e o que isso
+ *                            significa, em vez de abrir uma página que só recusa.
  */
 import {
   NEW_ORGANIZATION_PATH,
@@ -18,11 +18,11 @@ import {
 } from '../../shared/utils/app-routes.js';
 
 /**
- * Chooses the first page of a signed-in person.
+ * Escolhe a primeira página de uma pessoa conectada.
  *
- * @param {Array<import('../../shared/api/organizations-api.js').MyOrganization>} organizations the
- *   person's organizations, as the backend listed them
- * @returns {string} a same-origin address to navigate to
+ * @param {Array<import('../../shared/api/organizations-api.js').MyOrganization>} organizations as
+ *   organizações da pessoa, como o backend as listou
+ * @returns {string} um endereço da mesma origem, para onde navegar
  */
 export function startDestination(organizations) {
   if (organizations.length === 0) {

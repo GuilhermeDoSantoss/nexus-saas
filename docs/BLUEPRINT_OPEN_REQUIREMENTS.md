@@ -1,6 +1,6 @@
 # Requisitos do Blueprint v3.1 ainda em aberto
 
-> **Summary (EN):** The 30 of the 128 blueprint requirements that are not fully met on 2027-01-02: 23 partial, 3 with a
+> **Summary (EN):** The 29 of the 128 blueprint requirements that are not fully met on 2027-01-02: 23 partial, 2 with a
 > divergence, 1 not implemented and 3 blocked. Each one lists what exists, what is missing and why, what it depends on, the
 > tests still to be written and the condition that closes it. Most of them wait for the real payment provider or for the
 > final homologation, not for missing backend code.
@@ -16,8 +16,8 @@ decisões citadas estão no [checklist](PROJECT_CHECKLIST.md).
 | Pagamento | 11 | O débito na página, e o sandbox do PagBank |
 | Entrega final | 10 | Homologação, UAT, documentos e publicação |
 | Processamento assíncrono | 5 | O P1, depois do aceite do P0; a medida no notebook é do P0 |
-| Divergências e fatores externos | 4 | Uma decisão, uma configuração do repositório, os lotes de tradução e acesso de rede |
-| **Total** | **30** | |
+| Divergências e fatores externos | 3 | Uma decisão, uma configuração do repositório e acesso de rede |
+| **Total** | **29** | |
 
 **O que depende do responsável:** a conta do sandbox (`EXT-03`), a URL pública (`EXT-04`), os dois checks obrigatórios
 (`EXT-08`), a medida no notebook (`FND-10`), a decisão sobre o Mockito (`GOV-46`), a tag e a publicação.
@@ -80,5 +80,4 @@ Aqui o trabalho técnico não resolve sozinho. O blueprint só muda por decisão
 |---|---|---|---|---|---|
 | **BP-STK-04** (Divergência). JUnit Jupiter, Mockito, Testcontainers, ArchUnit, Spotless com google-java-format | JUnit 6, Testcontainers 2, ArchUnit e Spotless em uso. **Testes:** Toda a suíte de `backend/src/test` | **Usar o Mockito, ou registrar que ele fica de fora.** Os dublês escritos à mão implementam as portas e acusam mudança de contrato na compilação. O `CLAUDE.md` proíbe dependência sem uso | Decisão do responsável (`GOV-46`) | Nenhum | Exceção registrada no ADR-000, ou o Mockito em uso num teste em que ajude |
 | **BP-QLT-03** (Divergência). Gate vermelho bloqueia merge | Ruleset da `main` com oito checks obrigatórios. **Testes:** Ruleset lido pela API; o PR 118 ficou bloqueado enquanto houve conversa em aberto | **Dois checks obrigatórios: o do frontend e o da análise de JavaScript.** É configuração do repositório, e a sessão não a altera | `EXT-08` | Um PR com o frontend quebrado aparece bloqueado | Ruleset com os dez checks |
-| **BP-DLV-12** (Divergência). Código e nomes em inglês; documentação pública em PT-BR | Nomes, contratos e commits em inglês; documentação em português. **Testes:** nenhum | **Traduzir os comentários que ainda estão em inglês.** O responsável trocou o inglês pelo português (`GOV-42`); a tradução vai por lotes, sem mudar comportamento | Lotes de tradução | Em cada lote, prova de que só comentário mudou | Varredura final sem comentário em inglês, fora migrations aplicadas, licenças, diretivas e identificadores |
 | **BP-PLN-04** (Parcial). Validar contra as referências oficiais listadas (Spring Boot, Gradle, springdoc, PostgreSQL, OWASP) | [STACK](architecture/STACK.md). **Testes:** nenhum | **Conferir as páginas oficiais que a rede da sessão não alcança.** `docs.spring.io` e outras cinco origens são recusadas pela rede | `EXT-05` | Não se aplica: é leitura | Cada referência lida na origem, com a data no registro da stack |

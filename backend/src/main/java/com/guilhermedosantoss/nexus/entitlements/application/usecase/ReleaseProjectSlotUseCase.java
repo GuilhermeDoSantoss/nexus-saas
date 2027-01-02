@@ -4,15 +4,15 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UnitUseCase;
 
 /**
- * Returns one active project slot to the organization (PRJ-04, FR-PRJ-07): the counter goes down by
- * exactly one, in the caller's tenant transaction, so the slot comes back if and only if the change
- * that freed it commits.
+ * Devolve à organização uma vaga de projeto ativo (PRJ-04, FR-PRJ-07): o contador desce exatamente
+ * um, na transação de tenant de quem chama, então a vaga volta se, e somente se, a mudança que a
+ * liberou for confirmada.
  *
- * <p>The only way another module releases quota. Called after {@link LockProjectQuotaUseCase} in
- * the same transaction and after the caller proved that one active project stops being active. The
- * counter never goes below zero: a release with no active project counted is a consistency defect
- * and fails, rolling the whole transaction back.
+ * <p>É o único jeito de outro módulo devolver quota. É chamado depois de {@link
+ * LockProjectQuotaUseCase}, na mesma transação, e depois de quem chama provar que um projeto ativo
+ * deixa de ser. O contador nunca fica abaixo de zero: uma devolução sem nenhum projeto ativo
+ * contado é um defeito de consistência e falha, desfazendo a transação inteira.
  *
- * @throws IllegalStateException if the counter is missing or already at zero
+ * @throws IllegalStateException se o contador não existe ou já está em zero
  */
 public interface ReleaseProjectSlotUseCase extends UnitUseCase<TenantContext> {}

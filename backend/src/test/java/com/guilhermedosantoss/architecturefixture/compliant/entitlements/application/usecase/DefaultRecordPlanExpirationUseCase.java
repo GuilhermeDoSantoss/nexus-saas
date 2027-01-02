@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.compliant.entitlements.applic
 
 import com.guilhermedosantoss.architecturefixture.compliant.shared.application.usecase.SystemTenantAccess;
 
-/** The routine of this module, which works in an organization for nobody. */
+/** A rotina deste módulo, que trabalha numa organização sem ser por ninguém. */
 public final class DefaultRecordPlanExpirationUseCase implements RecordPlanExpirationUseCase {
 
   private final SystemTenantAccess access;

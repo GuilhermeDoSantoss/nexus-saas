@@ -1,5 +1,5 @@
 /**
- * Cross-cutting observability of the HTTP edge: the correlation id that ties a response to the log
- * entries produced while serving it.
+ * Observabilidade transversal da borda HTTP: o identificador de correlação, que liga uma resposta
+ * aos registros de log produzidos enquanto ela era atendida.
  */
 package com.guilhermedosantoss.nexus.bootstrap.observability;

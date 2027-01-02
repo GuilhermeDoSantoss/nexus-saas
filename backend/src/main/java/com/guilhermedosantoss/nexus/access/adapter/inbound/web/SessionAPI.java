@@ -12,15 +12,15 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * Current browser session ({@code IAM-02}, {@code IAM-04}).
+ * A sessão atual do navegador ({@code IAM-02}, {@code IAM-04}).
  *
- * <p>Served by the browser filter chain, which only lets an authenticated session through; without
- * one the caller receives {@code 401 auth.authentication_required} and starts a login at {@code
- * /oauth2/authorization/keycloak}. The response never contains a token.
+ * <p>É atendida pela cadeia do navegador, que só deixa passar uma sessão autenticada; sem uma, quem
+ * chama recebe {@code 401 auth.authentication_required} e começa uma entrada em {@code
+ * /oauth2/authorization/keycloak}. A resposta nunca contém um token.
  */
 public interface SessionAPI {
 
-  /** The signed-in identity of this browser session. */
+  /** A identidade que entrou nesta sessão do navegador. */
   @Tag(name = "Sessão")
   @Operation(
       operationId = "getSession",

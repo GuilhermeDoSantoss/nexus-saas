@@ -1,35 +1,34 @@
 /**
- * Acceptance of an invitation by the signed-in person.
+ * O aceite de um convite pela pessoa conectada.
  *
- * Backend contract (openapi/nexus-api.yaml): `POST /app/api/v1/invitations/accept` with
- * `{ "token": "..." }`. It is deliberately a `POST` and never a `GET`: opening a link, or a mail
- * scanner following it, must not consume an invitation. The route names no organization; the
- * backend finds it from the token, and answers with the organization the person now belongs to.
+ * Contrato do backend (openapi/nexus-api.yaml): `POST /app/api/v1/invitations/accept` com `{
+ * "token": "..." }`. É um `POST` de propósito, e nunca um `GET`: abrir um link, ou um verificador
+ * de e-mail que o siga, não pode consumir um convite. A rota não nomeia nenhuma organização; o
+ * backend a encontra pelo token, e responde com a organização a que a pessoa agora pertence.
  *
- * The backend accepts only when all of these hold, and answers a different code for each refusal
- * (docs/architecture/INVITATIONS.md): the person's e-mail is verified by the identity provider and
- * is the address invited; the invitation is pending and within its validity; the organization is
- * active; whoever invited may still grant that role; and the person is not already a member.
+ * O backend só aceita quando tudo isto vale, e responde um código diferente para cada recusa
+ * (docs/architecture/INVITATIONS.md): o e-mail da pessoa foi verificado pelo provedor de identidade
+ * e é o endereço convidado; o convite está pendente e dentro da validade; a organização está ativa;
+ * quem convidou ainda pode conceder aquele papel; e a pessoa ainda não é membro.
  */
 import { request } from '../../shared/api/http-client.js';
 
 /**
  * @typedef {object} AcceptedInvitation
- * @property {string} organizationId the organization the person now belongs to
- * @property {import('../../shared/utils/roles.js').RoleCode} role the role the invitation granted
+ * @property {string} organizationId a organização a que a pessoa agora pertence
+ * @property {import('../../shared/utils/roles.js').RoleCode} role o papel que o convite concedeu
  */
 
 /**
- * Accepts an invitation.
+ * Aceita um convite.
  *
- * Not repeated by anything but the person: the request changes state, and an acceptance sent
- * twice is refused the second time (`409 invitation.not_pending`) because an invitation is used
- * once.
+ * Só a pessoa o repete, e mais nada: a requisição muda o estado, e um aceite enviado duas vezes é
+ * recusado na segunda (`409 invitation.not_pending`), porque um convite é usado uma vez.
  *
- * @param {string} token the token of the invitation link
- * @returns {Promise<AcceptedInvitation>} the organization joined and the role granted
+ * @param {string} token o token do link do convite
+ * @returns {Promise<AcceptedInvitation>} a organização em que a pessoa entrou e o papel concedido
  * @throws {import('../../shared/api/problem.js').ApiError} `403 invitation.recipient_unverified`,
- *   `403 tenant.suspended`, `404 invitation.not_found`, or `409` with the reason in the code
+ *   `403 tenant.suspended`, `404 invitation.not_found`, ou `409` com o motivo no código
  */
 export function acceptInvitation(token) {
   return /** @type {Promise<AcceptedInvitation>} */ (

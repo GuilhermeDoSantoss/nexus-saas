@@ -4,27 +4,26 @@ import com.guilhermedosantoss.nexus.entitlements.application.dto.ActivateSubscri
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Starts the PRO period that a payment bought ({@code UC-ENT-04}, {@code PAY-04}). This is the only
- * way to the PRO plan: there is no operator, route or script that gives it without a payment.
+ * Começa o período PRO que um pagamento comprou ({@code UC-ENT-04}, {@code PAY-04}). É o único
+ * caminho para o plano PRO: não há operador, rota ou script que o dê sem um pagamento.
  *
- * <p>The answer is whether a period was started. It is {@code false} when the organization already
- * has a paid period in force: a second payment does not extend it nor start another ({@code
- * GOV-39}), and the caller, who knows about the money, records that it has to go back. A period
- * that already ended is not in the way. Nor is a suspended one, which nothing writes today: whether
- * a reversal should block another purchase is still to be decided (ADR-012).
+ * <p>A resposta é se um período foi começado. É {@code false} quando a organização já tem um
+ * período pago em vigor: um segundo pagamento não o prolonga nem começa outro ({@code GOV-39}), e
+ * quem chama, que é quem sabe do dinheiro, registra que ele tem de voltar. Um período que já
+ * terminou não atrapalha. Um suspenso também não, e hoje nada grava um: se um estorno deve impedir
+ * outra compra ainda está por decidir (ADR-012).
  *
- * <p>Joins the caller's tenant transaction and never opens one: the confirmation of the payment,
- * the period and their audit events are committed together or not at all. The caller has already
- * locked the plan state with {@link LockProjectQuotaUseCase} in that transaction. The lock is what
- * makes the question "is there a period in force?" have one answer for two payments confirmed at
- * the same time, and what a project creation waits for before it reads the new limit.
+ * <p>Participa da transação de tenant de quem chama e nunca abre uma: a confirmação do pagamento, o
+ * período e os eventos de auditoria deles são confirmados juntos ou não são. Quem chama já travou o
+ * estado do plano com {@link LockProjectQuotaUseCase} nessa transação. É o lock que faz a pergunta
+ * "há um período em vigor?" ter uma resposta só para dois pagamentos confirmados ao mesmo tempo, e
+ * é por ele que a criação de um projeto espera antes de ler o novo limite.
  *
- * <p>The same payment asked twice fails on the unique index of the database, and takes the
- * transaction with it: the caller only gets here once for each payment, because only the first
- * confirmation changes it.
+ * <p>O mesmo pagamento pedido duas vezes falha no índice único do banco e leva a transação junto:
+ * quem chama só chega aqui uma vez por pagamento, porque só a primeira confirmação o altera.
  *
- * <p>It asks for no permission. Nobody does this on their own behalf; who may start a purchase was
- * decided when it was started.
+ * <p>Não pede permissão nenhuma. Ninguém faz isto em nome próprio; quem podia começar uma compra
+ * foi decidido quando ela começou.
  */
 public interface ActivateSubscriptionUseCase
     extends UseCase<ActivateSubscriptionCommand, Boolean> {}

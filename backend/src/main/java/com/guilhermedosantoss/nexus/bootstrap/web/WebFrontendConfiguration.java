@@ -14,40 +14,41 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;
 
 /**
- * Delivers the built interface: the pages of {@link StaticPage} and the files they load.
+ * Entrega a interface construída: as páginas de {@link StaticPage} e os arquivos que elas carregam.
  *
- * <p>Two mappings, and nothing else of the build output is reachable:
+ * <p>São dois mapeamentos, e nada mais da saída do build é alcançável:
  *
  * <ul>
- *   <li>each page, by its exact address, answered from memory ({@link StaticPageHandler});
- *   <li>{@code /assets/**}, answered from the {@code assets/} directory of the build. The framework
- *       resolves the file inside that directory only and refuses a path that leaves it.
+ *   <li>cada página, pelo endereço exato, respondida da memória ({@link StaticPageHandler});
+ *   <li>{@code /assets/**}, respondido do diretório {@code assets/} do build. O framework só
+ *       resolve o arquivo dentro desse diretório e recusa um caminho que saia dele.
  * </ul>
  *
- * <p>Who may call these addresses is decided by the security chain of the pages ({@code
- * HttpSecurityConfiguration}), which matches the same catalog; a mapping declared here without a
- * rule there stays denied by the catch-all chain.
+ * <p>Quem pode chamar estes endereços é decidido pela cadeia de segurança das páginas ({@code
+ * HttpSecurityConfiguration}), que usa o mesmo catálogo; um mapeamento declarado aqui sem regra lá
+ * continua negado pela cadeia que recusa todo o resto.
  *
- * <p>The documents of {@link ErrorPage} are read here too, but have no mapping: the error rendering
- * sends them as the body of a refusal ({@link ErrorPages}).
+ * <p>Os documentos de {@link ErrorPage} também são lidos aqui, mas não têm mapeamento: a montagem
+ * do erro os envia como corpo de uma recusa ({@link ErrorPages}).
  *
- * <p>Startup is the integrity check of the deployment: the application refuses to start when a
- * document of either catalog is missing, or names a file under {@code /assets/} that does not exist
- * ({@link BuiltInterface}). A partial copy of the build is found then, not by the first visitor.
+ * <p>A subida é a conferência de integridade da implantação: a aplicação se recusa a subir quando
+ * um documento de qualquer dos catálogos falta, ou cita um arquivo de {@code /assets/} que não
+ * existe ({@link BuiltInterface}). Uma cópia incompleta do build é descoberta ali, e não pelo
+ * primeiro visitante.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(WebFrontendSettings.class)
 class WebFrontendConfiguration implements WebMvcConfigurer {
 
   /**
-   * After the controllers (order 0), before the framework's own static resource mapping: a page
-   * address is never answered by anything but its handler.
+   * Depois dos controllers (ordem 0) e antes do mapeamento de recursos estáticos do framework: o
+   * endereço de uma página nunca é respondido por outra coisa que não o handler dela.
    */
   private static final int PAGE_MAPPING_ORDER = 1;
 
   /**
-   * A file whose name contains a hash of its content never changes, so the browser may keep it for
-   * a year without asking again.
+   * Um arquivo cujo nome contém um hash do conteúdo nunca muda, então o navegador pode guardá-lo
+   * por um ano sem perguntar de novo.
    */
   private static final CacheControl IMMUTABLE_ASSET =
       CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
@@ -59,10 +60,10 @@ class WebFrontendConfiguration implements WebMvcConfigurer {
   }
 
   /**
-   * Maps {@code /assets/**} to the assets directory of the build.
+   * Mapeia {@code /assets/**} para o diretório de arquivos do build.
    *
-   * <p>No {@code Last-Modified}: with a year of immutable caching there is nothing to revalidate,
-   * and the header would only publish when the image was built.
+   * <p>Sem {@code Last-Modified}: com um ano de cache imutável não há o que revalidar, e o
+   * cabeçalho só publicaria quando a imagem foi construída.
    */
   @Override
   public void addResourceHandlers(ResourceHandlerRegistry registry) {
@@ -74,11 +75,12 @@ class WebFrontendConfiguration implements WebMvcConfigurer {
   }
 
   /**
-   * Maps each page of the catalog to a handler holding its document.
+   * Mapeia cada página do catálogo para um handler que tem o documento dela.
    *
-   * @param resources resolves {@code nexus.web.root}
-   * @return the mapping of the pages
-   * @throws IllegalStateException when the build output is incomplete (see the class comment)
+   * @param resources resolve {@code nexus.web.root}
+   * @return o mapeamento das páginas
+   * @throws IllegalStateException quando a saída do build está incompleta (ver o comentário da
+   *     classe)
    */
   @Bean
   HandlerMapping staticPageHandlerMapping(ResourceLoader resources) {
@@ -91,12 +93,13 @@ class WebFrontendConfiguration implements WebMvcConfigurer {
   }
 
   /**
-   * The documents sent instead of the JSON problem to a person who opened an address that cannot be
-   * answered. Read from the same build, under the same integrity check, as the pages.
+   * Os documentos enviados no lugar do problema em JSON a quem abriu um endereço que não pode ser
+   * respondido. São lidos do mesmo build, sob a mesma conferência de integridade das páginas.
    *
-   * @param resources resolves {@code nexus.web.root}
-   * @return the documents, in memory
-   * @throws IllegalStateException when the build output is incomplete (see the class comment)
+   * @param resources resolve {@code nexus.web.root}
+   * @return os documentos, em memória
+   * @throws IllegalStateException quando a saída do build está incompleta (ver o comentário da
+   *     classe)
    */
   @Bean
   ErrorPages errorPages(ResourceLoader resources) {

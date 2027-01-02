@@ -5,17 +5,17 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * {@code 428 request.precondition_required} ({@code API-04}, RFC 6585 section 3): a change that
- * must name the version it was based on arrived without one. Nothing was written. Thrown by {@link
- * VersionCondition} when the use case evaluates the precondition, after its normal checks.
+ * {@code 428 request.precondition_required} ({@code API-04}, RFC 6585, seção 3): uma mudança que
+ * tem de citar a versão em que se baseou chegou sem ela. Nada foi escrito. É lançada por {@link
+ * VersionCondition} quando o caso de uso avalia a precondição, depois das conferências normais.
  *
- * <p>Two cases share the code, each with a detail that says how to resubmit, as RFC 6585 asks:
- * {@code If-Match} absent, and {@code If-Match: *}. The wildcard is valid HTTP and true for any
- * existing resource (RFC 9110 section 13.1.1), so it is a precondition, but not the one this API
- * requires: it cannot tell the server that the client worked on the current copy, which is the
- * purpose RFC 6585 gives to requiring conditional requests. Refusing it is a Nexus rule, not a
- * syntax error, hence {@code 428} and not {@code 400}; and it is not a failed condition, hence not
- * {@code 412}. The detail never repeats the value sent.
+ * <p>Dois casos usam o mesmo código, cada um com um texto que diz como enviar de novo, como a RFC
+ * 6585 pede: {@code If-Match} ausente e {@code If-Match: *}. O curinga é HTTP válido e verdadeiro
+ * para todo recurso que existe (RFC 9110, seção 13.1.1), então é uma precondição, mas não a que
+ * esta API exige: ele não consegue dizer ao servidor que o cliente trabalhou sobre a cópia atual, o
+ * objetivo que a RFC 6585 dá à exigência de requisições condicionais. Recusá-lo é uma regra do
+ * Nexus, não um erro de sintaxe, e por isso é {@code 428}, não {@code 400}; e não é uma condição
+ * que falhou, e por isso não é {@code 412}. O texto nunca repete o valor enviado.
  */
 public final class PreconditionRequiredException extends NexusException {
 
@@ -27,13 +27,13 @@ public final class PreconditionRequiredException extends NexusException {
     super(CODE, ErrorCategory.PRECONDITION_REQUIRED, detail);
   }
 
-  /** {@code If-Match} was not sent. */
+  /** {@code If-Match} não foi enviado. */
   public static PreconditionRequiredException missing() {
     return new PreconditionRequiredException(
         "Send If-Match with the ETag of the version you read.");
   }
 
-  /** {@code If-Match: *} was sent: it names no version. */
+  /** {@code If-Match: *} foi enviado: não cita versão nenhuma. */
   public static PreconditionRequiredException wildcard() {
     return new PreconditionRequiredException(
         "If-Match: * names no version and is not accepted here."

@@ -1,7 +1,7 @@
 /**
- * Values exchanged between callers and use cases of every module.
+ * Valores trocados entre quem chama e os casos de uso de todos os módulos.
  *
- * <p>Only types with the same meaning in two or more modules belong here. Each module keeps its own
- * inputs and outputs in its own {@code application.dto} package.
+ * <p>Só cabem aqui os tipos com o mesmo significado em dois ou mais módulos. Cada módulo guarda as
+ * próprias entradas e saídas no seu pacote {@code application.dto}.
  */
 package com.guilhermedosantoss.nexus.shared.application.dto;

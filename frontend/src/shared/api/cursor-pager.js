@@ -1,86 +1,89 @@
 /**
- * Pages of a list of the API, one at a time.
+ * Páginas de uma lista da API, uma de cada vez.
  *
- * Every list of the browser API is paginated by an opaque cursor (docs/api/PAGINATION.md): a page
- * answers `{ items, nextCursor }`, and `nextCursor` is sent back, untouched, to get the page that
- * follows. There is no page number and no total on the wire. This module keeps the position of
- * one list on screen and offers the three moves a person makes: first page, next and previous.
+ * Toda lista da API do navegador é paginada por um cursor opaco (docs/api/PAGINATION.md): uma
+ * página responde `{ items, nextCursor }`, e o `nextCursor` é devolvido, intacto, para obter a
+ * página seguinte. Não há número de página nem total na resposta. Este módulo guarda a posição de
+ * uma lista na tela e oferece os três movimentos que uma pessoa faz: primeira página, próxima e
+ * anterior.
  *
- * Rules it applies so that no screen has to:
+ * Regras que ele aplica para nenhuma tela precisar:
  *
- * - A cursor is never built, edited or kept beyond the list on screen. The cursors of the pages
- *   already visited stay in memory only, which is what makes "previous" possible; nothing is
- *   written to storage or to the address bar.
- * - The API may refuse a cursor it issued (`400` with the list's cursor code): the position no
- *   longer serves. As the contract prescribes, the cursor is discarded and the first page is
- *   requested once, and the page says so (`restarted`), so the screen can tell the person why the
- *   list went back to the beginning.
- * - Only the latest move counts. Asking for another page while one is loading cancels the older
- *   request, whose answer is never delivered.
+ * - Um cursor nunca é montado, editado nem guardado além da lista na tela. Os das páginas já
+ *   visitadas ficam só na memória, e é isso que torna "anterior" possível; nada é escrito em
+ *   armazenamento nem na barra de endereço.
+ * - A API pode recusar um cursor que emitiu (`400` com o código de cursor da lista): a posição não
+ *   serve mais. Como o contrato determina, o cursor é descartado e a primeira página é pedida uma
+ *   vez, e a página diz isso (`restarted`), para a tela poder contar por que a lista voltou ao
+ *   começo.
+ * - Só o último movimento conta. Pedir outra página enquanto uma carrega cancela a requisição mais
+ *   antiga, cuja resposta nunca é entregue.
  *
- * Authorization is not the pager's business: the backend resolves the organization and the
- * permission again on every page.
+ * Autorização não é assunto do paginador: o backend resolve a organização e a permissão de novo a
+ * cada página.
  */
 import { ApiError, UNEXPECTED_RESPONSE_CODE } from './problem.js';
 import { createLatestOnly } from '../utils/cancellation.js';
 
-/** Items per page when the screen does not choose; the API accepts 1 to 100 and defaults to 50. */
+/** Itens por página quando a tela não escolhe; a API aceita de 1 a 100 e usa 50 por padrão. */
 export const DEFAULT_PAGE_SIZE = 25;
 
-/** The most any list of the API answers in one page (openapi/nexus-api.yaml, `limit`). */
+/** O máximo que qualquer lista da API responde em uma página (openapi/nexus-api.yaml, `limit`). */
 export const LARGEST_PAGE = 100;
 
 /**
- * Codes with which the lists refuse a cursor: `project.invalid_cursor`,
- * `organization.invalid_member_cursor` and the like (docs/api/ERROR_CATALOG.md).
+ * Códigos com que as listas recusam um cursor: `project.invalid_cursor`,
+ * `organization.invalid_member_cursor` e semelhantes (docs/api/ERROR_CATALOG.md).
  */
 const INVALID_CURSOR_CODE = /\.invalid_(?:[a-z]+_)*cursor$/;
 
 /**
  * @template T
  * @typedef {object} Page
- * @property {T[]} items the items of the page, in the order of the list
- * @property {number} pageNumber position among the pages visited, starting at 1
- * @property {boolean} hasPrevious whether a page comes before this one
- * @property {boolean} hasNext whether the API announced another page
- * @property {boolean} restarted true when the list went back to its first page because the
- *   position asked for was no longer valid
+ * @property {T[]} items os itens da página, na ordem da lista
+ * @property {number} pageNumber a posição entre as páginas visitadas, a partir de 1
+ * @property {boolean} hasPrevious se há uma página antes desta
+ * @property {boolean} hasNext se a API anunciou outra página
+ * @property {boolean} restarted true quando a lista voltou à primeira página porque a posição
+ *   pedida não valia mais
  */
 
 /**
- * Creates the pager of one list.
+ * Cria o paginador de uma lista.
  *
  * @template T
  * @param {object} options
- * @param {(page: { cursor: string | null, limit: number, signal: AbortSignal }) => Promise<unknown>} options.loadPage
- *   requests one page; `cursor` is null for the first. Must pass `signal` to the request
- * @param {number} [options.limit] items per page, 1 to 100; defaults to {@link DEFAULT_PAGE_SIZE}
+ * @param {(page: { cursor: string | null, limit: number, signal: AbortSignal }) =>
+ *   Promise<unknown>} options.loadPage pede uma página; `cursor` é null para a primeira. Precisa
+ *   passar `signal` à requisição
+ * @param {number} [options.limit] itens por página, de 1 a 100; por padrão, {@link
+ *   DEFAULT_PAGE_SIZE}
  * @returns {{
  *   first: () => Promise<Page<T>>,
  *   next: () => Promise<Page<T>>,
  *   previous: () => Promise<Page<T>>,
  *   reload: () => Promise<Page<T>>,
  *   cancel: () => void,
- * }} every move resolves with the page it reached, throws the `ApiError` of the request, or
- *   throws a cancellation when a later move replaced it. `reload` asks again for the page on
- *   screen, after a change made its content stale
- * @throws {RangeError} when `limit` is outside the range the API accepts
+ * }} todo movimento termina com a página a que chegou, lança o `ApiError` da requisição, ou lança
+ *   um cancelamento quando um movimento posterior o substituiu. `reload` pede de novo a página na
+ *   tela, depois que uma mudança deixou o conteúdo dela desatualizado
+ * @throws {RangeError} quando `limit` está fora da faixa que a API aceita
  */
 export function createCursorPager({ loadPage, limit = DEFAULT_PAGE_SIZE }) {
   if (!Number.isInteger(limit) || limit < 1 || limit > LARGEST_PAGE) {
     throw new RangeError('A page holds 1 to 100 items');
   }
   const latest = createLatestOnly();
-  /** Cursor of each page visited so far; the first page has none. */
+  /** O cursor de cada página visitada até agora; a primeira não tem. */
   let trail = /** @type {Array<string | null>} */ ([null]);
-  /** Index, in `trail`, of the page on screen. */
+  /** A posição, em `trail`, da página na tela. */
   let position = 0;
-  /** Cursor of the page after the one on screen; null when it is the last. */
+  /** O cursor da página depois da que está na tela; null quando ela é a última. */
   let following = /** @type {string | null} */ (null);
 
   /**
-   * Requests the page at `target` of `visited` and, only when it arrives, makes it the page on
-   * screen. A failed or cancelled move leaves the position where it was.
+   * Pede a página `target` de `visited` e, só quando ela chega, faz dela a página na tela. Um
+   * movimento que falhou ou foi cancelado deixa a posição onde estava.
    */
   async function moveTo(visited, target) {
     return latest.run(async (signal) => {
@@ -97,7 +100,7 @@ export function createCursorPager({ loadPage, limit = DEFAULT_PAGE_SIZE }) {
         restarted = true;
         page = await read(null, signal);
       }
-      // A move replaced while its answer was being read must not change the position.
+      // Um movimento substituído enquanto a resposta era lida não pode mudar a posição.
       signal.throwIfAborted();
       trail = visited.slice(0, reached + 1);
       position = reached;
@@ -112,7 +115,7 @@ export function createCursorPager({ loadPage, limit = DEFAULT_PAGE_SIZE }) {
     });
   }
 
-  /** Requests one page and checks that it is the document the contract promises. */
+  /** Pede uma página e confere que ela é o documento que o contrato promete. */
   async function read(cursor, signal) {
     const page = /** @type {{ items?: unknown, nextCursor?: unknown }} */ (
       await loadPage({ cursor, limit, signal })
@@ -140,8 +143,8 @@ export function createCursorPager({ loadPage, limit = DEFAULT_PAGE_SIZE }) {
     },
     async reload() {
       const page = await moveTo(trail, position);
-      // The change that asked for the reload may have emptied the last page (its only item was
-      // removed): an empty page with others before it is shown as the page before.
+      // A mudança que pediu a releitura pode ter esvaziado a última página (o único item dela foi
+      // removido): uma página vazia com outras antes dela é mostrada como a anterior.
       return page.items.length === 0 && page.hasPrevious ? moveTo(trail, position - 1) : page;
     },
     cancel: () => latest.cancel(),
@@ -149,10 +152,10 @@ export function createCursorPager({ loadPage, limit = DEFAULT_PAGE_SIZE }) {
 }
 
 /**
- * Whether an error is the API refusing a cursor.
+ * Diz se um erro é a API recusando um cursor.
  *
- * @param {unknown} error what the page request threw
- * @returns {boolean} true for a `400` whose code is a list's cursor code
+ * @param {unknown} error o que a requisição da página lançou
+ * @returns {boolean} true para um `400` cujo código é o de cursor de uma lista
  */
 function isInvalidCursor(error) {
   return error instanceof ApiError && error.status === 400 && INVALID_CURSOR_CODE.test(error.code);

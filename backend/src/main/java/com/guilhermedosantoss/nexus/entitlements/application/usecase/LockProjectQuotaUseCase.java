@@ -4,16 +4,16 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UnitUseCase;
 
 /**
- * Locks the organization's usage counter until the caller's transaction ends (PRJ-04, ADR-006),
- * without changing it: the first step of any change that may release a project slot.
+ * Trava o contador de consumo da organização até o fim da transação de quem chama (PRJ-04,
+ * ADR-006), sem alterá-lo: o primeiro passo de toda mudança que pode devolver uma vaga de projeto.
  *
- * <p>Why a step of its own: the global lock order puts {@code usage} before {@code projects}, but
- * whether a slot is released is only known after the project is locked and checked. So archiving
- * locks the counter first with this use case, then the project, and only then calls {@link
- * ReleaseProjectSlotUseCase}. Joins the caller's tenant transaction and never opens one; called
- * outside one, it fails before touching the database. The wait is bounded; past the bound the call
- * fails as a transient error, never as a business refusal.
+ * <p>Por que é um passo próprio: a ordem global de locks põe {@code usage} antes de {@code
+ * projects}, mas só se sabe se uma vaga é devolvida depois de o projeto ser travado e conferido.
+ * Então o arquivamento trava primeiro o contador com este caso de uso, depois o projeto, e só então
+ * chama {@link ReleaseProjectSlotUseCase}. Participa da transação de tenant de quem chama e nunca
+ * abre uma; chamado fora de uma, falha antes de tocar no banco. A espera é limitada; passado o
+ * limite, a chamada falha como erro passageiro, nunca como recusa de negócio.
  *
- * @throws IllegalStateException if the organization has no counter (a broken provisioning)
+ * @throws IllegalStateException se a organização não tem contador (uma criação defeituosa)
  */
 public interface LockProjectQuotaUseCase extends UnitUseCase<TenantContext> {}

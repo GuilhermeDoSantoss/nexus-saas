@@ -26,11 +26,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Validates, converts and delegates the invitation endpoints ({@code ACC-03}); decides nothing.
+ * Valida, converte e delega os endpoints de convites ({@code ACC-03}); não decide nada.
  *
- * <p>An invitation identifier that is not a canonical UUID answers {@code 404
- * invitation.not_found}, the same as an identifier of another organization: the path reveals
- * nothing either way.
+ * <p>Um identificador de convite que não é um UUID canônico responde {@code 404
+ * invitation.not_found}, igual a um de outra organização: nos dois casos, o caminho não revela
+ * nada.
  */
 @RestController
 class InvitationController implements InvitationAPI {
@@ -70,7 +70,8 @@ class InvitationController implements InvitationAPI {
             INVITATIONS_PATH.replace("{tenantId}", access.context().tenantId().toString())
                 + "/"
                 + issued.invitation().id());
-    // The body holds a secret shown once: no cache, shared or private, may keep it.
+    // O corpo tem um segredo mostrado uma vez: nenhum cache, compartilhado ou privado, pode
+    // guardá-lo.
     return ResponseEntity.created(location)
         .cacheControl(CacheControl.noStore())
         .body(CreatedInvitationResponse.of(issued));
@@ -96,7 +97,7 @@ class InvitationController implements InvitationAPI {
         return id;
       }
     } catch (IllegalArgumentException notUuid) {
-      // Same answer as an invitation that does not exist.
+      // A mesma resposta de um convite que não existe.
     }
     throw new InvitationNotFoundException();
   }

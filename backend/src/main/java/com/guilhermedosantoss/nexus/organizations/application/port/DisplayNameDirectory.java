@@ -6,19 +6,19 @@ import java.util.Collection;
 import java.util.Map;
 
 /**
- * Display names of the people of one organization ({@code GOV-27}), read for a page of members at
- * once.
+ * Os nomes de exibição das pessoas de uma organização ({@code GOV-27}), lidos de uma vez para uma
+ * página de membros.
  *
- * <p>Contract: call inside the tenant transaction of {@code tenantId}. Only identities that are
- * active members of that organization have an entry; an identity of another organization, a removed
- * member or a person without a name has none. One call per page, never one per person. The names
- * are for display only and never decide anything.
+ * <p>Contrato: chamar dentro da transação de tenant de {@code tenantId}. Só as identidades que são
+ * membros ativos dessa organização têm uma entrada; uma de outra organização, um membro removido ou
+ * uma pessoa sem nome não têm. É uma chamada por página, nunca uma por pessoa. Os nomes são só para
+ * mostrar e nunca decidem nada.
  */
 public interface DisplayNameDirectory {
 
   /**
-   * The display names of those of {@code identities} that are active members of the organization of
-   * the current transaction and have a name.
+   * Os nomes de exibição das {@code identities} que são membros ativos da organização da transação
+   * atual e têm um.
    */
   Map<IdentityId, String> namesOf(TenantId tenantId, Collection<IdentityId> identities);
 }

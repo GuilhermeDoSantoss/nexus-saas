@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 
 /**
- * Proves that the application starts with its production configuration against a real PostgreSQL
- * and that the operational probes behave as orchestrators expect.
+ * Prova que a aplicação inicia com a configuração de produção dela contra um PostgreSQL real e que
+ * as sondas operacionais se comportam como os orquestradores esperam.
  */
 @IntegrationTest
 class ApplicationHealthIntegrationTest {
@@ -21,7 +21,7 @@ class ApplicationHealthIntegrationTest {
     this.http = new HttpProbe(port);
   }
 
-  /** The endpoint is anonymous: listing components would disclose the internal topology. */
+  /** O endpoint é anônimo: listar os componentes revelaria a topologia interna. */
   @Test
   void aggregateHealthIsPublicAndRevealsNoInternals() {
     HttpResponse<String> response = http.get("/actuator/health");
@@ -33,9 +33,10 @@ class ApplicationHealthIntegrationTest {
   }
 
   /**
-   * Liveness answers "should this process be restarted?". It keeps the Spring Boot default group
-   * (process state only): if the database were part of it, a database outage would make the
-   * orchestrator restart healthy instances in a loop. The dependency belongs to readiness, below.
+   * A sonda de vida responde "este processo deve ser reiniciado?". Ela mantém o grupo padrão do
+   * Spring Boot (só o estado do processo): se o banco fizesse parte dela, uma indisponibilidade
+   * dele faria o orquestrador reiniciar instâncias saudáveis sem parar. A dependência é da sonda de
+   * prontidão, abaixo.
    */
   @Test
   void livenessProbeReportsUpWithoutDependingOnExternalSystems() {
@@ -46,8 +47,8 @@ class ApplicationHealthIntegrationTest {
   }
 
   /**
-   * Readiness answers "may this instance receive traffic?". The integration profile shows the
-   * components of this group only, so the test can prove which indicators gate it.
+   * A sonda de prontidão responde "esta instância pode receber tráfego?". O profile de integração
+   * mostra só os componentes deste grupo, para o teste poder provar quais indicadores a controlam.
    */
   @Test
   void readinessProbeIsGatedByTheDatabase() {

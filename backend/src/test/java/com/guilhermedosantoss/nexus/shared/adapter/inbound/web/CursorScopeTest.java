@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 /**
- * What a cursor was issued for ({@code API-02}). The expected values were computed apart from this
- * code: a cursor that a client already holds must go on being accepted by the next version, so the
- * fingerprint of a scope may not change by accident.
+ * Para o que um cursor foi emitido ({@code API-02}). Os valores esperados foram calculados à parte
+ * deste código: um cursor que um cliente já tem precisa continuar sendo aceito pela versão
+ * seguinte, então a impressão digital de um escopo não pode mudar por acidente.
  */
 class CursorScopeTest {
 

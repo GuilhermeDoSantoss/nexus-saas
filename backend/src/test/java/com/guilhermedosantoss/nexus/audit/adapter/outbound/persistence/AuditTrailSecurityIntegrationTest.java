@@ -25,11 +25,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The database side of audit security (AUD-04): as the runtime role, inside its own organization,
- * an identifier that could carry personal or secret data is refused by {@code
- * audit_events_resource_id_identifier} even when the application's catalog is bypassed; and every
- * event stored in the test database, written by whichever flows ran before, uses a catalog action,
- * its resource type and its identifier shape.
+ * O lado do banco na segurança da auditoria (AUD-04): como a role de runtime, dentro da própria
+ * organização, um identificador que poderia levar dado pessoal ou secreto é recusado por {@code
+ * audit_events_resource_id_identifier} mesmo quando o catálogo da aplicação é contornado; e todo
+ * evento gravado no banco de teste, por quaisquer fluxos que tenham rodado antes, usa uma ação do
+ * catálogo, o tipo de recurso dela e a forma de identificador dela.
  */
 @IntegrationTest
 class AuditTrailSecurityIntegrationTest {
@@ -43,8 +43,8 @@ class AuditTrailSecurityIntegrationTest {
   @Autowired private DataSource dataSource;
 
   /**
-   * Each value is a well-formed action and type with an identifier the old character-only
-   * constraint accepted or that carries data: the new constraint refuses all of them by name.
+   * Cada valor é uma ação e um tipo bem formados, com um identificador que a constraint antiga, só
+   * de caracteres, aceitava ou que leva dados: a constraint nova recusa todos, pelo nome.
    */
   @Test
   void theDatabaseRefusesIdentifiersThatCouldCarrySensitiveData() {
@@ -86,9 +86,9 @@ class AuditTrailSecurityIntegrationTest {
   }
 
   /**
-   * Whatever the earlier tests recorded through the real use cases, every stored event is one of
-   * the catalog's actions, with that action's resource type and identifier shape, and holds no
-   * {@code @} anywhere: no e-mail reached the trail.
+   * Seja o que for que os testes anteriores registraram pelos casos de uso reais, todo evento
+   * gravado é uma das ações do catálogo, com o tipo de recurso e a forma de identificador dessa
+   * ação, e não tem {@code @} em lugar nenhum: nenhum e-mail chegou à trilha.
    */
   @Test
   void everyStoredEventFollowsTheCatalog() throws SQLException {

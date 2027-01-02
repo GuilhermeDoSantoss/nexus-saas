@@ -5,17 +5,18 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A revocation was asked for a membership that is already revoked. A conflict, not a silent no-op,
- * so a duplicated command is visible. The detail never names the person or the organization.
+ * Foi pedida a revogação de uma membership que já está revogada. É um conflito, e não um sucesso
+ * silencioso, para um comando duplicado ficar visível. O detalhe nunca nomeia a pessoa nem a
+ * organização.
  */
 public final class MembershipAlreadyRevokedException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("organization.membership_already_revoked");
 
-  /** Only {@link Membership} decides this. */
+  /** Só {@link Membership} decide isto. */
   MembershipAlreadyRevokedException() {
     super(CODE, ErrorCategory.CONFLICT, "The membership is already revoked.");
   }

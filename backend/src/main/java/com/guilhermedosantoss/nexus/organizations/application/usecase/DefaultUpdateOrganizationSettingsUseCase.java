@@ -18,35 +18,35 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.util.Objects;
 
 /**
- * Default {@link UpdateOrganizationSettingsUseCase}.
+ * O {@link UpdateOrganizationSettingsUseCase} padrão.
  *
- * <p><b>Order, and why.</b>
+ * <p><b>A ordem, e o motivo dela.</b>
  *
  * <ol>
- *   <li>Before any connection: the permission matrix ({@code ORGANIZATION_UPDATE_SETTINGS}, the
- *       OWNER only) and the name's own rules. A refused role or an invalid name never touches the
- *       database.
- *   <li>In one read-write tenant transaction, the caller's membership is locked and read again,
- *       with the same statement member administration uses ({@link MemberAdministration}): an OWNER
- *       demoted or removed after the request was resolved is refused ({@code 409} or {@code 404}),
- *       and cannot be demoted until this transaction ends.
- *   <li>The organization is read and the precondition evaluated, only now, after the permission and
- *       the membership: a request refused without it is refused the same way with it (RFC 9110
- *       section 13.2.1). Absent or {@code *}: {@code 428}; invalid: {@code 400}; a version it does
- *       not accept: {@code 412}. A name equal to the current one ends here: nothing to store or
- *       audit.
- *   <li>The name is written with {@code update ... where version = :read}, the version just read
- *       and accepted: if another change committed in between, nothing is written and the answer is
- *       {@code 412}. This statement, not the read before it, is what guarantees that no change is
- *       silently lost.
- *   <li>The audit event {@code organization.renamed}, last. It names the organization, never the
- *       old or the new name. Any failure rolls the whole transaction back.
+ *   <li>Antes de qualquer conexão: a matriz de permissões ({@code ORGANIZATION_UPDATE_SETTINGS}, só
+ *       OWNER) e as regras do próprio nome. Um papel recusado ou um nome inválido nunca chega ao
+ *       banco.
+ *   <li>Numa transação de tenant de escrita, a membership de quem chama é travada e lida de novo,
+ *       com o mesmo comando da administração de membros ({@link MemberAdministration}): um OWNER
+ *       rebaixado ou removido depois de a requisição ser resolvida é recusado ({@code 409} ou
+ *       {@code 404}) e não pode ser rebaixado até esta transação terminar.
+ *   <li>A organização é lida e a precondição avaliada só agora, depois da permissão e da
+ *       membership: uma requisição recusada sem ela é recusada do mesmo jeito com ela (RFC 9110,
+ *       seção 13.2.1). Ausente ou {@code *}: {@code 428}; inválida: {@code 400}; uma versão que ela
+ *       não aceita: {@code 412}. Um nome igual ao atual termina aqui: não há o que gravar nem
+ *       auditar.
+ *   <li>O nome é gravado com {@code update ... where version = :read}, a versão recém-lida e
+ *       aceita: se outra mudança foi confirmada no meio, nada é gravado e a resposta é {@code 412}.
+ *       É este comando, e não a leitura antes dele, que garante que nenhuma mudança se perde em
+ *       silêncio.
+ *   <li>O evento de auditoria {@code organization.renamed}, por último. Ele nomeia a organização,
+ *       nunca o nome antigo ou o novo. Qualquer falha desfaz a transação inteira.
  * </ol>
  *
- * <p><b>Locks.</b> Membership rows first (the lock statement of member administration), then the
- * organization row by the update. Member administration takes no lock on {@code tenants} beyond the
- * key share of its audit insert, which an update of the name does not conflict with, so the two
- * cannot wait for each other in a cycle.
+ * <p><b>Locks.</b> Antes as linhas de membership (o comando de lock da administração de membros),
+ * depois a linha da organização, pela atualização. A administração de membros não pega lock em
+ * {@code tenants} além do compartilhado de chave da inserção de auditoria, com o qual uma
+ * atualização do nome não conflita, então as duas não podem esperar uma pela outra em ciclo.
  */
 public final class DefaultUpdateOrganizationSettingsUseCase
     implements UpdateOrganizationSettingsUseCase {

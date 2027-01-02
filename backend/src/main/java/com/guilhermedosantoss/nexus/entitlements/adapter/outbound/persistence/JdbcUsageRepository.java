@@ -8,8 +8,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link UsageRepository} over {@code usage}: one row per organization, opened at zero by the
- * column default. A second open fails on the primary key, which is what provisioning wants.
+ * O {@link UsageRepository} sobre {@code usage}: uma linha por organização, aberta em zero pelo
+ * valor padrão da coluna. Abrir uma segunda falha na chave primária, que é o que a criação da
+ * organização quer.
  */
 @Component
 final class JdbcUsageRepository implements UsageRepository {

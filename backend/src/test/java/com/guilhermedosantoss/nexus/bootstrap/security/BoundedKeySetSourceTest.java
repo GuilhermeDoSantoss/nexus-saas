@@ -20,12 +20,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.util.unit.DataSize;
 
 /**
- * Rules of {@link BoundedKeySetSource}: when the provider may be asked for its keys, what is
- * answered in between, and who waits for whom ({@code SEC-06}).
+ * As regras de {@link BoundedKeySetSource}: quando as chaves podem ser pedidas ao provedor, o que
+ * se responde nesse meio-tempo e quem espera por quem ({@code SEC-06}).
  *
- * <p>Times are passed explicitly (milliseconds since an arbitrary origin), so no test sleeps. A key
- * id the held set lacks is modelled exactly as the decoder does it: a second call with {@link
- * JWKSetCacheRefreshEvaluator#referenceComparison(JWKSet)} on the set it was just given.
+ * <p>Os instantes são passados explicitamente (milissegundos desde uma origem qualquer), então
+ * nenhum teste dorme. Um identificador de chave que falta no conjunto guardado é modelado
+ * exatamente como o decodificador faz: uma segunda chamada com {@link
+ * JWKSetCacheRefreshEvaluator#referenceComparison(JWKSet)} sobre o conjunto que ele acabou de
+ * receber.
  */
 class BoundedKeySetSourceTest {
 
@@ -55,7 +57,9 @@ class BoundedKeySetSourceTest {
     assertThat(provider.calls()).isEqualTo(1);
   }
 
-  /** The attack: forged key ids in a burst. Only the interval, not the caller, decides. */
+  /**
+   * O ataque: identificadores de chave forjados em rajada. Só o intervalo decide, e não quem chama.
+   */
   @Test
   void unknownKeyIdsInsideTheIntervalAreAnsweredWithTheHeldKeysAndNoFetch()
       throws KeySourceException {
@@ -89,7 +93,7 @@ class BoundedKeySetSourceTest {
     assertThat(provider.calls()).isEqualTo(2);
   }
 
-  /** An outage must not lock out valid tokens at once, nor forever. */
+  /** Uma indisponibilidade não pode barrar tokens válidos de uma vez, nem para sempre. */
   @Test
   void whenRefreshFailsHeldKeysStayUsableUntilTheMaximumStaleness() throws KeySourceException {
     provider.willAnswer(published).willFail().willFail();
@@ -120,8 +124,8 @@ class BoundedKeySetSourceTest {
   }
 
   /**
-   * A caller holding usable keys never queues behind an attempt in progress: with a stuck provider,
-   * queueing is what turned forged tokens into held request threads.
+   * Quem tem chaves que servem nunca entra na fila atrás de uma tentativa em andamento: com um
+   * provedor travado, era a fila que transformava tokens forjados em threads de requisição presas.
    */
   @Test
   void aCallerWithUsableKeysDoesNotWaitForAnAttemptInProgress() throws Exception {
@@ -141,7 +145,7 @@ class BoundedKeySetSourceTest {
     assertThat(provider.calls()).isEqualTo(2);
   }
 
-  /** Without keys there is nothing to answer, so the caller waits for the attempt in progress. */
+  /** Sem chaves não há o que responder, então quem chama espera a tentativa em andamento. */
   @Test
   void aCallerWithoutKeysWaitsForTheAttemptInProgressInsteadOfStartingAnother() throws Exception {
     CountDownLatch releaseProvider = new CountDownLatch(1);
@@ -182,7 +186,10 @@ class BoundedKeySetSourceTest {
     }
   }
 
-  /** Answers queued in advance, one per call; counts calls, including those still running. */
+  /**
+   * Respostas postas em fila antes, uma por chamada; conta as chamadas, inclusive as que ainda
+   * estão rodando.
+   */
   private static final class ScriptedFetcher implements BoundedKeySetSource.KeySetFetcher {
 
     private final Deque<Answer> answers = new ArrayDeque<>();

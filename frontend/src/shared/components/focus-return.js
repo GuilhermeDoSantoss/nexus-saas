@@ -1,28 +1,28 @@
 /**
- * Where the keyboard focus goes when a dialog closes.
+ * Para onde vai o foco do teclado quando um diálogo fecha.
  *
- * It returns to the control that opened the dialog, so the person continues from where they
- * were. That control is not always there: while the dialog was open, a read of the page may have
- * removed it, hidden it or disabled it (somebody archived the project whose "Arquivar" question
- * was on screen). The browser would then leave the focus on the document, and a keyboard or
- * screen reader user would start over from the top without being told.
+ * Ele volta ao controle que abriu o diálogo, para a pessoa continuar de onde estava. Esse controle
+ * nem sempre está lá: enquanto o diálogo estava aberto, uma leitura da página pode tê-lo removido,
+ * escondido ou desabilitado (alguém arquivou o projeto cuja pergunta "Arquivar" estava na tela). O
+ * navegador então deixaria o foco no documento, e quem usa teclado ou leitor de tela recomeçaria do
+ * topo sem ser avisado.
  */
 
 /**
- * Gives the focus back to the control that opened a dialog, or to the main content of the page
- * when that control can no longer take it.
+ * Devolve o foco ao controle que abriu um diálogo, ou ao conteúdo principal da página quando esse
+ * controle não pode mais recebê-lo.
  *
- * @param {Element | null} opener what had the focus when the dialog was opened
+ * @param {Element | null} opener o que tinha o foco quando o diálogo foi aberto
  * @returns {void}
  */
 export function returnFocus(opener) {
   if (opener instanceof HTMLElement && opener.isConnected) {
     opener.focus();
   }
-  // Asked of the document instead of assumed: a control that is in the page but hidden or
-  // disabled accepts no focus, and the call above then does nothing.
+  // Perguntado ao documento, e não presumido: um controle que está na página mas escondido ou
+  // desabilitado não aceita o foco, e a chamada acima não faz nada.
   if (document.activeElement !== opener) {
-    // Every page has its main content as a focus target (the skip link uses it too).
+    // Toda página tem o conteúdo principal como destino de foco (o link de pular também o usa).
     document.querySelector('main')?.focus({ preventScroll: true });
   }
 }

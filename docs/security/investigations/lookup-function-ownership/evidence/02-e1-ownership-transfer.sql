@@ -45,7 +45,7 @@ select current_user, session_user;
 alter function public.e1_probe() owner to nexus_lookup;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 
--- Same root cause when the function is created directly under the identity of nexus_lookup.
+-- A mesma causa raiz quando a função é criada diretamente com a identidade de nexus_lookup.
 begin;
 set local role nexus_lookup;
 select current_user, session_user;
@@ -131,10 +131,12 @@ drop function public.e1_probe();
 select r.rolname as role, m.rolname as member, a.admin_option, a.inherit_option, a.set_option
   from pg_auth_members a join pg_roles r on r.oid = a.roleid join pg_roles m on m.oid = a.member
  where r.rolname like 'nexus%' or m.rolname like 'nexus%';
+-- Só as memberships de nexus_lookup, a única que este experimento altera: o projeto provisiona outras
+-- roles que nexus_migrator também pode assumir, e a quantidade delas muda com ele.
 select count(*) = 1 and bool_and(r.rolname = 'nexus_lookup' and m.rolname = 'nexus_migrator'
                                  and not a.admin_option and not a.inherit_option and a.set_option) as ok
   from pg_auth_members a join pg_roles r on r.oid = a.roleid join pg_roles m on m.oid = a.member
- where r.rolname like 'nexus%' or m.rolname like 'nexus%' \gset
+ where 'nexus_lookup' in (r.rolname, m.rolname) \gset
 \echo CHECK [:ok] role membership equals the provisioned state (nexus_migrator in nexus_lookup, INHERIT FALSE, SET TRUE)
 select (not has_schema_privilege('nexus_lookup', 'public', 'CREATE')) as ok \gset
 \echo CHECK [:ok] nexus_lookup has no CREATE on public after the experiment

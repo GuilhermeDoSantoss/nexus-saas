@@ -44,25 +44,27 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
- * The tenant access resolver against the real lookup functions, tables and policies of PostgreSQL,
- * as the runtime role ({@code ISO-06}).
+ * O resolvedor de acesso à organização contra as funções de consulta, tabelas e políticas reais do
+ * PostgreSQL, como a role de runtime ({@code ISO-06}).
  *
- * <p>Scenario, rebuilt for every test with fresh identifiers:
+ * <p>Cenário, refeito a cada teste com identificadores novos:
  *
  * <ul>
- *   <li>organizations A, B, C, D and S (S suspended);
- *   <li>person 1: OWNER of A, MEMBER of B, ADMIN of C revoked, nothing in D, MEMBER of S;
- *   <li>person 2: OWNER of B, nothing in A;
- *   <li>person 3: registered, without any membership.
+ *   <li>organizações A, B, C, D e S (S suspensa);
+ *   <li>pessoa 1: OWNER de A, MEMBER de B, ADMIN de C com a membership revogada, nada em D, MEMBER
+ *       de S;
+ *   <li>pessoa 2: OWNER de B, nada em A;
+ *   <li>pessoa 3: registrada, sem membership nenhuma.
  * </ul>
  *
- * <p>Two wirings are used. The application's own resolver bean shows what the running application
- * decides. A second resolver, transaction runner and lookup built on a pool of exactly one runtime
- * connection shows what happens on one physical connection: lookups and tenant transactions share
- * it, so any tenant or identity left behind by one operation would be visible to the next.
+ * <p>São usadas duas montagens. O bean do resolvedor da própria aplicação mostra o que a aplicação
+ * em execução decide. Um segundo resolvedor, com executor de transações e consulta montados sobre
+ * um pool de exatamente uma conexão de runtime, mostra o que acontece numa conexão física só:
+ * consultas e transações de tenant a dividem, então qualquer organização ou identidade deixada para
+ * trás por uma operação seria visível para a seguinte.
  *
- * <p>Every refusal is paired with a grant for the same person or organization in the same test, so
- * a resolver that refused everything could not pass.
+ * <p>Toda recusa anda com uma concessão para a mesma pessoa ou organização no mesmo teste, então um
+ * resolvedor que recusasse tudo não passaria.
  */
 @IntegrationTest
 class TenantAccessResolutionIntegrationTest {
@@ -125,7 +127,7 @@ class TenantAccessResolutionIntegrationTest {
     singleConnection.close();
   }
 
-  // ------------------------------------------------------------------ legitimate access
+  // ------------------------------------------------------------------------------- acesso legítimo
 
   @Test
   void theOwnerOfAResolvesAWithTheOwnerRole() {
@@ -136,7 +138,10 @@ class TenantAccessResolutionIntegrationTest {
     assertThat(access.role()).isEqualTo(TenantRole.OWNER);
   }
 
-  /** B has two members with different roles; each resolves to its own identity and role. */
+  /**
+   * B tem dois membros com papéis diferentes; cada um é resolvido para a própria identidade e o
+   * próprio papel.
+   */
   @Test
   void bothMembersOfBResolveBWithTheirOwnRoles() {
     TenantAccess member = resolver.resolve(person1, organizationB);
@@ -148,7 +153,7 @@ class TenantAccessResolutionIntegrationTest {
     assertThat(owner.context().identityId()).isEqualTo(person2.identityId());
   }
 
-  // ------------------------------------------------------------------ refusals
+  // --------------------------------------------------------------------------------------- recusas
 
   @Test
   void aRevokedMembershipResolvesNothingWhileTheSamePersonsActiveOnesStillDo() {
@@ -157,7 +162,9 @@ class TenantAccessResolutionIntegrationTest {
     assertThat(resolver.resolve(person1, organizationA).role()).isEqualTo(TenantRole.OWNER);
   }
 
-  /** A revocation committed after a successful resolution is honoured by the next resolution. */
+  /**
+   * Uma revogação confirmada depois de uma resolução que deu certo já vale na resolução seguinte.
+   */
   @Test
   void aRevocationTakesEffectOnTheNextResolution() throws Exception {
     assertThat(resolver.resolve(person1, organizationA).role()).isEqualTo(TenantRole.OWNER);
@@ -172,8 +179,8 @@ class TenantAccessResolutionIntegrationTest {
   }
 
   /**
-   * No membership, an organization of somebody else, an organization that does not exist and a
-   * person without any membership all receive the same answer.
+   * Sem membership, uma organização de outra pessoa, uma organização que não existe e uma pessoa
+   * sem membership nenhuma recebem todos a mesma resposta.
    */
   @Test
   void everyMissingLinkIsTheSameNotFound() {
@@ -193,7 +200,9 @@ class TenantAccessResolutionIntegrationTest {
     assertThat(resolver.resolve(person2, organizationB).role()).isEqualTo(TenantRole.OWNER);
   }
 
-  /** A principal the platform never registered resolves nothing, even for a real organization. */
+  /**
+   * Um principal que a plataforma nunca registrou não resolve nada, nem para uma organização real.
+   */
   @Test
   void anUnregisteredPrincipalResolvesNothing() {
     AuthenticatedIdentity stranger =
@@ -204,7 +213,7 @@ class TenantAccessResolutionIntegrationTest {
         .isInstanceOf(TenantNotFoundException.class);
   }
 
-  /** The issuer is part of the principal: the same subject at another issuer is someone else. */
+  /** O issuer é parte do principal: o mesmo subject em outro issuer é outra pessoa. */
   @Test
   void theSameSubjectAtAnotherIssuerResolvesNothing() {
     AuthenticatedIdentity impostor =
@@ -218,8 +227,8 @@ class TenantAccessResolutionIntegrationTest {
   }
 
   /**
-   * A session that claims another person's identity cannot borrow their membership: the identity is
-   * read from the store by issuer and subject, and the difference fails.
+   * Uma sessão que afirma a identidade de outra pessoa não consegue pegar emprestada a membership
+   * dela: a identidade é lida do banco por issuer e subject, e a diferença falha.
    */
   @Test
   void aSessionIdentityThatDoesNotMatchTheStoredOneIsRefused() {
@@ -230,7 +239,7 @@ class TenantAccessResolutionIntegrationTest {
         .isInstanceOf(IllegalStateException.class);
   }
 
-  // ------------------------------------------------------------------ suspended organization
+  // -------------------------------------------------------------------------- organização suspensa
 
   @Test
   void anActiveMemberOfASuspendedOrganizationReceivesTheSuspensionWhileOthersReceiveNotFound() {
@@ -241,7 +250,7 @@ class TenantAccessResolutionIntegrationTest {
         .isInstanceOf(TenantNotFoundException.class);
   }
 
-  /** Suspension and reactivation are both read at the moment of each resolution. */
+  /** Suspensão e reativação são lidas no momento de cada resolução. */
   @Test
   void suspensionAndReactivationTakeEffectOnTheNextResolution() throws Exception {
     assertThat(resolver.resolve(person2, organizationB).role()).isEqualTo(TenantRole.OWNER);
@@ -254,12 +263,12 @@ class TenantAccessResolutionIntegrationTest {
     assertThat(resolver.resolve(person2, organizationB).role()).isEqualTo(TenantRole.OWNER);
   }
 
-  // ------------------------------------------------------------------ one physical connection
+  // ---------------------------------------------------------------------------- uma conexão física
 
   /**
-   * A, then B, then A again, each resolved and then used in a tenant transaction, all on one
-   * connection: each transaction sees only its own organization, and between operations the
-   * connection carries no tenant.
+   * A, depois B, depois A de novo, cada uma resolvida e em seguida usada numa transação de tenant,
+   * tudo numa conexão só: cada transação vê só a própria organização, e entre uma operação e outra
+   * a conexão não leva organização nenhuma.
    */
   @Test
   void switchingFromAToBAndBackOnOneConnectionLeavesNothingBehind() {
@@ -280,7 +289,10 @@ class TenantAccessResolutionIntegrationTest {
     }
   }
 
-  /** Two people alternating on one connection never see each other's identity or organization. */
+  /**
+   * Duas pessoas que se alternam numa conexão nunca veem a identidade nem a organização uma da
+   * outra.
+   */
   @Test
   void alternatingIdentitiesOnOneConnectionNeverMix() {
     TenantAccess first = singleConnectionResolver.resolve(person1, organizationA);
@@ -295,7 +307,9 @@ class TenantAccessResolutionIntegrationTest {
         .isInstanceOf(TenantNotFoundException.class);
   }
 
-  /** A refusal, then a failed operation rolled back, then a legitimate one, on one connection. */
+  /**
+   * Uma recusa, depois uma operação que falha e é desfeita, depois uma legítima, numa conexão só.
+   */
   @Test
   void aRefusalAndARolledBackOperationLeaveTheConnectionCleanForTheNextLegitimateOne() {
     assertThatThrownBy(() -> singleConnectionResolver.resolve(person2, organizationA))
@@ -321,12 +335,12 @@ class TenantAccessResolutionIntegrationTest {
     assertThat(visible).containsExactly(organizationB.value());
   }
 
-  // ------------------------------------------------------------------ concurrency
+  // ---------------------------------------------------------------------------------- concorrência
 
   /**
-   * Four workers released together, repeatedly: person 1 in A and in B, person 2 in B, and person 2
-   * asking for A. Each legitimate worker reads only its own organization through the application
-   * pool; the refused one is refused every time.
+   * Quatro tarefas soltas juntas, várias vezes: pessoa 1 em A e em B, pessoa 2 em B e pessoa 2
+   * pedindo A. Cada uma das legítimas lê só a própria organização pelo pool da aplicação; a
+   * recusada é recusada todas as vezes.
    */
   @Test
   void concurrentResolutionsForDifferentOrganizationsStayApart() throws Exception {
@@ -361,11 +375,12 @@ class TenantAccessResolutionIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------ dependency failure
+  // -------------------------------------------------------------------------- falha da dependência
 
   /**
-   * With the database unreachable, resolution fails with the data access failure the edge turns
-   * into 503: never a context, and never a "not found" that would read as a lost membership.
+   * Com o banco fora de alcance, a resolução falha com a falha de acesso a dados que a borda
+   * transforma em 503: nunca um contexto, e nunca um "não encontrado" que se leria como uma
+   * membership perdida.
    */
   @Test
   void anUnreachableDatabaseFailsTheResolutionWithoutGrantingOrDenyingAccess() throws Exception {
@@ -385,9 +400,9 @@ class TenantAccessResolutionIntegrationTest {
         .isEqualTo(TenantRole.OWNER);
   }
 
-  // ------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
-  /** What one worker observed that it should not have; empty when everything was right. */
+  /** O que uma tarefa observou e não deveria; vazio quando tudo estava certo. */
   private List<String> check(AuthenticatedIdentity person, TenantId tenant, TenantRole expected) {
     List<String> problems = new ArrayList<>();
     if (expected == null) {
@@ -411,7 +426,7 @@ class TenantAccessResolutionIntegrationTest {
     return problems;
   }
 
-  /** The tenant setting of the single connection, read outside any tenant transaction. */
+  /** A organização definida na conexão única, lida fora de qualquer transação de tenant. */
   private String boundTenantOutsideTransactions() {
     return singleConnectionJdbc
         .sql("select coalesce(current_setting('app.tenant_id', true), '')")
@@ -425,7 +440,10 @@ class TenantAccessResolutionIntegrationTest {
     return new AuthenticatedIdentity(identity, ISSUER, subject);
   }
 
-  /** A pool pointing at a local port where nothing listens; it fails fast instead of hanging. */
+  /**
+   * Um pool apontado para uma porta local em que nada escuta; falha depressa em vez de ficar
+   * pendurado.
+   */
   private static HikariDataSource poolOnAClosedPort() throws Exception {
     int port;
     try (ServerSocket socket = new ServerSocket(0)) {

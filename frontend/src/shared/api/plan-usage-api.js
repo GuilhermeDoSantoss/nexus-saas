@@ -1,44 +1,43 @@
 /**
- * The usage of the plan of an organization.
+ * O uso do plano de uma organização.
  *
- * Backend contract (openapi/nexus-api.yaml): `GET
- * /app/api/v1/organizations/{tenantId}/usage`, answered to every role of the organization. It has
- * the plan in force, its limit of active projects and how many are in use; nothing financial.
+ * Contrato do backend (openapi/nexus-api.yaml): `GET /app/api/v1/organizations/{tenantId}/usage`,
+ * respondido a todos os papéis da organização. Traz o plano em vigor, o limite de projetos ativos e
+ * quantos estão em uso; nada financeiro.
  *
- * Shared because three pages read it: the projects of the organization and its overview, which show
- * the same card (plan-usage.js), and the page of the plan.
+ * Compartilhado porque três páginas o leem: os projetos da organização e a visão geral dela, que
+ * mostram o mesmo cartão (plan-usage.js), e a página do plano.
  */
 
 /**
  * @typedef {object} Usage
- * @property {'FREE' | 'PRO'} plan the plan whose limit is in force now
- * @property {number} activeProjectLimit how many active projects the plan allows
- * @property {number} activeProjects how many active projects the organization has
- * @property {number} slotsLeft how many more can be created; zero at or above the limit
- * @property {boolean} overLimit true when a plan that ended left more active projects than the
- *   plan in force allows
- * @property {string} asOf instant the numbers were read
+ * @property {'FREE' | 'PRO'} plan o plano cujo limite vale agora
+ * @property {number} activeProjectLimit quantos projetos ativos o plano permite
+ * @property {number} activeProjects quantos projetos ativos a organização tem
+ * @property {number} slotsLeft quantos mais podem ser criados; zero no limite ou acima dele
+ * @property {boolean} overLimit true quando um plano que terminou deixou mais projetos ativos do
+ *   que o plano em vigor permite
+ * @property {string} asOf o instante em que os números foram lidos
  */
 
 /**
- * Reads the usage of the plan of the organization.
+ * Lê o uso do plano da organização.
  *
- * @param {import('./organization-scope.js').OrganizationScope} scope the organization on screen
- * @param {{ signal?: AbortSignal }} [options] `signal` cancels the request when aborted
- * @returns {Promise<Usage>} the usage as answered; whoever draws it checks its numbers
- * @throws {import('./problem.js').ApiError} a refusal of the organization or a failure of the
- *   service
+ * @param {import('./organization-scope.js').OrganizationScope} scope a organização na tela
+ * @param {{ signal?: AbortSignal }} [options] `signal` cancela a requisição quando abortado
+ * @returns {Promise<Usage>} o uso como foi respondido; quem o desenha confere os números
+ * @throws {import('./problem.js').ApiError} uma recusa da organização ou uma falha do serviço
  */
 export async function readUsage(scope, { signal } = {}) {
   return /** @type {Usage} */ (await scope.request('/usage', { signal }));
 }
 
 /**
- * Whether an answer has the plan, the numbers and the situation a page writes. Anything else is not
- * drawn: "undefined de undefined", or an excess that nobody is told about, would be worse than
- * saying that the usage could not be read.
+ * Diz se uma resposta tem o plano, os números e a situação que uma página escreve. Qualquer outra
+ * coisa não é desenhada: "undefined de undefined", ou um excesso de que ninguém é avisado, seria
+ * pior do que dizer que o uso não pôde ser lido.
  *
- * @param {unknown} usage what the API answered
+ * @param {unknown} usage o que a API respondeu
  * @returns {usage is Usage}
  */
 export function isUsage(usage) {

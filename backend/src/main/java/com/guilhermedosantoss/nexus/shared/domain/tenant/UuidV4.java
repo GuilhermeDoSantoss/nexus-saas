@@ -5,19 +5,20 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * The single definition of "UUID version 4" used by the identifiers of this package.
+ * A única definição de "UUID versão 4" que os identificadores deste pacote usam.
  *
- * <p>The blueprint fixes tenant and identity identifiers as random (version 4) UUIDs. Keeping the
- * check in one place prevents {@link TenantId} and {@link IdentityId} from drifting apart.
+ * <p>O blueprint fixa os identificadores de organização e de identidade como UUIDs aleatórios
+ * (versão 4). Manter a conferência num lugar só impede {@link TenantId} e {@link IdentityId} de
+ * divergirem.
  */
 final class UuidV4 {
 
   /**
-   * Canonical 8-4-4-4-12 text with the version nibble {@code 4} and the RFC 9562 variant.
+   * Texto canônico 8-4-4-4-12, com o dígito de versão {@code 4} e a variante da RFC 9562.
    *
-   * <p>The explicit pattern exists because {@link UUID#fromString(String)} is lenient: it accepts
-   * shortened groups such as {@code 1-1-1-1-1}, so two different texts could name the same tenant.
-   * The fixed length also bounds the input before any parsing happens.
+   * <p>O padrão explícito existe porque {@link UUID#fromString(String)} é tolerante: aceita grupos
+   * encurtados, como {@code 1-1-1-1-1}, então dois textos diferentes poderiam nomear a mesma
+   * organização. O tamanho fixo também limita a entrada antes de qualquer interpretação.
    */
   private static final Pattern CANONICAL_TEXT =
       Pattern.compile(
@@ -32,7 +33,7 @@ final class UuidV4 {
     return value.version() == VERSION_RANDOM && value.variant() == VARIANT_RFC_9562;
   }
 
-  /** Returns the UUID written in {@code text}, or empty when it is not a canonical version 4. */
+  /** Devolve o UUID escrito em {@code text}, ou vazio quando não é um versão 4 canônico. */
   static Optional<UUID> parse(String text) {
     if (text == null || !CANONICAL_TEXT.matcher(text).matches()) {
       return Optional.empty();

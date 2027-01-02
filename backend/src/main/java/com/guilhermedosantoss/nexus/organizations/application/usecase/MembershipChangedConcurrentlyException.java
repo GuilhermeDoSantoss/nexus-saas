@@ -5,19 +5,19 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The caller's own role in the organization changed between the start of the request and the moment
- * its change was locked ({@code ACC-02}).
+ * O papel de quem chama na organização mudou entre o início da requisição e o momento em que a
+ * mudança pedida foi travada ({@code ACC-02}).
  *
- * <p>The request was authorized with the role resolved when it arrived; another administrator
- * changed that role before this one could act. Proceeding would decide on a role the caller no
- * longer has, so nothing is changed. Sending the request again resolves the current role and the
- * permission matrix decides with it.
+ * <p>A requisição foi autorizada com o papel resolvido na chegada; outro administrador mudou esse
+ * papel antes de ela poder agir. Seguir adiante seria decidir com um papel que a pessoa não tem
+ * mais, então nada é alterado. Enviar a requisição de novo resolve o papel atual, e a matriz de
+ * permissões decide com ele.
  */
 public final class MembershipChangedConcurrentlyException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("organization.membership_changed_concurrently");
 
   MembershipChangedConcurrentlyException() {

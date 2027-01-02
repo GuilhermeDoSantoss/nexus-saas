@@ -69,15 +69,16 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Member administration ({@code ACC-02}) on PostgreSQL, as the runtime role, through the real
- * resolver, permission guard, transaction runner, repositories and audit trail.
+ * A administração de membros ({@code ACC-02}) no PostgreSQL, como a role de runtime, pelo
+ * resolvedor real, pela guarda de permissões, pelo executor de transações, pelos repositórios e
+ * pela trilha de auditoria reais.
  *
- * <p>The central proof is the last-OWNER invariant under concurrency: two transactions on
- * independent connections, each valid on its own, that together would remove both OWNERs. The
- * interleaving is forced, not hoped for: the first holds its locks until the database reports the
- * second waiting on them, and only then commits. A negative control runs the same interleaving with
- * the locks removed and shows the organization losing every OWNER, so the test can tell the
- * difference. Every outcome is read back as the superuser, from the tables.
+ * <p>A prova central é o invariante do último OWNER sob concorrência: duas transações em conexões
+ * independentes, cada uma válida sozinha, que juntas removeriam os dois OWNERs. O entrelaçamento é
+ * forçado, e não torcido: a primeira segura os locks dela até o banco relatar a segunda esperando
+ * por eles, e só então confirma. Um controle negativo roda o mesmo entrelaçamento sem os locks e
+ * mostra a organização perdendo todos os OWNERs, então o teste sabe ver a diferença. Todo resultado
+ * é lido de volta como o superusuário, das tabelas.
  */
 @IntegrationTest
 class MemberAdministrationIntegrationTest {
@@ -109,7 +110,7 @@ class MemberAdministrationIntegrationTest {
   private AuthenticatedIdentity elisa;
   private AuthenticatedIdentity fabio;
 
-  /** One organization: two OWNERs, and one member of each other role. */
+  /** Uma organização: dois OWNERs e um membro de cada outro papel. */
   @BeforeEach
   void organizationWithEveryRole() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
@@ -122,9 +123,9 @@ class MemberAdministrationIntegrationTest {
     fabio = person("fabio", MembershipRole.VIEWER);
   }
 
-  // ------------------------------------------------------------------------------------ listing
+  // -------------------------------------------------------------------------------------- listagem
 
-  /** Scenarios 1 to 3: OWNER, ADMIN and MANAGER list everyone with role and status. */
+  /** Cenários 1 a 3: OWNER, ADMIN e MANAGER listam todos, com papel e situação. */
   @Test
   void ownerAdminAndManagerListEveryMemberWithRoleAndStatus() {
     for (AuthenticatedIdentity reader : List.of(ana, carla, davi)) {
@@ -146,9 +147,7 @@ class MemberAdministrationIntegrationTest {
     }
   }
 
-  /**
-   * Scenario 4: the MEMBER gets the collaboration view only; scenario 5: the VIEWER gets nothing.
-   */
+  /** Cenário 4: o MEMBER só recebe a visão de colaboração; cenário 5: o VIEWER não recebe nada. */
   @Test
   void aMemberSeesCollaboratorsOnlyAndAViewerIsRefusedBoth() {
     assertThatThrownBy(() -> listMembers.execute(membersQuery(elisa, MembershipStatus.ACTIVE, 50)))
@@ -178,8 +177,8 @@ class MemberAdministrationIntegrationTest {
       page.members().forEach(summary -> seen.add(summary.identityId()));
       after = page.continueAfter();
     } while (after.isPresent());
-    // PostgreSQL orders uuid by its bytes, which is the order of the canonical lowercase text
-    // (not the signed comparison of java.util.UUID).
+    // O PostgreSQL ordena uuid pelos bytes, que é a ordem do texto canônico em minúsculas (e não a
+    // comparação com sinal de java.util.UUID).
     assertThat(seen).hasSize(6).doesNotHaveDuplicates();
     assertThat(seen).extracting(IdentityId::toString).isSorted();
 
@@ -202,10 +201,11 @@ class MemberAdministrationIntegrationTest {
         .doesNotContain(elisa.identityId());
   }
 
-  // ------------------------------------------------------------------------------------ role
-  // changes
+  // ----------------------------------------------------------------------------- mudanças de papel
 
-  /** Scenarios 6 and 7, with the stored row and the typed audit event behind each answer. */
+  /**
+   * Cenários 6 e 7, com a linha gravada e o evento de auditoria tipado por trás de cada resposta.
+   */
   @Test
   void anOwnerAndAnAdminChangeRolesAndEachChangeIsAuditedWithBothRoles() throws SQLException {
     changeRole.execute(command(ana, davi, MembershipRole.ADMIN));
@@ -219,9 +219,7 @@ class MemberAdministrationIntegrationTest {
             carla.identityId() + " " + elisa.identityId() + " MEMBER MANAGER");
   }
 
-  /**
-   * Scenarios 8 to 10: an ADMIN never touches an OWNER nor grants OWNER; a MEMBER changes nothing.
-   */
+  /** Cenários 8 a 10: um ADMIN nunca toca um OWNER nem concede OWNER; um MEMBER não muda nada. */
   @Test
   void escalationAttemptsAreRefusedAndChangeNothing() throws SQLException {
     assertThatThrownBy(() -> changeRole.execute(command(carla, ana, MembershipRole.ADMIN)))
@@ -245,11 +243,11 @@ class MemberAdministrationIntegrationTest {
     assertThat(auditRows("membership.removed")).isEmpty();
   }
 
-  // ------------------------------------------------------------------------------------ removal
+  // --------------------------------------------------------------------------------------- remoção
 
   /**
-   * Scenarios 11, 15 and 17: the member is revoked, loses access on the next resolution, and keeps
-   * the global identity and the membership of another organization.
+   * Cenários 11, 15 e 17: o membro é revogado, perde o acesso na resolução seguinte e mantém a
+   * identidade global e a membership de outra organização.
    */
   @Test
   void aRemovedMemberLosesAccessHereOnlyAndKeepsTheIdentityAndOtherMemberships()
@@ -271,7 +269,7 @@ class MemberAdministrationIntegrationTest {
         .containsExactly(carla.identityId() + " " + elisa.identityId() + " null null");
   }
 
-  /** Scenarios 12 to 14: the last OWNER is protected; with two, one may go. */
+  /** Cenários 12 a 14: o último OWNER é protegido; com dois, um pode sair. */
   @Test
   void theLastOwnerIsProtectedOnceTheOtherOwnerIsGone() throws SQLException {
     remove.execute(new RemoveMemberCommand(access(ana), bruno.identityId()));
@@ -287,9 +285,7 @@ class MemberAdministrationIntegrationTest {
     assertThat(activeOwners()).containsExactly(carla.identityId().value());
   }
 
-  /**
-   * Scenario 21 (no such member), 22 (already revoked) and 16 (a member of another organization).
-   */
+  /** Cenário 21 (esse membro não existe), 22 (já revogado) e 16 (membro de outra organização). */
   @Test
   void unknownRevokedAndForeignMembersAreRefusedWithoutSideEffects() throws SQLException {
     TenantId other = scenario.organization("Outra");
@@ -315,7 +311,7 @@ class MemberAdministrationIntegrationTest {
     assertThat(auditRows("membership.removed")).hasSize(1);
   }
 
-  /** Scenario 18: if the audit event cannot be written, the change is rolled back. */
+  /** Cenário 18: se o evento de auditoria não pode ser gravado, a mudança é desfeita. */
   @Test
   void aFailingAuditRollsTheChangeBack() throws SQLException {
     RecordAuditEventUseCase failing =
@@ -342,7 +338,7 @@ class MemberAdministrationIntegrationTest {
     assertThat(auditRows("membership.removed")).isEmpty();
   }
 
-  /** The actor's own membership is read again under the lock, never trusted from the resolution. */
+  /** A própria membership do autor é lida de novo sob o lock, nunca tomada da resolução. */
   @Test
   void theActorIsReValidatedUnderTheLock() throws SQLException {
     TenantAccess carlaAsAdmin = access(carla);
@@ -364,8 +360,9 @@ class MemberAdministrationIntegrationTest {
   }
 
   /**
-   * The database checks the role pair of an audit event again, whatever the application sends: one
-   * role without the other, the same role twice or an unknown role is refused (23514).
+   * O banco confere de novo o par de papéis de um evento de auditoria, seja o que for que a
+   * aplicação envie: um papel sem o outro, o mesmo papel duas vezes ou um papel desconhecido é
+   * recusado (23514).
    */
   @Test
   void theAuditTrailRefusesAnInconsistentRolePair() {
@@ -387,7 +384,8 @@ class MemberAdministrationIntegrationTest {
                           .param(organization.value())
                           .param(UUID.randomUUID())
                           .param(ana.identityId().value())
-                          // A well-shaped identifier, so only the role pair can be refused.
+                          // Um identificador bem formado, para só o par de papéis poder ser
+                          // recusado.
                           .param(ana.identityId().toString())
                           .update()));
       assertThat(sqlState(failure)).as(pair).isEqualTo("23514");
@@ -403,7 +401,7 @@ class MemberAdministrationIntegrationTest {
     return "no SQLException in " + failure;
   }
 
-  /** The lock statement refuses to run outside the organization's transaction. */
+  /** O comando de lock se recusa a rodar fora da transação da organização. */
   @Test
   void theLockRunsOnlyInsideTheOrganizationsTransaction() {
     TenantId other = scenario.organization("Outra");
@@ -420,7 +418,7 @@ class MemberAdministrationIntegrationTest {
         .isInstanceOf(TenantTransactionViolationException.class);
   }
 
-  /** A change that waits too long for another one's locks fails as transient, changing nothing. */
+  /** Uma mudança que espera demais pelos locks de outra falha como passageira, sem mudar nada. */
   @Test
   void aChangeBlockedPastTheLockTimeoutFailsTransientlyAndChangesNothing() throws Exception {
     try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
@@ -443,23 +441,26 @@ class MemberAdministrationIntegrationTest {
     assertThat(storedStatus(elisa)).isEqualTo("ACTIVE");
   }
 
-  // ------------------------------------------------------------------------------------
-  // concurrency
+  // ---------------------------------------------------------------------------------- concorrência
 
   enum Change {
     REMOVE,
     DEMOTE
   }
 
-  /** Who acts on whom in the two concurrent changes. */
+  /** Quem age sobre quem nas duas mudanças simultâneas. */
   enum Pairing {
-    /** Ana leaves (or steps down) while Bruno does the same: the last-OWNER rule decides. */
+    /**
+     * Ana sai (ou deixa o papel) enquanto Bruno faz o mesmo: quem decide é a regra do último OWNER.
+     */
     EACH_ON_ITSELF,
-    /** Ana acts on Bruno while Bruno acts on Ana: the re-validation of the actor decides. */
+    /**
+     * Ana age sobre Bruno enquanto Bruno age sobre Ana: quem decide é a nova conferência do autor.
+     */
     EACH_ON_THE_OTHER
   }
 
-  /** Every pairing, with every combination of removal and demotion, twice each. */
+  /** Todo par, com toda combinação de remoção e rebaixamento, duas vezes cada. */
   static Stream<Arguments> concurrentPairs() {
     List<Arguments> cases = new ArrayList<>();
     for (Pairing pairing : Pairing.values()) {
@@ -475,17 +476,18 @@ class MemberAdministrationIntegrationTest {
   }
 
   /**
-   * Scenario 23. Two OWNERs, two changes that are each valid alone and that together would leave no
-   * OWNER. The first transaction holds its locks until PostgreSQL shows the second one waiting on
-   * them, then commits; the second resumes and reads the committed rows. Whatever the pairing, the
-   * second is refused, exactly one OWNER remains, the audit trail holds exactly the committed
-   * change and the refused one left nothing.
+   * Cenário 23. Dois OWNERs, duas mudanças válidas cada uma sozinha e que juntas não deixariam
+   * OWNER nenhum. A primeira transação segura os locks dela até o PostgreSQL mostrar a segunda
+   * esperando por eles, e então confirma; a segunda continua e lê as linhas confirmadas. Seja qual
+   * for o par, a segunda é recusada, fica exatamente um OWNER, a trilha de auditoria tem exatamente
+   * a mudança confirmada, e a recusada não deixou nada.
    *
    * <ul>
-   *   <li>Each on itself: Bruno is still an OWNER, but now the only one ({@code 409
+   *   <li>Cada um sobre si mesmo: Bruno ainda é OWNER, mas agora o único ({@code 409
    *       organization.last_owner}).
-   *   <li>Each on the other: Bruno is no longer an OWNER, so he cannot act at all: removed, he has
-   *       no access ({@code 404}); demoted, his role changed under him ({@code 409}).
+   *   <li>Cada um sobre o outro: Bruno não é mais OWNER, então não pode agir de jeito nenhum:
+   *       removido, não tem acesso ({@code 404}); rebaixado, o papel dele mudou nesse meio-tempo
+   *       ({@code 409}).
    * </ul>
    */
   @ParameterizedTest(name = "{0}: first {1}, second {2}, round {3}")
@@ -535,9 +537,9 @@ class MemberAdministrationIntegrationTest {
   }
 
   /**
-   * Negative control: the same two changes with a lock step that locks nothing. Both read two
-   * OWNERs, both proceed, and the organization ends with none. This is what the real lock prevents,
-   * and proof that the test above would fail if the lock disappeared.
+   * Controle negativo: as mesmas duas mudanças com um passo de lock que não trava nada. As duas
+   * leem dois OWNERs, as duas prosseguem, e a organização termina sem nenhum. É isto que o lock de
+   * verdade impede, e a prova de que o teste acima falharia se o lock sumisse.
    */
   @Test
   void withoutTheLockTheSameInterleavingLeavesTheOrganizationWithoutAnOwner() throws Exception {
@@ -561,7 +563,7 @@ class MemberAdministrationIntegrationTest {
     assertThat(activeOwners()).as("both OWNERs gone").isEmpty();
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private void apply(
       Change change,
@@ -581,8 +583,8 @@ class MemberAdministrationIntegrationTest {
   }
 
   /**
-   * Waits until PostgreSQL reports a backend of the runtime role waiting for a lock. A condition
-   * read from the database, bounded by a deadline; never a guess about how long a thread needs.
+   * Espera até o PostgreSQL relatar uma sessão da role de runtime esperando por um lock. Uma
+   * condição lida do banco, limitada por um prazo; nunca um palpite sobre quanto uma thread leva.
    */
   private static void awaitALockWaiter() throws SQLException {
     long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
@@ -697,7 +699,7 @@ class MemberAdministrationIntegrationTest {
     }
   }
 
-  /** The real repository, paused after its lock until the test releases it. */
+  /** O repositório real, pausado depois do lock dele até o teste o liberar. */
   private static final class PausingAfterLock implements MembershipRepository {
     private final MembershipRepository delegate;
     private final CountDownLatch locked;
@@ -741,7 +743,7 @@ class MemberAdministrationIntegrationTest {
     }
   }
 
-  /** A lock step that reads the same rows without locking them: the bug the lock prevents. */
+  /** Um passo de lock que lê as mesmas linhas sem travá-las: o defeito que o lock impede. */
   private static final class UnlockedReads implements MembershipRepository {
     private final MembershipRepository delegate;
     private final JdbcClient jdbc;

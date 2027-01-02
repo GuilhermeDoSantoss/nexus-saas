@@ -5,18 +5,18 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The member's role in this organization does not allow the action ({@code ACC-01}).
+ * O papel do membro nesta organização não permite a ação ({@code ACC-01}).
  *
- * <p>Only members ever receive it: without an active membership the tenant access resolver already
- * answered {@code 404}. The detail is constant: it names neither the action, nor the member's role,
- * nor anybody else's. The denial is logged by the edge with its code and the route pattern, which
- * identifies the action without any identifier of a person or an organization.
+ * <p>Só membros a recebem: sem uma membership ativa, o resolvedor de acesso à organização já
+ * respondeu {@code 404}. O texto é constante: não cita a ação, nem o papel do membro, nem o de mais
+ * ninguém. A recusa é registrada pela borda com o código dela e o padrão da rota, o que identifica
+ * a ação sem nenhum identificador de pessoa ou de organização.
  */
 public final class PermissionDeniedException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Published in the error catalogue. */
+  /** Publicado no catálogo de erros. */
   public static final ErrorCode CODE = ErrorCode.of("authorization.permission_denied");
 
   public PermissionDeniedException() {

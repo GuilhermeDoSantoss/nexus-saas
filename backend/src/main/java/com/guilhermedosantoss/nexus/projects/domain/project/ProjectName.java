@@ -3,25 +3,26 @@ package com.guilhermedosantoss.nexus.projects.domain.project;
 import com.guilhermedosantoss.nexus.projects.domain.text.BoundedText;
 
 /**
- * Display name of a project: Unicode NFC, one space between words, no control or text direction
- * characters, 1 to {@value #MAXIMUM_LENGTH} characters. The same rule as an organization name, and
- * mirrored character by character by the {@code projects_name_valid} constraint.
+ * O nome de exibição de um projeto: Unicode NFC, um espaço entre as palavras, sem caracteres de
+ * controle ou de direção de texto, de 1 a {@value #MAXIMUM_LENGTH} caracteres. É a mesma regra do
+ * nome de uma organização, e a constraint {@code projects_name_valid} a repete caractere por
+ * caractere.
  *
- * <p>Names are not unique: no requirement asks for it, and two teams can legitimately run projects
- * with the same name. The name is customer input shown to other members; the interface escapes it
- * (FR-WEB-11), and the rule here only keeps invisible or misleading characters out.
+ * <p>Os nomes não são únicos: nenhum requisito pede isso, e duas equipes podem ter, legitimamente,
+ * projetos com o mesmo nome. O nome é entrada do cliente mostrada a outros membros; a interface o
+ * escapa (FR-WEB-11), e a regra daqui só deixa de fora caracteres invisíveis ou enganosos.
  *
- * @param value the normalized name
+ * @param value o nome normalizado
  */
 public record ProjectName(String value) {
 
-  /** Upper bound in code points, mirrored by the {@code projects_name_valid} constraint. */
+  /** Limite superior em code points, repetido pela constraint {@code projects_name_valid}. */
   public static final int MAXIMUM_LENGTH = 150;
 
   /**
-   * Accepts only an already normalized, valid value; use {@link #of(String)} for input.
+   * Só aceita um valor válido e já normalizado; para entrada, use {@link #of(String)}.
    *
-   * @throws InvalidProjectNameException if it is not
+   * @throws InvalidProjectNameException se não é
    */
   public ProjectName {
     if (value == null || !value.equals(normalize(value)) || !isValid(value)) {
@@ -30,9 +31,9 @@ public record ProjectName(String value) {
   }
 
   /**
-   * Normalizes and validates a name supplied from outside.
+   * Normaliza e valida um nome vindo de fora.
    *
-   * @throws InvalidProjectNameException if nothing valid remains after normalization
+   * @throws InvalidProjectNameException se nada válido resta depois da normalização
    */
   public static ProjectName of(String text) {
     if (text == null) {

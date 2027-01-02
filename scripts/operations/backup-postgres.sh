@@ -1,34 +1,34 @@
 #!/usr/bin/env bash
+# Backup lógico do banco da aplicação do Nexus (VAL-03).
 #
-# Logical backup of the Nexus application database (VAL-03).
-#
-# Usage:
+# Uso:
 #   PGPASSWORD=... scripts/operations/backup-postgres.sh \
 #     --host 127.0.0.1 --port 5432 --database nexus --user postgres --output-dir /secure/backups
 #
-# What it produces, in a directory OUTSIDE the repository (refused otherwise):
-#   nexus-<UTC>.dump        pg_dump custom format: compressed, restorable selectively and in
-#                           one transaction. The whole application database: schemas public and
-#                           lookup AND the default privileges of the migration role, which belong
-#                           to no schema (restricting the dump to the two schemas loses the
-#                           "no EXECUTE for PUBLIC on new functions" default; the verification
-#                           caught exactly that in the first laboratory run). Roles and the
-#                           database's own grants are cluster objects, recreated by the
-#                           provisioning script on the target, never copied from a dump.
-#   nexus-<UTC>.sha256      checksum of the dump; the restore refuses a file that does not match.
-#   nexus-<UTC>.manifest    source identity (system identifier, version, database), timing, size.
-#   nexus-<UTC>.catalog     catalog fingerprint (owners, grants, RLS, policies, functions...).
-#   nexus-<UTC>.data        per-table row count and checksum, Liquibase history included.
-# Files are created with mode 0600 and only appear under their final name once complete, so a
-# partial backup can never be mistaken for a good one.
+# O que ele produz, em um diretório FORA do repositório (dentro dele, recusa):
+#   nexus-<UTC>.dump        formato custom do pg_dump: comprimido, restaurável em partes e em uma
+#                           transação só. É o banco inteiro da aplicação: os schemas public e lookup
+#                           E os privilégios padrão da role de migrations, que não pertencem a
+#                           schema nenhum (limitar o dump aos dois schemas perde o padrão "sem
+#                           EXECUTE para PUBLIC em funções novas"; a verificação pegou exatamente
+#                           isso na primeira execução em laboratório). As roles e os grants do
+#                           próprio banco são objetos do cluster, recriados pelo script de
+#                           provisionamento no destino, e nunca copiados de um dump.
+#   nexus-<UTC>.sha256      checksum do dump; a restauração recusa um arquivo que não confere.
+#   nexus-<UTC>.manifest    identidade da origem (identificador do sistema, versão, banco), duração
+#                           e tamanho.
+#   nexus-<UTC>.catalog     impressão digital do catálogo (donos, grants, RLS, políticas...).
+#   nexus-<UTC>.data        contagem e checksum de cada tabela, com o histórico do Liquibase.
+# Os arquivos são criados com modo 0600 e só aparecem com o nome final depois de completos, para um
+# backup parcial nunca passar por um bom.
 #
-# Who runs it: the cluster administrator (the role that provisions the database). The runtime
-# role cannot: Row-Level Security would hide other tenants' rows from it, and the dump would be
-# silently incomplete.
+# Quem roda: o administrador do cluster (a role que provisiona o banco). A role de execução não
+# consegue: a Row-Level Security esconderia dela as linhas de outros tenants, e o dump ficaria
+# incompleto sem avisar.
 #
-# Consistency: pg_dump reads one snapshot, so the backup is the database as it was when the dump
-# started; writes made during the dump are not in it. That instant is the recovery point recorded
-# in the manifest.
+# Consistência: o pg_dump lê um snapshot só, então o backup é o banco como estava quando o dump
+# começou; o que foi gravado durante o dump não está nele. Esse instante é o ponto de recuperação
+# registrado no manifesto.
 
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=lib/postgres-tools.sh
@@ -64,9 +64,9 @@ trap 'rm -f "$partial"' EXIT
 log "Backing up $database at $host:$port"
 started=$(date +%s)
 started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-# The fingerprints are taken in the same moment as the dump would be ideal; they are taken right
-# before it, and the verification compares them only with a restore of this very dump, so any
-# write in between would show up as a difference, never pass unnoticed.
+# O ideal seria tirar as impressões digitais no mesmo instante do dump. Elas são tiradas logo antes,
+# e a verificação só as compara com uma restauração deste mesmo dump: uma gravação no intervalo
+# apareceria como diferença, e nunca passaria despercebida.
 psql_file "$host" "$port" "$database" "$user" catalog-fingerprint.sql >"$output_dir/$base.catalog"
 psql_file "$host" "$port" "$database" "$user" data-fingerprint.sql >"$output_dir/$base.data"
 pg_tool "$output_dir" pg_dump -h "$host" -p "$port" -U "$user" -d "$database" \
@@ -74,10 +74,10 @@ pg_tool "$output_dir" pg_dump -h "$host" -p "$port" -U "$user" -d "$database" \
   --file="/work/.$base.dump.partial"
 finished=$(date +%s)
 
-# A dump whose table of contents cannot be read is not a backup.
+# Um dump cujo índice não pode ser lido não é um backup.
 pg_tool "$output_dir" pg_restore --list "/work/.$base.dump.partial" >/dev/null \
   || die "the dump just written cannot be read back; nothing was kept"
-# pg_dump writes inside the container, whose umask is not this shell's: restrict the dump itself.
+# O pg_dump grava dentro do container, cujo umask não é o deste shell: restringe o próprio dump.
 chmod 600 "$partial"
 mv "$partial" "$output_dir/$base.dump"
 trap - EXIT

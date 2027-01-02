@@ -1,19 +1,19 @@
 <!doctype html>
 <!--
-  What a person receives when the application could not answer the address they opened: a failure
-  of its own, a dependency that is down, or a limit of requests that was reached. The backend
-  sends it in the place of the page, with the status of the refusal and, when there is one, the
-  time to wait in the Retry-After header (ProblemRepresentation, in the backend).
+  O que uma pessoa recebe quando a aplicação não conseguiu responder o endereço que ela abriu: uma
+  falha própria, uma dependência fora do ar, ou um limite de requisições atingido. O backend a envia
+  no lugar da página, com a situação da recusa e, quando há um, o tempo de espera no cabeçalho
+  Retry-After (ProblemRepresentation, no backend).
 
-  One text for all of them because what the person can do is the same: wait and reload. Reloading is
-  asked for in words, and no link stands for it, because no link can do it: a reference to the same
-  address drops the fragment, which in an invitation link is the invitation itself. For the same
-  reason this page has no "skip to content" link, which would write its own fragment over that one;
-  there is a single link before the content.
+  Um texto só para todos os casos porque o que a pessoa pode fazer é o mesmo: esperar e recarregar.
+  A recarga é pedida em palavras, e nenhum link a representa, porque nenhum link pode fazê-la: uma
+  referência ao mesmo endereço descarta o fragmento, que em um link de convite é o próprio convite.
+  Pelo mesmo motivo esta página não tem o link "pular para o conteúdo", que escreveria o fragmento
+  dele por cima daquele; há um link só antes do conteúdo.
 
-  This page may arrive when nothing else does, its style sheet included, so it is only text and
-  links and reads well without styles. No script. The mark in double braces is filled in by the
-  backend with the identifier of the request (ErrorPages).
+  Esta página pode chegar quando mais nada chega, a folha de estilo dela incluída, então é só texto
+  e links e se lê bem sem estilos. Sem script. A marca entre chaves duplas é preenchida pelo backend
+  com o identificador da requisição (ErrorPages).
 -->
 <html lang="pt-BR">
   <head>

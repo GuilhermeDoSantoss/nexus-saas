@@ -1,8 +1,8 @@
 /**
- * Adapter layer of the {@code organizations} module: REST contracts and controllers, persistence
- * with {@code JdbcClient}, external gateways and the Spring configuration that instantiates the use
- * cases.
+ * Camada de adaptadores do módulo {@code organizations}: contratos REST e controllers, persistência
+ * com {@code JdbcClient}, gateways externos e a configuração do Spring que instancia os casos de
+ * uso.
  *
- * <p>Private to the module: no other module may reference these types.
+ * <p>É privada do módulo: nenhum outro pode citar estes tipos.
  */
 package com.guilhermedosantoss.nexus.organizations.adapter;

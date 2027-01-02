@@ -15,19 +15,20 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Refuses to start the application on a database schema older than its code ({@code GOV-36}).
+ * Recusa subir a aplicação sobre um schema de banco mais antigo do que o código ({@code GOV-36}).
  *
- * <p>Migrations run in a separate job before the application. If that job failed, was skipped or
- * applied an older changelog, the application would otherwise serve on a schema it was not written
- * for. At startup, before the context is ready and before any request, this check reads the
- * changeset identifiers of the changelog packaged with the application and asks the database,
- * through {@code lookup.missing_changesets}, which of them are not applied. Any answer stops the
- * startup with the count and the first identifiers; the database is never changed from here.
+ * <p>As migrações rodam num job à parte, antes da aplicação. Se esse job falhasse, fosse pulado ou
+ * aplicasse um changelog mais antigo, a aplicação atenderia sobre um schema para o qual não foi
+ * escrita. Na subida, antes de o contexto ficar pronto e antes de qualquer requisição, esta
+ * conferência lê os identificadores de changeset do changelog empacotado com a aplicação e pergunta
+ * ao banco, por {@code lookup.missing_changesets}, quais deles não estão aplicados. Qualquer
+ * resposta interrompe a subida com a quantidade e os primeiros identificadores; o banco nunca é
+ * alterado daqui.
  *
- * <p>The runtime role cannot read the migration history itself; the lookup function returns only
- * identifiers the application already holds. A schema ahead of the code (a newer changeset applied)
- * is not refused: forward-only migrations are written so that the previous release keeps working
- * during a rollout.
+ * <p>A role de execução não lê o histórico de migração; a função de consulta só devolve
+ * identificadores que a aplicação já tem. Um schema à frente do código (um changeset mais novo
+ * aplicado) não é recusado: as migrações, que só avançam, são escritas para a versão anterior
+ * continuar funcionando durante uma implantação.
  */
 @Component
 final class SchemaCurrencyCheck implements InitializingBean {
@@ -50,7 +51,7 @@ final class SchemaCurrencyCheck implements InitializingBean {
     }
   }
 
-  /** Which of {@code expected} ({@code id::author}) are not applied. */
+  /** Quais de {@code expected} ({@code id::author}) não estão aplicados. */
   List<String> missing(List<String> expected) {
     return jdbc.sql("select * from lookup.missing_changesets(?::text[])")
         .param(expected.toArray(String[]::new))
@@ -58,7 +59,7 @@ final class SchemaCurrencyCheck implements InitializingBean {
         .list();
   }
 
-  /** The identifiers of every changeset of the packaged changelog, as {@code id::author}. */
+  /** Os identificadores de todo changeset do changelog empacotado, como {@code id::author}. */
   static List<String> expectedChangesets() {
     ResourceAccessor resources = new ClassLoaderResourceAccessor();
     try {

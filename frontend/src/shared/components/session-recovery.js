@@ -1,51 +1,52 @@
 /**
- * What a page does when the session ends while the person is working.
+ * O que uma página faz quando a sessão termina com a pessoa trabalhando.
  *
- * A session ends by itself after 30 minutes without a request, or 8 hours after the sign-in
- * (docs/security/BROWSER_SESSION.md). The person finds out when they act: the request answers
- * `401`. Sending them to the entry page at that moment would throw away whatever they had typed,
- * so the page stays as it is and offers a way back that keeps it:
+ * Uma sessão termina sozinha depois de 30 minutos sem requisição, ou 8 horas depois do login
+ * (docs/security/BROWSER_SESSION.md). A pessoa descobre quando age: a requisição responde `401`.
+ * Mandá-la para a página de entrada nesse momento jogaria fora o que ela tivesse digitado. Por isso
+ * a página fica como está e oferece um caminho de volta que preserva tudo:
  *
- * 1. A notice says the session ended and offers a sign-in in another tab. The session cookie is
- *    shared by the tabs of the browser, so signing in there restores the session here.
- * 2. Every time the person comes back to this tab, the session is read again. If it belongs to the
- *    same identity, the notice goes away and they repeat what they were doing; nothing was lost.
- * 3. If it belongs to somebody else (a shared computer), this tab is showing data of the person
- *    who left: it goes to the start page at once, which loads for whoever is signed in now.
+ * 1. Um aviso diz que a sessão terminou e oferece o login em outra aba. O cookie de sessão é
+ * compartilhado pelas abas do navegador: entrar lá restaura a sessão aqui. 2. Toda vez que a pessoa
+ * volta a esta aba, a sessão é lida de novo. Se for da mesma identidade, o aviso sai e ela repete o
+ * que estava fazendo; nada se perdeu. 3. Se for de outra pessoa (um computador compartilhado), esta
+ * aba mostra dados de quem saiu: ela vai na hora para a página inicial, que carrega para quem está
+ * conectado agora.
  *
- * Rules that matter when changing this:
+ * Regras que importam ao mudar isto:
  *
- * - The identity is compared on every return to the tab, with or without a notice on screen. The
- *   person can close the notice and walk away, and somebody else can sign in in another tab
- *   without this page ever seeing a `401`; from then on every request of this page would be sent
- *   as that other person. The read counts as activity for the idle limit, like any request, and
- *   only happens when somebody comes back to the tab.
- * - Nothing is repeated automatically after the sign-in. The failed request may have been a
- *   change, and only the person knows whether they still want it.
- * - No credential passes through here. The sign-in is a navigation to the backend, which talks to
- *   the identity provider; this code only learns, from `GET /app/api/v1/session`, who is signed in.
- * - The notice is a dialog when the page is free. When a dialog or a drawer of the page is open or
- *   opening (the form that just failed may be inside it), the notice is drawn inside that overlay
- *   instead. Bootstrap does not support one modal over another: the second takes the focus trap of
- *   the first and does not give it back, so the overlay left behind no longer keeps the keyboard
- *   inside it. Inside the overlay, the person's content also stays in view.
- * - "Opening" matters as much as "open". A drawer that loads its content when it opens gets the
- *   `401` long before its transition ends, and Bootstrap only marks an overlay as shown at that
- *   end. The overlays are therefore followed by their events, from the moment they start to open
- *   until they start to close; the classes are only read for one that opened before the watching
- *   began.
- * - Inside an overlay the notice is placed before the body, never in it: the body is what a
- *   screen redraws (with its own error state, for instance), and a redraw would erase the notice.
- *   A notice that left the page anyway, with whatever contained it, counts as no notice: the next
- *   request that finds no session announces again.
- * - The notice can be dismissed: the dialog by closing it, the one inside an overlay by closing
- *   the overlay. A page left open without a session shows only what it already showed, and its
- *   next request brings the notice back.
- * - Only one notice exists however many requests fail at once.
- * - When the notice goes away, focus returns to the control the person was using. That control is
- *   remembered as focus moves, not read when the `401` arrives: by then it is usually a button
- *   that is disabled while its request runs, and a browser takes the focus away from a control
- *   that becomes disabled.
+ * - A identidade é comparada a cada volta à aba, com ou sem aviso na tela. A pessoa pode fechar o
+ *   aviso e ir embora, e outra pode entrar em outra aba sem que esta página veja um `401`; dali em
+ *   diante, toda requisição desta página sairia como aquela outra pessoa. A leitura conta como
+ *   atividade para o limite de inatividade, como qualquer requisição, e só acontece quando alguém
+ *   volta à aba.
+ * - Nada é repetido sozinho depois do login. A requisição que falhou pode ter sido uma alteração, e
+ *   só a pessoa sabe se ainda a quer.
+ * - Nenhuma credencial passa por aqui. O login é uma navegação até o backend, que fala com o
+ *   provedor de identidade; este código só fica sabendo, por `GET /app/api/v1/session`, quem está
+ *   conectado.
+ * - O aviso é um diálogo quando a página está livre. Quando um diálogo ou uma gaveta da página está
+ *   aberto ou abrindo (o formulário que acabou de falhar pode estar dentro dele), o aviso é
+ *   desenhado dentro dessa camada. O Bootstrap não suporta um modal sobre outro: o segundo toma do
+ *   primeiro o controle do foco e não o devolve, e a camada que ficou para trás deixa de segurar o
+ *   teclado dentro dela. Dentro da camada, o que a pessoa digitou também continua à vista.
+ * - "Abrindo" importa tanto quanto "aberto". Uma gaveta que carrega o conteúdo ao abrir recebe o
+ *   `401` muito antes do fim da transição, e o Bootstrap só marca uma camada como exibida nesse
+ *   fim. Por isso as camadas são acompanhadas pelos eventos delas, de quando começam a abrir até
+ *   quando começam a fechar; as classes só são lidas para uma que abriu antes de o acompanhamento
+ *   começar.
+ * - Dentro de uma camada, o aviso fica antes do corpo, nunca dentro dele: o corpo é o que a tela
+ *   redesenha (com o próprio estado de erro, por exemplo), e um redesenho apagaria o aviso. Um
+ *   aviso que saiu da página mesmo assim, junto do que o continha, conta como nenhum aviso: a
+ *   próxima requisição que não encontrar sessão anuncia de novo.
+ * - O aviso pode ser dispensado: o diálogo, fechando-o; o que está em uma camada, fechando a
+ *   camada. Uma página que ficou aberta sem sessão mostra só o que já mostrava, e a próxima
+ *   requisição dela traz o aviso de volta.
+ * - Só existe um aviso, por mais requisições que falhem ao mesmo tempo.
+ * - Quando o aviso sai, o foco volta ao controle que a pessoa estava usando. Esse controle é
+ *   guardado enquanto o foco se move, e não lido quando o `401` chega: nessa hora ele costuma ser
+ *   um botão desabilitado enquanto a requisição dele corre, e o navegador tira o foco de um
+ *   controle que fica desabilitado.
  */
 import Modal from 'bootstrap/js/src/modal.js';
 import { TriangleAlert } from 'lucide';
@@ -62,18 +63,22 @@ const EXPLANATION =
   'Por segurança, toda sessão tem tempo limitado. Para não perder o que você fez nesta página, entre novamente em uma nova aba e depois volte para cá.';
 
 /**
- * A dialog or a drawer of Bootstrap that is on screen and not on its way out, told by its classes.
- * A drawer keeps `show` while it slides out and adds `hiding`; a dialog loses `show` at once.
+ * Um diálogo ou uma gaveta do Bootstrap que está na tela e não está saindo, reconhecido pelas
+ * classes. Uma gaveta mantém `show` enquanto desliza para fora e acrescenta `hiding`; um diálogo
+ * perde `show` na hora.
  */
 const SHOWN_OVERLAY = '.modal.show, .offcanvas.show:not(.hiding)';
 
-/** The part of an overlay a screen draws its content in. */
+/** A parte de uma camada em que a tela desenha o conteúdo. */
 const OVERLAY_BODY = '.modal-body, .offcanvas-body';
 
-/** Marks the notice, in both forms, so its own controls are told apart from the page's. */
+/** Marca o aviso, nas duas formas, para os controles dele não se confundirem com os da página. */
 const NOTICE_MARK = 'data-nx-session-notice';
 
-/** The events of Bootstrap that say an overlay started to open, to close, or finished closing. */
+/**
+ * Os eventos do Bootstrap que dizem que uma camada começou a abrir, a fechar, ou terminou de
+ * fechar.
+ */
 const OVERLAY_OPENING = ['show.bs.modal', 'show.bs.offcanvas'];
 const OVERLAY_LEAVING = [
   'hide.bs.modal',
@@ -86,88 +91,88 @@ const OVERLAY_HIDDEN = ['hidden.bs.modal', 'hidden.bs.offcanvas'];
 
 /**
  * @typedef {object} SessionWatcher
- * @property {() => void} announce shows the notice as a request that found the session gone
- *   does; for a page that learns it another way, and for the design system page, which shows the
- *   notice without a backend
- * @property {() => void} stop stops watching and removes the notice, if there is one
+ * @property {() => void} announce mostra o aviso como faz uma requisição que não encontrou a
+ *   sessão; para uma página que descobre isso de outra forma, e para a do design system, que mostra
+ *   o aviso sem um backend
+ * @property {() => void} stop para de acompanhar e retira o aviso, se houver um
  */
 
 /**
- * The notice on screen.
+ * O aviso na tela.
  *
  * @typedef {object} SessionNotice
- * @property {boolean} closing true once this module asked for it to go away
- * @property {() => void} close removes it and gives the focus back to where it was
- * @property {() => boolean} gone true when the notice is no longer on the page although this
- *   module did not remove it (the screen removed what contained it); it then stops following
- *   whatever it followed
+ * @property {boolean} closing true depois que este módulo pediu que ele saísse
+ * @property {() => void} close retira o aviso e devolve o foco aonde ele estava
+ * @property {() => boolean} gone true quando o aviso não está mais na página embora este módulo não
+ *   o tenha retirado (a tela removeu o que o continha); nesse caso ele para de acompanhar o que
+ *   acompanhava
  */
 
 /**
- * Starts watching the session of a page.
+ * Começa a acompanhar a sessão de uma página.
  *
- * Call it once, after the page read the session it is drawn for.
+ * Chame uma vez, depois que a página leu a sessão para a qual é desenhada.
  *
  * @param {object} options
- * @param {string} options.identityId the identity the page was drawn for; a session of another
- *   identity is never accepted as "the session came back"
- * @param {(path: string) => void} [options.navigate] replaces the page; exists so the navigation
- *   can be observed in a test
+ * @param {string} options.identityId a identidade para a qual a página foi desenhada; a sessão de
+ *   outra nunca é aceita como "a sessão voltou"
+ * @param {(path: string) => void} [options.navigate] troca de página; existe para a navegação poder
+ *   ser observada em um teste
  * @returns {SessionWatcher}
  */
 export function watchSession({ identityId, navigate = (path) => window.location.replace(path) }) {
   /** @type {SessionNotice | null} */
   let notice = null;
-  /** True while the session is being read again, so two returns to the tab make one request. */
+  /** True enquanto a sessão é relida, para duas voltas à aba fazerem uma requisição só. */
   let checking = false;
-  /** True when the person left this tab after the read in flight began. */
+  /** True quando a pessoa saiu desta aba depois que a leitura em andamento começou. */
   let leftMeanwhile = false;
   /**
-   * True when the person left and came back while the session was being read. That read may have
-   * been answered before whatever happened in the other tab, so it cannot be the last word: the
-   * session is read once more when it ends.
+   * True quando a pessoa saiu e voltou enquanto a sessão era lida. Essa leitura pode ter sido
+   * respondida antes do que aconteceu na outra aba, então não pode ser a última palavra: quando ela
+   * termina, a sessão é lida mais uma vez.
    */
   let returnedMeanwhile = false;
   let stopped = false;
   /**
-   * Dialogs and drawers of the page that are opening or open, in the order they opened.
+   * Diálogos e gavetas da página que estão abrindo ou abertos, na ordem em que abriram.
    *
    * @type {Set<HTMLElement>}
    */
   const overlays = new Set();
   /**
-   * The control of the page that last received the focus.
+   * O controle da página que recebeu o foco por último.
    *
    * @type {HTMLElement | null}
    */
   let lastFocused = null;
 
-  /** Whether an element is the notice or is inside it. */
+  /** Diz se um elemento é o aviso ou está dentro dele. */
   const insideNotice = (element) => element.closest(`[${NOTICE_MARK}]`) !== null;
 
   /**
-   * An overlay started to open: from now on the notice belongs inside it.
+   * Uma camada começou a abrir: a partir de agora, o lugar do aviso é dentro dela.
    *
-   * The dialog of this module passes through here as well. That changes nothing: while it is on
-   * the page it is the notice, and `announce` draws no second one.
+   * O diálogo deste módulo também passa por aqui. Isso não muda nada: enquanto está na página, ele
+   * é o aviso, e `announce` não desenha um segundo.
    */
   function onOverlayOpening(event) {
     const overlay = event.target;
-    // The listener is on the document, the last stop of the event: whoever was going to cancel
-    // the opening has done it by now.
+    // O listener fica no documento, a última parada do evento: quem fosse cancelar a abertura já o
+    // fez.
     if (!event.defaultPrevented && overlay instanceof HTMLElement) {
       overlays.add(overlay);
     }
   }
 
-  /** An overlay started to close, or finished: a notice drawn inside it would leave with it. */
+  /** Uma camada começou a fechar, ou terminou: um aviso desenhado dentro dela sairia junto. */
   function onOverlayLeaving(event) {
     if (!event.defaultPrevented) {
       overlays.delete(event.target);
     }
   }
 
-  /** Remembers where the focus is, as it moves between the controls of the page. */
+  /** Guarda onde o foco está, enquanto ele passa pelos controles da página. */
   function onFocusIn(event) {
     if (event.target instanceof HTMLElement && !insideNotice(event.target)) {
       lastFocused = event.target;
@@ -175,14 +180,14 @@ export function watchSession({ identityId, navigate = (path) => window.location.
   }
 
   /**
-   * The overlay of the page the notice belongs inside: the last one that opened and is still
-   * there, or one that was already on screen when the watching began.
+   * A camada da página em que o aviso deve ficar: a última que abriu e ainda está lá, ou uma que já
+   * estava na tela quando o acompanhamento começou.
    *
    * @returns {HTMLElement | null}
    */
   function pageOverlay() {
     for (const overlay of overlays) {
-      // Removed from the page without closing: no event of Bootstrap ever said so.
+      // Retirada da página sem fechar: nenhum evento do Bootstrap avisou.
       if (!overlay.isConnected) {
         overlays.delete(overlay);
       }
@@ -196,23 +201,23 @@ export function watchSession({ identityId, navigate = (path) => window.location.
   }
 
   /**
-   * The control the person was using when the session was found gone.
+   * O controle que a pessoa estava usando quando se descobriu que a sessão terminou.
    *
    * @returns {HTMLElement | null}
    */
   function whereFocusWas() {
     const active = document.activeElement;
-    // On the document itself means nowhere: that is where a browser leaves the focus after the
-    // button that started the request was disabled.
+    // No próprio documento quer dizer em lugar nenhum: é onde o navegador deixa o foco depois que o
+    // botão que iniciou a requisição foi desabilitado.
     return active instanceof HTMLElement && active !== document.body ? active : lastFocused;
   }
 
-  /** The two ways out, the same wherever the notice is drawn. */
+  /** As duas saídas, iguais onde quer que o aviso seja desenhado. */
   function waysOut() {
     const signIn = el('a', {
       className: 'btn btn-primary',
       text: 'Entrar em nova aba',
-      // `noopener`: the tab that signs in gets no handle on this page.
+      // `noopener`: a aba do login não recebe nenhum acesso a esta página.
       attrs: { href: SIGN_IN_PATH, target: '_blank', rel: 'noopener' },
     });
     const leave = el('button', {
@@ -224,7 +229,7 @@ export function watchSession({ identityId, navigate = (path) => window.location.
     return { signIn, leave };
   }
 
-  /** Gives the focus back to where it was before the notice, when that is still on the page. */
+  /** Devolve o foco aonde ele estava antes do aviso, quando esse lugar ainda está na página. */
   function restoreFocus(opener) {
     if (opener?.isConnected) {
       opener.focus();
@@ -232,9 +237,9 @@ export function watchSession({ identityId, navigate = (path) => window.location.
   }
 
   /**
-   * Shows the notice as a dialog of its own.
+   * Mostra o aviso como um diálogo próprio.
    *
-   * @param {HTMLElement | null} opener the control the person was using
+   * @param {HTMLElement | null} opener o controle que a pessoa estava usando
    * @returns {SessionNotice}
    */
   function showDialog(opener) {
@@ -278,17 +283,16 @@ export function watchSession({ identityId, navigate = (path) => window.location.
     );
     document.body.append(element);
     const modal = new Modal(element);
-    /** True when the dialog finished opening. */
+    /** True quando o diálogo terminou de abrir. */
     let shown = false;
     /** @type {SessionNotice} */
     const dialog = {
       closing: false,
-      // Only this module takes the dialog off the page, and it forgets it when it does.
+      // Só este módulo tira o diálogo da página, e o esquece quando tira.
       gone: () => false,
-      // Bootstrap ignores `hide()` while a dialog is still opening, and a person can be back,
-      // signed in, before the opening ends. The request to close is therefore remembered and
-      // honoured as soon as the dialog is shown; without this the dialog would stay over a page
-      // whose session is fine.
+      // O Bootstrap ignora `hide()` enquanto um diálogo ainda está abrindo, e a pessoa pode voltar
+      // já conectada antes do fim da abertura. Por isso o pedido de fechar é guardado e atendido
+      // assim que o diálogo é exibido; sem isso, ele ficaria sobre uma página cuja sessão está boa.
       close() {
         if (dialog.closing) {
           return;
@@ -323,22 +327,22 @@ export function watchSession({ identityId, navigate = (path) => window.location.
       },
       { once: true },
     );
-    // Tab is held until the notice is on screen (modal-opening.js), so the keyboard does not walk
-    // the page behind a notice that is still opening.
+    // A tecla Tab fica retida até o aviso estar na tela (modal-opening.js), para o teclado não
+    // percorrer a página atrás de um aviso que ainda está abrindo.
     holdTabWhileOpening(element);
     modal.show();
     return dialog;
   }
 
   /**
-   * Shows the notice inside a dialog or a drawer of the page that is open or opening.
+   * Mostra o aviso dentro de um diálogo ou de uma gaveta da página que está aberto ou abrindo.
    *
-   * The overlay keeps its own focus trap and scroll lock, and the notice is inside both. It goes
-   * away with the overlay: an overlay that was closed takes its content with it, and the next
-   * request that finds no session announces again.
+   * A camada mantém o próprio controle de foco e a trava de rolagem, e o aviso fica dentro dos
+   * dois. Ele sai com a camada: uma camada fechada leva o conteúdo junto, e a próxima requisição
+   * que não encontrar sessão anuncia de novo.
    *
-   * @param {HTMLElement} overlay the dialog or drawer of the page
-   * @param {HTMLElement | null} opener the control the person was using
+   * @param {HTMLElement} overlay o diálogo ou a gaveta da página
+   * @param {HTMLElement | null} opener o controle que a pessoa estava usando
    * @returns {SessionNotice}
    */
   function showInside(overlay, opener) {
@@ -352,7 +356,7 @@ export function watchSession({ identityId, navigate = (path) => window.location.
       [
         icon(TriangleAlert, { className: 'nx-alert__icon' }),
         el('div', { className: 'nx-alert__content' }, [
-          // Styled as the title of the alert without being a heading: the overlay has its own.
+          // Tem a aparência do título do alerta sem ser um título: a camada já tem o dela.
           el('p', { className: 'alert-heading', text: TITLE }),
           el('p', { text: EXPLANATION }),
           el('div', { className: 'nx-alert__actions' }, [signIn, leave]),
@@ -360,7 +364,7 @@ export function watchSession({ identityId, navigate = (path) => window.location.
       ],
     );
 
-    /** Takes the notice out of the overlay and stops following the overlay. */
+    /** Tira o aviso da camada e para de acompanhá-la. */
     function remove() {
       element.remove();
       for (const type of OVERLAY_HIDDEN) {
@@ -373,15 +377,15 @@ export function watchSession({ identityId, navigate = (path) => window.location.
         notice = null;
       }
     }
-    /** The events of Bootstrap bubble: only the closing of this very overlay counts. */
+    /** Os eventos do Bootstrap sobem pela árvore: só conta o fechamento desta camada. */
     function onOverlayHidden(event) {
       if (event.target === overlay) {
         remove();
       }
     }
     /**
-     * An overlay that was still opening takes the focus for itself when its transition ends;
-     * the way back in gets it again, as it does in an overlay that was already open.
+     * Uma camada que ainda abria toma o foco para si quando a transição termina; o caminho de volta
+     * o recebe de novo, como acontece em uma que já estava aberta.
      */
     function onOverlayShown(event) {
       if (event.target === overlay) {
@@ -394,8 +398,8 @@ export function watchSession({ identityId, navigate = (path) => window.location.
       close() {
         inside.closing = true;
         remove();
-        // The focus stays inside the overlay. The control the person used may be behind it (the
-        // row that opened a drawer), and the overlay's focus trap would only take it back.
+        // O foco fica dentro da camada. O controle que a pessoa usou pode estar atrás dela (a linha
+        // que abriu uma gaveta), e o controle de foco da camada só o tomaria de volta.
         restoreFocus(opener && overlay.contains(opener) ? opener : overlay);
       },
       gone() {
@@ -412,7 +416,7 @@ export function watchSession({ identityId, navigate = (path) => window.location.
     for (const type of OVERLAY_SHOWN) {
       overlay.addEventListener(type, onOverlayShown);
     }
-    // Before the body, not in it: the body is the screen's to redraw.
+    // Antes do corpo, e não dentro dele: quem redesenha o corpo é a tela.
     const body = overlay.querySelector(OVERLAY_BODY);
     if (body) {
       body.before(element);
@@ -424,31 +428,31 @@ export function watchSession({ identityId, navigate = (path) => window.location.
   }
 
   /**
-   * Reads the session once and reacts to who is signed in.
+   * Lê a sessão uma vez e reage a quem está conectado.
    *
-   * @returns {Promise<boolean>} false when there is nothing left to compare: the page is leaving
-   *   or stopped watching
+   * @returns {Promise<boolean>} false quando não há mais o que comparar: a página está saindo ou
+   *   parou de acompanhar
    */
   async function compareIdentity() {
     let state;
     try {
       state = await readSession();
     } catch {
-      // Could not ask: nothing changes, and the next return to the tab asks again.
+      // Não deu para perguntar: nada muda, e a próxima volta à aba pergunta de novo.
       return !stopped;
     }
     if (stopped) {
       return false;
     }
     if (!state.signedIn) {
-      // Still no session: the notice stays, or the next request of the page brings it.
+      // Ainda sem sessão: o aviso fica, ou a próxima requisição da página o traz.
       return true;
     }
     if (state.session.identityId !== identityId) {
       navigate(HOME_PATH);
       return false;
     }
-    // A notice the screen already took off the page has nothing to close and nothing to confirm.
+    // Um aviso que a tela já tirou da página não tem o que fechar nem o que confirmar.
     if (notice && !notice.closing && !notice.gone()) {
       notice.close();
       showToast({
@@ -460,21 +464,22 @@ export function watchSession({ identityId, navigate = (path) => window.location.
     return true;
   }
 
-  /** The person left this tab: for another tab or for another window. */
+  /** A pessoa saiu desta aba: para outra aba ou para outra janela. */
   function onLeave() {
     leftMeanwhile = true;
   }
 
   /**
-   * Reads the session when the person comes back to this tab.
+   * Lê a sessão quando a pessoa volta a esta aba.
    *
-   * One read at a time. A browser reports one return twice (the tab became visible, the window
-   * got the focus), and that makes one request. A return after the person left again is another
-   * matter: the read in flight may have been answered before somebody else signed in in the other
-   * tab, so it is not dropped, and the session is read once more when the read in flight ends.
+   * Uma leitura de cada vez. O navegador avisa duas vezes de uma volta só (a aba ficou visível, a
+   * janela recebeu o foco), e isso faz uma requisição. Uma volta depois de a pessoa sair de novo é
+   * outro caso: a leitura em andamento pode ter sido respondida antes de outra pessoa entrar na
+   * outra aba. Por isso a volta não é descartada, e a sessão é lida mais uma vez quando a leitura
+   * em andamento termina.
    *
-   * Only called by the listeners below, which `stop()` removes; what can still happen after a
-   * stop is the answer of a read that was already in flight, and that one is discarded.
+   * Só é chamada pelos listeners abaixo, que `stop()` remove; o que ainda pode acontecer depois
+   * disso é a resposta de uma leitura que já estava em andamento, e essa é descartada.
    */
   async function checkAgain() {
     if (document.visibilityState !== 'visible') {
@@ -498,7 +503,7 @@ export function watchSession({ identityId, navigate = (path) => window.location.
     }
   }
 
-  /** Shows the notice, unless one is already on screen. */
+  /** Mostra o aviso, a menos que já haja um na tela. */
   function announce() {
     if (stopped || (notice && !notice.gone())) {
       return;
@@ -536,7 +541,7 @@ export function watchSession({ identityId, navigate = (path) => window.location.
         document.removeEventListener(type, onOverlayLeaving);
       }
       overlays.clear();
-      // Closed as any dialog is, so the page gets its scrolling and its focus back.
+      // Fechado como qualquer diálogo, para a página recuperar a rolagem e o foco.
       notice?.close();
     },
   };

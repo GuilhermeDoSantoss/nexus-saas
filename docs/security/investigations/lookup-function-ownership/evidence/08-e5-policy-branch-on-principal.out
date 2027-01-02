@@ -1,5 +1,5 @@
 \ir shared/constants.inc.sql
--- Fixed identifiers of the throwaway model (no real data).
+-- Identificadores fixos do modelo descartável (nenhum dado real).
 \set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 \set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 \set identity_1 '11111111-1111-4111-8111-111111111111'
@@ -19,7 +19,7 @@ select current_user, session_user;
 
 begin;
 BEGIN
--- The runtime has to read identities itself now.
+-- Agora a própria role de runtime tem de ler identities.
 grant select (id, issuer, subject) on public.identities to nexus_app;
 GRANT
 create policy identities_self_by_principal on public.identities
@@ -117,7 +117,7 @@ select set_config('app.principal_issuer', :'issuer', true), set_config('app.prin
  https://idp.example.test/realms/nexus | subject-one
 (1 row)
 
--- "members of the current tenant": tenant A has exactly one membership
+-- "membros da organização atual": a organização A tem exatamente uma membership
 select tenant_id, identity_id, role, status from public.memberships order by tenant_id, identity_id;
               tenant_id               |             identity_id              |  role  |  status   
 --------------------------------------+--------------------------------------+--------+-----------
@@ -144,7 +144,8 @@ select id, slug, status from public.tenants order by slug;
 select count(*) = 2 as ok from public.tenants \gset
 \echo CHECK [:ok] D: the tenant-scoped transaction also sees the organization row of tenant B
 CHECK [t] D: the tenant-scoped transaction also sees the organization row of tenant B
--- Writes stay confined: the extra policies are FOR SELECT, the tenant policy still governs UPDATE.
+-- As escritas continuam contidas: as políticas a mais são FOR SELECT, e a da organização ainda rege
+-- o UPDATE.
 update public.memberships set role = 'OWNER' where tenant_id = :'tenant_b'::uuid;
 UPDATE 0
 rollback;

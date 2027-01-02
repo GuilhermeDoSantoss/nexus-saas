@@ -1,15 +1,15 @@
 /**
- * The first access to an organization: what is missing before its numbers say anything.
+ * O primeiro acesso a uma organização: o que falta para os números dela dizerem alguma coisa.
  *
- * An organization that has just been created has nothing to count. Instead of a wall of zeros, the
- * overview shows the way to the first task: create a project, bring the people in, write down the
- * work. Each step is marked from the numbers the backend answers, never from a flag kept in the
- * browser, so a person finds the same on every device.
+ * Uma organização recém-criada não tem o que contar. Em vez de uma parede de zeros, a visão geral
+ * mostra o caminho até a primeira tarefa: criar um projeto, trazer as pessoas, escrever o trabalho.
+ * Cada passo é marcado a partir dos números que o backend responde, nunca de um sinal guardado no
+ * navegador, e assim a pessoa encontra o mesmo em qualquer aparelho.
  *
- * It ends by itself: from the first task on, or once a project was archived, the numbers take its
- * place. They are the numbers of what the person reads. A gestor who participates in no project
- * finds the steps in an organization that already works, and the first one tells them to ask for
- * the project that may already exist.
+ * Ele termina sozinho: a partir da primeira tarefa, ou depois que um projeto foi arquivado, os
+ * números tomam o lugar dele. São os números do que a pessoa lê. Um gestor que não participa de
+ * nenhum projeto encontra os passos em uma organização que já trabalha, e o primeiro lhe diz para
+ * pedir o projeto que talvez já exista.
  */
 import { CircleCheck, Circle } from 'lucide';
 import { icon } from '../../shared/components/icon.js';
@@ -21,25 +21,25 @@ import { canCreateProject, canManageInvitations } from '../../shared/utils/permi
 
 /**
  * @typedef {object} FirstStep
- * @property {string} title what to do
- * @property {string} description why, or how
- * @property {boolean} done whether the numbers show that it already happened
- * @property {{ label: string, href: string } | null} action where it is done; null once it is
- *   done, or while an earlier step is missing
+ * @property {string} title o que fazer
+ * @property {string} description por quê, ou como
+ * @property {boolean} done se os números mostram que isso já aconteceu
+ * @property {{ label: string, href: string } | null} action onde é feito; null depois de feito, ou
+ *   enquanto falta um passo anterior
  */
 
-/** Every task the summary counts, whatever its state. */
+/** Toda tarefa que o resumo conta, em qualquer situação. */
 const countedTasks = ({ todo, inProgress, blocked, done, canceled }) =>
   todo + inProgress + blocked + done + canceled;
 
 /**
- * The steps to show, or null when the numbers are what the person should see.
+ * Os passos a mostrar, ou null quando o que a pessoa deve ver são os números.
  *
- * @param {Summary} summary the numbers of the organization, as the API answered them
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} organization the
- *   organization on screen, with the person's role in it
- * @returns {FirstStep[] | null} null too for a role that does not create projects: none of the
- *   steps would be theirs to take
+ * @param {Summary} summary os números da organização, como a API os respondeu
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} organization a
+ *   organização na tela, com o papel da pessoa nela
+ * @returns {FirstStep[] | null} null também para um papel que não cria projetos: nenhum dos passos
+ *   caberia a ele
  */
 export function firstSteps(summary, organization) {
   const started = countedTasks(summary.tasks) > 0 || summary.projects.archived > 0;
@@ -51,7 +51,7 @@ export function firstSteps(summary, organization) {
   const steps = [
     {
       title: 'Crie um projeto',
-      // Somebody who reads only their own projects may simply not be in one yet.
+      // Quem lê só os próprios projetos pode simplesmente ainda não estar em nenhum.
       description:
         summary.scope === 'ASSIGNED' && !hasProject
           ? 'Um projeto reúne as tarefas de uma entrega e as pessoas que participam dela. Se ele já existe, peça a quem conduz um projeto para adicionar você como participante.'
@@ -85,10 +85,10 @@ export function firstSteps(summary, organization) {
 }
 
 /**
- * Draws the steps.
+ * Desenha os passos.
  *
  * @param {FirstStep[]} steps
- * @returns {HTMLElement} a card named by its title
+ * @returns {HTMLElement} um cartão nomeado pelo título dele
  */
 export function firstStepsCard(steps) {
   const done = steps.filter((step) => step.done).length;
@@ -111,7 +111,7 @@ export function firstStepsCard(steps) {
             el('div', { className: 'nx-steps__body' }, [
               el('h3', { className: 'nx-steps__title' }, [
                 step.title,
-                // The mark is a drawing; the word says the same to who does not see it.
+                // A marca é um desenho; a palavra diz o mesmo a quem não o vê.
                 step.done && el('span', { className: 'visually-hidden', text: ' (feito)' }),
               ]),
               el('p', { className: 'nx-steps__description', text: step.description }),

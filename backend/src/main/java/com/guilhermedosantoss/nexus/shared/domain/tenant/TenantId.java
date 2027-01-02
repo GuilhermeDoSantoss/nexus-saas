@@ -4,25 +4,26 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Identifier of a tenant (an organization), the unit of data isolation of the platform.
+ * Identificador de um tenant (uma organização), a unidade de isolamento de dados da plataforma.
  *
- * <p>Every layer passes this type instead of a bare {@code UUID} or {@code String}. A value that
- * reaches a use case, a repository or the database session has therefore already been checked, and
- * a method signature cannot confuse a tenant with any other identifier.
+ * <p>Toda camada passa este tipo, e não um {@code UUID} ou uma {@code String} soltos. Assim, um
+ * valor que chega a um caso de uso, a um repositório ou à sessão do banco já foi conferido, e a
+ * assinatura de um método não consegue confundir uma organização com nenhum outro identificador.
  *
- * <p><strong>Well formed is not authorized.</strong> An instance only proves that the value is a
- * UUID version 4. Whether the caller may act on that tenant is decided by the tenant access
- * resolver (active membership and organization state), never by the existence of this object.
+ * <p><strong>Bem formado não é autorizado.</strong> Uma instância só prova que o valor é um UUID
+ * versão 4. Se quem chama pode agir nessa organização é decidido pelo resolvedor de acesso
+ * (membership ativa e estado da organização), nunca pela existência deste objeto.
  *
- * @param value the identifier, always a UUID version 4
+ * @param value o identificador, sempre um UUID versão 4
  */
 public record TenantId(UUID value) {
 
   /**
-   * Validates the identifier.
+   * Valida o identificador.
    *
-   * @throws NullPointerException if {@code value} is null (a programming error, not client input)
-   * @throws InvalidTenantIdException if {@code value} is not a UUID version 4
+   * @throws NullPointerException se {@code value} for nulo (erro de programação, não entrada do
+   *     cliente)
+   * @throws InvalidTenantIdException se {@code value} não for um UUID versão 4
    */
   public TenantId {
     Objects.requireNonNull(value, "value");
@@ -32,19 +33,19 @@ public record TenantId(UUID value) {
   }
 
   /**
-   * Reads an identifier supplied from outside the system, typically the tenant segment of a route.
+   * Lê um identificador vindo de fora do sistema, tipicamente o segmento da organização numa rota.
    *
-   * <p>Only the canonical 36-character form is accepted, in either letter case. Absent, malformed
-   * and wrong-version values fail the same way, and the rejected text is never echoed in the error:
-   * it is attacker-controlled input.
+   * <p>Só a forma canônica de 36 caracteres é aceita, em maiúsculas ou minúsculas. Valores
+   * ausentes, malformados e de outra versão falham do mesmo jeito, e o texto recusado nunca é
+   * devolvido no erro: é entrada controlada por um possível atacante.
    *
-   * @throws InvalidTenantIdException if {@code text} is null or not a canonical UUID version 4
+   * @throws InvalidTenantIdException se {@code text} for nulo ou não for um UUID versão 4 canônico
    */
   public static TenantId parse(String text) {
     return new TenantId(UuidV4.parse(text).orElseThrow(InvalidTenantIdException::new));
   }
 
-  /** Canonical lowercase text, the form stored in the database session and written to logs. */
+  /** Texto canônico em minúsculas, a forma posta na sessão do banco e escrita nos logs. */
   @Override
   public String toString() {
     return value.toString();

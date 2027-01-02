@@ -1,9 +1,9 @@
 package com.guilhermedosantoss.nexus.projects.domain.project;
 
 /**
- * Lifecycle of a project (DOMAIN_RULES section 1). Only {@link #ACTIVE} counts in the plan's quota.
- * A project is created active; archiving (PRJ-04) is the only way to {@link #ARCHIVED}, and nothing
- * leads back in the proposed scope.
+ * O ciclo de vida de um projeto (DOMAIN_RULES, seção 1). Só {@link #ACTIVE} conta na quota do
+ * plano. Um projeto é criado ativo; o arquivamento (PRJ-04) é o único caminho para {@link
+ * #ARCHIVED}, e nada leva de volta no escopo proposto.
  */
 public enum ProjectStatus {
   ACTIVE,

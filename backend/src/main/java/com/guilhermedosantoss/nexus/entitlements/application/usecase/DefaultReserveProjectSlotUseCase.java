@@ -9,20 +9,20 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import java.util.Objects;
 
 /**
- * Default {@link ReserveProjectSlotUseCase}, the steps of ADR-006 in order:
+ * O {@link ReserveProjectSlotUseCase} padrão, com os passos da ADR-006 em ordem:
  *
  * <ol>
- *   <li>Lock and read the usage counter. Every later step runs while this lock is held, so no other
- *       reservation of the organization can interleave.
- *   <li>Read the plan periods and decide the plan in force at the database clock read after the
- *       lock was acquired (ENT-04): a reservation that waited past the end of a PRO period decides
- *       under FREE, the plan in force when it actually holds the counter.
- *   <li>Refuse when the counter is at or above the plan's limit.
- *   <li>Advance the counter by one.
+ *   <li>Travar e ler o contador de consumo. Todo passo seguinte roda com esse lock, então nenhuma
+ *       outra reserva da organização pode se intercalar.
+ *   <li>Ler os períodos de plano e decidir o plano em vigor no relógio do banco lido depois de
+ *       obtido o lock (ENT-04): uma reserva que esperou até depois do fim de um período PRO decide
+ *       sob o FREE, que é o plano em vigor quando ela de fato tem o contador.
+ *   <li>Recusar quando o contador está no limite do plano ou acima dele.
+ *   <li>Avançar o contador em um.
  * </ol>
  *
- * <p>Fails closed: a missing counter or a missing FREE baseline is an internal error, never a
- * creation without a limit.
+ * <p>Recusa por segurança: a falta do contador ou do FREE de base é um erro interno, nunca uma
+ * criação sem limite.
  */
 public final class DefaultReserveProjectSlotUseCase implements ReserveProjectSlotUseCase {
 

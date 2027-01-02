@@ -32,23 +32,24 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
- * Row-Level Security of the tenant root, the migrated {@code tenants} table ({@code ORG-01}).
+ * Row-Level Security da raiz das organizações, a tabela migrada {@code tenants} ({@code ORG-01}).
  *
- * <p>What runs: the production transaction runner, a pool connected as the runtime role {@code
- * nexus_app}, and the table exactly as Liquibase created it. The statements are written without any
- * tenant filter on purpose, so every result shows what the policy alone lets through.
+ * <p>O que roda: o executor de transações de produção, um pool conectado como a role de runtime
+ * {@code nexus_app} e a tabela exatamente como o Liquibase a criou. Os comandos são escritos sem
+ * filtro de organização de propósito, então todo resultado mostra o que a política sozinha deixa
+ * passar.
  *
- * <p>What it proves, for two organizations A and B: each transaction sees exactly its own
- * organization; without a tenant, or with a malformed one, nothing is visible; a row can only be
- * created for the tenant the transaction is bound to; the runtime role cannot update, delete,
- * truncate or choose the status; a rolled back creation leaves nothing; and none of this depends on
- * the order in which one pooled session served the tenants, or on concurrency. Positive reads are
- * asserted as strictly as the negative ones, so a table that denied everything could not pass.
+ * <p>O que prova, para duas organizações A e B: cada transação vê exatamente a própria organização;
+ * sem uma, ou com uma malformada, nada é visível; uma linha só pode ser criada para a organização
+ * definida na transação; a role de runtime muda só o nome e a versão, e não apaga, não esvazia a
+ * tabela nem escolhe a situação; uma criação desfeita não deixa nada; e nada disso depende da ordem
+ * em que uma sessão do pool atendeu as organizações, nem de concorrência. As leituras positivas são
+ * conferidas com o mesmo rigor das negativas, então uma tabela que negasse tudo não passaria.
  */
 @IntegrationTest
 class TenantRootRowLevelSecurityIntegrationTest {
 
-  /** SQLSTATE of a row rejected by a policy or of a missing privilege. */
+  /** SQLSTATE de uma linha recusada por uma política ou de um privilégio que falta. */
   private static final String INSUFFICIENT_PRIVILEGE = "42501";
 
   private static final String INVALID_TEXT_REPRESENTATION = "22P02";
@@ -64,10 +65,9 @@ class TenantRootRowLevelSecurityIntegrationTest {
   private static String slugB;
 
   /**
-   * The parameter is what makes this run after the migrations: resolving it starts the application
-   * context, whose start-up runs Liquibase. Without it, a run of this class alone would reach the
-   * database before {@code public.tenants} exists, and pass only when another class happened to
-   * start the context first.
+   * O parâmetro inicia o contexto da aplicação antes da preparação. A tabela {@code public.tenants}
+   * não depende dele: o banco compartilhado já chega migrado pelo código do job de migração
+   * (GOV-36), mesmo numa execução só desta classe.
    */
   @BeforeAll
   static void createTwoOrganizations(@Autowired DataSource migratedApplicationDatabase) {
@@ -95,7 +95,10 @@ class TenantRootRowLevelSecurityIntegrationTest {
         .containsExactly(slugB);
   }
 
-  /** Positive control: both rows exist, so the reads above are filtered, not empty by accident. */
+  /**
+   * Controle positivo: as duas linhas existem, então as leituras acima são filtradas, e não vazias
+   * por acaso.
+   */
   @Test
   void bothOrganizationsAreStored() throws SQLException {
     assertThat(storedSlugs(tenantA.tenantId().value(), tenantB.tenantId().value()))
@@ -108,7 +111,7 @@ class TenantRootRowLevelSecurityIntegrationTest {
     assertThat(TenantIsolationProbe.policyTenant(jdbc)).isNull();
   }
 
-  /** A malformed setting fails the statement instead of matching anything. */
+  /** Uma configuração malformada faz o comando falhar, em vez de corresponder a alguma coisa. */
   @Test
   void aMalformedTenantSettingFailsClosed() throws SQLException {
     try (Connection runtime = runtimeConnection()) {
@@ -124,7 +127,7 @@ class TenantRootRowLevelSecurityIntegrationTest {
     }
   }
 
-  /** WITH CHECK: a transaction bound to A cannot create B, nor any organization but A. */
+  /** WITH CHECK: uma transação de A não consegue criar B, nem organização nenhuma além de A. */
   @Test
   void aRowCanOnlyBeCreatedForTheBoundTenant() throws SQLException {
     UUID stranger = newTenant().tenantId().value();
@@ -141,9 +144,9 @@ class TenantRootRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * UPDATE only on (name, version), no DELETE or TRUNCATE, and INSERT only on (id, slug, name):
-   * even on its own row, the runtime role cannot change the identifier, the slug, the status or the
-   * creation time ({@code ORG-03} added only the name and its version).
+   * UPDATE só em (name, version), nada de DELETE ou TRUNCATE, e INSERT só em (id, slug, name): nem
+   * na própria linha a role de runtime muda o identificador, o slug, a situação ou o instante da
+   * criação ({@code ORG-03} acrescentou só o nome e a versão dele).
    */
   @Test
   void theRuntimeRoleCannotChangeRemoveOrChooseTheStateOfAnOrganization() {
@@ -171,9 +174,9 @@ class TenantRootRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * The name and the version of the organization bound to the transaction can change ({@code
-   * ORG-03}); the same statement aimed at another organization changes nothing, because the
-   * canonical policy hides that row.
+   * O nome e a versão da organização definida na transação podem mudar ({@code ORG-03}); o mesmo
+   * comando apontado para outra organização não muda nada, porque a política canônica oculta aquela
+   * linha.
    */
   @Test
   void theRuntimeRoleRenamesOnlyTheOrganizationOfItsTransaction() {
@@ -215,7 +218,7 @@ class TenantRootRowLevelSecurityIntegrationTest {
         .isNotEqualTo("Tomada");
   }
 
-  /** The database fills the state of a new organization, whatever the application sends. */
+  /** O banco preenche a situação de uma organização nova, seja o que for que a aplicação envie. */
   @Test
   void aNewOrganizationStartsActiveAtVersionZeroWithTheDatabaseTime() throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
@@ -252,7 +255,7 @@ class TenantRootRowLevelSecurityIntegrationTest {
         .isEmpty();
   }
 
-  /** One physical session serves A, B and A again: nothing of a tenant stays on the session. */
+  /** Uma sessão física atende A, B e A de novo: nada de uma organização fica na sessão. */
   @Test
   void aReusedSessionNeverCarriesATenantOver() {
     List<Integer> sessions = new ArrayList<>();
@@ -273,8 +276,8 @@ class TenantRootRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * Two organizations are created and read at the same time, forced to interleave inside their
-   * transactions by a barrier. Each sees only itself, before and after the other commits.
+   * Duas organizações são criadas e lidas ao mesmo tempo, forçadas a se entrelaçar dentro das
+   * transações por uma barreira. Cada uma só vê a si mesma, antes e depois de a outra confirmar.
    */
   @Test
   void concurrentCreationsKeepTheOrganizationsApart() throws Exception {
@@ -320,9 +323,10 @@ class TenantRootRowLevelSecurityIntegrationTest {
   }
 
   /**
-   * Besides the runtime role, only the lookup role reaches the table, and only as the membership
-   * lookup needs (ORG-06, ADR-013): SELECT on {@code id} and {@code status}, nothing else, no table
-   * privilege, no write. Name and slug stay unreadable to it. Nothing reaches PUBLIC.
+   * A role de consulta só lê {@code id}, {@code status}, {@code name} e {@code slug}, o que as
+   * consultas restritas devolvem sobre as organizações da própria pessoa (ORG-06, ORG-03, ADR-013):
+   * nenhum privilégio na tabela inteira, nenhuma escrita. Nada chega a PUBLIC. As demais roles são
+   * conferidas por {@code TenantIsolationCatalogIntegrationTest}.
    */
   @Test
   void noOtherRoleCanReachTheTableBeyondTheDeclaredLookupRead() throws SQLException {
@@ -366,7 +370,7 @@ class TenantRootRowLevelSecurityIntegrationTest {
         .update();
   }
 
-  /** Read as the container superuser, whom Row-Level Security does not filter. */
+  /** Lida como o superusuário do contêiner, que a Row-Level Security não filtra. */
   private static List<String> storedSlugs(UUID... ids) throws SQLException {
     List<String> slugs = new ArrayList<>();
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
@@ -388,7 +392,7 @@ class TenantRootRowLevelSecurityIntegrationTest {
         database.jdbcUrl(), PostgresTestDatabase.RUNTIME_ROLE, database.runtimePassword());
   }
 
-  /** Unique across tests that share the database. */
+  /** Único entre os testes que dividem o banco. */
   private static String newSlug(String prefix) {
     return prefix + "-" + UUID.randomUUID().toString().substring(0, 13);
   }

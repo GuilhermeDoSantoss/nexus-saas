@@ -1,5 +1,5 @@
-# Loki of the observability profile (OBS-03): single process, filesystem storage, short retention.
-# Receives the application's logs from the collector over OTLP (/otlp).
+# Loki do profile de observabilidade (OBS-03): processo único, armazenamento em arquivos, retenção
+# curta. Recebe os logs da aplicação do collector por OTLP (/otlp).
 auth_enabled: false
 
 server:

@@ -1,33 +1,34 @@
 #!/usr/bin/env bash
+# Demonstração em laboratório da colaboração entre pessoas e organizações (ACC-03, ACC-04), pelo
+# provedor de identidade real e pela API real do navegador (sessão e CSRF):
 #
-# Laboratory demonstration of collaboration between people and organizations (ACC-03, ACC-04),
-# through the real identity provider and the real browser API (session and CSRF):
+#   parte 1, convites: Ana cria uma organização e convida; só o SHA-256 do token é guardado, e a
+#   role de execução não consegue lê-lo; a revogação é definitiva.
+#   parte 2, colaboração: Ana (fundadora da empresa A) convida Bruno, que entra com um endereço
+#   verificado e aceita; os papéis mudam e valem na hora; Carla cria a empresa B e também convida
+#   Bruno; ele trabalha nas duas, com papéis independentes; Ana remove Bruno da A, e ele continua na
+#   B. Recusas: reuso, convite de outra pessoa, endereço não verificado (Davi), convite vencido,
+#   convite revogado e a saída do último OWNER. A trilha de auditoria é lida no fim.
+#   parte 3, perda de autoridade (GOV-33): Carla torna Bruno ADMIN da empresa B, e ele convida Ana;
+#   Carla o rebaixa, e o convite é revogado na mesma requisição; ele recupera o papel e o convite
+#   antigo continua revogado, então o link antigo de Ana é recusado; um convite novo funciona; a
+#   empresa A não é afetada.
 #
-#   part 1, invitations: Ana creates an organization and invites; only the SHA-256 of the token is
-#   stored and the runtime role cannot read it; revocation is final.
-#   part 2, collaboration: Ana (the founder of company A) invites Bruno, who signs in with a
-#   verified address and accepts; roles change and apply at once; Carla creates company B and
-#   invites Bruno too; Bruno works in both with independent roles; Ana removes Bruno from A and
-#   he keeps B. Refusals: reuse, someone else's invitation, an unverified address (Davi), an
-#   expired and a revoked invitation, and the last OWNER leaving. The audit trail is read back.
-#   part 3, authority loss (GOV-33): Carla makes Bruno ADMIN of company B and he invites Ana;
-#   Carla demotes him and the invitation is revoked in the same request; he gets the role back and
-#   the old invitation stays revoked, so Ana's old link is refused; a new invitation works; company
-#   A is untouched.
-#
-# Usage (with the Compose environment running: docker compose up --detach --wait):
+# Uso (com o ambiente do Compose em execução: docker compose up --detach --wait):
 #   scripts/invitation-demo.sh
 #
-# Evidence, labelled in the output:
-#   HTTP     what the browser API answered (status, headers and problem code), real endpoints only;
-#   DB       what PostgreSQL holds, read by the container's administrator or as the runtime role;
-#   FIXTURE  a state the laboratory writes directly because no API produces it on demand (an
-#            invitation already past its validity); labelled, never presented as a product path.
+# Evidência, com rótulo na saída:
+#   HTTP     o que a API do navegador respondeu (status, cabeçalhos e código do problema), só por
+#            endpoints reais;
+#   DB       o que o PostgreSQL guarda, lido pelo administrador do container ou como a role de
+#            execução;
+#   FIXTURE  um estado que o laboratório grava direto porque nenhuma API o produz sob demanda (um
+#            convite já vencido); rotulado, e nunca apresentado como um caminho do produto.
 #
-# Data is synthetic (Ana, Bruno, Carla and Davi, created in the local realm for this run and deleted
-# at the end; Davi's address is not verified). No e-mail is sent: the token is passed from the
-# creation response to the acceptance, as the inviter would pass the link. Nothing secret is
-# printed: no cookie, token, hash or password. Exit status 1 if any check fails.
+# Os dados são sintéticos (Ana, Bruno, Carla e Davi, criados no realm local para esta execução e
+# apagados no fim; o endereço de Davi não é verificado). Nenhum e-mail é enviado: o token passa da
+# resposta da criação para o aceite, como quem convida passaria o link. Nada secreto é impresso: nem
+# cookie, nem token, nem hash, nem senha. O script sai com 1 se alguma verificação falhar.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -43,7 +44,7 @@ jars=$(mktemp -d)
 trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -52,13 +53,13 @@ check() { # check <label> <expected> <actual>
   fi
 }
 
-browser() { # browser <person> <curl args...>: one cookie jar per person, redirects not followed
+browser() { # browser <pessoa> <args do curl...>: cookies por pessoa, sem seguir redirecionamentos
   local person=$1
   shift
   curl -sS --noproxy '*' --max-time 15 -c "$jars/$person" -b "$jars/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization page action callback
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   page=$(browser "$1" "$authorization")
@@ -73,7 +74,7 @@ sign_in() { # sign_in <person> <username>
 
 csrf_of() { awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1"; }
 
-call() { # call <person> <method> <path> [body]: prints "<body> <status>"
+call() { # call <pessoa> <método> <caminho> [corpo]: imprime "<corpo> <status>"
   if [ $# -ge 4 ]; then
     browser "$1" -w ' %{http_code}' -X "$2" "$APP$3" -H "X-XSRF-TOKEN: $(csrf_of "$1")" \
       -H "Content-Type: application/json" --data "$4"
@@ -139,8 +140,8 @@ runtime_read=$(docker compose exec -T -e PGPASSWORD="$NEXUS_DB_APP_PASSWORD" pos
   psql -h localhost -U nexus_app -d nexus -At -c "select token_hash from invitations" 2>&1 || true)
 check "DB    runtime role reading the hash" true \
   "$(printf '%s' "$runtime_read" | grep -q 'permission denied for table invitations' && echo true || echo false)"
-# Positive control: the same login reads the other columns; without a tenant context the policy
-# shows no row, so the refusal above is about the column, not about the login.
+# Controle positivo: o mesmo login lê as outras colunas; sem contexto de tenant, a política não
+# mostra linha nenhuma, então a recusa acima é sobre a coluna, e não sobre o login.
 check "DB    same login reads the other columns (no context, no row)" 0 \
   "$(docker compose exec -T -e PGPASSWORD="$NEXUS_DB_APP_PASSWORD" postgres \
     psql -h localhost -U nexus_app -d nexus -At -c "select count(id) from invitations")"
@@ -163,13 +164,13 @@ sign_in davi "$(username_of davi)"
 identity_of() { browser "$1" "$APP/app/api/v1/session" | sed -n 's/.*"identityId":"\([^"]*\)".*/\1/p'; }
 bruno_id=$(identity_of bruno)
 ana_id=$(identity_of ana)
-create_org() { # create_org <person> <name>: prints the organization id
+create_org() { # create_org <pessoa> <nome>: imprime o identificador da organização
   browser "$1" -sS -X POST "$APP/app/api/v1/organizations" -H "X-XSRF-TOKEN: $(csrf_of "$1")" \
     -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
     --data "{\"name\":\"$2\",\"slug\":\"col-$(cat /proc/sys/kernel/random/uuid | cut -c1-8)\"}" \
     | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'
 }
-invite_to() { # invite_to <inviter> <org> <email> <role>: prints the token, never shown
+invite_to() { # invite_to <quem convida> <org> <e-mail> <papel>: imprime o token, nunca mostrado
   field_of "$(call "$1" POST "/app/api/v1/organizations/$2/invitations" \
     "{\"email\":\"$3\",\"role\":\"$4\"}")" token
 }

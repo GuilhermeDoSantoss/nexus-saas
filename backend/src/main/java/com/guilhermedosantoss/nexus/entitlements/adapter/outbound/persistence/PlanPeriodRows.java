@@ -7,10 +7,10 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 
 /**
- * Turns a row of {@code subscriptions} joined with {@code plans} into a {@link PlanPeriod}: the one
- * mapping the reservation (ENT-02) and the plan query (ENT-05) share, so both read the stored
- * period the same way. The row must carry {@code plan_code}, {@code status}, {@code starts_at},
- * {@code ends_at} and {@code active_project_limit}.
+ * Transforma uma linha de {@code subscriptions} com a de {@code plans} num {@link PlanPeriod}: o
+ * único mapeamento, comum à reserva (ENT-02) e à consulta do plano (ENT-05), para as duas lerem do
+ * mesmo jeito o período gravado. A linha tem de trazer {@code plan_code}, {@code status}, {@code
+ * starts_at}, {@code ends_at} e {@code active_project_limit}.
  */
 final class PlanPeriodRows {
 

@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *   <li>a credencial de um cabeçalho ({@code Bearer <token>}) e um JSON Web Token em qualquer lugar
- *       (três partes em base64url, a primeira começando por {@code eyJ}, que é {@code {"}
+ *       (três partes em base64url, a primeira começando por {@code eyJ}, que é <code>&#123;"</code>
  *       codificado);
  *   <li>o valor de uma chave cujo nome termina como o de um segredo ({@code password}, {@code
  *       client_secret}, {@code NEXUS_PAGBANK_TOKEN}, {@code securityCode}) ou de um documento
@@ -33,8 +33,8 @@ import java.util.regex.Pattern;
  *   <li>o que serve para pagar uma cobrança: um Pix copia e cola, reconhecido pelo começo que todo
  *       código tem, mesmo cortado no meio; e a linha digitável ou o código de barras de um boleto,
  *       os únicos números de 44 a 48 dígitos que se escrevem;
- *   <li>um CPF ou CNPJ. Com a pontuação toda a forma já basta. Sem ela, ou só com parte dela,
- *       valem os dígitos verificadores: sem eles, toda duração em nanossegundos seria mascarada;
+ *   <li>um CPF ou CNPJ. Com a pontuação toda a forma já basta. Sem ela, ou só com parte dela, valem
+ *       os dígitos verificadores: sem eles, toda duração em nanossegundos seria mascarada;
  *   <li>um número de cartão: de 13 a 19 dígitos, agrupados ou não, que passam na conta de Luhn;
  *   <li>um e-mail, mostrado como {@code j***@dominio}: o domínio ajuda a investigar, a pessoa não é
  *       necessária ({@code guidelines_observability.md}, seção 3).
@@ -43,8 +43,8 @@ import java.util.regex.Pattern;
  * <p><b>O erro possível é para o lado seguro.</b> Um em cada cem números de 11 dígitos passa na
  * conta do CPF, e um em cada dez de 13 a 19 passa na de Luhn. Um deles mascarado custa um dado de
  * diagnóstico; o contrário custaria o dado de uma pessoa. Um identificador não é um número: um UUID
- * e os identificadores de um trace saem inteiros, porque é por eles que se procura. A exceção é o de
- * um span que, por acaso, só tenha dígitos (um em cada dois mil) e passe na conta: é igual a um
+ * e os identificadores de um trace saem inteiros, porque é por eles que se procura. A exceção é o
+ * de um span que, por acaso, só tenha dígitos (um em cada dois mil) e passe na conta: é igual a um
  * cartão.
  *
  * <p><b>O que ele não reconhece:</b> um nome, um endereço ou um telefone soltos no texto; e um

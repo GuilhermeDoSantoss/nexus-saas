@@ -5,11 +5,11 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The roles two memberships hold now, both locked against change until the end of the current
- * transaction. A revoked membership, or none, is empty.
+ * Os papéis que duas memberships têm agora, ambas travadas contra mudança até o fim da transação
+ * atual. Uma membership revogada, ou inexistente, é vazia.
  *
- * @param caller the role of the identity of the query's context
- * @param other the role of the other identity
+ * @param caller o papel da identidade do contexto da consulta
+ * @param other o papel da outra identidade
  */
 public record LockedMemberPair(Optional<TenantRole> caller, Optional<TenantRole> other) {
 

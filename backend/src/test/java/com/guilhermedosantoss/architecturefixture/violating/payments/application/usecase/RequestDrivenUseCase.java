@@ -4,8 +4,8 @@ import com.guilhermedosantoss.architecturefixture.violating.shared.application.d
 import com.guilhermedosantoss.architecturefixture.violating.shared.application.usecase.SystemTenantAccess;
 
 /**
- * Violation: a use case that answers a request, in the module that has the routine, takes the
- * context of the routine instead of the one of the person who asked.
+ * Violação: um caso de uso que responde a uma requisição, no módulo que tem a rotina, usa o
+ * contexto da rotina no lugar do de quem pediu.
  */
 public final class RequestDrivenUseCase {
 

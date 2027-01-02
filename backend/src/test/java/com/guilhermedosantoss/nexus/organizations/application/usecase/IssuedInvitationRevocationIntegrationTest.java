@@ -50,15 +50,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Revocation of the pending invitations an issuer may no longer grant ({@code GOV-33}, alternative
- * A), through the real use cases against PostgreSQL.
+ * A revogação dos convites pendentes que quem os emitiu não pode mais conceder ({@code GOV-33},
+ * alternativa A), pelos casos de uso reais no PostgreSQL.
  *
- * <p>The application pool has a single connection in this class, so organization A and organization
- * B are served by the same physical connection one after the other: a revocation in one never sees
- * or touches the other, which is the transaction-local context at work, not luck.
+ * <p>O pool da aplicação tem uma conexão só nesta classe, então a organização A e a B são atendidas
+ * pela mesma conexão física, uma depois da outra: uma revogação numa nunca vê nem toca a outra, o
+ * que é o contexto local da transação funcionando, e não sorte.
  *
- * <p>Every scenario checks the persisted rows (invitation status, membership, audit), never only
- * the absence of an exception.
+ * <p>Todo cenário confere as linhas gravadas (situação do convite, membership, auditoria), nunca só
+ * a ausência de uma exceção.
  */
 @IntegrationTest
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=1")
@@ -89,7 +89,7 @@ class IssuedInvitationRevocationIntegrationTest {
   private AuthenticatedIdentity ana;
   private AuthenticatedIdentity edu;
 
-  /** Organization A: Ana OWNER, Edu ADMIN. Organization B: Ana OWNER, Edu ADMIN too. */
+  /** Organização A: Ana OWNER, Edu ADMIN. Organização B: Ana OWNER, Edu também ADMIN. */
   @BeforeEach
   void twoOrganizationsWithTheSameAdministrator() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
@@ -108,11 +108,11 @@ class IssuedInvitationRevocationIntegrationTest {
     clock.reset();
   }
 
-  // ------------------------------------------------------------------------- the approved rules
+  // --------------------------------------------------------------------------- as regras aprovadas
 
   /**
-   * Scenarios 1 and 7: removing an ADMIN revokes every pending invitation they issued, each audited
-   * once, attributed to the OWNER who removed them, with neither token, hash nor address.
+   * Cenários 1 e 7: remover um ADMIN revoga todo convite pendente que ele emitiu, cada um com um
+   * evento de auditoria, atribuído ao OWNER que o removeu, sem token, hash nem endereço.
    */
   @Test
   void removingAnAdminRevokesEveryPendingInvitationTheyIssued() throws SQLException {
@@ -129,7 +129,7 @@ class IssuedInvitationRevocationIntegrationTest {
       assertThat(auditRows(invitation))
           .containsExactly(ON_LOSS + " " + ana.identityId() + " invitation");
     }
-    // The removal and the three revocations were written by one transaction: now() is the same.
+    // A remoção e as três revogações foram gravadas por uma transação só: now() é o mesmo.
     assertThat(
             text(
                 "select count(*)::text || ' ' || count(distinct occurred_at)::text"
@@ -141,7 +141,9 @@ class IssuedInvitationRevocationIntegrationTest {
     assertNothingSensitiveInTheTrail(a, issued);
   }
 
-  /** Scenario 2: an ADMIN made MEMBER may grant nothing, so nothing of theirs stays pending. */
+  /**
+   * Cenário 2: um ADMIN que vira MEMBER não pode conceder nada, então nada dele continua pendente.
+   */
   @Test
   void demotingAnAdminToMemberRevokesTheirPendingInvitations() throws SQLException {
     IssuedInvitation member = invite(a, edu, MembershipRole.MEMBER);
@@ -154,7 +156,7 @@ class IssuedInvitationRevocationIntegrationTest {
     assertThat(role(a, edu)).isEqualTo("MEMBER ACTIVE");
   }
 
-  /** Scenario 3: an ADMIN made OWNER may grant everything; every invitation stays valid. */
+  /** Cenário 3: um ADMIN que vira OWNER pode conceder tudo; todo convite continua válido. */
   @Test
   void promotingAnAdminToOwnerKeepsTheirInvitations() throws SQLException {
     IssuedInvitation member = invite(a, edu, MembershipRole.MEMBER);
@@ -166,8 +168,8 @@ class IssuedInvitationRevocationIntegrationTest {
   }
 
   /**
-   * Scenarios 4 to 6: an OWNER made ADMIN loses only the invitations that need an OWNER to grant;
-   * the ones an ADMIN may grant stay pending and can still be accepted.
+   * Cenários 4 a 6: um OWNER que vira ADMIN perde só os convites que precisam de um OWNER para
+   * conceder; os que um ADMIN pode conceder continuam pendentes e ainda podem ser aceitos.
    */
   @Test
   void anOwnerMadeAdminLosesOnlyOwnerInvitations() throws SQLException {
@@ -187,8 +189,9 @@ class IssuedInvitationRevocationIntegrationTest {
   }
 
   /**
-   * Scenarios 8 to 10: authority regained later does not bring an old invitation back. The old
-   * token is refused as not pending; a new invitation to the same address works normally.
+   * Cenários 8 a 10: a autoridade recuperada depois não traz de volta um convite antigo. O token
+   * antigo é recusado por não estar pendente; um convite novo para o mesmo endereço funciona
+   * normalmente.
    */
   @Test
   void regainingTheRoleDoesNotRestoreARevokedInvitation() throws SQLException {
@@ -208,8 +211,8 @@ class IssuedInvitationRevocationIntegrationTest {
   }
 
   /**
-   * Scenarios 11 and 12: history is untouched. An accepted invitation stays accepted; one revoked
-   * by hand stays revoked with its single manual event and receives no second one.
+   * Cenários 11 e 12: o histórico fica intacto. Um convite aceito continua aceito; um revogado à
+   * mão continua revogado com o único evento manual dele e não recebe um segundo.
    */
   @Test
   void acceptedAndAlreadyRevokedInvitationsKeepTheirHistory() throws SQLException {
@@ -231,8 +234,8 @@ class IssuedInvitationRevocationIntegrationTest {
   }
 
   /**
-   * Scenario 13: an invitation whose validity has ended keeps that meaning: it is not turned into
-   * an administrative revocation, and it still cannot be used.
+   * Cenário 13: um convite cuja validade terminou mantém esse significado: não vira uma revogação
+   * administrativa, e continua sem poder ser usado.
    */
   @Test
   void anExpiredInvitationIsNeitherRevokedNorUsable() throws SQLException {
@@ -249,9 +252,9 @@ class IssuedInvitationRevocationIntegrationTest {
   }
 
   /**
-   * Scenarios 14, 15 and 23: only the issuer's invitations in this organization change. Another
-   * administrator's stay pending, and the same issuer's invitations in organization B, served by
-   * the same single connection right after, are untouched.
+   * Cenários 14, 15 e 23: só mudam os convites de quem os emitiu, nesta organização. Os de outro
+   * administrador continuam pendentes, e os da mesma pessoa na organização B, atendidos logo depois
+   * pela mesma conexão única, ficam intactos.
    */
   @Test
   void otherIssuersAndOtherOrganizationsAreUntouched() throws SQLException {
@@ -277,11 +280,11 @@ class IssuedInvitationRevocationIntegrationTest {
         .isEqualTo("0");
   }
 
-  // ----------------------------------------------------------------- atomicity and safeguards
+  // ----------------------------------------------------------------------- atomicidade e proteções
 
   /**
-   * Scenarios 19, 20 and 25: when the audit of the revocations fails after writing, the role
-   * change, the revocations and every event roll back together; the same change then succeeds.
+   * Cenários 19, 20 e 25: quando a auditoria das revogações falha depois de gravar, a mudança de
+   * papel, as revogações e todo evento são desfeitos juntos; a mesma mudança depois dá certo.
    */
   @Test
   void aFailingAuditRollsEverythingBackAndTheChangeCanBeRetried() throws SQLException {
@@ -315,7 +318,7 @@ class IssuedInvitationRevocationIntegrationTest {
     assertThat(auditRows(member)).containsExactly(ON_LOSS + " " + ana.identityId() + " invitation");
   }
 
-  /** Scenario 21: the last OWNER cannot step down, so nothing of theirs is revoked either. */
+  /** Cenário 21: o último OWNER não pode deixar o papel, então nada dele é revogado também. */
   @Test
   void theLastOwnerCannotStepDownAndKeepsTheirInvitations() throws SQLException {
     IssuedInvitation owners = invite(a, ana, MembershipRole.OWNER);
@@ -327,8 +330,8 @@ class IssuedInvitationRevocationIntegrationTest {
   }
 
   /**
-   * Scenario 24: two hundred pending invitations of one issuer are revoked by one statement and
-   * audited by one statement, each exactly once.
+   * Cenário 24: duzentos convites pendentes de uma pessoa são revogados por um comando e vão para a
+   * auditoria por um comando, cada um exatamente uma vez.
    */
   @Test
   void manyPendingInvitationsAreRevokedAndAuditedEachExactlyOnce() throws SQLException {
@@ -355,7 +358,7 @@ class IssuedInvitationRevocationIntegrationTest {
         .isEqualTo("200 200");
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private record Recipient(AuthenticatedIdentity identity, String email) {
 
@@ -398,8 +401,8 @@ class IssuedInvitationRevocationIntegrationTest {
   }
 
   /**
-   * The audit trail of an organization may never hold a token, a token hash or an address: the
-   * events name the invitation by its identifier only.
+   * A trilha de auditoria de uma organização nunca pode guardar um token, o hash de um token ou um
+   * endereço: os eventos citam o convite só pelo identificador dele.
    */
   private static void assertNothingSensitiveInTheTrail(
       TenantId tenant, List<IssuedInvitation> issued) throws SQLException {

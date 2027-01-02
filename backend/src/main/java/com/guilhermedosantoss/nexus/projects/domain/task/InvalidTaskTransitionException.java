@@ -5,19 +5,20 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A status change the state machine does not allow ({@link TaskStatus}, {@code GOV-05}), whatever
- * the caller's role: for example {@code TODO → DONE}, or any change out of {@code CANCELED}.
- * Answered as {@code 409 Conflict}: the request is well formed and may be allowed to the caller,
- * but the task's current status does not accept it. Nothing changes.
+ * Uma mudança de situação que a máquina de estados não permite ({@link TaskStatus}, {@code
+ * GOV-05}), seja qual for o papel de quem chama: por exemplo, {@code TODO → DONE}, ou qualquer
+ * mudança a partir de {@code CANCELED}. É respondida como {@code 409 Conflict}: a requisição está
+ * bem formada e pode ser permitida a quem chama, mas a situação atual da tarefa não a aceita. Nada
+ * muda.
  */
 public final class InvalidTaskTransitionException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("task.invalid_transition");
 
-  /** Only {@link Task} decides this. */
+  /** Só {@link Task} decide isto. */
   InvalidTaskTransitionException() {
     super(
         CODE,

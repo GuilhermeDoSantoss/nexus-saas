@@ -12,8 +12,8 @@ import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.core.convert.ConversionService;
 
 /**
- * The two session limits at their exact boundaries ({@code IAM-06}), and the guarantee that no
- * configured value can switch them off silently ({@code GOV-31}).
+ * Os dois limites de sessão nas fronteiras exatas deles ({@code IAM-06}), e a garantia de que
+ * nenhum valor configurado pode desligá-los em silêncio ({@code GOV-31}).
  */
 class BrowserSessionLifetimeTest {
 
@@ -35,7 +35,7 @@ class BrowserSessionLifetimeTest {
         .isTrue();
   }
 
-  /** Activity renews the idle limit but never the absolute one. */
+  /** A atividade renova o limite de inatividade, mas nunca o absoluto. */
   @Test
   void theAbsoluteLimitIsReachedAtItsExactInstantHoweverRecentTheLastRequest() {
     Instant end = SIGNED_IN.plus(Duration.ofHours(8));
@@ -58,10 +58,10 @@ class BrowserSessionLifetimeTest {
   }
 
   /**
-   * The limits reach the filter as property text ({@code NEXUS_SESSION_IDLE_TIMEOUT}, {@code
-   * NEXUS_SESSION_ABSOLUTE_TIMEOUT}) converted by the conversion service Spring Boot uses for
-   * {@code @Value}. An empty, unparsable, zero or negative value must stop the application at
-   * startup, never produce a session that does not expire.
+   * Os limites chegam ao filtro como texto de propriedade ({@code NEXUS_SESSION_IDLE_TIMEOUT},
+   * {@code NEXUS_SESSION_ABSOLUTE_TIMEOUT}), convertido pelo serviço de conversão que o Spring Boot
+   * usa em {@code @Value}. Um valor vazio, ilegível, zero ou negativo tem de impedir o início da
+   * aplicação, nunca produzir uma sessão que não vence.
    */
   @ParameterizedTest
   @CsvSource(
@@ -91,9 +91,9 @@ class BrowserSessionLifetimeTest {
   }
 
   /**
-   * The container must hold a session at least until the absolute limit: a container that dropped
-   * it first would turn every idle expiry into {@code auth.authentication_required}, without the
-   * expiry answer and without clearing the cookie. Startup refuses such a configuration.
+   * O contêiner tem de segurar uma sessão pelo menos até o limite absoluto: um que a descartasse
+   * antes transformaria todo vencimento por inatividade em {@code auth.authentication_required},
+   * sem a resposta de vencimento e sem limpar o cookie. O início recusa uma configuração dessas.
    */
   @Test
   void aContainerTimeoutShorterThanTheAbsoluteLimitIsRefused() {
@@ -107,8 +107,8 @@ class BrowserSessionLifetimeTest {
   }
 
   /**
-   * The approved values ({@code GOV-31}: 30 minutes idle, 8 hours absolute) are the defaults the
-   * shipped configuration resolves to when no environment variable overrides them.
+   * Os valores aprovados ({@code GOV-31}: 30 minutos de inatividade, 8 horas no total) são os
+   * padrões a que a configuração entregue chega quando nenhuma variável de ambiente os substitui.
    */
   @Test
   void theShippedDefaultsAreTheApprovedThirtyMinutesAndEightHours() throws Exception {
@@ -120,7 +120,8 @@ class BrowserSessionLifetimeTest {
     assertThat(configuration)
         .contains("idle-timeout: ${NEXUS_SESSION_IDLE_TIMEOUT:30m}")
         .contains("absolute-timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}")
-        // The container keeps a session at least as long as the absolute limit (memory backstop).
+        // O contêiner segura uma sessão pelo menos tanto quanto o limite absoluto (proteção da
+        // memória).
         .contains("      timeout: ${NEXUS_SESSION_ABSOLUTE_TIMEOUT:8h}");
     ConversionService conversion = ApplicationConversionService.getSharedInstance();
     BrowserSessionLifetime shipped =

@@ -12,9 +12,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * The last-OWNER rule ({@code ACC-02}, invariant I1) on its own: which single changes would leave
- * an organization with no active OWNER. Concurrency is proved elsewhere, with PostgreSQL; this
- * fixes the decision the lock protects.
+ * A regra do último OWNER ({@code ACC-02}, invariante I1) sozinha: quais mudanças isoladas
+ * deixariam uma organização sem nenhum OWNER ativo. A concorrência está provada em outro lugar, no
+ * PostgreSQL; aqui se fixa a decisão que o lock protege.
  */
 class OwnerContinuityTest {
 
@@ -53,7 +53,7 @@ class OwnerContinuityTest {
         .doesNotThrowAnyException();
   }
 
-  /** Keeping the OWNER role is not a demotion, even for the only OWNER. */
+  /** Manter o papel OWNER não é um rebaixamento, nem para o único OWNER. */
   @Test
   void theOnlyOwnerMayKeepTheOwnerRole() {
     Membership onlyOwner = Membership.grant(ORGANIZATION, ana, MembershipRole.OWNER);
@@ -64,7 +64,7 @@ class OwnerContinuityTest {
         .doesNotThrowAnyException();
   }
 
-  /** Changes that cannot reduce the OWNERs always pass, even with a single OWNER. */
+  /** Mudanças que não podem reduzir os OWNERs sempre passam, mesmo com um OWNER só. */
   @Test
   void changesToMembersThatAreNotActiveOwnersAlwaysPass() {
     OwnerContinuity rule = OwnerContinuity.of(Set.of(ana));
@@ -81,8 +81,8 @@ class OwnerContinuityTest {
   }
 
   /**
-   * The rule counts the OWNERs other than the member, not the size of the set: a set that, by a
-   * defect, misses the member itself must not let the last OWNER leave.
+   * A regra conta os OWNERs além do membro, e não o tamanho do conjunto: um conjunto em que, por um
+   * defeito, falte o próprio membro não pode deixar o último OWNER sair.
    */
   @Test
   void aSetWithoutTheMemberStillCountsOnlyTheOthers() {

@@ -6,24 +6,24 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
 
 /**
- * One organization of the person's list ({@code ORG-03}, UC-ORG-02): what the future organization
- * switcher shows, and nothing more.
+ * Uma organização da lista da pessoa ({@code ORG-03}, UC-ORG-02): o que a lista e o seletor de
+ * organizações mostram, e nada mais.
  *
- * <p>The status is returned, not filtered: a suspended organization stays in the list so the person
- * understands why it cannot be opened ({@code GOV-15}). The role is the person's role in that
- * organization only; it authorizes nothing by itself, because every request to the organization is
- * resolved again by the server.
+ * <p>A situação é devolvida, e não filtrada: uma organização suspensa continua na lista para a
+ * pessoa entender por que não pode abri-la ({@code GOV-15}). O papel é só o da pessoa naquela
+ * organização; sozinho, não autoriza nada, porque toda requisição à organização é resolvida de novo
+ * pelo servidor.
  *
- * @param id the organization's identifier, used in every tenant-scoped route
- * @param name the display name
- * @param slug the unique, immutable handle
- * @param status active or suspended
- * @param role the person's role there
+ * @param id o identificador da organização, usado em toda rota restrita a ela
+ * @param name o nome de exibição
+ * @param slug o endereço único e imutável
+ * @param status ativa ou suspensa
+ * @param role o papel da pessoa ali
  */
 public record MyOrganization(
     TenantId id, String name, String slug, OrganizationStatus status, TenantRole role) {
 
-  /** Rejects an incomplete row. */
+  /** Recusa uma linha incompleta. */
   public MyOrganization {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(name, "name");

@@ -14,21 +14,21 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 /**
- * The numbers the dashboard of an organization opens with, browser API ({@code WEB-05}, {@code
- * GOV-41}). Session required; the organization comes from the route through the tenant resolver.
+ * Os números com que o painel de uma organização abre, na API do navegador ({@code WEB-05}, {@code
+ * GOV-41}). Exige sessão; a organização vem da rota, pelo resolvedor de acesso.
  *
- * <p>Every role reads it, each one over what it may read: the same projects the project list shows
- * it, the tasks of the active ones, and the number of members only for a role that may see the
- * collaborators. The answer names the scope, so a screen never presents a member's projects as the
- * whole organization.
+ * <p>Todo papel o lê, cada um sobre o que pode ler: os mesmos projetos que a lista de projetos
+ * mostra a ele, as tarefas dos ativos, e o número de membros só para um papel que pode ver os
+ * colaboradores. A resposta diz o alcance, para uma tela nunca apresentar os projetos de um membro
+ * como a organização inteira.
  *
- * <p>{@code today} is required because the server cannot know it: a due date is a day without a
- * time zone, and near midnight the reader's day is not the server's.
+ * <p>{@code today} é obrigatório porque o servidor não tem como saber: um prazo é um dia sem fuso
+ * horário, e perto da meia-noite o dia de quem lê não é o do servidor.
  *
- * <p>Common answers: {@code 401} without a session; {@code 404 tenant.not_found} without an active
- * membership; {@code 403 tenant.suspended}; {@code 400 request.invalid_parameter} when {@code
- * today} is missing or is not a day. Never cached ({@code no-store}). Not exposed on the
- * integration API.
+ * <p>Respostas comuns: {@code 401} sem sessão; {@code 404 tenant.not_found} sem uma membership
+ * ativa; {@code 403 tenant.suspended}; {@code 400 request.invalid_parameter} quando {@code today}
+ * falta ou não é um dia. Nunca é guardado em cache ({@code no-store}). Não é exposto na API de
+ * integração.
  */
 public interface OrganizationSummaryAPI {
 

@@ -55,12 +55,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * An archived project's tasks, end to end ({@code TSK-04}, GOV-05): every business operation on
- * them is refused with {@code 409 project.archived} and leaves them as they were; reading still
- * works; a demotion to VIEWER does not touch them; and the only write that still reaches them is
- * the departure of their assignee from the organization, which referential integrity forces ({@code
- * tasks_assignee_fkey}) and which is audited. Everything goes through the real use cases, on
- * PostgreSQL, as the runtime role.
+ * As tarefas de um projeto arquivado, de ponta a ponta ({@code TSK-04}, GOV-05): toda operação de
+ * negócio sobre elas é recusada com {@code 409 project.archived} e as deixa como estavam; a leitura
+ * continua funcionando; um rebaixamento para VIEWER não as toca; e a única escrita que ainda as
+ * alcança é a saída do responsável da organização, que a integridade referencial obriga ({@code
+ * tasks_assignee_fkey}) e que vai para a auditoria. Tudo passa pelos casos de uso reais, no
+ * PostgreSQL, como a role de runtime.
  */
 @IntegrationTest
 class TaskArchivedProjectIntegrationTest {
@@ -93,8 +93,8 @@ class TaskArchivedProjectIntegrationTest {
   private TaskId finished;
 
   /**
-   * A project with a MANAGER, two MEMBERs, an open task held by the first MEMBER and a finished
-   * one, then archived by its OWNER.
+   * Um projeto com um MANAGER, dois MEMBERs, uma tarefa aberta do primeiro MEMBER e uma concluída,
+   * depois arquivado pelo OWNER dele.
    */
   @BeforeEach
   void anArchivedProjectWithTasks() throws SQLException {
@@ -120,7 +120,7 @@ class TaskArchivedProjectIntegrationTest {
             resolver.resolve(owner, a), project, VersionCondition.anyOf(Set.of(0L))));
   }
 
-  /** Reading still works, for every reader of the project. */
+  /** A leitura continua funcionando, para todos os que leem o projeto. */
   @Test
   void archivedTasksAreStillRead() {
     for (AuthenticatedIdentity reader : List.of(owner, manager, member)) {
@@ -140,9 +140,9 @@ class TaskArchivedProjectIntegrationTest {
   }
 
   /**
-   * Every business operation is refused with 409 and changes nothing: creating a task, changing
-   * each part of one (details, due date, status, assignee, removing the assignee), whoever asks
-   * among those who could on an active project, and removing a participant.
+   * Toda operação de negócio é recusada com 409 e não muda nada: criar uma tarefa, mudar cada parte
+   * de uma (detalhes, prazo, situação, responsável, remoção do responsável), seja quem for que peça
+   * entre os que poderiam num projeto ativo, e remover um participante.
    */
   @Test
   void everyBusinessOperationIsRefused() throws SQLException {
@@ -203,7 +203,7 @@ class TaskArchivedProjectIntegrationTest {
     assertThat(taskActions()).as("no event of a refused operation").containsOnly("task.created");
   }
 
-  /** A demotion to VIEWER leaves the archived project's tasks with their assignee. */
+  /** Um rebaixamento para VIEWER deixa as tarefas do projeto arquivado com o responsável delas. */
   @Test
   void aDemotionLeavesArchivedTasksUntouched() throws SQLException {
     String before = state();
@@ -216,9 +216,9 @@ class TaskArchivedProjectIntegrationTest {
   }
 
   /**
-   * The departure of the assignee from the organization is the one write that still reaches an
-   * archived project's tasks: both lose the assignee, each audited with the OWNER as actor, and the
-   * participation goes; title, status and dates stay.
+   * A saída do responsável da organização é a única escrita que ainda alcança as tarefas de um
+   * projeto arquivado: as duas perdem o responsável, cada uma com um evento com o OWNER como autor,
+   * e a participação sai; título, situação e datas ficam.
    */
   @Test
   void theDepartureOfTheAssigneeIsTheOnlyWriteThatReachesThem() throws SQLException {
@@ -245,7 +245,7 @@ class TaskArchivedProjectIntegrationTest {
         .containsExactly("0");
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private static FieldChange<IdentityId> keep() {
     return FieldChange.keep();
@@ -278,7 +278,7 @@ class TaskArchivedProjectIntegrationTest {
             VersionCondition.anyOf(Set.of(0L, 1L))));
   }
 
-  // Every field of the project's tasks and its participations, in a stable order.
+  // Todos os campos das tarefas do projeto e das participações dele, numa ordem estável.
   private String state() throws SQLException {
     return String.join(
             "\n",

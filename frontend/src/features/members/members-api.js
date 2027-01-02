@@ -1,33 +1,32 @@
 /**
- * The people of an organization: the changes to its members and the invitations that bring new
- * ones. The list of the members is read by another screen too and is in shared
- * (organization-members.js).
+ * As pessoas de uma organização: as mudanças nos membros e os convites que trazem novos. A lista
+ * dos membros também é lida por outra tela e fica em shared (organization-members.js).
  *
- * Backend contract (openapi/nexus-api.yaml), every path under
+ * Contrato do backend (openapi/nexus-api.yaml), com todos os caminhos sob
  * `/app/api/v1/organizations/{tenantId}`:
  *
- *   PATCH  /members/{identityId}             `{ role }`: changes the role of a member.
- *   DELETE /members/{identityId}             removes a member. In the same transaction the person
- *                                            leaves the projects, every task assigned to them
- *                                            loses the assignee and the pending invitations they
- *                                            issued are revoked.
- *   GET    /invitations?limit=&cursor=       the invitations, newest first, with the status in
- *                                            force. Never the token. For proprietário and
+ *   PATCH  /members/{identityId}             `{ role }`: muda o papel de um membro.
+ *   DELETE /members/{identityId}             remove um membro. Na mesma transação, a pessoa sai dos
+ *                                            projetos, todas as tarefas atribuídas a ela perdem o
+ *                                            responsável e os convites pendentes que ela emitiu são
+ *                                            revogados.
+ *   GET    /invitations?limit=&cursor=       os convites, os mais novos primeiro, com a situação em
+ *                                            vigor. Nunca o token. Para proprietário e
  *                                            administrador.
- *   POST   /invitations                      `{ email, role }`: creates an invitation and answers
- *                                            its token, this one time. The backend sends no
- *                                            e-mail: whoever invites delivers the link.
- *   DELETE /invitations/{invitationId}       revokes a pending invitation.
+ *   POST   /invitations                      `{ email, role }`: cria um convite e responde o token
+ *                                            dele, esta única vez. O backend não envia e-mail: quem
+ *                                            convida entrega o link.
+ *   DELETE /invitations/{invitationId}       revoga um convite pendente.
  *
- * Every request goes through the scope of the organization on screen (organization-scope.js), so
- * none of them can address another organization and all of them are cancelled when the person
- * leaves. An identifier received in a response is checked for form before it becomes part of a
- * path (resource-path.js). None of the changes carries an idempotency key, because the API offers
- * none for them: a change that ends without an answer is never repeated here, and the screen tells
- * the person to check the list first.
+ * Toda requisição passa pelo escopo da organização na tela (organization-scope.js), então nenhuma
+ * pode se dirigir a outra organização, e todas são canceladas quando a pessoa sai. Um identificador
+ * recebido em uma resposta tem a forma conferida antes de virar parte de um caminho
+ * (resource-path.js). Nenhuma das mudanças leva uma chave de idempotência, porque a API não oferece
+ * nenhuma para elas: uma mudança que termina sem resposta nunca é repetida aqui, e a tela manda a
+ * pessoa conferir a lista primeiro.
  *
- * Who may do what is decided by the backend on each request, with the role the person has at
- * that moment.
+ * Quem pode fazer o quê é decidido pelo backend a cada requisição, com o papel que a pessoa tem
+ * naquele momento.
  */
 import { withQuery } from '../../shared/api/http-client.js';
 import { ApiError, UNEXPECTED_RESPONSE_CODE } from '../../shared/api/problem.js';
@@ -39,82 +38,82 @@ import { invitationLink } from './invitation-token.js';
 
 /**
  * @typedef {object} Invitation
- * @property {string} id identifier of the invitation
- * @property {string} email address the invitation was issued to; data, written as text
- * @property {RoleCode} role role the invitation grants
- * @property {'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED'} status status in force
- * @property {string} invitedBy identifier of the person who issued it
- * @property {string} createdAt instant it was created
- * @property {string} expiresAt instant it stops being accepted
+ * @property {string} id o identificador do convite
+ * @property {string} email o endereço para o qual o convite foi emitido; um dado, escrito como
+ *   texto
+ * @property {RoleCode} role o papel que o convite concede
+ * @property {'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED'} status a situação em vigor
+ * @property {string} invitedBy o identificador de quem o emitiu
+ * @property {string} createdAt o instante em que foi criado
+ * @property {string} expiresAt o instante em que deixa de ser aceito
  */
 
 /**
  * @typedef {object} CreatedInvitation
- * @property {string} email address the invitation was issued to, as stored
- * @property {RoleCode} role role the invitation grants
- * @property {string} expiresAt instant it stops being accepted
- * @property {string} link the link to deliver, with the token in its fragment. It exists only in
- *   this value: the API never answers it again
+ * @property {string} email o endereço para o qual o convite foi emitido, como foi guardado
+ * @property {RoleCode} role o papel que o convite concede
+ * @property {string} expiresAt o instante em que deixa de ser aceito
+ * @property {string} link o link a entregar, com o token no fragmento. Só existe neste valor: a API
+ *   nunca o responde de novo
  */
 
 /**
- * Changes the role of a member.
+ * Muda o papel de um membro.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} identityId identifier of the member, as the list answered it
- * @param {RoleCode} role the new role
- * @returns {Promise<unknown>} `{ identityId, role }` as stored
- * @throws {ApiError} `403` when the role of whoever asks does not allow it, `409
- *   organization.last_owner` when the member is the only proprietário, and the other refusals of
- *   the contract
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} identityId o identificador do membro, como a lista o respondeu
+ * @param {RoleCode} role o novo papel
+ * @returns {Promise<unknown>} `{ identityId, role }` como foi guardado
+ * @throws {ApiError} `403` quando o papel de quem pede não permite, `409 organization.last_owner`
+ *   quando o membro é o único proprietário, e as outras recusas do contrato
  */
 export function changeMemberRole(scope, identityId, role) {
   return scope.request(resourcePath('/members', identityId), { method: 'PATCH', body: { role } });
 }
 
 /**
- * Removes a member from the organization.
+ * Remove um membro da organização.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} identityId identifier of the member, as the list answered it
- * @returns {Promise<unknown>} nothing: the API answers `204`
- * @throws {ApiError} the same refusals as {@link changeMemberRole}
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} identityId o identificador do membro, como a lista o respondeu
+ * @returns {Promise<unknown>} nada: a API responde `204`
+ * @throws {ApiError} as mesmas recusas de {@link changeMemberRole}
  */
 export function removeMember(scope, identityId) {
   return scope.request(resourcePath('/members', identityId), { method: 'DELETE' });
 }
 
 /**
- * Reads one page of the invitations of the organization, newest first.
+ * Lê uma página dos convites da organização, os mais novos primeiro.
  *
- * @param {OrganizationScope} scope the organization on screen
+ * @param {OrganizationScope} scope a organização na tela
  * @param {object} page
- * @param {string | null} page.cursor position of the page; null for the first
- * @param {number} page.limit items per page
- * @param {AbortSignal} [page.signal] cancels the request when aborted
- * @returns {Promise<unknown>} `{ items: Invitation[], nextCursor }`, checked by the pager
- * @throws {ApiError} `403` when the role may not list invitations, or a failure of the service
+ * @param {string | null} page.cursor a posição da página; null para a primeira
+ * @param {number} page.limit itens por página
+ * @param {AbortSignal} [page.signal] cancela a requisição quando abortado
+ * @returns {Promise<unknown>} `{ items: Invitation[], nextCursor }`, conferido pelo paginador
+ * @throws {ApiError} `403` quando o papel não pode listar convites, ou uma falha do serviço
  */
 export function listInvitations(scope, { cursor, limit, signal }) {
   return scope.request(withQuery('/invitations', { limit, cursor }), { signal });
 }
 
 /**
- * Creates an invitation and answers the link to deliver.
+ * Cria um convite e devolve o link a entregar.
  *
- * The token arrives once and is turned into the link right here, so no other part of the screen
- * ever holds it loose. An answer without a usable token is reported as a change whose outcome is
- * not known, which is what it is for the person: the invitation may exist, and its link cannot be
- * shown. The remedy is the same as for a lost link: revoke it and create another.
+ * O token chega uma vez e vira o link aqui mesmo, então nenhuma outra parte da tela o tem solto.
+ * Uma resposta sem um token utilizável é informada como uma mudança de resultado desconhecido, que
+ * é o que ela é para a pessoa: o convite pode existir, e o link dele não pode ser mostrado. O
+ * remédio é o mesmo de um link perdido: revogar e criar outro.
  *
- * @param {OrganizationScope} scope the organization on screen
+ * @param {OrganizationScope} scope a organização na tela
  * @param {object} invitation
- * @param {string} invitation.email address of the person invited
- * @param {RoleCode} invitation.role role the invitation grants
- * @returns {Promise<CreatedInvitation>} the invitation with its link
- * @throws {ApiError} `409 invitation.already_pending` when the address already has a pending
- *   invitation, `400 invitation.invalid_email`, `403` when the role may not be granted by whoever
- *   asks, and the other refusals of the contract
+ * @param {string} invitation.email o endereço da pessoa convidada
+ * @param {RoleCode} invitation.role o papel que o convite concede
+ * @returns {Promise<CreatedInvitation>} o convite com o link
+ * @throws {ApiError} `409 invitation.already_pending` quando o endereço já tem um convite pendente,
+ *   `400 invitation.invalid_email`, `403` quando quem pede não pode conceder o papel, e as outras
+ *   recusas do contrato
  */
 export async function createInvitation(scope, { email, role }) {
   const created = /** @type {Record<string, unknown> | null} */ (
@@ -133,13 +132,13 @@ export async function createInvitation(scope, { email, role }) {
 }
 
 /**
- * Revokes a pending invitation: its link stops being accepted.
+ * Revoga um convite pendente: o link dele deixa de ser aceito.
  *
- * @param {OrganizationScope} scope the organization on screen
- * @param {string} invitationId identifier of the invitation, as the list answered it
- * @returns {Promise<unknown>} nothing: the API answers `204`
- * @throws {ApiError} `409 invitation.not_pending` when it was already accepted, revoked or
- *   expired, `404 invitation.not_found`, `403` when the role does not allow it
+ * @param {OrganizationScope} scope a organização na tela
+ * @param {string} invitationId o identificador do convite, como a lista o respondeu
+ * @returns {Promise<unknown>} nada: a API responde `204`
+ * @throws {ApiError} `409 invitation.not_pending` quando ele já foi aceito, revogado ou expirou,
+ *   `404 invitation.not_found`, `403` quando o papel não permite
  */
 export function revokeInvitation(scope, invitationId) {
   return scope.request(resourcePath('/invitations', invitationId), { method: 'DELETE' });

@@ -6,15 +6,15 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.VersionCondition;
 import java.util.Objects;
 
 /**
- * A request to revise the name and the description of one project (PRJ-03). Nothing else of a
- * project is editable here: its organization, identifier, creator, status, version, dates and the
- * plan's quota are never taken from the client.
+ * Pedido para rever o nome e a descrição de um projeto (PRJ-03). Nada mais de um projeto é editável
+ * aqui: a organização, o identificador, quem criou, a situação, a versão, as datas e a quota do
+ * plano nunca vêm do cliente.
  *
- * @param access the caller's resolved access; never built from client input
- * @param projectId the project named by the route
- * @param name the new name, or keep; sending it as {@code null} is invalid
- * @param description the new description, or keep; {@code null} or blank removes it
- * @param condition what the {@code If-Match} header accepts, evaluated after the authorization
+ * @param access o acesso já resolvido de quem chama; nunca montado com entrada do cliente
+ * @param projectId o projeto que a rota nomeia
+ * @param name o novo nome, ou manter; enviá-lo como {@code null} é inválido
+ * @param description a nova descrição, ou manter; {@code null} ou em branco a retira
+ * @param condition o que o cabeçalho {@code If-Match} aceita, avaliado depois da autorização
  */
 public record UpdateProjectCommand(
     TenantAccess access,

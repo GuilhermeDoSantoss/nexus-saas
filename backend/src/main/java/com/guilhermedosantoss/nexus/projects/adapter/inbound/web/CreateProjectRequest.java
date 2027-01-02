@@ -5,15 +5,15 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Body of a project creation: only what a member chooses. The organization comes from the route and
- * the tenant resolver, the creator from the session, and identifier, status, version, quota and
- * plan from the server; unknown properties are ignored rather than trusted.
+ * Corpo da criação de um projeto: só o que um membro escolhe. A organização vem da rota e do
+ * resolvedor de acesso; quem cria, da sessão; identificador, situação, versão, quota e plano, do
+ * servidor; propriedades desconhecidas são ignoradas, em vez de ganharem confiança.
  *
- * <p>The sizes here only bound the input read: the domain applies the real rules after
- * normalization (1 to 150 characters for the name, at most 2000 for the description).
+ * <p>Os tamanhos daqui só limitam o que é lido da entrada: o domínio aplica as regras de verdade
+ * depois da normalização (de 1 a 150 caracteres no nome, no máximo 2000 na descrição).
  *
- * @param name the requested name
- * @param description the requested description, or {@code null} for none
+ * @param name o nome pedido
+ * @param description a descrição pedida, ou {@code null} quando não há
  */
 public record CreateProjectRequest(
     @Schema(example = "Lançamento do site") @NotNull @Size(max = 600) String name,

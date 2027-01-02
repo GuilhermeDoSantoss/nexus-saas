@@ -14,74 +14,78 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Storage of an organization's invitations ({@code ACC-03}).
+ * O armazenamento dos convites de uma organização ({@code ACC-03}).
  *
- * <p>Every method runs inside the tenant transaction of {@code tenantId} and is bound by the {@code
- * invitations} row-level security policy: an invitation of another organization is never seen,
- * locked or changed. The token hash is written once and never read back by this port; only the
- * acceptance lookup ({@code ACC-04}, {@link InvitationTokenLookup}) reaches it.
+ * <p>Todo método roda dentro da transação de tenant de {@code tenantId} e fica sob a política de
+ * Row-Level Security de {@code invitations}: um convite de outra organização nunca é visto, travado
+ * ou alterado. O hash do token é gravado uma vez e nunca é lido de volta por esta porta; só a
+ * consulta da aceitação ({@code ACC-04}, {@link InvitationTokenLookup}) chega a ele.
  */
 public interface InvitationRepository {
 
   /**
-   * Marks EXPIRED the pending invitation to {@code email} whose validity ended at or before {@code
-   * now}, so a new invitation to the same address can be stored in the same transaction. Must run
-   * before {@link #add}.
+   * Marca como EXPIRED o convite pendente para {@code email} cuja validade terminou em {@code now}
+   * ou antes, para um novo convite ao mesmo endereço poder ser gravado na mesma transação. Tem de
+   * rodar antes de {@link #add}.
    *
-   * @return how many invitations were marked (0 or 1)
+   * @return quantos convites foram marcados (0 ou 1)
    */
   int expirePending(TenantId tenantId, InvitationEmail email, Instant now);
 
   /**
-   * Stores a new pending invitation with the SHA-256 of its token.
+   * Grava um novo convite pendente com o SHA-256 do token dele.
    *
    * @throws
    *     com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationAlreadyPendingException
-   *     if the organization already has a pending invitation to the same address; decided by the
-   *     unique index, so two concurrent invitations end in exactly one
+   *     se a organização já tem um convite pendente para o mesmo endereço; quem decide é o índice
+   *     único, então dois convites simultâneos terminam em exatamente um
    */
   void add(Invitation invitation, byte[] tokenHash);
 
   /**
-   * Reads and locks ({@code FOR UPDATE}) one invitation of the organization, so a concurrent
-   * revocation or acceptance ({@code ACC-04}) waits and then sees the outcome.
+   * Lê e trava ({@code FOR UPDATE}) um convite da organização, para uma revogação ou aceitação
+   * simultânea ({@code ACC-04}) esperar e então ver o resultado.
    */
   Optional<Invitation> lock(TenantId tenantId, UUID invitationId);
 
   /**
-   * Reads one invitation of the organization without locking it, to learn who sent it before the
-   * locks are taken in the approved order ({@code ACC-04}). Everything decided afterwards is
-   * decided on the row read again by {@link #lock}.
+   * Lê um convite da organização sem travá-lo, para saber quem o enviou antes de os locks serem
+   * pegos na ordem aprovada ({@code ACC-04}). Tudo o que se decide depois é decidido sobre a linha
+   * lida de novo por {@link #lock}.
    */
   Optional<Invitation> find(TenantId tenantId, UUID invitationId);
 
   /**
-   * Records that a locked pending invitation was accepted by {@code acceptor} ({@code ACC-04}). The
-   * database allows it only as the PENDING to ACCEPTED transition, with the acceptor set.
+   * Grava que um convite pendente e travado foi aceito por {@code acceptor} ({@code ACC-04}). O
+   * banco só permite isso como a passagem de PENDING para ACCEPTED, com quem aceitou preenchido.
    */
   void markAccepted(TenantId tenantId, UUID invitationId, IdentityId acceptor);
 
-  /** Records the new status of a locked pending invitation. */
+  /** Grava a nova situação de um convite pendente e travado. */
   void changeStatus(TenantId tenantId, UUID invitationId, InvitationStatus status);
 
   /**
-   * One page of the organization's invitations, newest first, after {@code after}.
+   * Uma página dos convites da organização, do mais recente ao mais antigo, depois de {@code
+   * after}.
    *
-   * @param limit how many to read; the caller asks for one more than it shows
+   * @param limit quantos ler; quem chama pede um a mais do que mostra
    */
   List<Invitation> page(TenantId tenantId, Optional<InvitationCursor> after, int limit);
 
   /**
-   * Revokes, in one statement, the pending invitations issued by {@code issuer} whose role is not
-   * in {@code stillGrantable} ({@code GOV-33}). Only invitations still valid at {@code now} are
-   * touched: an invitation whose validity has ended keeps its derived EXPIRED meaning and is never
-   * turned into an administrative revocation; accepted, revoked and expired rows are never touched.
+   * Revoga, num comando só, os convites pendentes emitidos por {@code issuer} cujo papel não está
+   * em {@code stillGrantable} ({@code GOV-33}). Só convites ainda válidos em {@code now} são
+   * alterados: um convite cuja validade terminou mantém o significado de vencido que se deduz dela
+   * e nunca vira uma revogação administrativa; linhas aceitas, revogadas e vencidas nunca são
+   * tocadas.
    *
-   * <p>Must run in the transaction that removed the authority, after the issuer's membership row is
-   * locked, so no acceptance, revocation or creation of this organization interleaves.
+   * <p>Tem de rodar na transação que tirou a autoridade, depois de a linha de membership de quem
+   * emitiu estar travada, para nenhuma aceitação, revogação ou criação desta organização se
+   * intercalar.
    *
-   * @param stillGrantable the roles the issuer may still grant; empty revokes every pending one
-   * @return the identifiers actually revoked, in ascending order; empty when none was
+   * @param stillGrantable os papéis que quem emitiu ainda pode conceder; vazio revoga todos os
+   *     pendentes
+   * @return os identificadores de fato revogados, em ordem crescente; vazio quando não houve nenhum
    */
   List<UUID> revokePendingIssuedBy(
       TenantId tenantId, IdentityId issuer, Set<MembershipRole> stillGrantable, Instant now);

@@ -42,17 +42,18 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Every example of the OpenAPI contract (API-03) is one the API would accept or could answer, and
- * none looks like a secret.
+ * Todo exemplo do contrato OpenAPI (API-03) é um que a API aceitaria ou poderia responder, e nenhum
+ * parece um segredo.
  *
  * <ul>
- *   <li>Each request body is rebuilt from its schema's property examples, read by Jackson 3 into
- *       the real DTO exactly as the application reads it, and validated by Bean Validation and by
- *       the domain's own value objects. An example the API would refuse fails here.
- *   <li>Each success example names only fields its schema declares, at every depth, so the example
- *       cannot drift from the response it illustrates.
- *   <li>No string example is an e-mail outside {@code example.com}, or a long opaque value that a
- *       secret scanner would classify as a credential (the cause of INC-02).
+ *   <li>Cada corpo de requisição é remontado com os exemplos das propriedades do esquema dele, lido
+ *       pelo Jackson 3 no DTO real, exatamente como a aplicação o lê, e validado pelo Bean
+ *       Validation e pelos objetos de valor do próprio domínio. Um exemplo que a API recusaria
+ *       falha aqui.
+ *   <li>Cada exemplo de sucesso só nomeia campos que o esquema dele declara, em toda profundidade,
+ *       então o exemplo não pode se afastar da resposta que ilustra.
+ *   <li>Nenhum exemplo de texto é um e-mail fora de {@code example.com}, nem um valor longo e opaco
+ *       que um detector de segredos classificaria como credencial (a causa do INC-02).
  * </ul>
  */
 class OpenApiExamplesConformanceTest {
@@ -140,7 +141,7 @@ class OpenApiExamplesConformanceTest {
     assertThat(defects).isEmpty();
   }
 
-  /** An example shows a path as it would be answered, never the template of the route. */
+  /** Um exemplo mostra um caminho como seria respondido, nunca o modelo da rota. */
   @Test
   void noExampleInstanceKeepsAnIdentifierOfTheTemplate() {
     assertThat(RepositoryFiles.read(CONTRACT).lines())
@@ -149,7 +150,7 @@ class OpenApiExamplesConformanceTest {
         .noneMatch(line -> line.contains("{"));
   }
 
-  // The domain's own checks for the fields that carry them, applied to the example values.
+  // As conferências do próprio domínio para os campos que as têm, aplicadas aos valores de exemplo.
   private static void domain(String request, Map<String, Object> body) {
     switch (request) {
       case "CreateOrganizationRequest" -> {
@@ -183,7 +184,7 @@ class OpenApiExamplesConformanceTest {
         PaymentMethod.valueOf(text(body, "method"));
       }
       default -> {
-        // AcceptInvitationRequest: an opaque token, judged only by the database lookup.
+        // AcceptInvitationRequest: um token opaco, que só a consulta no banco julga.
       }
     }
   }
@@ -244,7 +245,7 @@ class OpenApiExamplesConformanceTest {
     return Yaml31.mapper().readValue(RepositoryFiles.read(CONTRACT), OpenAPI.class);
   }
 
-  /** The string scalars of the YAML contract that are example or value lines. */
+  /** Os textos do contrato YAML que são linhas de exemplo ou de valor. */
   private static final class Matcher {
 
     private static final Pattern SCALAR =

@@ -15,20 +15,21 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.util.Objects;
 
 /**
- * Default {@link RemoveMemberUseCase}.
+ * O {@link RemoveMemberUseCase} padrão.
  *
- * <p>In one read-write tenant transaction: lock and re-validate ({@link MemberAdministration}); ask
- * the permission matrix with the target's locked role, so an ADMIN never removes an OWNER; check
- * that an OWNER remains; revoke the membership (a revoked one is a conflict); store it; record the
- * audit event; revoke the pending invitations it issued ({@code GOV-33}); and hand the departure to
- * {@link MembershipEndedHandler}, which removes its project assignments (GOV-05 Q6, {@code
- * PRJ-05}). Any failure rolls the whole transaction back.
+ * <p>Numa transação de tenant de escrita: trava e valida de novo ({@link MemberAdministration});
+ * pergunta à matriz de permissões com o papel travado do alvo, então um ADMIN nunca remove um
+ * OWNER; confere que resta um OWNER; revoga a membership (uma já revogada é um conflito); grava;
+ * registra o evento de auditoria; revoga os convites pendentes que ela emitiu ({@code GOV-33}); e
+ * entrega a saída a {@link MembershipEndedHandler}, que deixa sem responsável as tarefas dela e
+ * remove as participações dela em projetos (GOV-05 Q6, {@code PRJ-05}). Qualquer falha desfaz a
+ * transação inteira.
  *
- * <p>What a removal touches: one membership row of this organization, the invitations it issued and
- * its project assignments, all in this organization. The person's global identity and memberships
- * elsewhere are other rows, which Row-Level Security keeps out of reach of this transaction anyway;
- * access to this organization ends at the next request, because the tenant resolver reads the
- * membership from the database every time.
+ * <p>O que uma remoção toca: uma linha de membership desta organização, os convites que ela emitiu,
+ * as tarefas e as participações em projetos, tudo nesta organização. A identidade global da pessoa
+ * e as memberships dela em outras organizações são outras linhas, que o Row-Level Security mantém
+ * fora do alcance desta transação de qualquer modo; o acesso a esta organização termina na próxima
+ * requisição, porque o resolvedor de acesso lê a membership do banco todas as vezes.
  */
 public final class DefaultRemoveMemberUseCase implements RemoveMemberUseCase {
 
@@ -79,10 +80,10 @@ public final class DefaultRemoveMemberUseCase implements RemoveMemberUseCase {
                   access.context(),
                   AuditAction.MEMBERSHIP_REMOVED,
                   member.identityId().toString()));
-          // GOV-33: a removed member grants nothing; every pending invitation it issued goes.
+          // GOV-33: um membro removido não concede nada; todo convite pendente que ele emitiu cai.
           invitationRevocation.afterAuthorityChange(access.context(), member);
-          // GOV-05 Q6, PRJ-05: no project access survives the membership, so a later return
-          // through a new invitation starts from nothing.
+          // GOV-05 Q6, PRJ-05: nenhum acesso a projeto sobrevive à membership, então uma volta por
+          // um novo convite começa do zero.
           membershipEnded.membershipEnded(access.context(), member.identityId());
         });
   }

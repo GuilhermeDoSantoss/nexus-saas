@@ -1117,7 +1117,25 @@ seção 3.11).
 
 **O que isto não prova:** que a biblioteca oficial funciona sob essa política. Depende da conta de testes (`EXT-03`).
 
-### 13.29 Parecer
+### 13.29 O que o cartão de débito mudou no backend (`PAY-09`)
+
+O adaptador passa a cobrar no débito, e só um cartão que o banco do cliente autenticou
+([pagamentos](architecture/PAYMENTS.md), seção 2.9). Nenhuma migration nem privilégio novo. Vem desligado, e também sem nenhuma
+chamada ao PagBank.
+
+| Mudança | Por quê | Onde |
+|---|---|---|
+| Uma rota nova abre a autenticação do cartão e devolve só a sessão e o prazo | A sessão exige o token da conta, que não pode chegar ao navegador | `DefaultOpenCardAuthenticationUseCase`, `PagBankPaymentGateway` |
+| Só o Proprietário abre uma, dez de uma vez e 40 por hora | Cada sessão é uma chamada ao provedor em nome da conta | `RateLimitPolicy` |
+| Um débito sem autenticação é recusado antes de existir um pagamento | O débito exige a confirmação do banco, e uma cobrança sem ela não deve nem começar | `DefaultCreatePaymentUseCase`, `PagBankOrder` |
+| Só a forma do identificador é conferida | Quem decide se ele vale é o PagBank, ao cobrar; o que o navegador disser não é usado | `CardAuthentication` |
+| A autenticação num pagamento por crédito é recusada | Cobrar sem usá-la faria quem comprou achar que o banco a garantiu | `EncryptedCardRequest` |
+| Onde o débito é ligado, a política de conteúdo de `/checkout` só relata | O desafio abre endereços que o PagBank não lista. A definitiva é a `GOV-22` | `PageResponseHeaders`, `ProviderCardLibrary` |
+| A abertura da autenticação não conta no alerta de falhas do provedor | Ela não cobra nada, e as respostas dela esconderiam cobranças que falham | `alerts.yml` |
+
+**O que isto não prova:** que o PagBank aceita o pedido, nem o que o desafio abre. Depende da conta de testes (`EXT-03`).
+
+### 13.30 Parecer
 
 **GO para a sequência de telas.** O `WEB-04` foi integrado em 2026-12-27 (PR 100, merge
 `54a1647`). No pipeline desse merge um teste de navegador falhou por analisar um aviso no meio do
@@ -1169,9 +1187,11 @@ financeira vieram no PR 122 (merge `0d9adee`), também com os 10 check runs verd
 PR 123 (merge `bb68b79`), do mesmo modo
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-123)), o cartão de crédito pelo PagBank (`PAY-08`,
 seção 13.27), no PR 124 (merge `60aa365`), também com os 10 check runs verdes
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-124)), e a tela de contratação (`WEB-09`, seção
-13.28), no PR 125 (merge `552c732`), depois de
-repetir um job de navegador ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-125)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-124)), a tela de contratação (`WEB-09`, seção
+13.28), no PR 125 (merge `552c732`), depois de repetir um job de navegador
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-125)), e o cartão de débito pelo PagBank (`PAY-09`),
+desligado por padrão, no PR 126 (merge `0fc3072`), com os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-126)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` está encerrado; fica
 para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.

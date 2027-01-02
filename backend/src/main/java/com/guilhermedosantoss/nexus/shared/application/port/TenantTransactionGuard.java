@@ -3,32 +3,33 @@ package com.guilhermedosantoss.nexus.shared.application.port;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 
 /**
- * Lets a persistence adapter refuse to run outside the transaction of the tenant it was asked to
- * serve.
+ * Permite a um adaptador de persistência recusar-se a rodar fora da transação da organização que
+ * lhe pediram para atender.
  *
- * <p>Row-Level Security already returns nothing when no tenant is bound, so this guard is not what
- * protects the data. It exists to turn a silent "zero rows" into an immediate, diagnosable failure:
- * a repository called outside {@link TenantTransactionRunner}, or with a tenant that differs from
- * the one bound to the transaction, is a defect in the calling code and must not look like an empty
- * result.
+ * <p>O Row-Level Security já não devolve nada quando nenhuma organização está ligada, então não é
+ * esta guarda que protege os dados. Ela existe para transformar um "zero linhas" silencioso numa
+ * falha imediata e diagnosticável: um repositório chamado fora de {@link TenantTransactionRunner},
+ * ou com uma organização diferente da que está ligada à transação, é um defeito de quem chama e não
+ * pode parecer um resultado vazio.
  *
- * <p>Every tenant-scoped repository method calls {@link #requireActive(TenantId)} before its first
- * statement, passing the tenant it received as an argument.
+ * <p>Todo método de repositório restrito a uma organização chama {@link #requireActive(TenantId)}
+ * antes do primeiro comando, com a organização que recebeu como argumento.
  */
 public interface TenantTransactionGuard {
 
   /**
-   * Verifies that the calling thread is inside a transaction opened by {@link
-   * TenantTransactionRunner} for exactly this tenant. A read-only transaction opened by {@link
-   * IntegrationTransactionRunner} for the same organization satisfies it too: it binds the
-   * organization the same way, so the integration reads reuse the tenant-scoped repositories.
+   * Confere que a thread que chama está dentro de uma transação aberta por {@link
+   * TenantTransactionRunner} exatamente para esta organização. Uma transação só de leitura aberta
+   * por {@link IntegrationTransactionRunner} para a mesma organização também atende: ela liga a
+   * organização do mesmo jeito, então as leituras da integração reaproveitam os repositórios
+   * restritos a uma organização.
    *
-   * <p>The check is made in memory and costs no database round trip. When it fails inside an active
-   * transaction, that transaction can only roll back.
+   * <p>A conferência é feita em memória e não custa ida ao banco. Quando falha dentro de uma
+   * transação ativa, essa transação só pode ser desfeita.
    *
-   * @param tenantId tenant the caller is about to read or write
-   * @throws TenantTransactionViolationException if no tenant transaction is active or it belongs to
-   *     another tenant
+   * @param tenantId organização que quem chama está para ler ou escrever
+   * @throws TenantTransactionViolationException se não há transação de tenant ativa ou ela é de
+   *     outra organização
    */
   void requireActive(TenantId tenantId);
 }

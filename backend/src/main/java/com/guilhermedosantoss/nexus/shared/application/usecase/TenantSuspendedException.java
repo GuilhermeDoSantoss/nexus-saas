@@ -5,21 +5,21 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The caller is entitled to the organization, as an active member or as a service principal linked
- * to it ({@code IAM-05}), but the organization is suspended ({@code GOV-15}).
+ * Quem chama tem direito à organização, como membro ativo ou como service principal vinculado a ela
+ * ({@code IAM-05}), mas ela está suspensa ({@code GOV-15}).
  *
- * <p>Suspension blocks every business operation of the tenant, reads and writes, for every role and
- * every linked service principal. It is not a role decision; it is reported as access denied with
- * its own stable code, not as "not found": the caller is a member or holds a link, so the existence
- * of the organization is no secret to it, and it needs to know why it cannot work. Only active
- * members and linked service principals ever receive this answer, so it reveals nothing to anybody
- * else.
+ * <p>A suspensão bloqueia toda operação de negócio da organização, leituras e escritas, para todo
+ * papel e todo service principal vinculado. Não é uma decisão de papel; é comunicada como acesso
+ * negado, com código estável próprio, e não como "não encontrada": quem chama é membro ou tem um
+ * vínculo, então a existência da organização não lhe é segredo, e ele precisa saber por que não
+ * consegue trabalhar. Só membros ativos e service principals vinculados recebem esta resposta,
+ * então ela não revela nada a mais ninguém.
  */
 public final class TenantSuspendedException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Published in the error catalogue. */
+  /** Publicado no catálogo de erros. */
   public static final ErrorCode CODE = ErrorCode.of("tenant.suspended");
 
   public TenantSuspendedException() {

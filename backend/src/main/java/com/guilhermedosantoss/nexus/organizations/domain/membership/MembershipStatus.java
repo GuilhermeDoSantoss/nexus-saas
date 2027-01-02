@@ -1,17 +1,17 @@
 package com.guilhermedosantoss.nexus.organizations.domain.membership;
 
 /**
- * Whether a membership is in force.
+ * Se uma membership está em vigor.
  *
- * <p>Only {@link #ACTIVE} grants anything. {@link #REVOKED} keeps the row (who belonged, with which
- * role, until when) for audit and history. The approved state machine has exactly one way back:
- * accepting a <em>new</em> invitation reactivates the same row, because the key is (organization,
- * identity). That transition belongs to invitation acceptance ({@code ACC-04}, through {@code
- * Membership.rejoin}) and is audited there; nothing else leaves {@code REVOKED}, so nothing
- * reactivates a member by accident.
+ * <p>Só {@link #ACTIVE} concede alguma coisa. {@link #REVOKED} mantém a linha (quem pertencia, com
+ * qual papel, até quando) para auditoria e histórico. A máquina de estados aprovada tem exatamente
+ * um caminho de volta: aceitar um <em>novo</em> convite reativa a mesma linha, porque a chave é
+ * (organização, identidade). Essa passagem pertence à aceitação de convites ({@code ACC-04}, por
+ * {@code Membership.rejoin}) e é auditada lá; nada mais sai de {@code REVOKED}, então nada reativa
+ * um membro por acidente.
  *
- * <p>This is the state of the person's link to one organization, independent of the organization's
- * own state ({@code OrganizationStatus}, GOV-15) and of the subscription's.
+ * <p>Este é o estado do vínculo da pessoa com uma organização, independente do estado da própria
+ * organização ({@code OrganizationStatus}, GOV-15) e do da assinatura.
  */
 public enum MembershipStatus {
   ACTIVE,

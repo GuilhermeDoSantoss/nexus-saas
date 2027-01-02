@@ -5,13 +5,13 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.UpdateOrganiza
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Changes the organization's settings: its display name ({@code ORG-03}, UC-ORG-03, FR-ORG-06).
+ * Muda as configurações da organização: o nome de exibição ({@code ORG-03}, UC-ORG-03, FR-ORG-06).
  *
- * <p>Only the OWNER, and only from the current version: a change made from an older version is
- * refused and writes nothing, so two administrators never overwrite each other silently. The change
- * and its audit event commit together or not at all. The slug, the identifier, the status, the plan
- * and the members are not settings and cannot be changed here. A request for the name the
- * organization already has changes and records nothing.
+ * <p>Só OWNER, e só a partir da versão atual: uma mudança feita de uma versão anterior é recusada e
+ * não grava nada, então duas pessoas nunca sobrescrevem uma à outra em silêncio. A mudança e o
+ * evento de auditoria dela são confirmados juntos ou não acontecem. O slug, o identificador, a
+ * situação, o plano e os membros não são configurações e não podem ser mudados aqui. Um pedido pelo
+ * nome que a organização já tem não muda nem registra nada.
  */
 public interface UpdateOrganizationSettingsUseCase
     extends UseCase<UpdateOrganizationSettingsCommand, OrganizationDetails> {}

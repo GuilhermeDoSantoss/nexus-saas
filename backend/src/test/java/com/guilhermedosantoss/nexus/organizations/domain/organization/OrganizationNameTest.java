@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Normalization and validation of organization names ({@code ORG-01}). */
+/** A normalização e a validação de nomes de organização ({@code ORG-01}). */
 class OrganizationNameTest {
 
   @ParameterizedTest
@@ -33,7 +33,9 @@ class OrganizationNameTest {
         .isEqualTo("Agência Lume");
   }
 
-  /** "é" typed as one code point or as "e" plus a combining accent is the same name. */
+  /**
+   * "é" digitado como um ponto de código só ou como "e" mais um acento combinante é o mesmo nome.
+   */
   @Test
   void decomposedAccentsAreComposed() {
     OrganizationName decomposed = OrganizationName.of("Cafe\u0301");
@@ -81,7 +83,7 @@ class OrganizationNameTest {
         .isInstanceOf(InvalidOrganizationNameException.class);
   }
 
-  /** The canonical constructor is what reads stored values: it repairs nothing. */
+  /** É o construtor canônico que lê valores gravados: ele não conserta nada. */
   @ParameterizedTest
   @ValueSource(strings = {" Acme", "Acme ", "Acme  Corp", "Acme\tCorp", "Cafe\u0301"})
   void theConstructorAcceptsOnlyTheNormalizedForm(String unnormalized) {

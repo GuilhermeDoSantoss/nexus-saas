@@ -1,17 +1,17 @@
 /**
- * One task, as the board and the list show it: the title, who does it, when it is due, and the
- * usual next step in one click.
+ * Uma tarefa, como o quadro e a lista a mostram: o título, quem a faz, quando vence, e o próximo
+ * passo usual em um clique.
  *
- * - The title is a button: it opens the task (task-details.js), where everything about it is and
- *   every change of state is offered. A card offers only the usual next step, so that finishing a
- *   task is one click and a column of cards is not a wall of buttons.
- * - That button says what it does and to which task ("Concluir", named "Concluir Revisar o
- *   contrato"): a screen reader lists several of them, and voice control finds each by the words
- *   on it.
- * - The state is written on an entry of the list. On the board the column says it, and the word
- *   "Prazo" is left to the calendar next to the date: a card has little width. A screen reader is
- *   told the word in both.
- * - Titles and names are data typed by people, written as text.
+ * - O título é um botão: ele abre a tarefa (task-details.js), onde está tudo sobre ela e onde toda
+ *   mudança de situação é oferecida. Um cartão oferece só o próximo passo usual, para que terminar
+ *   uma tarefa seja um clique e uma coluna de cartões não vire uma parede de botões.
+ * - Esse botão diz o que faz e com que tarefa ("Concluir", com o nome "Concluir Revisar o
+ *   contrato"): um leitor de tela lista vários deles, e o controle por voz encontra cada um pelas
+ *   palavras escritas nele.
+ * - A situação é escrita em um item da lista. No quadro, quem a diz é a coluna, e a palavra "Prazo"
+ *   fica a cargo do calendário ao lado da data: um cartão tem pouca largura. O leitor de tela ouve
+ *   a palavra nos dois.
+ * - Títulos e nomes são dados digitados por pessoas, escritos como texto.
  */
 import { CalendarDays, UserRound } from 'lucide';
 import { avatar } from '../../shared/components/avatar.js';
@@ -24,20 +24,21 @@ import { isOverdue, movesFrom, overdueBadge, taskStatusBadge } from './task-view
 /** @typedef {import('./tasks-api.js').TaskStatus} TaskStatus */
 
 /**
- * What a card asks of the screen it is on.
+ * O que um cartão pede à tela em que está.
  *
  * @typedef {object} TaskActions
- * @property {string} ownId identifier of the signed-in person
- * @property {import('../../shared/api/people-directory.js').PeopleDirectory} directory the names of the people
- * @property {(task: Task) => boolean} mayMove whether the person is offered a change of state of
- *   this task (permissions.js)
- * @property {(task: Task) => void} open shows the whole task
- * @property {(task: Task, to: TaskStatus, button: HTMLButtonElement) => void} move asks for a
- *   change of state; `button` shows it is working
+ * @property {string} ownId o identificador da pessoa conectada
+ * @property {import('../../shared/api/people-directory.js').PeopleDirectory} directory os nomes das
+ *   pessoas
+ * @property {(task: Task) => boolean} mayMove se a pessoa recebe a oferta de mudar a situação desta
+ *   tarefa (permissions.js)
+ * @property {(task: Task) => void} open mostra a tarefa inteira
+ * @property {(task: Task, to: TaskStatus, button: HTMLButtonElement) => void} move pede uma mudança
+ *   de situação; `button` mostra que está trabalhando
  */
 
 /**
- * Who does the task: the avatar and the name, or that nobody does.
+ * Quem faz a tarefa: o avatar e o nome, ou que ninguém a faz.
  *
  * @param {Task} task
  * @param {TaskActions} actions
@@ -61,11 +62,11 @@ function assigneeLine({ assigneeId }, { ownId, directory }) {
 }
 
 /**
- * When the task is due, marked when the day has passed and the work is not over; null for a task
- * without a due date.
+ * Quando a tarefa vence, com destaque quando o dia passou e o trabalho não terminou; null para uma
+ * tarefa sem prazo.
  *
  * @param {Task} task
- * @param {boolean} inList whether there is room to write what the date is
+ * @param {boolean} inList se há espaço para escrever o que a data é
  * @returns {HTMLElement | null}
  */
 function dueLine(task, inList) {
@@ -86,15 +87,15 @@ function dueLine(task, inList) {
 }
 
 /**
- * Draws one task.
+ * Desenha uma tarefa.
  *
- * @param {Task} task the task, as the list answered it
+ * @param {Task} task a tarefa, como a lista a respondeu
  * @param {TaskActions} actions
  * @param {object} [options]
- * @param {boolean} [options.inList] whether the entry is a row of the list, with its state written
- *   on it, and not a card of the board; defaults to false
- * @returns {{ element: HTMLElement, move: HTMLButtonElement | null }} the entry, an `<li>`, and
- *   the button of the usual next step, null when the person is offered none
+ * @param {boolean} [options.inList] se o item é uma linha da lista, com a situação escrita nele, e
+ *   não um cartão do quadro; por padrão, false
+ * @returns {{ element: HTMLElement, move: HTMLButtonElement | null }} o item, um `<li>`, e o botão
+ *   do próximo passo usual, null quando a pessoa não recebe nenhum
  */
 export function taskEntry(task, actions, { inList = false } = {}) {
   const title = el('button', {

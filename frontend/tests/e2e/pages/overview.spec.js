@@ -1,8 +1,8 @@
 /**
- * The overview of one organization (`/overview?organization=<id>`): the organization named in the
- * address and no other, what each role is shown of its work, the first access, what happens when
- * one part fails, and the states in which nothing of the organization is shown. The backend
- * answers are simulated (tests/e2e/support/overview.js).
+ * A visão geral de uma organização (`/overview?organization=<id>`): a organização nomeada no
+ * endereço e nenhuma outra, o que cada papel vê do trabalho dela, o primeiro acesso, o que acontece
+ * quando uma parte falha, e os estados em que nada da organização é mostrado. As respostas do
+ * backend são simuladas (tests/e2e/support/overview.js).
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -30,19 +30,22 @@ import {
 import { simulatePeople } from '../support/people.js';
 import { ARCHIVE_ID, PORTAL_ID, simulateWorkspace } from '../support/workspace.js';
 
-/** The address of the overview of an organization. */
+/** O endereço da visão geral de uma organização. */
 const overviewOf = ({ id }) => `/overview?organization=${id}`;
 
-/** The organization of the tests, seen by somebody with another role. */
+/** A organização dos testes, vista por alguém com outro papel. */
 const as = (role) => ({ ...AURORA, role });
 
 /**
- * The regions of the page, by the name a screen reader gives each. The numbers are named by what
- * they cover: the whole organization, or the projects of the person.
+ * As regiões da página, pelo nome que um leitor de tela dá a cada uma. Os números são nomeados pelo
+ * que cobrem: a organização inteira, ou os projetos da pessoa.
  */
 const numbersCard = (page) =>
   page.getByRole('region', { name: /^Números (da organização|dos seus projetos)$/ });
-/** The card once it has its numbers: the same region also says that they could not be read. */
+/**
+ * O cartão depois que tem os números dele: a mesma região também diz que eles não puderam ser
+ * lidos.
+ */
 const numbers = (page) => numbersCard(page).filter({ has: page.locator('.nx-stats') });
 const progress = (page) => page.getByRole('region', { name: 'Andamento das tarefas' });
 const firstSteps = (page) => page.getByRole('region', { name: 'Primeiros passos' });
@@ -50,11 +53,11 @@ const activity = (page) => page.getByRole('region', { name: 'Atividades recentes
 const usage = (page) => page.getByRole('region', { name: 'Uso do plano' });
 
 /**
- * Opens the overview with the simulated backend.
+ * Abre a visão geral com o backend simulado.
  *
  * @param {import('@playwright/test').Page} page
- * @param {object} [organization] the organization, with the role of the person
- * @param {object} [answers] what replaces the answers of the readings
+ * @param {object} [organization] a organização, com o papel da pessoa
+ * @param {object} [answers] o que substitui as respostas das leituras
  */
 async function openOverview(page, organization = AURORA, answers = {}) {
   await signedInWith(page, { organizations: [organization, LUME, VERTICE] });
@@ -64,7 +67,7 @@ async function openOverview(page, organization = AURORA, answers = {}) {
   return overview;
 }
 
-/** What each number of the page says: its label, its value and what it covers. */
+/** O que cada número da página diz: o rótulo, o valor e o que ele cobre. */
 const numbersShown = (page) =>
   numbers(page)
     .locator('.nx-stats__item')
@@ -75,7 +78,7 @@ const numbersShown = (page) =>
       ]),
     );
 
-/** The requests of a page that name an organization in their path, by identifier. */
+/** As requisições de uma página que nomeiam uma organização no caminho, por identificador. */
 function organizationsAskedFor(page) {
   const asked = [];
   page.on('request', (request) => {
@@ -100,8 +103,8 @@ test.describe('organization overview', () => {
 
     await expect(page).toHaveTitle(`${AURORA.name} · Nexus`);
     await expect(numbers(page)).toBeVisible();
-    // Every number of the simulated answer is different from the others: one shown in the place
-    // of another fails here.
+    // Todo número da resposta simulada é diferente dos outros: um mostrado no lugar de outro
+    // reprova aqui.
     expect(await numbersShown(page)).toEqual([
       ['Projetos ativos', '3', 'Mais 1 arquivado', 'Ver projetos'],
       ['Tarefas pendentes', '13', 'A fazer, em andamento ou bloqueadas'],
@@ -124,7 +127,7 @@ test.describe('organization overview', () => {
       page.getByRole('button', { name: `Organização atual: ${AURORA.name}` }),
     ).toBeVisible();
 
-    // One read of each part, and the numbers of the person's own calendar day.
+    // Uma leitura de cada parte, e os números do dia do calendário da própria pessoa.
     const day = await page.evaluate(() => {
       const now = new Date();
       const two = (value) => String(value).padStart(2, '0');
@@ -142,7 +145,7 @@ test.describe('organization overview', () => {
     browser,
     baseURL,
   }) => {
-    // The same instant is already the 21st in Kiritimati and still the 19th in Pago Pago.
+    // O mesmo instante já é dia 21 em Kiritimati e ainda é dia 19 em Pago Pago.
     for (const [timezoneId, day] of [
       ['Pacific/Kiritimati', '2027-01-21'],
       ['Pacific/Pago_Pago', '2027-01-19'],
@@ -199,7 +202,7 @@ test.describe('organization overview', () => {
         ['Projetos ativos', '3', 'De que você participa, mais 1 arquivado', 'Ver projetos'],
         ['Tarefas pendentes', '13', 'A fazer, em andamento ou bloqueadas'],
         ['Tarefas atrasadas', '6', 'Pendentes com o prazo vencido'],
-        // The number, and no link: the list of members is not of this role.
+        // O número, e nenhum link: a lista de membros não é deste papel.
         ['Membros ativos', '9', 'Na organização'],
       ],
       covers: 'Tarefas dos projetos ativos de que você participa.',
@@ -238,7 +241,7 @@ test.describe('organization overview', () => {
       await expect(page.getByRole('region', { name: 'Seu papel' })).toContainText(label);
       await expect(usage(page)).toContainText('3 de 5');
       await expect(activity(page)).toHaveCount(audited ? 1 : 0);
-      // A role that is not answered the trail does not ask for it.
+      // Um papel que não recebe a trilha não a pede.
       expect(overview.requests.filter((request) => request.startsWith('audit'))).toHaveLength(
         audited ? 1 : 0,
       );
@@ -265,9 +268,9 @@ test.describe('organization overview', () => {
       'href',
       `/project?organization=${AURORA.id}&project=${ARCHIVE_ID}`,
     );
-    // A change of role, a task and the organization name no project: they lead nowhere.
+    // Uma troca de papel, uma tarefa e a organização não nomeiam projeto: não levam a lugar nenhum.
     await expect(events.getByRole('link')).toHaveCount(2);
-    // The card shows the last events, and leads to all of them.
+    // O cartão mostra os últimos eventos, e leva a todos eles.
     await expect(
       activity(page).getByRole('link', { name: 'Ver o histórico completo' }),
     ).toHaveAttribute('href', `/audit?organization=${AURORA.id}`);
@@ -317,14 +320,14 @@ test.describe('organization overview', () => {
       ['nx-share--blocked', 25],
       ['nx-share--waiting', 25],
     ]);
-    // What has no task is not drawn, and is still written.
+    // O que não tem tarefa não é desenhado, e ainda assim é escrito.
     await expect(
       progress(page).getByRole('listitem').filter({ hasText: 'Em andamento' }),
     ).toHaveText('Em andamento0');
     await expect(numbers(page)).toContainText('Nenhum prazo vencido');
     await expect(progress(page)).not.toContainText('cancelada');
 
-    // One task among a thousand is still there to be seen.
+    // Uma tarefa entre mil ainda está lá para ser vista.
     overview.summary = {
       ...summaryOf('OWNER'),
       tasks: { todo: 0, inProgress: 0, blocked: 1, done: 999, canceled: 1, overdue: 1 },
@@ -355,12 +358,13 @@ test.describe('organization overview', () => {
         'Convide quem vai trabalhar com você',
         'Escreva as primeiras tarefas',
       ]);
-      // A task lives in a project: without one, the last step says what comes, and leads nowhere.
+      // Uma tarefa vive em um projeto: sem um, o último passo diz o que vem, e não leva a lugar
+      // nenhum.
       await expect(firstSteps(page).getByRole('link')).toHaveText([
         'Criar projeto',
         'Convidar pessoas',
       ]);
-      // No wall of zeros next to the steps, and no invented event.
+      // Nenhuma parede de zeros ao lado dos passos, e nenhum evento inventado.
       await expect(numbers(page)).toHaveCount(0);
       await expect(progress(page)).toHaveCount(0);
       await expect(activity(page)).toContainText('Nenhuma atividade registrada ainda.');
@@ -383,7 +387,7 @@ test.describe('organization overview', () => {
         `/projects?organization=${AURORA.id}`,
       );
 
-      // The first task ends it, for good.
+      // A primeira tarefa encerra isso, de vez.
       overview.summary = {
         ...overview.summary,
         tasks: { todo: 1, inProgress: 0, blocked: 0, done: 0, canceled: 0, overdue: 0 },
@@ -425,7 +429,7 @@ test.describe('organization overview', () => {
       await dialog.getByRole('button', { name: 'Cancelar' }).click();
       await expect(dialog).toBeHidden();
       await expect(page.getByRole('button', { name: 'Novo projeto' })).toBeFocused();
-      // The mark was read once: a reload is a visit to the list, not another creation.
+      // A marca foi lida uma vez: uma recarga é uma visita à lista, e não outra criação.
       await page.reload();
       await expect(page.getByRole('list', { name: 'Projetos' })).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -467,8 +471,8 @@ test.describe('organization overview', () => {
     isMobile,
   }) => {
     test.skip(isMobile, 'The widths are iterated inside the desktop project.');
-    // Four numbers for the owner, and three for a leitor, who is not told how many members there
-    // are. An empty place in a row would show the color of the lines as a gray block.
+    // Quatro números para o proprietário, e três para um leitor, que não é informado de quantos
+    // membros há. Um lugar vazio em uma linha mostraria a cor das divisórias como um bloco cinza.
     for (const role of ['OWNER', 'VIEWER']) {
       await openOverview(page, as(role));
       await expect(numbers(page)).toBeVisible();
@@ -488,7 +492,7 @@ test.describe('organization overview', () => {
           }, letters);
           const where = `${role}, ${width} px, letters at ${letters}`;
           expect(rows.ends, where).toEqual(rows.ends.map(() => rows.limit));
-          // One row where they fit side by side, two where they do not.
+          // Uma linha onde eles cabem lado a lado, duas onde não cabem.
           const together = width > 360 && letters === '100%';
           const apart = width === 360 || letters === '200%';
           if (together || apart) {
@@ -511,7 +515,7 @@ test.describe('organization overview', () => {
       const alert = failed.getByRole('alert');
       await expect(alert).toContainText('Serviço temporariamente indisponível');
       await expect(alert).toContainText(reference);
-      // The other parts are there, and nothing stands for the numbers that were not read.
+      // As outras partes estão lá, e nada faz as vezes dos números que não foram lidos.
       await expect(usage(page)).toContainText('3 de 5');
       await expect(activity(page).getByRole('listitem')).toHaveCount(5);
       await expect(numbers(page)).toHaveCount(0);
@@ -526,7 +530,7 @@ test.describe('organization overview', () => {
       expect(overview.requests.slice(before)).toEqual([
         expect.stringMatching(/^summary\?today=\d{4}-\d{2}-\d{2}$/),
       ]);
-      // The button that had the focus is gone; the focus stays in the part it asked for.
+      // O botão que tinha o foco sumiu; o foco fica na parte que ele pediu.
       expect(
         await page.evaluate(() => document.activeElement?.classList.contains('nx-loaded-region')),
       ).toBe(true);
@@ -558,7 +562,7 @@ test.describe('organization overview', () => {
       await expect(activity(page)).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Novo projeto' })).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Seções da organização' })).toHaveCount(0);
-      // One read of each part, and nothing more of an organization that accepts no operation.
+      // Uma leitura de cada parte, e mais nada de uma organização que não aceita operações.
       expect(overview.requests).toHaveLength(3);
     });
 
@@ -593,7 +597,7 @@ test.describe('organization overview', () => {
         audit: { items: latestEvents(), nextCursor: null },
       });
 
-      // The person signed in in the other tab and came back to this one.
+      // A pessoa entrou na outra aba e voltou a esta.
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
       await expect(dialog).toHaveCount(0);
       await expect(page.locator('.nx-toast[role="status"]')).toContainText('Sessão restabelecida');
@@ -668,13 +672,13 @@ test.describe('organization overview', () => {
 
   test('does not confirm a creation to somebody who is not the owner', async ({ page }) => {
     await signedInWith(page);
-    // LUME is an organization in which the person manages projects: nobody created it here.
+    // A LUME é uma organização em que a pessoa gerencia projetos: ninguém a criou aqui.
     await simulateOverview(page, LUME);
 
     await page.goto(`/overview?organization=${LUME.id}&created=1`);
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(LUME.name);
-    // A mark typed into the address states nothing the backend did not say.
+    // Uma marca digitada no endereço não afirma nada que o backend não tenha dito.
     await expect(page).toHaveURL(`/overview?organization=${LUME.id}`);
     await expect(page.getByText('Organização criada')).toHaveCount(0);
     await expect(page.getByText('pessoa proprietária')).toHaveCount(0);
@@ -688,7 +692,7 @@ test.describe('organization overview', () => {
     await expect(data).toContainText(AURORA.slug);
     await expect(data).toContainText('Ativa');
 
-    // A status this version of the page does not know.
+    // Uma situação que esta versão da página não conhece.
     await answerOrganizations(page, [{ ...AURORA, status: 'ARCHIVED' }]);
     await page.reload();
     await expect(data).toContainText('Não informada');
@@ -697,7 +701,7 @@ test.describe('organization overview', () => {
   });
 
   test('confirms nothing for an organization that could not be shown', async ({ page }) => {
-    // The link of the creation, opened by somebody who is not in that organization.
+    // O link da criação, aberto por alguém que não está naquela organização.
     await signedInWith(page, { organizations: [LUME] });
 
     await page.goto(`/overview?organization=${AURORA.id}&created=1`);
@@ -719,9 +723,9 @@ test.describe('organization overview', () => {
     await expect(alert.getByRole('heading', { level: 1 })).toHaveText(
       `${VERTICE.name} está suspensa`,
     );
-    // The two things the person needs to know, word for word: what the suspension means for
-    // their data, and who can lift it. A softer text here would promise access that the API
-    // refuses.
+    // As duas coisas que a pessoa precisa saber, palavra por palavra: o que a suspensão significa
+    // para os dados dela, e quem pode desfazê-la. Um texto mais brando aqui prometeria um acesso
+    // que a API recusa.
     await expect(alert.getByRole('paragraph')).toHaveText([
       'Os dados estão preservados, mas a organização não aceita operações enquanto durar a suspensão. Nada pode ser consultado ou alterado até a reativação.',
       'Só a equipe que opera o Nexus suspende e reativa uma organização: quem administra esta pode pedir a ela o motivo e a reativação.',
@@ -748,14 +752,14 @@ test.describe('organization overview', () => {
       'Não encontramos esta organização',
     );
     await expect(page.getByText('você não participa dela')).toBeVisible();
-    // No name in the header for an identifier the backend did not list.
+    // Nenhum nome no cabeçalho para um identificador que o backend não listou.
     await expect(
       page.getByRole('banner').getByRole('button', { name: 'Organizações' }),
     ).toBeVisible();
     await expect(
       page.getByRole('main').getByRole('link', { name: 'Ver suas organizações' }),
     ).toBeVisible();
-    // Whether it exists is not even asked: the address teaches nothing to who typed it.
+    // Nem se pergunta se ela existe: o endereço não ensina nada a quem o digitou.
     expect(asked).toEqual([]);
   });
 
@@ -822,7 +826,7 @@ test.describe('organization overview', () => {
     const first = await open(AURORA);
     const second = await open(LUME);
 
-    // The second tab changed nothing in the first: reloaded, it is still on its organization.
+    // A segunda aba não mudou nada na primeira: recarregada, ela continua na própria organização.
     await first.tab.bringToFront();
     await first.tab.reload();
     await expect(first.tab.getByRole('heading', { level: 1 })).toHaveText(AURORA.name);
@@ -832,10 +836,10 @@ test.describe('organization overview', () => {
     await second.tab.reload();
     await expect(second.tab.getByRole('heading', { level: 1 })).toHaveText(LUME.name);
 
-    // Each tab asked only for the organization of its own address.
+    // Cada aba só pediu a organização do próprio endereço.
     expect(new Set(first.asked)).toEqual(new Set([AURORA.id]));
     expect(new Set(second.asked)).toEqual(new Set([LUME.id]));
-    // And nothing was kept where another tab could read it.
+    // E nada foi guardado onde outra aba pudesse ler.
     for (const { tab } of [first, second]) {
       expect(
         await tab.evaluate(() => window.localStorage.length + window.sessionStorage.length),

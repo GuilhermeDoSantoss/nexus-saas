@@ -4,34 +4,35 @@ import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * What the client sent, as opposed to what the request says while an error is being rendered.
+ * O que o cliente enviou, em oposição ao que a requisição diz enquanto um erro é montado.
  *
- * <p>When the servlet container renders an error it dispatches the request again, to the error
- * page: the path becomes the one of that page and the method becomes {@code GET}, whatever was
- * sent. Code that reads them directly would report the wrong address, log the wrong method, and
- * take a refused {@code DELETE} for a person opening an address. The Servlet specification keeps
- * the original values in request attributes, which exist only during that dispatch.
+ * <p>Quando o contêiner de servlets monta um erro, ele despacha a requisição de novo, para a página
+ * de erro: o caminho passa a ser o dessa página, e o método passa a ser {@code GET}, seja o que for
+ * que tenha sido enviado. Código que os lesse direto informaria o endereço errado, registraria o
+ * método errado e tomaria um {@code DELETE} recusado por uma pessoa abrindo um endereço. A
+ * especificação de Servlet guarda os valores originais em atributos da requisição, que só existem
+ * durante esse dispatch.
  */
 final class OriginalRequest {
 
   private OriginalRequest() {}
 
   /**
-   * Method the client used.
+   * O método que o cliente usou.
    *
-   * @param request the request being answered, on any dispatch
-   * @return the method, as sent
+   * @param request a requisição que está sendo respondida, em qualquer dispatch
+   * @return o método, como foi enviado
    */
   static String methodOf(HttpServletRequest request) {
     return original(request, RequestDispatcher.ERROR_METHOD, request.getMethod());
   }
 
   /**
-   * Path the client asked for, without the query string.
+   * O caminho que o cliente pediu, sem a query string.
    *
-   * @param request the request being answered, on any dispatch
-   * @return the path, undecoded; {@code null} for a request the container refused before it could
-   *     read the request line
+   * @param request a requisição que está sendo respondida, em qualquer dispatch
+   * @return o caminho, sem decodificar; {@code null} numa requisição que o contêiner recusou antes
+   *     de conseguir ler a primeira linha
    */
   static String pathOf(HttpServletRequest request) {
     return original(request, RequestDispatcher.ERROR_REQUEST_URI, request.getRequestURI());

@@ -5,16 +5,15 @@ import com.guilhermedosantoss.nexus.shared.application.dto.ProviderEmail;
 import java.util.Objects;
 
 /**
- * Accept the invitation behind {@code token} ({@code ACC-04}).
+ * Aceitar o convite por trás de {@code token} ({@code ACC-04}).
  *
- * <p>Everything but the token comes from the server: the person from the session, the e-mail from
- * the ID token the identity provider signed. Organization, role, identity and validity are read
- * from the invitation itself; the client cannot name any of them. {@link #toString()} never prints
- * the token.
+ * <p>Tudo menos o token vem do servidor: a pessoa, da sessão; o e-mail, do ID token que o provedor
+ * de identidade assinou. Organização, papel, identidade e validade são lidos do próprio convite; o
+ * cliente não pode nomear nenhum deles. O {@link #toString()} nunca imprime o token.
  *
- * @param acceptor the signed-in person
- * @param email the address the identity provider asserts for that person
- * @param token the token as presented; may be malformed
+ * @param acceptor a pessoa que entrou
+ * @param email o endereço que o provedor de identidade afirma para essa pessoa
+ * @param token o token como apresentado; pode estar malformado
  */
 public record AcceptInvitationCommand(
     AuthenticatedIdentity acceptor, ProviderEmail email, String token) {

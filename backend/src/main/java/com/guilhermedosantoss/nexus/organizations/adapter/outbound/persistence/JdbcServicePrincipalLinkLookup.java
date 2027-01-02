@@ -9,17 +9,18 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link ServicePrincipalLinkLookup} on the restricted function {@code
- * lookup.service_principal_link} (ADR-013, ADR-016), as the runtime role.
+ * O {@link ServicePrincipalLinkLookup} sobre a função restrita {@code
+ * lookup.service_principal_link} (ADR-013, ADR-016), com a role de runtime.
  *
- * <p><b>No tenant context, no transaction.</b> The function is {@code SECURITY DEFINER}, owned by
- * {@code nexus_lookup}, and answers only about the organization in its arguments, which is why it
- * can run before a tenant is chosen. The runtime role has no privilege on {@code
- * service_principal_links} itself. One statement, one round trip per request.
+ * <p><b>Sem contexto de tenant e sem transação.</b> A função é {@code SECURITY DEFINER}, da {@code
+ * nexus_lookup}, e só responde sobre a organização dos argumentos; é por isso que pode rodar antes
+ * de uma organização ser escolhida. A role de runtime não tem privilégio nenhum em {@code
+ * service_principal_links}. É um comando e uma ida ao banco por requisição.
  *
- * <p><b>Failures.</b> A database failure propagates unchanged. An organization status the
- * constraints should make impossible, or more than one row, fails with {@link
- * IllegalStateException}: the store is inconsistent and no access is granted. Nothing is logged.
+ * <p><b>Falhas.</b> Uma falha do banco segue sem mudança. Uma situação de organização que as
+ * constraints deveriam tornar impossível, ou mais de uma linha, falha com {@link
+ * IllegalStateException}: os dados estão inconsistentes, e nenhum acesso é concedido. Nada é
+ * registrado em log.
  */
 @Component
 final class JdbcServicePrincipalLinkLookup implements ServicePrincipalLinkLookup {
@@ -50,7 +51,7 @@ final class JdbcServicePrincipalLinkLookup implements ServicePrincipalLinkLookup
         .map(status -> new ServicePrincipalLink(query.tenantId(), suspended(status)));
   }
 
-  // Explicit names: unreachable defaults while the CHECK constraint of tenants holds.
+  // Nomes explícitos: casos padrão inalcançáveis enquanto a CHECK de tenants valer.
   private static boolean suspended(String stored) {
     return switch (stored) {
       case "ACTIVE" -> false;

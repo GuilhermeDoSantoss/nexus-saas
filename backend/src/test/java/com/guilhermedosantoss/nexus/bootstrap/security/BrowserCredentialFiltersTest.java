@@ -12,8 +12,8 @@ import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
 /**
- * Proves the CSRF tripwire is not blind: a chain with a browser credential and no CSRF filter is
- * reported, and the same chain with a CSRF filter is accepted.
+ * Prova que a armadilha de CSRF não é cega: uma cadeia com uma credencial do navegador e sem filtro
+ * de CSRF é apontada, e a mesma cadeia com o filtro é aceita.
  */
 class BrowserCredentialFiltersTest {
 

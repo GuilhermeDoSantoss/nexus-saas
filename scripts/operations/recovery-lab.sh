@@ -112,7 +112,7 @@ start_application() {
 }
 applied_by() { printf '%s' "$1" | sed -n 's/.*applied \([0-9]*\) changeset.*/\1/p'; }
 
-as_app() { # as_app <port> <sql>
+as_app() { # as_app <porta> <sql>
   PGPASSWORD="$NEXUS_DB_APP_PASSWORD" pg_tool "" psql -X -v ON_ERROR_STOP=1 -At \
     -h 127.0.0.1 -p "$1" -d nexus -U nexus_app -c "$2"
 }
@@ -139,7 +139,7 @@ done
 # organização: a pessoa 1 é OWNER da organização 1 e VIEWER da 2; a pessoa 2 é MEMBER da 1. Uma
 # pessoa em duas organizações é o que a consulta de memberships ainda precisa resolver depois da
 # restauração.
-member() { # member <organization n> <person n> <role>
+member() { # member <organização n> <pessoa n> <papel>
   local org person
   org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
   person=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-$2'")
@@ -153,7 +153,7 @@ member 1 2 MEMBER
 # O que o provisionamento grava além da organização e do OWNER dela (ORG-02, ENT-01, AUD-01): o
 # registro de idempotência, a base FREE, o contador de uso e o evento de auditoria, gravados pela
 # role de runtime dentro da transação de cada organização, exatamente como o caso de uso os grava.
-provisioned() { # provisioned <organization n> <creator n>
+provisioned() { # provisioned <organização n> <criador n>
   local org person
   org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
   person=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-$2'")
@@ -176,7 +176,7 @@ provisioned 2 2
 # organização: o contador avançado, o projeto, a participação de quem criou e o evento de auditoria.
 # A organização 1 ganha dois projetos, criados pelo OWNER, e a 2 nenhum, então a restauração precisa
 # trazer de volta contadores diferentes por organização, cada um igual aos projetos ativos dela.
-project() { # project <organization n> <creator n> <project n>
+project() { # project <organização n> <criador n> <projeto n>
   local org person id
   org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-$1'")
   person=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-$2'")
@@ -200,7 +200,7 @@ project 1 1 2
 # traz de volta situações, um responsável que ainda precisa ser participante e a tarefa de um
 # projeto arquivado. O banco carimba a versão e as datas; a situação é mudada por um update, como a
 # aplicação faz.
-task() { # task <project n> <title> <status>
+task() { # task <projeto n> <título> <situação>
   local org person project id
   org=$(as_admin $source_port "select id from public.tenants where slug = 'synthetic-org-1'")
   person=$(as_admin $source_port "select id from public.identities where subject = 'synthetic-person-1'")
@@ -241,7 +241,7 @@ as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
 # confirmação e do fim não têm identidade: foi a plataforma. O provedor simulado é citado pelo nome,
 # para nada aqui parecer uma cobrança de verdade. O banco escreve o histórico de todos; nenhuma
 # instrução abaixo o menciona.
-payment() { # payment <reference> <changes made after the charge was created>
+payment() { # payment <referência> <mudanças feitas depois de a cobrança ser criada>
   local id
   id=$(as_admin $source_port "select gen_random_uuid()")
   as_app $source_port "begin; select set_config('app.tenant_id', '$org1', true);
@@ -339,7 +339,7 @@ log "== 9-10. Independent target, provisioned like a new environment"
 t=$(date +%s); start_database nexus-recovery-target $target_port yes
 record "target provisioned: $(elapsed "$t") s"
 
-restore() { # restore <port> <backup file> [confirm]: exit status of the restore script
+restore() { # restore <porta> <arquivo de backup> [confirm]: código de saída da restauração
   PGPASSWORD="$POSTGRES_SUPERUSER_PASSWORD" "$OPERATIONS_DIR/restore-postgres.sh" --backup "$2" \
     --host 127.0.0.1 --port "$1" --database nexus --user postgres \
     --confirm-target "${3:-nexus@127.0.0.1:$1}"

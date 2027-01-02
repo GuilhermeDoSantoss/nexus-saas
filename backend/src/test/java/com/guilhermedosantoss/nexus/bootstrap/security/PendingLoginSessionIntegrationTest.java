@@ -17,12 +17,12 @@ import org.springframework.boot.tomcat.TomcatWebServer;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 
 /**
- * A session that only holds a pending sign-in lives for the idle limit (30 min), not for the
- * container timeout (8 h); once the sign-in completes, the signed-in session gets the container
- * timeout back (SEC-02, {@link PendingLoginRequestRepository}).
+ * Uma sessão que só guarda um login pendente vive pelo limite de inatividade (30 min), e não pelo
+ * tempo do contêiner (8 h); completado o login, a sessão autenticada recebe de volta o tempo do
+ * contêiner (SEC-02, {@link PendingLoginRequestRepository}).
  *
- * <p>The timeout is read from the servlet container's own session object, because it is not visible
- * over HTTP: the container is what drops the session when it expires.
+ * <p>O tempo é lido do próprio objeto de sessão do contêiner de servlets, porque não é visível por
+ * HTTP: é o contêiner que descarta a sessão quando ela vence.
  */
 @IntegrationTest
 class PendingLoginSessionIntegrationTest {
@@ -55,7 +55,8 @@ class PendingLoginSessionIntegrationTest {
         .isEqualTo(302);
     String signedIn = browser.cookie(BrowserSession.SESSION_COOKIE).orElseThrow();
 
-    // Fixation protection changed the id; the signed-in session has the container timeout again.
+    // A proteção contra fixação trocou o identificador; a sessão autenticada tem de novo o tempo do
+    // contêiner.
     assertThat(signedIn).isNotEqualTo(pending);
     assertThat(containerSession(signedIn).getMaxInactiveInterval())
         .isEqualTo(CONTAINER_TIMEOUT_SECONDS);

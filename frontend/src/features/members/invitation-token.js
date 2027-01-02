@@ -1,40 +1,43 @@
 /**
- * The token of an invitation, as it travels in the invitation link.
+ * O token de um convite, como ele viaja no link do convite.
  *
- * An invitation link is `/invitation#token=<token>`. The token is in the fragment, the part of an
- * address a browser never sends to a server: it reaches no access log, no proxy, no trace and no
- * `Referer`, and the only place it is ever transmitted is the body of the request that accepts the
- * invitation. A token in the path or in the query string would be written to every one of those
- * places the moment the link was opened.
+ * O link de um convite é `/invitation#token=<token>`. O token fica no fragmento, a parte de um
+ * endereço que o navegador nunca envia a um servidor: ele não chega a nenhum log de acesso, proxy,
+ * trace ou `Referer`, e o único lugar em que é transmitido é o corpo da requisição que aceita o
+ * convite. Um token no caminho ou na consulta seria escrito em todos esses lugares no momento em
+ * que o link fosse aberto.
  *
- * The token is kept nowhere else. It stays in the address of the tab, which is why a reload keeps
- * it, and it is never written to web storage (the lint rules refuse that) or to a cookie.
+ * O token não fica em nenhum outro lugar. Ele permanece no endereço da aba, e é por isso que uma
+ * recarga o mantém, e nunca é gravado no armazenamento do navegador (as regras de lint recusam
+ * isso) nem em um cookie.
  *
- * The same rule holds on the side that issues the invitation (invitation-list.js): the token
- * arrives once, in the answer to the creation, is turned into the link here and shown to the
- * person who invited, and is gone with the dialog that showed it.
+ * A mesma regra vale do lado de quem emite o convite (invitation-list.js): o token chega uma vez,
+ * na resposta da criação, vira o link aqui, é mostrado a quem convidou, e some com o diálogo que o
+ * mostrou.
  *
- * Holding the token is not enough to accept: the backend also requires that the signed-in person's
- * e-mail, verified by the identity provider, be the one the invitation was issued to
- * (docs/architecture/INVITATIONS.md). The form checked here is a courtesy that avoids a request
- * for a link that was cut in half; the backend is the authority.
+ * Ter o token não basta para aceitar: o backend também exige que o e-mail da pessoa conectada,
+ * verificado pelo provedor de identidade, seja aquele para o qual o convite foi emitido
+ * (docs/architecture/INVITATIONS.md). A forma conferida aqui é uma cortesia que evita uma
+ * requisição por um link cortado ao meio; a autoridade é o backend.
  */
 
 import { INVITATION_PATH } from '../../shared/utils/app-routes.js';
 
-/** Parameter of the fragment that carries the token. */
+/** O parâmetro do fragmento que leva o token. */
 const TOKEN_PARAMETER = 'token';
 
-/** The form of a token: 43 URL-safe characters (32 random bytes in base64url, without padding). */
+/**
+ * A forma de um token: 43 caracteres seguros para URL (32 bytes aleatórios em base64url, sem
+ * preenchimento).
+ */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 /**
- * The invitation token in the current address.
+ * O token de convite do endereço atual.
  *
- * @param {string} [hash] the fragment of the address, with or without the leading `#`; defaults
- *   to the current one
- * @returns {string | null} the token, or null when the fragment carries none, more than one, or
- *   something that does not have the form of a token
+ * @param {string} [hash] o fragmento do endereço, com ou sem o `#` inicial; por padrão, o atual
+ * @returns {string | null} o token, ou null quando o fragmento não traz nenhum, traz mais de um, ou
+ *   traz algo que não tem a forma de um token
  */
 export function invitationTokenIn(hash = window.location.hash) {
   const values = new URLSearchParams(hash.replace(/^#/, '')).getAll(TOKEN_PARAMETER);
@@ -42,15 +45,15 @@ export function invitationTokenIn(hash = window.location.hash) {
 }
 
 /**
- * The link that carries an invitation to the person invited.
+ * O link que leva um convite à pessoa convidada.
  *
- * Built only from something that has the form of a token: the value comes from a response and
- * ends up in an address somebody will open, and anything else must never be dressed as a link.
+ * Montado só a partir de algo que tem a forma de um token: o valor vem de uma resposta e termina em
+ * um endereço que alguém vai abrir, e qualquer outra coisa nunca pode ser vestida de link.
  *
- * @param {unknown} token the token of the invitation, as the creation answered it
- * @param {string} [origin] the origin of this application; defaults to the current one
- * @returns {string | null} the absolute link, with the token in the fragment, or null when the
- *   value does not have the form of a token
+ * @param {unknown} token o token do convite, como a criação o respondeu
+ * @param {string} [origin] a origem desta aplicação; por padrão, a atual
+ * @returns {string | null} o link absoluto, com o token no fragmento, ou null quando o valor não
+ *   tem a forma de um token
  */
 export function invitationLink(token, origin = window.location.origin) {
   if (typeof token !== 'string' || !TOKEN.test(token)) {

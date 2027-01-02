@@ -27,17 +27,17 @@ import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Rules for a tenant transaction that is already active: nested calls, the persistence guard and
- * transactions the runner did not open.
+ * As regras de uma transação de tenant que já está ativa: chamadas aninhadas, a guarda de
+ * persistência e transações que o executor não abriu.
  *
- * <p>The invariant under test is that an active transaction never changes tenant and never commits
- * a part of its work. Most tests therefore make the outer work <em>swallow</em> the failure and
- * then check that the commit is refused anyway: a rule that only held while callers propagated
- * exceptions would not be a rule.
+ * <p>O invariante testado é que uma transação ativa nunca muda de organização e nunca confirma uma
+ * parte do trabalho dela. Por isso a maioria dos testes faz o trabalho de fora <em>engolir</em> a
+ * falha e depois confere que a confirmação é recusada mesmo assim: uma regra que só valesse
+ * enquanto quem chama propagasse exceções não seria uma regra.
  *
- * <p>The pool has a single connection. A nested call that tried to open an independent transaction
- * would need a second connection and fail by timeout, so every nested call that succeeds here is
- * also proof that it joined the transaction that was already running.
+ * <p>O pool tem uma conexão só. Uma chamada aninhada que tentasse abrir uma transação independente
+ * precisaria de uma segunda conexão e falharia por tempo esgotado, então toda chamada aninhada que
+ * dá certo aqui também prova que entrou na transação que já estava em andamento.
  */
 @IntegrationTest
 class TenantTransactionNestingIntegrationTest {
@@ -61,9 +61,7 @@ class TenantTransactionNestingIntegrationTest {
     pool.close();
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // Nested calls
-  // ---------------------------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------- chamadas aninhadas
 
   @Test
   void aNestedCallOfTheSameTenantJoinsTheSameTransactionAndConnection() {
@@ -83,7 +81,8 @@ class TenantTransactionNestingIntegrationTest {
                 inner.add(backendPid(jdbc));
                 inner.add(currentTransactionId());
                 inner.add(policyTenant(jdbc));
-                // Uncommitted rows of the outer work are visible: it is the same transaction.
+                // Linhas ainda não confirmadas do trabalho de fora são visíveis: é a mesma
+                // transação.
                 inner.add(visibleNotes(jdbc));
                 insert(jdbc, tenant.tenantId(), "written by the nested work");
               });
@@ -98,8 +97,8 @@ class TenantTransactionNestingIntegrationTest {
   }
 
   /**
-   * The central rule. The nested work of B never runs, the transaction keeps showing A to the
-   * statements that follow, and although the outer work swallows the failure, nothing is committed.
+   * A regra central. O trabalho aninhado de B nunca roda, a transação continua mostrando A aos
+   * comandos seguintes e, embora o trabalho de fora engula a falha, nada é confirmado.
    */
   @Test
   void aNestedCallOfAnotherTenantFailsAndDoomsTheWholeTransaction() {
@@ -132,7 +131,7 @@ class TenantTransactionNestingIntegrationTest {
     assertThat(runner.read(tenantB, () -> visibleNotes(jdbc))).isEmpty();
   }
 
-  /** When the violation is not swallowed, the caller receives it unchanged. */
+  /** Quando a violação não é engolida, quem chama a recebe sem mudança. */
   @Test
   void aPropagatedTenantSwitchSurfacesAsTheViolationItself() {
     TenantContext tenantA = newTenant();
@@ -151,7 +150,7 @@ class TenantTransactionNestingIntegrationTest {
     assertThat(runner.read(tenantA, () -> visibleNotes(jdbc))).isEmpty();
   }
 
-  /** There is no partial success: nested work that fails takes the outer work down with it. */
+  /** Não existe sucesso parcial: um trabalho aninhado que falha derruba o de fora com ele. */
   @Test
   void aFailureInNestedWorkDoomsTheTransactionEvenWhenTheOuterWorkSwallowsIt() {
     TenantContext tenant = newTenant();
@@ -180,8 +179,9 @@ class TenantTransactionNestingIntegrationTest {
   }
 
   /**
-   * The statement fails inside nested work, which swallows it and returns normally. Nothing was
-   * thrown across the nested boundary, yet the outermost commit must still be refused.
+   * O comando falha dentro do trabalho aninhado, que engole a falha e retorna normalmente. Nada foi
+   * lançado através da fronteira aninhada, e mesmo assim a confirmação mais externa tem de ser
+   * recusada.
    */
   @Test
   void aStatementFailureSwallowedByNestedWorkStillPreventsTheCommit() {
@@ -205,7 +205,7 @@ class TenantTransactionNestingIntegrationTest {
     assertThat(runner.read(tenant, () -> visibleNotes(jdbc))).isEmpty();
   }
 
-  /** A reader must not become a writer because some nested code asked for it. */
+  /** Quem só lê não pode passar a gravar porque algum código aninhado pediu. */
   @Test
   void readWriteWorkInsideAReadOnlyTransactionIsRejected() {
     TenantContext tenant = newTenant();
@@ -229,7 +229,7 @@ class TenantTransactionNestingIntegrationTest {
     assertThat(commitFailure).isInstanceOf(UnexpectedRollbackException.class);
   }
 
-  /** A nested read joins a read-write transaction and leaves it able to write afterwards. */
+  /** Uma leitura aninhada entra numa transação de escrita e a deixa capaz de gravar depois. */
   @Test
   void aNestedReadJoinsAReadWriteTransactionWithoutMakingItReadOnly() {
     TenantContext tenant = newTenant();
@@ -250,8 +250,8 @@ class TenantTransactionNestingIntegrationTest {
   }
 
   /**
-   * A transaction demarcated directly on the transaction manager has no tenant bound. The runner
-   * must not adopt it, and the attempt dooms that transaction as well.
+   * Uma transação aberta diretamente no gerenciador de transações não tem organização definida. O
+   * executor não pode adotá-la, e a tentativa condena essa transação também.
    */
   @Test
   void aTransactionTheRunnerDidNotOpenIsNeverAdopted() {
@@ -273,9 +273,7 @@ class TenantTransactionNestingIntegrationTest {
     assertThat(commitFailure).isInstanceOf(UnexpectedRollbackException.class);
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // Persistence guard
-  // ---------------------------------------------------------------------------------------------
+  // ------------------------------------------------------------------------ guarda de persistência
 
   @Test
   void theGuardRejectsPersistenceOutsideATenantTransaction() {
@@ -306,7 +304,10 @@ class TenantTransactionNestingIntegrationTest {
         });
   }
 
-  /** A repository asked to serve B inside the transaction of A: refused, and nothing commits. */
+  /**
+   * Um repositório a que se pede para atender B dentro da transação de A: recusado, e nada é
+   * confirmado.
+   */
   @Test
   void theGuardRejectsAnotherTenantAndDoomsTheTransaction() {
     TenantContext tenantA = newTenant();
@@ -330,7 +331,7 @@ class TenantTransactionNestingIntegrationTest {
     assertThat(runner.read(tenantA, () -> visibleNotes(jdbc))).isEmpty();
   }
 
-  /** The in-memory binding ends with the transaction, on success and on failure alike. */
+  /** A amarração em memória termina com a transação, no sucesso e na falha do mesmo jeito. */
   @Test
   void theGuardSeesNoTenantOnceTheTransactionHasEnded() {
     TenantContext tenant = newTenant();
@@ -349,7 +350,7 @@ class TenantTransactionNestingIntegrationTest {
     assertThat(afterRollback).isInstanceOf(TenantTransactionViolationException.class);
   }
 
-  /** Identifier of the current database transaction; equal values mean one transaction. */
+  /** Identificador da transação atual no banco; valores iguais significam uma transação só. */
   private static String currentTransactionId() {
     return jdbc.sql("select pg_current_xact_id()::text").query(String.class).single();
   }

@@ -1,21 +1,22 @@
 /**
- * The accessibility check the other specs call (tests/e2e/support/accessibility.js), on the one
- * point where a mistake of the check itself shows as a test that fails now and then: when it reads
- * the page.
+ * A verificação de acessibilidade que os outros specs chamam (tests/e2e/support/accessibility.js),
+ * no único ponto em que um erro da própria verificação aparece como um teste que falha de vez em
+ * quando: em que momento ela lê a página.
  *
- * A notice does not appear at once. Bootstrap draws it without opacity, waits the length of a
- * transition and then fades it in, and Playwright calls it visible from the first of those
- * moments. A check that analyzes whatever is on screen right after `toBeVisible` therefore reads,
- * every so often, a notice that is half drawn, and reports as a contrast problem a state nobody
- * has to read. That is how the check of the organization page failed once in the pipeline with the
- * very tree that had just passed it.
+ * Um aviso não aparece de uma vez. O Bootstrap o desenha sem opacidade, espera o tempo de uma
+ * transição e então o faz aparecer, e o Playwright o chama de visível desde o primeiro desses
+ * momentos. Por isso uma verificação que analisa o que estiver na tela logo depois de `toBeVisible`
+ * lê, de vez em quando, um aviso desenhado pela metade, e aponta como problema de contraste um
+ * estado que ninguém precisa ler. Foi assim que a verificação da página da organização falhou uma
+ * vez no pipeline com a mesma árvore que acabara de passar.
  *
- * Both stages are made to last here, so the outcome does not depend on how fast the machine is:
- * the fade is slowed through the browser's own animation clock, and the stage that precedes it is
- * held by keeping the class Bootstrap gives the notice meanwhile. For the same reason the notice
- * is kept from closing by itself while a scenario runs (see `openPageWithNotice`).
+ * As duas etapas são alongadas aqui, para o resultado não depender da velocidade da máquina: a
+ * transição é desacelerada pelo relógio de animação do próprio navegador, e a etapa que a antecede
+ * é retida mantendo a classe que o Bootstrap dá ao aviso nesse meio-tempo. Pelo mesmo motivo o
+ * aviso é impedido de fechar sozinho enquanto um cenário roda (veja `openPageWithNotice`).
  *
- * Chromium only, as the whole suite: the animation clock is set through the DevTools protocol.
+ * Só no Chromium, como a suíte inteira: o relógio de animação é ajustado pelo protocolo do
+ * DevTools.
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -23,24 +24,24 @@ import { AURORA, signedInWith, withCsrfCookie } from '../support/backend.js';
 import { simulateOverview } from '../support/overview.js';
 
 /**
- * Share of the normal speed at which transitions run in the slowed scenario: the 150 ms fade of a
- * notice takes three seconds, far longer than the analysis, and still ends within the wait the
- * check allows.
+ * A fração da velocidade normal em que as transições rodam no cenário desacelerado: os 150 ms da
+ * transição de um aviso levam três segundos, muito mais do que a análise, e ainda terminam dentro
+ * da espera que a verificação permite.
  */
 const SLOWED_PLAYBACK_RATE = 0.05;
 
 /**
- * Opens the organization page as it is right after a creation: the notice "Organização criada"
- * is the component that is still appearing.
+ * Abre a página da organização como ela fica logo depois de uma criação: o aviso "Organização
+ * criada" é o componente que ainda está aparecendo.
  *
- * The notice closes by itself six seconds after it is shown, and each scenario below keeps it on
- * screen for several seconds: on a slow machine the closing would arrive in the middle of one and
- * decide its outcome. The keyboard focus is therefore put on the close button, because a notice
- * somebody is on never closes on its own (Bootstrap schedules the closing only while there is no
- * pointer over the notice and no focus inside it).
+ * O aviso fecha sozinho seis segundos depois de mostrado, e cada cenário abaixo o mantém na tela
+ * por vários segundos: em uma máquina lenta o fechamento chegaria no meio de um deles e decidiria o
+ * resultado. Por isso o foco do teclado é posto no botão de fechar, porque um aviso em que alguém
+ * está nunca fecha sozinho (o Bootstrap só agenda o fechamento enquanto não há ponteiro sobre o
+ * aviso nem foco dentro dele).
  *
  * @param {import('@playwright/test').Page} page
- * @returns {Promise<import('@playwright/test').Locator>} the notice, which stays until closed
+ * @returns {Promise<import('@playwright/test').Locator>} o aviso, que fica até ser fechado
  */
 async function openPageWithNotice(page) {
   await signedInWith(page);
@@ -53,7 +54,7 @@ async function openPageWithNotice(page) {
 }
 
 test.describe('accessibility check', () => {
-  // The check is the same code at every size; the phone project would only repeat it.
+  // A verificação é o mesmo código em todos os tamanhos; o projeto de celular só a repetiria.
   test.skip(({ isMobile }) => isMobile, 'the check does not depend on the size of the screen');
 
   test.beforeEach(async ({ context, baseURL }) => {
@@ -65,24 +66,24 @@ test.describe('accessibility check', () => {
     await devtools.send('Animation.enable');
     await devtools.send('Animation.setPlaybackRate', { playbackRate: SLOWED_PLAYBACK_RATE });
     const notice = await openPageWithNotice(page);
-    // Past the stage without opacity and into the fade: the moment an analysis must not read.
+    // Depois da etapa sem opacidade e dentro da transição: o momento que uma análise não pode ler.
     await expect(notice).not.toHaveClass(/showing/);
     expect(Number(await notice.evaluate((node) => getComputedStyle(node).opacity))).toBeLessThan(1);
 
     await expectAccessible(page);
 
-    // Read once, without waiting: the check returned only after the notice was as a person
-    // reads it.
+    // Lido uma vez, sem esperar: a verificação só retornou depois que o aviso estava como uma
+    // pessoa o lê.
     expect(await notice.evaluate((node) => getComputedStyle(node).opacity)).toBe('1');
   });
 
   test('names what is still moving when the page never comes to rest', async ({ page }) => {
     const notice = await openPageWithNotice(page);
     await expect(notice).toHaveCSS('opacity', '1');
-    // The stage that precedes the fade, held: the class is on the notice, which has no opacity,
-    // and nothing is running. The class takes the opacity away through a transition of its own,
-    // so the scenario starts once that one has ended: from then on the running animations tell
-    // the check nothing, and only the class does.
+    // A etapa que antecede a transição, retida: a classe está no aviso, que não tem opacidade, e
+    // nada está rodando. A classe tira a opacidade por uma transição própria, então o cenário
+    // começa quando essa termina: daí em diante as animações em andamento não dizem nada à
+    // verificação, e só a classe diz.
     await notice.evaluate((node) => node.classList.add('showing'));
     await expect(notice).toHaveCSS('opacity', '0');
     await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);

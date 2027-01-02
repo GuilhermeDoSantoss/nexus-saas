@@ -19,13 +19,13 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.ModelAndView;
 
 /**
- * The two bridges between the security filter chain and the MVC exception handler: which challenge
- * each refusal carries, that the exception is handed over unchanged, and that a refusal stays a
- * refusal when nobody renders it.
+ * As duas pontes entre a cadeia de filtros de segurança e o tratador de exceções do MVC: que
+ * desafio cada recusa leva, que a exceção é repassada sem mudança e que uma recusa continua sendo
+ * uma recusa quando ninguém a responde.
  *
- * <p>The challenge values are asserted literally. They are public contract for OAuth clients and
- * must never again carry the reason a token was refused; {@code SECRET_REASON} stands for the text
- * a token decoder puts in its exception.
+ * <p>Os valores do desafio são conferidos literalmente. São contrato público para clientes OAuth e
+ * nunca mais podem levar o motivo da recusa de um token; {@code SECRET_REASON} representa o texto
+ * que um decodificador de tokens põe na exceção dele.
  */
 class ProblemSecurityBridgesTest {
 
@@ -36,14 +36,14 @@ class ProblemSecurityBridgesTest {
   private final MockHttpServletResponse response = new MockHttpServletResponse();
   private final List<Exception> handedOver = new ArrayList<>();
 
-  /** Stands for the MVC resolver when a handler rendered the failure. */
+  /** Representa quem resolve exceções no MVC quando alguém respondeu a falha. */
   private final HandlerExceptionResolver rendering =
       (req, res, handler, failure) -> {
         handedOver.add(failure);
         return new ModelAndView();
       };
 
-  /** Stands for the MVC resolver when no handler took the failure. */
+  /** Representa quem resolve exceções no MVC quando ninguém assumiu a falha. */
   private final HandlerExceptionResolver notRendering = (req, res, handler, failure) -> null;
 
   @Test
@@ -74,8 +74,9 @@ class ProblemSecurityBridgesTest {
   }
 
   /**
-   * A credential that could not be checked is answered with a 503 by the exception handler. Asking
-   * the client to authenticate again would make it discard a token that may be perfectly valid.
+   * Uma credencial que não pôde ser conferida é respondida com um 503 pelo tratador de exceções.
+   * Pedir ao cliente que se autentique de novo o faria descartar um token que pode ser
+   * perfeitamente válido.
    */
   @Test
   void credentialThatCouldNotBeCheckedIsNotChallenged() throws Exception {
@@ -106,8 +107,9 @@ class ProblemSecurityBridgesTest {
   }
 
   /**
-   * Fail closed. If the resolver renders nothing (a misconfigured or missing handler), the default
-   * status of a servlet response is 200: the bridges must turn that into a refusal themselves.
+   * Recusa por segurança. Se ninguém responde nada (um tratador mal configurado ou ausente), o
+   * status padrão de uma resposta de servlet é 200: as próprias pontes têm de transformar isso numa
+   * recusa.
    */
   @ParameterizedTest
   @ValueSource(booleans = {true, false})

@@ -9,16 +9,17 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 
-/** The integration API's capability catalog and its invariants ({@code IAM-03}). */
+/** O catálogo de capacidades da API de integração e os invariantes dele ({@code IAM-03}). */
 class IntegrationRouteCatalogTest {
 
   /**
-   * Tripwire. A business route opened by a scope alone would answer for whichever organization the
-   * caller names in the path: the scope says what, not where. Production opens exactly the four
-   * reads of {@code API-07}, each handled with an {@code IntegrationAccess} resolved through the
-   * service principal's link ({@code IntegrationProjectApiHttpIntegrationTest} checks the
-   * handlers). A new route, a write method or a wider scope changes this list, and so this test, in
-   * the same reviewed change.
+   * Armadilha. Uma rota de negócio aberta só por um scope responderia pela organização que quem
+   * chama nomeasse no caminho, fosse qual fosse: o scope diz o quê, e não onde. A produção abre
+   * exatamente as quatro leituras de {@code API-07}, cada uma atendida com um {@code
+   * IntegrationAccess} resolvido pelo vínculo do service principal ({@code
+   * IntegrationProjectApiHttpIntegrationTest} confere quem as atende). Uma rota nova, um método de
+   * escrita ou um scope mais amplo muda esta lista e, com ela, este teste, na mesma mudança
+   * revisada.
    */
   @Test
   void productionOpensExactlyTheFourReadsOfProjectsAndTasks() {
@@ -42,7 +43,10 @@ class IntegrationRouteCatalogTest {
                 IntegrationScope.TASKS_READ));
   }
 
-  /** Read capabilities only; a write scope needs an approved functional need first. */
+  /**
+   * Só capacidades de leitura; um scope de escrita precisa antes de uma necessidade funcional
+   * aprovada.
+   */
   @Test
   void onlyTheApprovedReadScopesExist() {
     assertThat(Arrays.stream(IntegrationScope.values()).map(IntegrationScope::value))

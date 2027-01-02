@@ -7,7 +7,7 @@ import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/** The plan rules that do not depend on the catalog's numbers. */
+/** As regras de plano que não dependem dos números do catálogo. */
 class PlanTest {
 
   private static final Optional<PaidTerms> FREE_OF_CHARGE = Optional.empty();
@@ -28,7 +28,7 @@ class PlanTest {
         .isInstanceOf(NullPointerException.class);
   }
 
-  /** There is one way to say that a plan is paid: it has the terms of a payment. */
+  /** Só há um jeito de dizer que um plano é pago: ele tem as condições de um pagamento. */
   @Test
   void aPlanRequiresAPaymentExactlyWhenItHasThePriceOfOne() {
     assertThat(new Plan(PlanCode.PRO, 50, PAID).requiresPayment()).isTrue();
@@ -44,9 +44,7 @@ class PlanTest {
     assertThatThrownBy(() -> new PaidTerms(null, 30)).isInstanceOf(NullPointerException.class);
   }
 
-  /**
-   * Provisioning never charges: a starting plan that needs a payment is refused, not given away.
-   */
+  /** A criação nunca cobra: um plano inicial que precisa de pagamento é recusado, e não dado. */
   @Test
   void onlyAPlanWithoutPaymentCanBeStarted() {
     Plan free = new Plan(PlanCode.FREE, 5, FREE_OF_CHARGE);

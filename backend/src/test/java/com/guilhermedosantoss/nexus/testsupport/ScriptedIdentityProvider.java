@@ -27,30 +27,32 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Identity provider stand-in whose key-set endpoint can be told how to behave: serve the keys, hang
- * without answering, or fail with an error body. It counts every key-set request it receives.
+ * Substituto do provedor de identidade a cujo endpoint de chaves se pode dizer como agir: entregar
+ * as chaves, ficar pendurado sem responder ou falhar com um corpo de erro. Ele conta toda
+ * requisição de chaves que recebe.
  *
- * <p>Exists for the tests of bounded key retrieval ({@code SEC-06}): what matters there is how
- * often and how long the application talks to the provider, which the shared {@link
- * TestIdentityProvider} cannot observe. Each test class starts its own instance, so counts never
- * mix between contexts.
+ * <p>Existe para os testes da busca limitada de chaves ({@code SEC-06}): o que importa ali é com
+ * que frequência e por quanto tempo a aplicação fala com o provedor, o que o {@link
+ * TestIdentityProvider} compartilhado não consegue observar. Cada classe de teste inicia a própria
+ * instância, então as contagens nunca se misturam entre contextos.
  *
- * <p>Tokens carry the issuer and audience the application expects ({@link TestIdentityProvider}
- * constants), so a refusal can only come from key handling, not from claim validation.
+ * <p>Os tokens levam o issuer e a audience que a aplicação espera (constantes de {@link
+ * TestIdentityProvider}), então uma recusa só pode vir do tratamento das chaves, e não da validação
+ * das claims.
  */
 public final class ScriptedIdentityProvider implements AutoCloseable {
 
-  /** Marker written in error bodies: it must never reach the application's logs or responses. */
+  /** Marca escrita nos corpos de erro: nunca pode chegar aos logs nem às respostas da aplicação. */
   public static final String ERROR_BODY_MARKER = "provider-error-body-7f3c9a";
 
   private static final String JWKS_PATH = "/protocol/openid-connect/certs";
 
-  /** How the key-set endpoint answers the next requests. */
+  /** Como o endpoint de chaves responde às próximas requisições. */
   public enum Behaviour {
     SERVE_KEYS,
-    /** Accepts the request and never answers until {@link #close()}: a stuck provider. */
+    /** Aceita a requisição e nunca responde até {@link #close()}: um provedor travado. */
     HANG,
-    /** Answers 500 with a body containing {@link #ERROR_BODY_MARKER}. */
+    /** Responde 500 com um corpo que contém {@link #ERROR_BODY_MARKER}. */
     FAIL_WITH_BODY
   }
 
@@ -65,13 +67,13 @@ public final class ScriptedIdentityProvider implements AutoCloseable {
     this.server = server;
   }
 
-  /** Starts the endpoint on a free loopback port. */
+  /** Inicia o endpoint numa porta livre da interface local. */
   public static ScriptedIdentityProvider start() {
     try {
       RSAKey key = new RSAKeyGenerator(2048).keyID("scripted-provider-key").generate();
       HttpServer server =
           HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-      // One thread per request: a hanging request must not delay the count of the next one.
+      // Uma thread por requisição: uma pendurada não pode atrasar a contagem da próxima.
       server.setExecutor(Executors.newCachedThreadPool());
       ScriptedIdentityProvider provider = new ScriptedIdentityProvider(key, server);
       server.createContext(JWKS_PATH, provider::answer);
@@ -92,19 +94,20 @@ public final class ScriptedIdentityProvider implements AutoCloseable {
     behaviour.set(next);
   }
 
-  /** Key-set requests received since start, whatever the answer. */
+  /** As requisições de chaves recebidas desde o início, seja qual for a resposta. */
   public int keySetRequests() {
     return keySetRequests.get();
   }
 
-  /** Token signed with the published key. */
+  /** Token assinado com a chave publicada. */
   public String validToken() {
     return sign(signingKey);
   }
 
   /**
-   * Token whose header names a key id the provider never published, signed by a key nobody trusts.
-   * This is what an anonymous attacker can produce at no cost, as many times as wanted.
+   * Token cujo cabeçalho cita um identificador de chave que o provedor nunca publicou, assinado por
+   * uma chave em que ninguém confia. É o que um atacante anônimo consegue produzir sem custo,
+   * quantas vezes quiser.
    */
   public String tokenWithUnknownKeyId() {
     try {
@@ -115,7 +118,7 @@ public final class ScriptedIdentityProvider implements AutoCloseable {
     }
   }
 
-  /** Releases hanging requests and stops the endpoint. */
+  /** Solta as requisições penduradas e para o endpoint. */
   @Override
   public void close() {
     released.countDown();
@@ -135,7 +138,7 @@ public final class ScriptedIdentityProvider implements AutoCloseable {
 
   private void hang() {
     try {
-      // Bounded only so a forgotten provider cannot keep the test JVM alive forever.
+      // Limitado só para um provedor esquecido não manter a JVM de teste viva para sempre.
       released.await(5, TimeUnit.MINUTES);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();

@@ -6,16 +6,16 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * One page cut from the rows a keyset query read ({@code API-02}).
+ * Uma página cortada das linhas que uma consulta por posição leu ({@code API-02}).
  *
- * <p>The query reads {@link PageRequest#rowsToRead()} rows, one more than the page holds, in the
- * list's total order. If that extra row came back, another page follows and the position to
- * continue after is the last item kept, never the extra row: the next query starts strictly after
- * it, so no item is skipped and none is repeated while the list does not change.
+ * <p>A consulta lê {@link PageRequest#rowsToRead()} linhas, uma a mais do que a página comporta, na
+ * ordem total da lista. Se essa linha a mais veio, há outra página, e a posição de onde continuar é
+ * a do último item mantido, nunca a da linha a mais: a consulta seguinte começa estritamente depois
+ * dele, então nenhum item é pulado nem repetido enquanto a lista não muda.
  *
- * @param items the page, at most the requested size, in the list's order
- * @param hasNext whether at least one more item followed
- * @param <T> the item type
+ * @param items a página, no máximo do tamanho pedido, na ordem da lista
+ * @param hasNext se havia ao menos mais um item depois
+ * @param <T> o tipo do item
  */
 public record KeysetSlice<T>(List<T> items, boolean hasNext) {
 
@@ -27,9 +27,9 @@ public record KeysetSlice<T>(List<T> items, boolean hasNext) {
   }
 
   /**
-   * Cuts the rows read for {@code page} into the page and whether another follows.
+   * Corta as linhas lidas para {@code page} na página e em haver ou não outra depois.
    *
-   * @param read the rows the query returned, at most {@link PageRequest#rowsToRead()}
+   * @param read as linhas que a consulta devolveu, no máximo {@link PageRequest#rowsToRead()}
    */
   public static <T> KeysetSlice<T> of(List<T> read, PageRequest<?> page) {
     Objects.requireNonNull(read, "read");
@@ -40,7 +40,7 @@ public record KeysetSlice<T>(List<T> items, boolean hasNext) {
     return new KeysetSlice<>(more ? read.subList(0, page.size()) : read, more);
   }
 
-  /** The position to continue after, taken from the last item kept; empty on the last page. */
+  /** A posição de onde continuar, tirada do último item mantido; vazia na última página. */
   public <C> Optional<C> continueAfter(Function<? super T, C> position) {
     return hasNext ? Optional.of(position.apply(items.getLast())) : Optional.empty();
   }

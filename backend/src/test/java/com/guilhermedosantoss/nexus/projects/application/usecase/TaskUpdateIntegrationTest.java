@@ -58,10 +58,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Changing tasks (TSK-03) and the VIEWER rule on PostgreSQL, as the runtime role, through the real
- * resolver, matrix, locks, role change and audit trail. Organization A has a member of each role;
- * the project is assigned to its MANAGER, both MEMBERs and VIEWER; an archived project is assigned
- * to the first MEMBER too; organization B has the same person as a MEMBER of its own project.
+ * Mudar tarefas (TSK-03) e a regra do VIEWER no PostgreSQL, como a role de runtime, pelo
+ * resolvedor, pela matriz, pelos locks, pela mudança de papel e pela trilha de auditoria reais. A
+ * organização A tem um membro de cada papel; do projeto participam o MANAGER, os dois MEMBERs e o
+ * VIEWER; de um projeto arquivado também participa o primeiro MEMBER; a organização B tem a mesma
+ * pessoa como MEMBER do próprio projeto.
  */
 @IntegrationTest
 class TaskUpdateIntegrationTest {
@@ -117,11 +118,12 @@ class TaskUpdateIntegrationTest {
     ProjectFixture.assign(a, archived, member.identityId());
   }
 
-  // ------------------------------------------------------------------------------ changing
+  // --------------------------------------------------------------------------------------- mudança
 
   /**
-   * The assigned MANAGER changes every part at once: one version, one event per kind of change,
-   * with the MANAGER as actor; the due date (GOV-13) is set and then removed with {@code null}.
+   * O MANAGER participante muda todas as partes de uma vez: uma versão, um evento por tipo de
+   * mudança, com o MANAGER como autor; o prazo (GOV-13) é definido e depois removido com {@code
+   * null}.
    */
   @Test
   void anAssignedManagerChangesEveryPart() throws SQLException {
@@ -156,8 +158,8 @@ class TaskUpdateIntegrationTest {
   }
 
   /**
-   * The responsible MEMBER moves the status of its own task, including finishing and reopening it,
-   * and nothing else; another MEMBER of the project and the VIEWER move nothing.
+   * O MEMBER responsável muda a situação da própria tarefa, inclusive para concluí-la e reabri-la,
+   * e mais nada; outro MEMBER do projeto e o VIEWER não mudam nada.
    */
   @Test
   void theResponsibleMemberMovesOnlyTheStatus() throws SQLException {
@@ -180,7 +182,7 @@ class TaskUpdateIntegrationTest {
     assertThat(version(task)).isEqualTo(3);
   }
 
-  /** A VIEWER participant is refused as assignee when creating and when assigning (422). */
+  /** Um participante VIEWER é recusado como responsável na criação e na atribuição (422). */
   @Test
   void aViewerIsNeverMadeResponsible() throws SQLException {
     assertThatThrownBy(() -> task(project, "Para o leitor", Optional.of(viewer.identityId())))
@@ -196,8 +198,9 @@ class TaskUpdateIntegrationTest {
   }
 
   /**
-   * Refusals inside the transaction leave the task as it was: archived project (409), a move the
-   * state machine forbids (409), a stale version (412), a task of another project (404).
+   * As recusas dentro da transação deixam a tarefa como estava: projeto arquivado (409), uma
+   * passagem que a máquina de estados proíbe (409), uma versão velha (412), uma tarefa de outro
+   * projeto (404).
    */
   @Test
   void refusalsChangeNothing() throws SQLException {
@@ -235,12 +238,12 @@ class TaskUpdateIntegrationTest {
     assertThat(actions(task)).containsExactly("task.created");
   }
 
-  // ------------------------------------------------------------------------------ the VIEWER rule
+  // ----------------------------------------------------------------------------- a regra do VIEWER
 
   /**
-   * Demoting the MEMBER to VIEWER unassigns its open tasks of active projects, each audited with
-   * the OWNER as actor; finished and canceled tasks, the archived project's task and the task in
-   * organization B keep it. A later promotion restores nothing.
+   * Rebaixar o MEMBER para VIEWER deixa as tarefas abertas dele, em projetos ativos, sem
+   * responsável, cada uma com um evento com o OWNER como autor; as concluídas e canceladas, a do
+   * projeto arquivado e a da organização B o mantêm. Uma promoção posterior não devolve nada.
    */
   @Test
   void aDemotionToViewerReleasesOpenWorkOnly() throws SQLException {
@@ -276,9 +279,8 @@ class TaskUpdateIntegrationTest {
   }
 
   /**
-   * A finished task held by a member who became a VIEWER keeps its history, but cannot be reopened
-   * with it (422); reopening without an assignee, or with an eligible one, in the same request
-   * succeeds.
+   * Uma tarefa encerrada de um membro que virou VIEWER mantém o histórico dela, mas não pode ser
+   * reaberta com ele (422); reabrir sem responsável, ou com um elegível, no mesmo pedido, dá certo.
    */
   @Test
   void reopeningJudgesTheKeptAssigneeAgain() throws SQLException {
@@ -310,7 +312,8 @@ class TaskUpdateIntegrationTest {
   }
 
   /**
-   * A failure of the task side fails the role change: the role and every task stay as they were.
+   * Uma falha do lado das tarefas derruba a mudança de papel: o papel e todas as tarefas ficam como
+   * estavam.
    */
   @Test
   void aFailedReleaseRollsTheRoleChangeBack() throws SQLException {
@@ -340,7 +343,7 @@ class TaskUpdateIntegrationTest {
     assertThat(actions(task)).containsExactly("task.created");
   }
 
-  /** An audit failure rolls the task change back: no version, no field changed. */
+  /** Uma falha de auditoria desfaz a mudança da tarefa: nenhuma versão, nenhum campo mudou. */
   @Test
   void anAuditFailureRollsTheTaskChangeBack() throws SQLException {
     TaskId task = task(project, "Auditada", Optional.empty());
@@ -376,7 +379,7 @@ class TaskUpdateIntegrationTest {
         .containsExactly("Auditada|TODO");
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private TaskId task(ProjectId target, String title, Optional<IdentityId> assignee) {
     return create
@@ -386,8 +389,8 @@ class TaskUpdateIntegrationTest {
         .id();
   }
 
-  // A task of organization B held by the same person, inserted directly (a MEMBER of B creates no
-  // task); the person takes part in B's project.
+  // Uma tarefa da organização B, da mesma pessoa, inserida diretamente (um MEMBER de B não cria
+  // tarefa); a pessoa participa do projeto de B.
   private TaskId taskOfB(IdentityId assignee) throws SQLException {
     ProjectFixture.assign(b, projectOfB, assignee);
     UUID id = UUID.randomUUID();

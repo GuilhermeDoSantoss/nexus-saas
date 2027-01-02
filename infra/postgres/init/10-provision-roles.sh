@@ -1,46 +1,46 @@
 #!/bin/sh
-# Provisions the database roles of Nexus SaaS. Executed once by the official PostgreSQL image when
-# the data directory is initialised (docker-entrypoint-initdb.d), with superuser privileges.
+# Cria as roles de banco do Nexus SaaS. Executado uma vez pela imagem oficial do PostgreSQL quando o
+# diretório de dados é inicializado (docker-entrypoint-initdb.d), com privilégios de superusuário.
 #
-# Why here and not in a Liquibase changeset: roles are cluster-level objects and creating them
-# requires CREATEROLE. The migration role must not have that privilege, so role provisioning is an
-# infrastructure concern. The same script is mounted by the integration tests, which keeps a single
-# definition of the privilege model.
+# Por que aqui, e não em um changeset do Liquibase: roles são objetos do cluster e criá-las exige
+# CREATEROLE. A role de migrations não pode ter esse privilégio, e por isso a criação de roles é
+# assunto de infraestrutura. O mesmo script é montado pelos testes de integração, o que mantém uma
+# definição só do modelo de privilégios.
 #
-#   nexus_migrator  owns the schema objects and runs Liquibase (DDL). No BYPASSRLS.
-#   nexus_app       runtime role of the application. Owns nothing, no BYPASSRLS, DML only through
-#                   explicit grants issued by migrations.
-#   nexus_lookup    NOLOGIN owner of the narrow SECURITY DEFINER lookup functions in the lookup
-#                   schema (ADR-002, ADR-013). Owns nothing else and can create nothing.
+#   nexus_migrator  é dona dos objetos do schema e executa o Liquibase (DDL). Sem BYPASSRLS.
+#   nexus_app       role de execução da aplicação. Não é dona de nada, sem BYPASSRLS, DML só por
+#                   concessões explícitas feitas pelas migrations.
+#   nexus_lookup    dona, sem login, das funções SECURITY DEFINER restritas de consulta no schema
+#                   lookup (ADR-002, ADR-013). Não é dona de mais nada e não pode criar nada.
 #   nexus_profile_writer
-#                   NOLOGIN owner of the single SECURITY DEFINER function that records the display
-#                   name of an identity at sign-in (ADR-015, GOV-27). It may read only the issuer
-#                   and subject of identities and change only their display name.
-#   nexus_lifecycle NOLOGIN owner of the SECURITY DEFINER functions that suspend, reactivate and
-#                   inspect an organization (ORG-04, GOV-35). It may change only the state columns
-#                   of the organization its transaction binds, insert the history and the audit
-#                   event, and read the operator registry.
+#                   dona, sem login, da única função SECURITY DEFINER que registra o nome de
+#                   exibição de uma identidade no login (ADR-015, GOV-27). Só pode ler o emissor e o
+#                   subject das identidades, e mudar só o nome de exibição delas.
+#   nexus_lifecycle dona, sem login, das funções SECURITY DEFINER que suspendem, reativam e
+#                   inspecionam uma organização (ORG-04, GOV-35). Só pode mudar as colunas de
+#                   situação da organização a que a transação está presa, inserir o histórico e o
+#                   evento de auditoria, e ler o registro de operadores.
 #   nexus_platform_operator
-#                   NOLOGIN group of the platform operators: EXECUTE on those functions and nothing
-#                   else. Each operator has an individual login role, member of this group, created
-#                   by the administrator through the runbook; the functions identify the operator
-#                   by that login (session_user), never by an argument.
+#                   grupo, sem login, dos operadores da plataforma: EXECUTE nessas funções e mais
+#                   nada. Cada operador tem uma role de login individual, membro deste grupo, criada
+#                   pelo administrador segundo o runbook; as funções identificam o operador por esse
+#                   login (session_user), nunca por um argumento.
 #   nexus_payment_operations
-#                   NOLOGIN owner of the SECURITY DEFINER functions with which a person treats a
-#                   payment that the platform could not settle (PAY-06, GOV-39). It may record what
-#                   was done, cancel a payment and suspend the period that a payment bought; it can
-#                   never confirm a payment nor start a period.
+#                   dona, sem login, das funções SECURITY DEFINER com que uma pessoa trata um
+#                   pagamento que a plataforma não conseguiu resolver (PAY-06, GOV-39). Pode
+#                   registrar o que foi feito, cancelar um pagamento e suspender o período que um
+#                   pagamento comprou; nunca pode confirmar um pagamento nem iniciar um período.
 #   nexus_payment_operator
-#                   NOLOGIN group of the operators who treat payments: EXECUTE on those functions
-#                   and nothing else. Apart from nexus_platform_operator, so that treating payments
-#                   and suspending organizations are given to a person one by one.
+#                   grupo, sem login, dos operadores que tratam pagamentos: EXECUTE nessas funções e
+#                   mais nada. Separado de nexus_platform_operator, para que tratar pagamentos e
+#                   suspender organizações sejam concedidos a uma pessoa um de cada vez.
 set -eu
 
 : "${NEXUS_DB_MIGRATOR_PASSWORD:?NEXUS_DB_MIGRATOR_PASSWORD must be set}"
 : "${NEXUS_DB_APP_PASSWORD:?NEXUS_DB_APP_PASSWORD must be set}"
 
-# Passwords travel as psql variables and are quoted by psql (:'name'), never interpolated by the
-# shell into the SQL text.
+# As senhas viajam como variáveis do psql e são citadas por ele (:'name'), nunca interpoladas pelo
+# shell no texto SQL.
 psql -v ON_ERROR_STOP=1 \
   --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -v migrator_password="$NEXUS_DB_MIGRATOR_PASSWORD" \

@@ -5,21 +5,21 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The slug chosen for a new organization is already held by another organization.
+ * O slug escolhido para uma organização nova já é de outra.
  *
- * <p>Part of the {@link OrganizationRepository} contract: only the store can know it, because
- * uniqueness is enforced by a unique constraint and never checked beforehand.
+ * <p>Faz parte do contrato de {@link OrganizationRepository}: só o banco sabe disso, porque a
+ * unicidade é imposta por uma constraint e nunca conferida antes.
  *
- * <p>Disclosure, accepted on purpose: answering "taken" tells the caller that some organization
- * holds this slug, and nothing else (not which one, not its name). Every system with globally
- * unique handles discloses this much. Systematic probing is a rate limiting concern ({@code
- * SEC-02}); the detail never echoes the slug, so the answer is the same for every taken value.
+ * <p>Revelação aceita de propósito: responder "em uso" diz a quem chama que alguma organização tem
+ * este slug, e mais nada (nem qual, nem o nome dela). Todo sistema com endereços únicos globais
+ * revela isso. A sondagem sistemática é contida pelo limite de requisições ({@code SEC-02}); o
+ * detalhe nunca repete o slug, então a resposta é a mesma para todo valor em uso.
  */
 public final class OrganizationSlugUnavailableException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("organization.slug_unavailable");
 
   public OrganizationSlugUnavailableException(Throwable cause) {

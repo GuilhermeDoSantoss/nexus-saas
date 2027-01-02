@@ -5,15 +5,15 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 import java.util.OptionalLong;
 
 /**
- * How many active members the organization has, for whoever may see who they are ({@code WEB-05}).
+ * Quantos membros ativos a organização tem, para quem pode ver quem são ({@code WEB-05}).
  *
- * <p>The number follows the list it summarizes: allowed by {@code MEMBER_LIST_COLLABORATORS}, like
- * {@link ListCollaboratorsUseCase}. A role the matrix does not let see the collaborators gets an
- * empty answer instead of a refusal, because the number is one part of a larger reading (the
- * organization's summary) that such a role may still make; the empty answer says "not yours to
- * know", never "zero".
+ * <p>O número segue a lista que resume: é permitido por {@code MEMBER_LIST_COLLABORATORS}, como
+ * {@link ListCollaboratorsUseCase}. Um papel que a matriz não deixa ver os colaboradores recebe uma
+ * resposta vazia, em vez de uma recusa, porque o número é uma parte de uma leitura maior (o resumo
+ * da organização) que esse papel ainda pode fazer; a resposta vazia diz "não cabe a você saber",
+ * nunca "zero".
  *
- * <p>Joins the tenant transaction of the caller when there is one, so another module can compose it
- * with its own reading without a second connection.
+ * <p>Participa da transação de tenant de quem chama, quando há uma, para outro módulo poder compor
+ * com a própria leitura sem uma segunda conexão.
  */
 public interface CountCollaboratorsUseCase extends UseCase<TenantAccess, OptionalLong> {}

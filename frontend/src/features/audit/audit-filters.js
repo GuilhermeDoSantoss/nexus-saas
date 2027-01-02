@@ -1,18 +1,18 @@
 /**
- * What of the audit trail is on screen: which type of item, which action, between which days, and
- * optionally one single item.
+ * O que da trilha de auditoria está na tela: que tipo de item, que ação, entre que dias e, se for o
+ * caso, um único item.
  *
- * The selection is kept in the address of the page, so a reload keeps it and a link carries it to
- * somebody else who reads the trail. The address is input like any other: it is read once, when
- * the page opens, and whatever is not a value this screen knows counts as absent and never
- * becomes part of a request.
+ * A seleção fica no endereço da página, então uma recarga a mantém e um link a leva a outra pessoa
+ * que leia a trilha. O endereço é uma entrada como qualquer outra: é lido uma vez, quando a página
+ * abre, e o que não for um valor que esta tela conhece conta como ausente e nunca vira parte de uma
+ * requisição.
  *
- * The filters are applied by a button and not at each change. A date typed on the keyboard passes
- * through other dates on its way ("20" is a year before "2026" is), and a period is two fields:
- * applied one by one, each step would ask the API for something nobody wanted.
+ * Os filtros são aplicados por um botão, e não a cada mudança. Uma data digitada passa por outras
+ * no caminho ("20" é um ano antes de "2026"), e um período são dois campos: aplicados um a um, cada
+ * passo pediria à API algo que ninguém queria.
  *
- * The days are the person's. The API takes instants, so a period from one day to another goes
- * from the start of the first to the end of the last, both included, where the person is.
+ * Os dias são os da pessoa. A API recebe instantes, então um período de um dia a outro vai do
+ * começo do primeiro ao fim do último, os dois incluídos, onde a pessoa está.
  */
 import { bindForm } from '../../shared/components/form.js';
 import { selectField, selectOption, textField } from '../../shared/components/fields.js';
@@ -21,26 +21,26 @@ import { el } from '../../shared/utils/dom.js';
 import { RESOURCE_TYPES, isItemOf, resourceTypeOf, resourceTypeOfAction } from './audit-catalog.js';
 
 /**
- * The days the filter takes. The trail starts after the first, and the limits are what keeps a
- * year with a digit missing, or one too many, from being a date.
+ * Os dias que o filtro aceita. A trilha começa depois do primeiro, e são os limites que impedem um
+ * ano com um dígito a menos, ou a mais, de ser uma data.
  */
 const FIRST_DAY = '2000-01-01';
 const LAST_DAY = '2099-12-31';
 
 /**
  * @typedef {object} AuditSelection
- * @property {string | null} type the type of item, as the backend names it; null for every type
- * @property {string | null} action the action, as the backend names it; null for every action
- * @property {string | null} item the identifier of one item of that type; null for all of them
- * @property {string | null} from the first day, `AAAA-MM-DD`; null for no start
- * @property {string | null} to the last day, included, `AAAA-MM-DD`; null for no end
+ * @property {string | null} type o tipo de item, com o nome do backend; null para todos
+ * @property {string | null} action a ação, com o nome do backend; null para todas
+ * @property {string | null} item o identificador de um item daquele tipo; null para todos
+ * @property {string | null} from o primeiro dia, `AAAA-MM-DD`; null para nenhum começo
+ * @property {string | null} to o último dia, incluído, `AAAA-MM-DD`; null para nenhum fim
  */
 
 /** @type {AuditSelection} */
 export const NOTHING_SELECTED = { type: null, action: null, item: null, from: null, to: null };
 
 /**
- * Whether a selection leaves events out.
+ * Diz se uma seleção deixa eventos de fora.
  *
  * @param {AuditSelection} selection
  * @returns {boolean}
@@ -49,7 +49,7 @@ export function isFiltered(selection) {
   return Object.values(selection).some((value) => value !== null);
 }
 
-/** A day the filter takes, or null. Days written this way compare as text. */
+/** Um dia que o filtro aceita, ou null. Dias escritos assim se comparam como texto. */
 function dayOf(value) {
   return value !== null &&
     value >= FIRST_DAY &&
@@ -60,12 +60,12 @@ function dayOf(value) {
 }
 
 /**
- * The selection the address names.
+ * A seleção que o endereço nomeia.
  *
- * Read so that it can always be shown by the fields and answered by the API: an action of another
- * type, an item without its type and a period that ends before it starts count as absent.
+ * Lida de modo que os campos sempre possam mostrá-la e a API respondê-la: uma ação de outro tipo,
+ * um item sem o tipo dele e um período que termina antes de começar contam como ausentes.
  *
- * @param {string} [search] the query string of the address; defaults to the current one
+ * @param {string} [search] a parte de consulta do endereço; por padrão, a atual
  * @returns {AuditSelection}
  */
 export function auditSelectionInAddress(search = window.location.search) {
@@ -87,8 +87,8 @@ export function auditSelectionInAddress(search = window.location.search) {
 }
 
 /**
- * Writes the selection in the address, in place: going back leaves the page, it does not undo a
- * filter.
+ * Escreve a seleção no endereço, no lugar da anterior: voltar sai da página, e não desfaz um
+ * filtro.
  *
  * @param {AuditSelection} selection
  * @returns {void}
@@ -106,11 +106,12 @@ export function keepAuditSelection(selection) {
 }
 
 /**
- * The selection as the API takes it.
+ * A seleção como a API a recebe.
  *
  * @param {AuditSelection} selection
- * @returns {{ resourceType: string | null, action: string | null, resourceId: string | null, from: string | null, to: string | null }}
- *   `from` is the first moment of the first day, and `to` the first moment after the last
+ * @returns {{ resourceType: string | null, action: string | null, resourceId: string | null, from:
+ *   string | null, to: string | null }} `from` é o primeiro momento do primeiro dia, e `to`, o
+ *   primeiro momento depois do último
  */
 export function auditQuery({ type, action, item, from, to }) {
   return {
@@ -122,10 +123,10 @@ export function auditQuery({ type, action, item, from, to }) {
   };
 }
 
-/** What to say about a date field that holds something and is not a date the filter takes. */
+/** O que dizer de um campo de data que tem algo e não é uma data que o filtro aceita. */
 function dayProblem(input) {
   if (input.validity.badInput) {
-    // Half a date reads as no date at all, and the list would silently ignore it.
+    // Meia data é lida como data nenhuma, e a lista a ignoraria sem dizer.
     return 'Complete a data, com dia, mês e ano, ou apague o campo.';
   }
   return input.value !== '' && dayOf(input.value) === null
@@ -134,15 +135,15 @@ function dayProblem(input) {
 }
 
 /**
- * Creates the form of the filters.
+ * Cria o formulário dos filtros.
  *
  * @param {object} options
- * @param {AuditSelection} options.selection what is selected when the page opens
- * @param {(selection: Omit<AuditSelection, 'item'>) => void} options.onApply called with what the
- *   person asked for, already checked
- * @param {() => void} options.onClear called when the person asks for every event again
- * @returns {{ element: HTMLFormElement, reset: () => void, focus: () => void }} `reset` empties the
- *   fields without asking for anything; `focus` takes the focus to the first of them
+ * @param {AuditSelection} options.selection o que está selecionado quando a página abre
+ * @param {(selection: Omit<AuditSelection, 'item'>) => void} options.onApply chamada com o que a
+ *   pessoa pediu, já conferido
+ * @param {() => void} options.onClear chamada quando a pessoa pede todos os eventos de novo
+ * @returns {{ element: HTMLFormElement, reset: () => void, focus: () => void }} `reset` esvazia os
+ *   campos sem pedir nada; `focus` leva o foco ao primeiro deles
  */
 export function auditFilterForm({ selection, onApply, onClear }) {
   const type = selectField({
@@ -172,10 +173,10 @@ export function auditFilterForm({ selection, onApply, onClear }) {
   const to = day('to', 'Até');
 
   /**
-   * Offers the actions of the type chosen, or all of them by type, and keeps the one that is
-   * chosen while it is still among them.
+   * Oferece as ações do tipo escolhido, ou todas elas por tipo, e mantém a que está escolhida
+   * enquanto ela ainda está entre elas.
    *
-   * @param {string} chosen the action to take; empty for every action
+   * @param {string} chosen a ação a escolher; vazia para todas
    */
   function offerActions(chosen) {
     const only = resourceTypeOf(type.input.value);
@@ -193,7 +194,7 @@ export function auditFilterForm({ selection, onApply, onClear }) {
     action.input.value = offered ? chosen : '';
   }
 
-  /** Puts a selection in the fields. */
+  /** Põe uma seleção nos campos. */
   function show(shown) {
     type.input.value = shown.type ?? '';
     offerActions(shown.action ?? '');
@@ -213,8 +214,8 @@ export function auditFilterForm({ selection, onApply, onClear }) {
       'form',
       {
         className: 'nx-stack nx-stack--sm',
-        // Out of the live region of the page: a problem of a field is announced by the field that
-        // takes the focus, and not a second time because the form changed.
+        // Fora da região viva da página: um problema de um campo é anunciado pelo campo que recebe
+        // o foco, e não outra vez porque o formulário mudou.
         attrs: { novalidate: true, 'aria-label': 'Filtros do histórico', 'aria-live': 'off' },
       },
       [
@@ -254,7 +255,7 @@ export function auditFilterForm({ selection, onApply, onClear }) {
     onSuccess: (chosen) => onApply(/** @type {Omit<AuditSelection, 'item'>} */ (chosen)),
   });
 
-  /** Empties the fields, with what was wrong with what they had. */
+  /** Esvazia os campos, junto do que havia de errado com o que tinham. */
   function reset() {
     clearErrors();
     show(NOTHING_SELECTED);

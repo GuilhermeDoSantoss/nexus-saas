@@ -16,14 +16,17 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.HttpStatus;
 
 /**
- * Contract test of the error catalogue: the status of each business category, the uniqueness of the
- * identifiers and the agreement between the code and the published documentation.
+ * Teste de contrato do catálogo de erros: o status de cada categoria de negócio, a unicidade dos
+ * identificadores e a concordância entre o código e a documentação publicada.
  */
 class ProblemCatalogTest {
 
   private static final String CATALOG_DOCUMENT = "docs/api/ERROR_CATALOG.md";
 
-  /** The mapping integrators rely on, written out so that changing it requires changing a test. */
+  /**
+   * A correspondência em que os integradores confiam, escrita por extenso para que mudá-la exija
+   * mudar um teste.
+   */
   private static final Map<ErrorCategory, HttpStatus> DOCUMENTED_STATUS =
       Map.of(
           ErrorCategory.INVALID_INPUT, HttpStatus.BAD_REQUEST,
@@ -57,8 +60,9 @@ class ProblemCatalogTest {
   }
 
   /**
-   * A bare status reported by the container must never be promoted to something more specific than
-   * it is, and an unknown server error must never be reported as retryable.
+   * Um status sem mais nada, relatado pelo contêiner, nunca pode ser promovido a algo mais
+   * específico do que é, e um erro desconhecido do servidor nunca pode ser relatado como algo a
+   * repetir.
    */
   @Test
   void bareStatusCodesAreClassifiedConservatively() {
@@ -68,7 +72,8 @@ class ProblemCatalogTest {
         .isEqualTo(PlatformError.REQUEST_REJECTED);
     assertThat(PlatformError.ofStatus(HttpStatus.REQUEST_HEADER_FIELDS_TOO_LARGE))
         .isEqualTo(PlatformError.REQUEST_REJECTED);
-    // The container's own 413 (a form post above its limit) means the same as the application's.
+    // O 413 do próprio contêiner (um formulário acima do limite dele) significa o mesmo que o da
+    // aplicação.
     assertThat(PlatformError.ofStatus(HttpStatus.CONTENT_TOO_LARGE))
         .isEqualTo(PlatformError.BODY_TOO_LARGE);
     assertThat(PlatformError.ofStatus(HttpStatus.BAD_GATEWAY))
@@ -78,9 +83,9 @@ class ProblemCatalogTest {
   }
 
   /**
-   * The catalogue document is what integrators read. Every problem type and every platform code
-   * must be listed there with the same status and title, and the document must not list a type the
-   * application cannot produce.
+   * O documento do catálogo é o que os integradores leem. Todo tipo de problema e todo código da
+   * plataforma têm de estar lá, com o mesmo status e título, e o documento não pode listar um tipo
+   * que a aplicação não produz.
    */
   @Test
   void publishedCatalogMatchesTheCode() {

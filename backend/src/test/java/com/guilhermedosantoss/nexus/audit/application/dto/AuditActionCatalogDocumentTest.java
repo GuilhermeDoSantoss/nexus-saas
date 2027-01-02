@@ -10,10 +10,11 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The published action catalog is the code's catalog, row by row and in both directions (AUD-04):
- * an action recorded by the code but missing from {@code docs/architecture/AUDIT.md}, or documented
- * but never recorded, fails the build, and so does a resource type or identifier shape that
- * differs. The document is a declared input of the test task, so editing it reruns this test.
+ * O catálogo de ações publicado é o catálogo do código, linha por linha e nos dois sentidos
+ * (AUD-04): uma ação registrada pelo código que falte em {@code docs/architecture/AUDIT.md}, ou
+ * documentada e nunca registrada, reprova o build, e também um tipo de recurso ou uma forma de
+ * identificador que difira. O documento é uma entrada declarada da tarefa de teste, então editá-lo
+ * executa este teste de novo.
  */
 class AuditActionCatalogDocumentTest {
 

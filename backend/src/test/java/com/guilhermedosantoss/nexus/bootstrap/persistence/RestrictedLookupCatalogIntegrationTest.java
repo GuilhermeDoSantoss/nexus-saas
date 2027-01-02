@@ -40,18 +40,19 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * The restricted lookup model of the migrated database, checked in the catalog ({@code ISO-03}).
+ * O modelo de consultas restritas do banco migrado, conferido no catálogo ({@code ISO-03}).
  *
- * <p>The first test checks exactly what a deployment contains: the application starts (running
- * every changeset as the migration role) before it runs. Any later changeset that adds a function
- * to the lookup schema without declaring it, widens its result, leaves it executable by PUBLIC,
- * forgets the pinned search_path, or gives the lookup role a write, a whole table, an extra column,
- * an object or a CREATE fails the build here.
+ * <p>O primeiro teste confere exatamente o que uma implantação contém: o banco compartilhado já
+ * chega com todo changeset aplicado pelo código do job de migração, como a role de migrations.
+ * Qualquer changeset posterior que acrescente uma função ao schema de consulta sem declará-la,
+ * amplie o resultado dela, a deixe executável por PUBLIC, esqueça o search_path fixado, ou dê à
+ * role de consulta uma escrita, uma tabela inteira, uma coluna a mais, um objeto ou um CREATE
+ * reprova o build aqui.
  *
- * <p>The other tests make the first one worth trusting: one deliberately broken object per rule,
- * next to compliant ones, and the check must report exactly the expected rules and nothing for the
- * compliant objects. Database-wide rules are proven inside a transaction that is rolled back, so
- * the shared database is never left in a broken state.
+ * <p>Os outros testes tornam o primeiro digno de confiança: um objeto quebrado de propósito por
+ * regra, ao lado de outros em conformidade, e a conferência tem de apontar exatamente as regras
+ * esperadas e nada para os que estão em conformidade. As regras do banco inteiro são provadas
+ * dentro de uma transação que é desfeita, então o banco compartilhado nunca fica quebrado.
  */
 @IntegrationTest
 class RestrictedLookupCatalogIntegrationTest {
@@ -61,7 +62,9 @@ class RestrictedLookupCatalogIntegrationTest {
   private static final String RESULT = "TABLE(value text)";
   private static final List<String> RUNTIME_ONLY = List.of("nexus_app");
 
-  /** Every rule except the two that need a missing or foreign-owned schema, proven separately. */
+  /**
+   * Toda regra, menos as duas que precisam de um schema ausente ou de outra dona, provadas à parte.
+   */
   private static final Set<Rule> RULES_PROVEN_BY_THE_FIXTURE =
       EnumSet.complementOf(
           EnumSet.of(LOOKUP_SCHEMA_MISSING, LOOKUP_SCHEMA_NOT_OWNED_BY_MIGRATION_ROLE));
@@ -93,7 +96,7 @@ class RestrictedLookupCatalogIntegrationTest {
                   Map.entry(LOOKUP, Set.of(LOOKUP_SCHEMA_PRIVILEGE_NOT_ALLOWED)),
                   Map.entry(DATA, Set.of(LOOKUP_ROLE_CAN_CREATE)),
                   Map.entry("planted_table", Set.of(RELATION_IN_LOOKUP_SCHEMA)),
-                  // Owned by the lookup role without being approved: both rules apply.
+                  // É da role de consulta sem ter sido aprovado: as duas regras valem.
                   Map.entry(
                       function("unapproved"),
                       Set.of(LOOKUP_FUNCTION_NOT_APPROVED, LOOKUP_ROLE_OWNS_UNEXPECTED_OBJECT)),
@@ -129,7 +132,10 @@ class RestrictedLookupCatalogIntegrationTest {
     }
   }
 
-  /** A deployment whose provisioning predates the lookup schema is reported, not ignored. */
+  /**
+   * Uma implantação cujo provisionamento é anterior ao schema de consulta é apontada, e não
+   * ignorada.
+   */
   @Test
   void aMissingLookupSchemaIsReported() throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsMigrationRole()) {
@@ -141,8 +147,8 @@ class RestrictedLookupCatalogIntegrationTest {
   }
 
   /**
-   * Database-wide state, broken inside a transaction that is rolled back: a lookup schema owned by
-   * another role, and TEMPORARY granted to the lookup role on the database.
+   * Um estado do banco inteiro, quebrado dentro de uma transação que é desfeita: um schema de
+   * consulta que é de outra role, e TEMPORARY concedido à role de consulta no banco.
    */
   @Test
   void databaseWideViolationsAreReportedAndNeverLeftBehind() throws SQLException {
@@ -202,8 +208,8 @@ class RestrictedLookupCatalogIntegrationTest {
   }
 
   /**
-   * Every function is compliant except for the one property its name states; most are handed over
-   * to the lookup role with the transient CREATE of ADR-013.
+   * Toda função está em conformidade, menos na única propriedade que o nome dela diz; a maioria é
+   * entregue à role de consulta com o CREATE temporário da ADR-013.
    */
   private static void createViolationFixtures(Connection connection) throws SQLException {
     List<String> statements = new ArrayList<>();
@@ -288,7 +294,8 @@ class RestrictedLookupCatalogIntegrationTest {
     statements.add("create table " + LOOKUP + ".planted_table (id int)");
     statements.add("grant usage on schema " + LOOKUP + " to nexus_lookup");
 
-    // Data schema: one table per read rule, next to a compliant declared read.
+    // O schema de dados: uma tabela por regra de leitura, ao lado de uma leitura declarada e em
+    // conformidade.
     for (String table :
         List.of(
             "approved_read",
@@ -327,8 +334,8 @@ class RestrictedLookupCatalogIntegrationTest {
   }
 
   /**
-   * The ADR-013 recipe for one function, with switches for the two steps a broken changeset could
-   * get wrong: whom EXECUTE is granted to, and whether the function is handed over.
+   * A receita da ADR-013 para uma função, com chaves para os dois passos que um changeset quebrado
+   * poderia errar: a quem se concede EXECUTE e se a função é entregue.
    */
   private static List<String> lookup(
       String name,
@@ -344,7 +351,7 @@ class RestrictedLookupCatalogIntegrationTest {
         "create function %s.%s(p_value text) returns %s %s as $$ %s $$"
             .formatted(LOOKUP, name, returns, clauses, body));
     statements.add("revoke all on function %s from public".formatted(signature));
-    // Granted while the migration role still owns the function, as the recipe requires.
+    // Concedido enquanto a função ainda é da role de migrations, como a receita exige.
     for (String grantee : executeGrantees) {
       statements.add("grant execute on function %s to %s".formatted(signature, grantee));
     }

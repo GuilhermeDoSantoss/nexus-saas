@@ -14,15 +14,15 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import java.util.Objects;
 
 /**
- * Default {@link UnassignProjectMemberUseCase}: the shared locks and re-checks of {@link
- * ProjectMemberAdministration}, then the assignment is removed and, only if there was one, {@code
- * project.member_unassigned} is audited.
+ * O {@link UnassignProjectMemberUseCase} padrão: os locks e as novas conferências comuns de {@link
+ * ProjectMemberAdministration}; depois a participação é retirada e, só se havia uma, {@code
+ * project.member_unassigned} é auditado.
  *
- * <p>No assignment is protected: the creator and the caller itself can be removed. {@code
- * created_by} is history, not authority, and OWNER and ADMIN read every project whatever its
- * assignments, so no project is ever left without someone who can manage it. A MANAGER removing
- * itself loses the project at its next request. Tasks of the removed member will lose their
- * assignee first, in this same transaction, each audited ({@link TaskUnassignment}, GOV-05).
+ * <p>Nenhuma participação é protegida: quem criou o projeto e quem chama também podem ser
+ * retirados. {@code created_by} é histórico, e não autoridade, e OWNER e ADMIN leem todo projeto,
+ * participem dele ou não, então nenhum projeto fica sem alguém que possa administrá-lo. Um MANAGER
+ * que se retira perde o projeto na próxima requisição. Antes, nesta mesma transação, as tarefas do
+ * membro retirado ficam sem responsável, cada uma auditada ({@link TaskUnassignment}, GOV-05).
  */
 public final class DefaultUnassignProjectMemberUseCase implements UnassignProjectMemberUseCase {
 

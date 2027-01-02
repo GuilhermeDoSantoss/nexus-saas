@@ -15,20 +15,22 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.context.request.ServletWebRequest;
 
 /**
- * Answers one page of the interface with its built document.
+ * Responde a uma página da interface com o documento que o build produziu.
  *
- * <p>The document is read once, at startup, and kept in memory: it is a few kilobytes, the same for
- * every visitor, and cannot change while the application runs (a new build is a new deployment).
- * Serving it is therefore a memory copy, with no file access per request.
+ * <p>O documento é lido uma vez, na subida, e fica em memória: são poucos kilobytes, iguais para
+ * todo visitante, e ele não muda enquanto a aplicação roda (um build novo é uma implantação nova).
+ * Servi-lo é, portanto, uma cópia de memória, sem acesso a arquivo por requisição.
  *
- * <p>Caching: {@code Cache-Control: no-cache} makes the browser ask every time, and the entity tag
- * (a hash of the content) lets the answer be an empty {@code 304} when nothing changed. A page must
- * never be reused without asking: it names the scripts and style sheets of one build, and a stale
- * page after a deployment would load files that no longer match the API. The files it names are the
- * opposite case, immutable and cached for a year ({@link WebFrontendConfiguration}).
+ * <p>Cache: {@code Cache-Control: no-cache} faz o navegador perguntar sempre, e a entity tag (um
+ * hash do conteúdo) permite responder um {@code 304} vazio quando nada mudou. Uma página nunca pode
+ * ser reaproveitada sem perguntar: ela cita os scripts e as folhas de estilo de um build, e uma
+ * página velha depois de uma implantação carregaria arquivos que já não combinam com a API. Com os
+ * arquivos citados é o contrário: são imutáveis e ficam em cache por um ano ({@link
+ * WebFrontendConfiguration}).
  *
- * <p>The security headers are not written here: the security chain of the pages adds them to every
- * answer, including the ones this handler never produces (a refusal by the rate limit).
+ * <p>Os cabeçalhos de segurança não são escritos aqui: a cadeia de segurança das páginas os
+ * acrescenta a toda resposta, inclusive às que este handler nunca produz (uma recusa pelo limite de
+ * frequência).
  */
 final class StaticPageHandler implements HttpRequestHandler {
 
@@ -39,9 +41,10 @@ final class StaticPageHandler implements HttpRequestHandler {
   private final String entityTag;
 
   /**
-   * Creates the handler of one page.
+   * Cria o handler de uma página.
    *
-   * @param document the built HTML document, UTF-8; copied, so the caller's array is not retained
+   * @param document o documento HTML do build, em UTF-8; é copiado, então o array de quem chama não
+   *     fica retido
    */
   StaticPageHandler(byte[] document) {
     this.document = document.clone();
@@ -49,11 +52,11 @@ final class StaticPageHandler implements HttpRequestHandler {
   }
 
   /**
-   * Writes the page, or {@code 304} when the browser already has this version.
+   * Escreve a página, ou {@code 304} quando o navegador já tem esta versão.
    *
-   * @throws HttpRequestMethodNotSupportedException for any method other than GET and HEAD. The
-   *     security chain of the pages only lets those two through; this check keeps the handler
-   *     correct on its own if a mapping ever reaches it another way
+   * @throws HttpRequestMethodNotSupportedException em qualquer método que não seja GET ou HEAD. A
+   *     cadeia de segurança das páginas só deixa passar esses dois; esta conferência mantém o
+   *     handler correto sozinho, se um mapeamento um dia o alcançar por outro caminho
    */
   @Override
   public void handleRequest(HttpServletRequest request, HttpServletResponse response)
@@ -62,7 +65,7 @@ final class StaticPageHandler implements HttpRequestHandler {
       throw new HttpRequestMethodNotSupportedException(request.getMethod(), ALLOWED_METHODS);
     }
     response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noCache().getHeaderValue());
-    // Sets the ETag header and, when If-None-Match names this version, the 304 status.
+    // Escreve o cabeçalho ETag e, quando If-None-Match cita esta versão, o status 304.
     if (new ServletWebRequest(request, response).checkNotModified(entityTag)) {
       return;
     }
@@ -74,15 +77,15 @@ final class StaticPageHandler implements HttpRequestHandler {
   }
 
   /**
-   * Strong entity tag: the same bytes always give the same tag, on every instance of the
-   * application, so a browser revalidates successfully whichever instance answers.
+   * Entity tag forte: os mesmos bytes dão sempre a mesma tag, em toda instância da aplicação, então
+   * a revalidação do navegador funciona seja qual for a instância que responde.
    */
   private static String strongEntityTag(byte[] content) {
     try {
       byte[] digest = MessageDigest.getInstance("SHA-256").digest(content);
       return '"' + HexFormat.of().formatHex(digest, 0, 16) + '"';
     } catch (NoSuchAlgorithmException impossible) {
-      // SHA-256 is required of every Java platform implementation.
+      // SHA-256 é obrigatório em toda implementação da plataforma Java.
       throw new IllegalStateException(impossible);
     }
   }

@@ -19,24 +19,25 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Key retrieval once the application already holds the provider's keys ({@code SEC-06}).
+ * A busca de chaves quando a aplicação já tem as chaves do provedor ({@code SEC-06}).
  *
- * <p>The key id in a token header is chosen by whoever sends the token, before any signature is
- * checked. If every unknown key id made the application ask the provider for its key set, any
- * anonymous client could turn the API into a request amplifier against the identity provider and,
- * with a slow provider, hold one request thread per forged token until the HTTP timeout. These
- * tests fail if that happens again: they count the key-set requests the provider receives and
- * measure how long the application takes to refuse.
+ * <p>O identificador de chave no cabeçalho de um token é escolhido por quem o envia, antes de
+ * qualquer assinatura ser conferida. Se todo identificador desconhecido fizesse a aplicação pedir o
+ * conjunto de chaves ao provedor, qualquer cliente anônimo poderia transformar a API num
+ * amplificador de requisições contra o provedor de identidade e, com um provedor lento, prender uma
+ * thread de requisição por token forjado até o tempo HTTP se esgotar. Estes testes falham se isso
+ * voltar a acontecer: contam os pedidos do conjunto de chaves que o provedor recebe e medem quanto
+ * a aplicação leva para recusar.
  *
- * <p>The route used does not exist: an authenticated request ends in 404, an unauthenticated one in
- * 401, so the status alone tells whether the token was accepted.
+ * <p>A rota usada não está declarada no catálogo de integração: uma requisição autenticada termina
+ * em 403, e uma não autenticada, em 401, então só o status já diz se o token foi aceito.
  */
 @IntegrationTest
 class IdentityProviderKeyRefreshIntegrationTest {
 
   private static final String ROUTE = "/api/v1/key-refresh-probe";
 
-  /** Far below the 30 s that a request used to wait for an unresponsive provider. */
+  /** Muito abaixo dos 30 s que uma requisição esperava por um provedor que não responde. */
   private static final Duration PROMPT = Duration.ofSeconds(5);
 
   private static final ScriptedIdentityProvider PROVIDER = ScriptedIdentityProvider.start();
@@ -58,8 +59,8 @@ class IdentityProviderKeyRefreshIntegrationTest {
   }
 
   /**
-   * Ten forged key ids in a row cost the provider at most one request. Without the bound each of
-   * them produced a fetch (observed: 10 requests, 10 fetches).
+   * Dez identificadores de chave forjados em seguida custam ao provedor no máximo uma requisição.
+   * Sem o limite, cada um produzia uma busca (observado: 10 requisições, 10 buscas).
    */
   @Test
   void unknownKeyIdsDoNotMakeTheApplicationFetchKeysForEveryRequest() {
@@ -76,9 +77,10 @@ class IdentityProviderKeyRefreshIntegrationTest {
   }
 
   /**
-   * A stuck provider must not hold request threads. Forged tokens are refused promptly and a
-   * correctly signed token keeps working with the keys already held. Without the bound, every
-   * forged token waited for the provider's 30 s read timeout and then answered 503.
+   * Um provedor travado não pode prender threads de requisição. Tokens forjados são recusados
+   * prontamente, e um token bem assinado continua funcionando com as chaves já guardadas. Sem o
+   * limite, todo token forjado esperava o tempo de leitura de 30 s do provedor e depois respondia
+   * 503.
    */
   @Test
   void whileTheProviderHangsKnownKeysKeepWorkingAndUnknownOnesAreRefusedPromptly() {
@@ -107,8 +109,8 @@ class IdentityProviderKeyRefreshIntegrationTest {
   }
 
   /**
-   * The token was accepted: the request reached authorization, which denies it because the
-   * production catalog opens no operation ({@code IAM-03}). A refused token would be 401.
+   * O token foi aceito: a requisição chegou à autorização, que a nega porque o catálogo de produção
+   * não abre esta operação ({@code IAM-03}). Um token recusado seria 401.
    */
   private static void assertAuthenticated(HttpResponse<String> response) {
     assertThat(response.statusCode()).as("status of an authenticated request").isEqualTo(403);

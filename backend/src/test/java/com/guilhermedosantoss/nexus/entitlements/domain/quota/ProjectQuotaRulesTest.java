@@ -12,9 +12,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The quota decision of ENT-02: which plan is in force (GOV-15) and whether one more active project
- * fits. Limits here are the test's own numbers, not the catalog's: the catalog is checked against
- * the database elsewhere ({@code PlanCatalogIntegrationTest}).
+ * A decisão de quota de ENT-02: qual plano está em vigor (GOV-15) e se cabe mais um projeto ativo.
+ * Os limites daqui são números do próprio teste, e não do catálogo: o catálogo é conferido com o
+ * banco em outro lugar ({@code PlanCatalogIntegrationTest}).
  */
 class ProjectQuotaRulesTest {
 
@@ -80,15 +80,15 @@ class ProjectQuotaRulesTest {
               assertThat(refused.code()).isEqualTo(ProjectQuotaExceededException.CODE);
               assertThat(refused.category()).isEqualTo(ErrorCategory.CONFLICT);
             });
-    // A PRO period that ended with 12 active projects leaves the organization above FREE's 5.
+    // Um período PRO que terminou com 12 projetos ativos deixa a organização acima dos 5 do FREE.
     assertThatThrownBy(() -> new ProjectQuota(12, 5).requireRoomForOneMore())
         .isInstanceOf(ProjectQuotaExceededException.class);
   }
 
   /**
-   * ENT-04, ADR-012: over the limit means more active projects than the plan allows, never at the
-   * limit; slots left never go negative, so an organization above FREE after a PRO period shows
-   * zero, not a debt.
+   * ENT-04, ADR-012: acima do limite significa mais projetos ativos do que o plano permite, nunca
+   * no limite; as vagas que restam nunca ficam negativas, então uma organização acima do FREE
+   * depois de um período PRO mostra zero, e não uma dívida.
    */
   @Test
   void overTheLimitIsStrictlyAboveItAndSlotsLeftNeverGoNegative() {

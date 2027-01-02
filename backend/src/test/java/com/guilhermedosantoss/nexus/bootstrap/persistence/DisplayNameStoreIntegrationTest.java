@@ -22,14 +22,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The display name store ({@code GOV-27}, ADR-015) in PostgreSQL, as the roles meet it.
+ * O armazenamento do nome de exibição ({@code GOV-27}, ADR-015) no PostgreSQL, como as roles o
+ * encontram.
  *
- * <p>Three groups. The catalog: the writer role, its schema and its single function are exactly
- * what ADR-015 allows, because the generic tenant verifier only scans {@code public}. The write: as
- * the runtime role, through the function only, the display name of exactly one issuer and subject
- * changes and nothing else, and the runtime role still cannot read or update identities. The read:
- * {@code lookup.display_names} answers only for active members of the organization of the
- * transaction.
+ * <p>São três grupos. O catálogo: a role que grava, o schema e a função única dela são exatamente o
+ * que a ADR-015 permite, porque o verificador genérico de organizações só varre {@code public}. A
+ * escrita: como a role de runtime, só pela função, muda o nome de exibição de exatamente um emissor
+ * e subject e mais nada, e a role de runtime continua sem poder ler ou atualizar identidades. A
+ * leitura: {@code lookup.display_names} só responde por membros ativos da organização da transação.
  */
 @IntegrationTest
 class DisplayNameStoreIntegrationTest {
@@ -40,12 +40,16 @@ class DisplayNameStoreIntegrationTest {
 
   @Autowired
   DisplayNameStoreIntegrationTest(DataSource migratedApplicationDatabase) {
-    // Injected only so that the application context, and therefore the migrations, start first.
+    // O parâmetro só inicia o contexto da aplicação; o banco compartilhado já chega migrado
+    // (GOV-36).
   }
 
-  // ------------------------------------------------------------------------------- the catalog
+  // ------------------------------------------------------------------------------------ o catálogo
 
-  /** The writer cannot log in, escalate or bypass policies; only the migrator may assume it. */
+  /**
+   * A role que grava não pode abrir sessão, elevar privilégios nem contornar políticas; só a de
+   * migrations pode assumi-la.
+   */
   @Test
   void theWriterRoleIsALockedDownOwnerRole() throws SQLException {
     assertThat(
@@ -65,9 +69,9 @@ class DisplayNameStoreIntegrationTest {
   }
 
   /**
-   * The schema holds exactly one object, the function, with the shape ADR-015 requires: security
-   * definer owned by the writer, volatile (it writes), plain SQL, search path pinned, executable by
-   * the runtime role and nobody else.
+   * O schema tem exatamente um objeto, a função, com a forma que a ADR-015 exige: security definer,
+   * da role que grava, volátil (ela grava), SQL puro, search path fixado, executável pela role de
+   * runtime e por mais ninguém.
    */
   @Test
   void theWriterSchemaHoldsExactlyTheOneApprovedFunction() throws SQLException {
@@ -101,7 +105,7 @@ class DisplayNameStoreIntegrationTest {
             "nexus_migrator nexus_migrator=UC/nexus_migrator nexus_app=U/nexus_migrator");
   }
 
-  /** The writer role owns that function and nothing else in the database. */
+  /** A role que grava é dona dessa função e de mais nada no banco. */
   @Test
   void theWriterRoleOwnsNothingElse() throws SQLException {
     assertThat(
@@ -116,11 +120,11 @@ class DisplayNameStoreIntegrationTest {
         .containsExactly("record_display_name");
   }
 
-  // --------------------------------------------------------------------------------- the write
+  // ------------------------------------------------------------------------------------- a escrita
 
   /**
-   * First sign-in sets the name, a later one changes it, a sign-in without a name clears it; the
-   * identifier, issuer, subject and creation time never change.
+   * O primeiro login define o nome, um posterior o muda, e um sem nome o limpa; o identificador, o
+   * emissor, o subject e a data de criação nunca mudam.
    */
   @Test
   void theNameFollowsTheLatestSignInAndNothingElseChanges() throws SQLException {
@@ -137,7 +141,7 @@ class DisplayNameStoreIntegrationTest {
     assertThat(identityRow(id)).isEqualTo(before);
   }
 
-  /** Recording a name for one identity changes no other, even one with the same name. */
+  /** Registrar um nome para uma identidade não muda nenhuma outra, nem uma com o mesmo nome. */
   @Test
   void onlyTheIdentityOfThatIssuerAndSubjectChangesAndEqualNamesCoexist() throws SQLException {
     UUID ana = registered("ana");
@@ -152,14 +156,14 @@ class DisplayNameStoreIntegrationTest {
     assertThat(displayNameOf(other)).isEqualTo("Ana");
   }
 
-  /** The function tells nothing about whether an issuer and subject exist. */
+  /** A função não diz nada sobre um emissor e um subject existirem ou não. */
   @Test
   void recordingForAnUnknownPrincipalSucceedsSilently() throws SQLException {
     assertThat(catchThrowable(() -> record("never-registered-" + UUID.randomUUID(), "Ana")))
         .isNull();
   }
 
-  /** A value the application would never produce is refused by the column constraint. */
+  /** Um valor que a aplicação nunca produziria é recusado pela constraint da coluna. */
   @Test
   void theDatabaseRefusesAnUncleanName() throws SQLException {
     UUID id = registered("unclean");
@@ -171,7 +175,7 @@ class DisplayNameStoreIntegrationTest {
     assertThat(displayNameOf(id)).isNull();
   }
 
-  /** The runtime role still cannot read or change identities outside the function. */
+  /** A role de runtime continua sem poder ler ou mudar identidades fora da função. */
   @Test
   void theRuntimeRoleStillCannotReadOrUpdateIdentities() throws SQLException {
     for (String statement :
@@ -189,7 +193,7 @@ class DisplayNameStoreIntegrationTest {
     }
   }
 
-  /** Concurrent sign-ins of the same person: no error, and the stored name is one of theirs. */
+  /** Logins simultâneos da mesma pessoa: nenhum erro, e o nome gravado é o de um deles. */
   @Test
   void concurrentSignInsEndWithOneOfTheirNames() throws Exception {
     UUID id = registered("concurrent");
@@ -210,12 +214,12 @@ class DisplayNameStoreIntegrationTest {
     assertThat(displayNameOf(id)).matches("Ana [0-7]");
   }
 
-  // ---------------------------------------------------------------------------------- the read
+  // ------------------------------------------------------------------------------------- a leitura
 
   /**
-   * Only active members of the transaction's organization have a name in the answer: a member of
-   * another organization and a removed member are omitted even when asked for by identifier, and
-   * without a context nothing is answered.
+   * Só membros ativos da organização da transação têm um nome na resposta: um membro de outra
+   * organização e um removido são omitidos mesmo quando pedidos pelo identificador, e sem um
+   * contexto nada é respondido.
    */
   @Test
   void theReadAnswersOnlyForActiveMembersOfTheTransactionsOrganization() throws SQLException {
@@ -242,7 +246,7 @@ class DisplayNameStoreIntegrationTest {
     assertThat(namesAsRuntime(null, asked)).isEmpty();
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private static void record(String subject, String name) throws SQLException {
     try (Connection runtime = runtime();
@@ -255,7 +259,7 @@ class DisplayNameStoreIntegrationTest {
     }
   }
 
-  /** Names returned for {@code identities}; an identity without a name maps to "". */
+  /** Os nomes devolvidos para {@code identities}; uma identidade sem nome corresponde a "". */
   private static Map<String, String> namesAsRuntime(UUID organization, List<UUID> identities)
       throws SQLException {
     Map<String, String> names = new LinkedHashMap<>();

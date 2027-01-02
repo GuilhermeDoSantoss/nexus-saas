@@ -14,15 +14,16 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
 
 /**
- * Builds every problem of the application, so the contract is defined in exactly one place. In
- * which format a problem leaves is decided later ({@link ProblemRepresentation}).
+ * Monta todo problema da aplicação, para o contrato ser definido num lugar só. Em que formato um
+ * problema sai é decidido depois ({@link ProblemRepresentation}).
  *
- * <p>Members written on every problem: {@code type}, {@code title}, {@code status}, {@code detail},
- * {@code instance} and the extensions {@code code} and {@code correlationId}. Validation problems
- * add {@code details}. Nothing else is ever added: in particular no exception class, message, stack
- * trace or timestamp, which is what keeps internal information out of responses.
+ * <p>Membros escritos em todo problema: {@code type}, {@code title}, {@code status}, {@code
+ * detail}, {@code instance} e as extensões {@code code} e {@code correlationId}. Os de validação
+ * acrescentam {@code details}. Nada mais é acrescentado, nunca: em particular, nem classe de
+ * exceção, nem mensagem, pilha de chamadas ou horário, e é isso que mantém informação interna fora
+ * das respostas.
  *
- * <p>Callers pass texts that are already safe to publish. This class never reads an exception.
+ * <p>Quem chama passa textos que já são seguros para publicar. Esta classe nunca lê uma exceção.
  */
 @Component
 class ProblemDetailFactory {
@@ -31,26 +32,26 @@ class ProblemDetailFactory {
   static final String CORRELATION_ID = "correlationId";
   static final String DETAILS = "details";
 
-  /** RFC 9457 default type: the problem has no semantics beyond those of its HTTP status. */
+  /** Tipo padrão da RFC 9457: o problema não tem outro significado além do status HTTP. */
   private static final URI DEFAULT_TYPE = URI.create("about:blank");
 
-  /** Title of a default-type problem whose status code has no registered reason phrase. */
+  /** Título de um problema de tipo padrão cujo status não tem texto registrado. */
   private static final String UNREGISTERED_STATUS_TITLE = "Client error";
 
-  /** A path parameter: a semicolon and everything up to the end of its path segment. */
+  /** Um parâmetro de caminho: um ponto e vírgula e tudo até o fim do segmento. */
   private static final Pattern PATH_PARAMETERS = Pattern.compile(";[^/]*");
 
   private static final Pattern LEADING_SLASHES = Pattern.compile("^/{2,}");
 
-  /** Problem for a failure detected by the platform itself. */
+  /** Problema de uma falha detectada pela própria plataforma. */
   ProblemDetail create(PlatformError error, HttpServletRequest request) {
     return create(error.type(), error.code(), error.detail(), request);
   }
 
   /**
-   * Problem for a platform failure that names the offending fields or parameters.
+   * Problema de uma falha da plataforma que nomeia os campos ou parâmetros recusados.
    *
-   * @param violations rejected fields; never contains the rejected values
+   * @param violations os campos recusados; nunca contém os valores recusados
    */
   ProblemDetail create(
       PlatformError error, List<ProblemViolation> violations, HttpServletRequest request) {
@@ -62,9 +63,9 @@ class ProblemDetailFactory {
   }
 
   /**
-   * Problem for a business failure reported by a module.
+   * Problema de uma falha de negócio comunicada por um módulo.
    *
-   * @param detail text the module declared safe for the caller
+   * @param detail texto que o módulo declarou seguro para quem chama
    */
   ProblemDetail create(
       ProblemType type, ErrorCode code, String detail, HttpServletRequest request) {
@@ -75,15 +76,16 @@ class ProblemDetailFactory {
   }
 
   /**
-   * Problem for a bare status code reported by the framework or by the servlet container.
+   * Problema de um status sem mais informação, comunicado pelo framework ou pelo contêiner de
+   * servlets.
    *
-   * <p>A client error outside the catalogue keeps its status and uses the RFC 9457 default type
-   * ({@code about:blank}, title equal to the HTTP reason phrase) instead of borrowing the type of
-   * another status.
+   * <p>Um erro de quem chama que está fora do catálogo mantém o status e usa o tipo padrão da RFC
+   * 9457 ({@code about:blank}, com o título igual ao texto do status HTTP), em vez de tomar
+   * emprestado o tipo de outro status.
    *
-   * <p>Both members are written explicitly. The framework leaves {@code type} unset by default and
-   * derives the title only for status codes it knows, and an unset member is omitted from the JSON
-   * document, which would break the promise that every error carries the same members.
+   * <p>Os dois membros são escritos explicitamente. O framework deixa {@code type} vazio por padrão
+   * e só deriva o título dos status que conhece, e um membro vazio é omitido do documento JSON, o
+   * que quebraria a promessa de que todo erro leva os mesmos membros.
    */
   ProblemDetail forStatus(HttpStatusCode status, HttpServletRequest request) {
     PlatformError error = PlatformError.ofStatus(status);
@@ -108,29 +110,29 @@ class ProblemDetailFactory {
   }
 
   /**
-   * Path of the request that failed, reduced to what identifies the resource.
+   * O caminho da requisição que falhou, reduzido ao que identifica o recurso.
    *
-   * <p>The path is caller input that is echoed in a response body, so everything that is not needed
-   * to identify the resource is removed:
+   * <p>O caminho é entrada de quem chama, devolvida no corpo de uma resposta. Por isso, tudo o que
+   * não é preciso para identificar o recurso é removido:
    *
    * <ul>
-   *   <li>the query string, which is never part of {@code getRequestURI()};
-   *   <li>path parameters ({@code ;name=value}), which is where a servlet container accepts a
-   *       session id and which the HTTP firewall rejects for that reason;
-   *   <li>repeated leading slashes, because {@code //host/path} is a network-path reference: a
-   *       consumer that resolves {@code instance} would read {@code host} as an authority.
+   *   <li>a query string, que nunca faz parte de {@code getRequestURI()};
+   *   <li>parâmetros de caminho ({@code ;nome=valor}), que são onde um contêiner de servlets aceita
+   *       um identificador de sessão e que o firewall HTTP recusa por essa razão;
+   *   <li>barras iniciais repetidas, porque {@code //host/caminho} é uma referência de rede: quem
+   *       resolvesse {@code instance} leria {@code host} como autoridade.
    * </ul>
    *
-   * <p>No length limit is applied here: the container already bounds the request line, and a
-   * truncated path would name a different resource.
+   * <p>Nenhum limite de tamanho é aplicado aqui: o contêiner já limita a primeira linha da
+   * requisição, e um caminho cortado nomearia outro recurso.
    *
-   * <p>The path is the one the client asked for, also while the container renders the error page
+   * <p>O caminho é o que o cliente pediu, também enquanto o contêiner monta a página de erro
    * ({@link OriginalRequest}).
    */
   private static URI instanceOf(HttpServletRequest request) {
     String rawPath = OriginalRequest.pathOf(request);
     if (rawPath == null) {
-      // A request the container refused before it could read the request line has no path.
+      // Uma requisição que o contêiner recusou antes de ler a primeira linha não tem caminho.
       return null;
     }
     String path = PATH_PARAMETERS.matcher(rawPath).replaceAll("");
@@ -138,8 +140,8 @@ class ProblemDetailFactory {
     try {
       return URI.create(path);
     } catch (IllegalArgumentException unparseablePath) {
-      // An occurrence that cannot be expressed as a URI reference is reported without an instance
-      // instead of turning one error into another.
+      // Uma ocorrência que não pode ser escrita como referência de URI é comunicada sem ela, em vez
+      // de transformar um erro em outro.
       return null;
     }
   }

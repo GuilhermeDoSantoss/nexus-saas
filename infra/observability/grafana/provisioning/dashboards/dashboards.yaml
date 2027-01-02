@@ -1,4 +1,5 @@
-# Dashboards are files in infra/observability/grafana/dashboards, loaded read-only (OBS-04).
+# Os painéis são arquivos de infra/observability/grafana/dashboards, carregados só para leitura
+# (OBS-04).
 apiVersion: 1
 providers:
   - name: nexus

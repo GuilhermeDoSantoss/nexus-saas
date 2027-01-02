@@ -5,11 +5,12 @@ import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 
 /**
- * Supplies the environment an integration test context needs, using the same variable names an
- * operator sets in a real deployment. Nothing in the production configuration is bypassed: the
- * application resolves its placeholders exactly as it does outside the tests. As in production, the
- * application receives the runtime credential only: the shared database was migrated beforehand by
- * the migration job's own code ({@link PostgresTestDatabase}), never by the application (GOV-36).
+ * Fornece o ambiente de que um contexto de teste de integração precisa, com os mesmos nomes de
+ * variável que um operador define numa implantação real. Nada da configuração de produção é
+ * contornado: a aplicação resolve os placeholders dela exatamente como fora dos testes. Como em
+ * produção, a aplicação recebe só a credencial de runtime: o banco compartilhado foi migrado antes
+ * pelo próprio código do job de migração ({@link PostgresTestDatabase}), nunca pela aplicação
+ * (GOV-36).
  */
 final class IntegrationTestEnvironment
     implements ApplicationContextInitializer<ConfigurableApplicationContext> {
@@ -27,12 +28,13 @@ final class IntegrationTestEnvironment
             "NEXUS_OIDC_JWK_SET_URI=" + identityProvider.jwkSetUri(),
             "NEXUS_OIDC_TOKEN_URI=" + identityProvider.tokenUri(),
             "NEXUS_BFF_CLIENT_SECRET=" + TestIdentityProvider.BFF_CLIENT_SECRET,
-            // Never resolved: the test plays the browser and calls the application directly. The
-            // redirect URI only has to be the same in the authorization and token requests.
+            // Nunca é resolvida: o teste faz o papel do navegador e chama a aplicação diretamente.
+            // A URI de redirecionamento só precisa ser a mesma nas requisições de autorização e de
+            // token.
             "NEXUS_PUBLIC_BASE_URL=" + BrowserSession.PUBLIC_BASE_URL,
-            // A stand-in for the frontend's build output (src/test/resources/web-fixture), so the
-            // backend suites do not depend on Node. As in a deployment, the application reads the
-            // pages from wherever this variable points.
+            // Substitui a saída do build da interface (src/test/resources/web-fixture), para as
+            // suítes do backend não dependerem do Node. Como numa implantação, a aplicação lê as
+            // páginas de onde esta variável apontar.
             "NEXUS_WEB_ROOT=classpath:/web-fixture/")
         .applyTo(applicationContext);
   }

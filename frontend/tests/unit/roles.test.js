@@ -1,11 +1,11 @@
 /**
- * The five roles in the words of the interface.
+ * Os cinco papéis nas palavras da interface.
  *
- * The landing page explains the roles to a visitor, and the internal pages name the role of the
- * signed-in person. They must say the same thing: the texts of roles.js are compared here with the
- * ones written in index.html, so a change on one side alone fails this test.
+ * A landing page explica os papéis a um visitante, e as páginas internas nomeiam o papel da pessoa
+ * conectada. Elas precisam dizer a mesma coisa: os textos de roles.js são comparados aqui com os
+ * escritos em index.html, e assim uma mudança em um lado só reprova este teste.
  *
- * Runs in the Node environment: it reads a file of the project and needs no DOM.
+ * Roda no ambiente Node: lê um arquivo do projeto e não precisa de DOM.
  *
  * @vitest-environment node
  */
@@ -16,7 +16,7 @@ import { ROLE_CODES, describeRole } from '../../src/shared/utils/roles.js';
 
 const landing = readFileSync(fileURLToPath(new URL('../../index.html', import.meta.url)), 'utf8');
 
-/** The roles of the landing page, in order: name and explanation, with the line breaks folded. */
+/** Os papéis da landing page, em ordem: nome e explicação, com as quebras de linha desfeitas. */
 const landingRoles = [
   ...landing.matchAll(
     /<dt class="nx-entry__role-name">([^<]+)<\/dt>\s*<dd class="nx-entry__role-text">([^<]+)<\/dd>/g,

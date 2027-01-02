@@ -26,17 +26,16 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * A response that stops after it started (API-06), on real sockets against the real container.
+ * Uma resposta que para depois de começar (API-06), em sockets reais contra o contêiner real.
  *
  * <ul>
- *   <li>The client disconnects in the middle of a long response: the application does not answer it
- *       with an error document (there is nobody to read it), does not log it as a server error and
- *       does not record it as a 5xx in the HTTP metrics, so the server error rate measures only the
- *       application's own failures.
- *   <li>The application fails after the response started: the client receives the bytes already
- *       sent and nothing else, never a second body (an error document appended to a half-written
- *       one would be unreadable JSON), and the connection is closed so the client sees the
- *       truncation.
+ *   <li>O cliente se desconecta no meio de uma resposta longa: a aplicação não lhe responde com um
+ *       documento de erro (não há quem o leia), não o registra como erro do servidor e não o conta
+ *       como 5xx nas métricas HTTP, então a taxa de erros do servidor mede só as falhas da própria
+ *       aplicação.
+ *   <li>A aplicação falha depois de a resposta começar: o cliente recebe os bytes já enviados e
+ *       mais nada, nunca um segundo corpo (um documento de erro colado num pela metade seria JSON
+ *       ilegível), e a conexão é fechada, para o cliente ver o corte.
  * </ul>
  */
 @IntegrationTest
@@ -68,14 +67,16 @@ class ResponseInterruptionIntegrationTest {
         assertThat(chunk).isPositive();
         read += chunk;
       }
-      // Abortive close: the server's next write fails at once instead of filling the buffers.
+      // Fechamento abrupto: a próxima escrita do servidor falha na hora, em vez de encher os
+      // buffers.
       socket.setSoLinger(true, 0);
     }
 
     Timer request = awaitRecordedRequest(ResponseInterruptionTestController.LONG);
     assertThat(request.getId().getTag("outcome")).isNotEqualTo("SERVER_ERROR");
     assertThat(request.getId().getTag("status")).doesNotStartWith("5");
-    // No problem was logged for this request: the server did not fail, the client left.
+    // Nenhum problema foi registrado para esta requisição: o servidor não falhou, o cliente foi
+    // embora.
     assertThat(output.getAll()).doesNotContain("route=" + ResponseInterruptionTestController.LONG);
   }
 
@@ -93,8 +94,8 @@ class ResponseInterruptionIntegrationTest {
     assertThat(response).contains("{\"partial\":");
     assertThat(response).doesNotContain("\"code\"").doesNotContain("problem+json");
     assertThat(response.split("HTTP/1.1 ", -1)).hasSize(2);
-    // The chunked body is never terminated: the connection closes, so the client sees that the
-    // response is incomplete instead of taking the partial document for a whole one.
+    // O corpo em partes nunca é terminado: a conexão se fecha, então o cliente vê que a resposta
+    // está incompleta, em vez de tomar o documento parcial por um inteiro.
     assertThat(response).doesNotEndWith("0\r\n\r\n");
   }
 
@@ -121,8 +122,8 @@ class ResponseInterruptionIntegrationTest {
     out.flush();
   }
 
-  // The HTTP observation is recorded when the server finishes the request, a moment after the
-  // client went away.
+  // A observação HTTP é registrada quando o servidor termina a requisição, um instante depois de o
+  // cliente ir embora.
   private Timer awaitRecordedRequest(String uri) throws InterruptedException {
     Instant deadline = Instant.now().plus(Duration.ofSeconds(15));
     while (Instant.now().isBefore(deadline)) {

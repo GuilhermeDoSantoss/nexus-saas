@@ -1,6 +1,6 @@
 /**
- * How the tasks are looked at, kept in the address: what an address is allowed to choose, what a
- * choice writes in it, and the control that says whose tasks are shown.
+ * Como as tarefas são vistas, guardado no endereço: o que um endereço pode escolher, o que uma
+ * escolha escreve nele, e o controle que diz de quem são as tarefas mostradas.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -18,7 +18,7 @@ const CARLA = '6b2e1d3f-8c4e-4d9b-8f70-2e3d4c5b6a71';
 const NAMES = { [BRUNO]: 'Bruno Lima', [ANA]: 'Ana Souza', [CARLA]: 'Carla Mendes' };
 const nameOf = (id) => NAMES[id] ?? 'Pessoa (final)';
 
-/** Says whether the screen has room for the columns side by side. */
+/** Diz se a tela tem espaço para as colunas lado a lado. */
 const withRoom = (matches) =>
   vi.stubGlobal(
     'matchMedia',
@@ -66,7 +66,7 @@ describe('taskSelectionInAddress', () => {
     'status=todo&assignee=ME',
     `status=constructor&assignee=${encodeURIComponent(`${ANA}/../../members`)}`,
     'status=%3Cscript%3E&assignee=%00',
-    // An identifier, of a version no person has: the API would refuse the whole request.
+    // Um identificador, de uma versão que nenhuma pessoa tem: a API recusaria a requisição inteira.
     'assignee=11111111-1111-1111-1111-111111111111',
   ])('takes "%s" for no choice at all', (search) => {
     expect(taskSelectionInAddress(`?${search}`)).toEqual({

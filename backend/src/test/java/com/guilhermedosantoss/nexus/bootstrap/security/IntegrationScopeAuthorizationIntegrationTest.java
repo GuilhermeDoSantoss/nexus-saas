@@ -26,19 +26,20 @@ import org.springframework.web.servlet.function.RouterFunctions;
 import org.springframework.web.servlet.function.ServerResponse;
 
 /**
- * Scope enforcement of the real integration API chain ({@code IAM-03}).
+ * A exigência de scope na cadeia real da API de integração ({@code IAM-03}).
  *
- * <p>To test the chain's rules apart from the production reads ({@code API-07}), this test gives
- * the same chain a catalog of three fixture operations, answered by handlers that exist only in
- * this test's application context: functional routes declared by the nested configuration and
- * registered through {@code @Import}, which also keeps them out of every other suite. Everything
- * else (the JWT decoder, the issuer, audience and expiry checks, the refusal handlers, the error
- * documents) is the production configuration.
+ * <p>Para testar as regras da cadeia separadas das leituras de produção ({@code API-07}), este
+ * teste dá à mesma cadeia um catálogo de três operações de exemplo, atendidas por métodos que só
+ * existem no contexto de aplicação dele: rotas funcionais declaradas pela configuração aninhada e
+ * registradas por {@code @Import}, o que também as mantém fora de toda outra suíte. Todo o resto (o
+ * decodificador de JWT, as conferências de emissor, audiência e validade, quem trata as recusas, os
+ * documentos de erro) é a configuração de produção.
  *
- * <p>What it proves: each operation opens only with its own scope, compared exactly; a read scope
- * never opens a write on the same path; an operation nobody declared is closed to every token; and
- * the two refusals stay distinct: {@code 401} when the caller is not authenticated, {@code 403}
- * with the {@code insufficient_scope} challenge when it is, but lacks the capability.
+ * <p>O que prova: cada operação só abre com o próprio scope, comparado exatamente; um scope de
+ * leitura nunca abre uma escrita no mesmo caminho; uma operação que ninguém declarou está fechada
+ * para todo token; e as duas recusas continuam distintas: {@code 401} quando quem chama não está
+ * autenticado, {@code 403} com o desafio {@code insufficient_scope} quando está, mas não tem a
+ * capacidade.
  */
 @IntegrationTest
 @Import(IntegrationScopeAuthorizationIntegrationTest.FixtureRoutes.class)
@@ -56,7 +57,7 @@ class IntegrationScopeAuthorizationIntegrationTest {
     this.http = new HttpProbe(port);
   }
 
-  /** Fixture operations: the catalog the chain enforces and the handlers behind it. */
+  /** As operações de exemplo: o catálogo que a cadeia impõe e quem as atende por trás dele. */
   @TestConfiguration(proxyBeanMethods = false)
   static class FixtureRoutes {
 
@@ -99,7 +100,7 @@ class IntegrationScopeAuthorizationIntegrationTest {
     assertGranted(TASKS, both, "tasks");
   }
 
-  /** A valid service principal token without any capability reaches nothing. */
+  /** Um token válido de service principal, sem capacidade nenhuma, não chega a nada. */
   @Test
   void aTokenWithoutScopeIsAuthenticatedButReachesNothing() {
     String noScope = identityProvider.validToken();
@@ -108,7 +109,10 @@ class IntegrationScopeAuthorizationIntegrationTest {
     assertInsufficientScope(http.getWithBearerToken(TASKS, noScope));
   }
 
-  /** Scopes are compared exactly: no prefix, suffix, case or hierarchy grants anything. */
+  /**
+   * Os scopes são comparados exatamente: nenhum prefixo, sufixo, maiúscula ou hierarquia concede
+   * nada.
+   */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -125,7 +129,7 @@ class IntegrationScopeAuthorizationIntegrationTest {
         http.getWithBearerToken(PROJECTS, identityProvider.tokenWithScope(scopeClaim)));
   }
 
-  /** The rule binds the method: a read capability never opens a write on the same path. */
+  /** A regra amarra o método: uma capacidade de leitura nunca abre uma escrita no mesmo caminho. */
   @Test
   void aReadScopeNeverOpensAWriteOnTheSamePath() {
     String both = identityProvider.tokenWithScope("projects:read tasks:read");
@@ -134,7 +138,7 @@ class IntegrationScopeAuthorizationIntegrationTest {
         http.exchange("POST", PROJECTS, Map.of("Authorization", "Bearer " + both), "{}"));
   }
 
-  /** A handler that exists but was never declared in the catalog is closed to every token. */
+  /** Uma rota que existe e nunca foi declarada no catálogo está fechada para todo token. */
   @Test
   void anUndeclaredOperationIsClosedEvenToAFullyScopedToken() {
     String both = identityProvider.tokenWithScope("projects:read tasks:read");
@@ -142,7 +146,9 @@ class IntegrationScopeAuthorizationIntegrationTest {
     assertInsufficientScope(http.getWithBearerToken(UNDECLARED, both));
   }
 
-  /** Authentication is decided before scopes: no token, or a refused one, is 401, never 403. */
+  /**
+   * A autenticação é decidida antes dos scopes: sem token, ou com um recusado, é 401, nunca 403.
+   */
   @Test
   void aMissingOrRefusedTokenIsUnauthenticatedNotForbidden() {
     HttpResponse<String> missing = http.get(PROJECTS);
@@ -162,7 +168,7 @@ class IntegrationScopeAuthorizationIntegrationTest {
     }
   }
 
-  /** Neither the granted nor the refused token is ever written to the logs. */
+  /** Nem o token aceito nem o recusado são jamais escritos nos logs. */
   @Test
   void noTokenReachesTheLogs(CapturedOutput output) {
     String granted = identityProvider.tokenWithScope("projects:read");

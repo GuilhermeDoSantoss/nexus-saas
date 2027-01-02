@@ -4,30 +4,30 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Internal identifier of a person registered in the platform. A service principal has no platform
- * identity (see {@code ServicePrincipal}) and never carries one.
+ * Identificador interno de uma pessoa registrada na plataforma. Um service principal não tem
+ * identidade na plataforma (ver {@code ServicePrincipal}) e nunca leva um.
  *
- * <p>It is not the {@code sub} claim of a token. The pair issuer and subject identifies a principal
- * at the identity provider; this value identifies the corresponding row owned by the platform and
- * is what memberships, audit entries and ownership checks refer to.
+ * <p>Não é a claim {@code sub} de um token. O par emissor e subject identifica um principal no
+ * provedor de identidade; este valor identifica a linha correspondente, da plataforma, e é a ele
+ * que memberships, registros de auditoria e conferências de propriedade se referem.
  *
- * <p>Who acts is never read from client input: it is produced by the platform when it resolves the
- * authenticated principal, so an invalid value given to the constructor is a programming error and
- * is reported as such. A route that names another person, such as the member acted upon in member
- * administration ({@code ACC-02}), reads it with {@link #parse(String)}, which reports a published
- * error instead. Naming a person in a route grants nothing: what the caller may do to that member
- * is decided by the permission matrix, and Row-Level Security limits it to the caller's
- * organization.
+ * <p>Quem age nunca é lido de entrada do cliente: é produzido pela plataforma quando resolve o
+ * principal autenticado, então um valor inválido passado ao construtor é um erro de programação e é
+ * comunicado assim. Uma rota que nomeia outra pessoa, como o membro sobre quem se age na
+ * administração de membros ({@code ACC-02}), a lê com {@link #parse(String)}, que comunica um erro
+ * publicado. Nomear alguém numa rota não concede nada: o que quem chama pode fazer com esse membro
+ * é decidido pela matriz de permissões, e o Row-Level Security limita isso à organização de quem
+ * chama.
  *
- * @param value the identifier, always a UUID version 4
+ * @param value o identificador, sempre um UUID versão 4
  */
 public record IdentityId(UUID value) {
 
   /**
-   * Validates the identifier.
+   * Valida o identificador.
    *
-   * @throws NullPointerException if {@code value} is null
-   * @throws IllegalArgumentException if {@code value} is not a UUID version 4
+   * @throws NullPointerException se {@code value} for nulo
+   * @throws IllegalArgumentException se {@code value} não for um UUID versão 4
    */
   public IdentityId {
     Objects.requireNonNull(value, "value");
@@ -37,19 +37,20 @@ public record IdentityId(UUID value) {
   }
 
   /**
-   * Reads an identity identifier supplied from outside the system, such as the member segment of a
-   * route.
+   * Lê um identificador de identidade vindo de fora do sistema, como o segmento do membro numa
+   * rota.
    *
-   * <p>Only the canonical 36-character form is accepted, in either letter case, with the same rule
-   * as {@link TenantId#parse(String)}. The rejected text is never echoed in the error.
+   * <p>Só a forma canônica de 36 caracteres é aceita, em maiúsculas ou minúsculas, com a mesma
+   * regra de {@link TenantId#parse(String)}. O texto recusado nunca é devolvido no erro.
    *
-   * @throws InvalidIdentityIdException if {@code text} is null or not a canonical UUID version 4
+   * @throws InvalidIdentityIdException se {@code text} for nulo ou não for um UUID versão 4
+   *     canônico
    */
   public static IdentityId parse(String text) {
     return new IdentityId(UuidV4.parse(text).orElseThrow(InvalidIdentityIdException::new));
   }
 
-  /** Canonical lowercase text, the form written to logs and audit entries. */
+  /** Texto canônico em minúsculas, a forma escrita nos logs e nos registros de auditoria. */
   @Override
   public String toString() {
     return value.toString();

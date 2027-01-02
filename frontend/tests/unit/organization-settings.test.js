@@ -1,6 +1,6 @@
 /**
- * The change of name of an organization: the version it names, and the name checked before it is
- * sent.
+ * A mudança do nome de uma organização: a versão que ela nomeia, e o nome conferido antes de ser
+ * enviado.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';

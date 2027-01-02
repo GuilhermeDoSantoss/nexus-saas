@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.violating.catalog.application
 
 import com.guilhermedosantoss.architecturefixture.violating.billing.application.usecase.BillingEntryPoint;
 
-/** Other half of the deliberate cycle between the two fixture modules. */
+/** A outra metade do ciclo proposital entre os dois módulos de exemplo. */
 public final class CatalogEntryPoint {
 
   private BillingEntryPoint billing;

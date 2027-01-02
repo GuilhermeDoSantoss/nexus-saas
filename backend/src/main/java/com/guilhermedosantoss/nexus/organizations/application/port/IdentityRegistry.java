@@ -6,41 +6,43 @@ import com.guilhermedosantoss.nexus.organizations.domain.identity.ExternalIdenti
 import java.util.Optional;
 
 /**
- * Outbound port: the store of global identities.
+ * Porta de saída: o registro das identidades globais.
  *
- * <p>Contract the adapter must honour, because the use case relies on it and adds nothing:
+ * <p>O contrato que o adaptador tem de cumprir, porque o caso de uso se apoia nele e não acrescenta
+ * nada:
  *
  * <ul>
- *   <li><b>One identity per external identity.</b> Any number of calls, sequential or concurrent,
- *       with the same issuer and subject return the same identifier. Uniqueness is enforced by the
- *       store (a unique constraint), never by checking first and inserting after: two first
- *       accesses can always pass the check together.
- *   <li><b>Exactly one first access.</b> {@code firstAccess} is true only for the call whose row
- *       was created; a concurrent call that lost the race gets false and the winner's identifier.
- *   <li><b>Atomic with the caller.</b> Inside a transaction the registration commits or rolls back
- *       with it; a rolled-back registration leaves no identity.
- *   <li><b>Nothing else is revealed.</b> The store answers for one external identity at a time; it
- *       offers no listing and no search.
+ *   <li><b>Uma identidade por identidade externa.</b> Qualquer número de chamadas, em sequência ou
+ *       simultâneas, com o mesmo emissor e subject devolve o mesmo identificador. A unicidade é
+ *       imposta pelo banco (uma constraint de unicidade), nunca por conferir antes e inserir
+ *       depois: dois primeiros acessos sempre podem passar juntos pela conferência.
+ *   <li><b>Exatamente um primeiro acesso.</b> {@code firstAccess} só é verdadeiro na chamada cuja
+ *       linha foi criada; uma chamada simultânea que perdeu a corrida recebe falso e o
+ *       identificador de quem venceu.
+ *   <li><b>Atômico com quem chama.</b> Dentro de uma transação, o registro é confirmado ou desfeito
+ *       com ela; um registro desfeito não deixa identidade nenhuma.
+ *   <li><b>Nada mais é revelado.</b> O registro responde sobre uma identidade externa por vez; não
+ *       oferece lista nem busca.
  * </ul>
  */
 public interface IdentityRegistry {
 
   /**
-   * Returns the identity of {@code externalIdentity}, creating it on the first call.
+   * Devolve a identidade de {@code externalIdentity}, criando-a na primeira chamada.
    *
-   * @throws IllegalStateException if the store neither created nor found the identity, which means
-   *     its integrity is broken; never a normal outcome
+   * @throws IllegalStateException se o registro não criou nem encontrou a identidade, o que
+   *     significa que a integridade dele está quebrada; nunca é um resultado normal
    */
   RegisteredIdentity register(ExternalIdentity externalIdentity);
 
   /**
-   * Records the display name of an already registered identity, as of this sign-in ({@code
-   * GOV-27}). Empty clears it: the latest sign-in is the source, and a person who removed their
-   * name at the provider must not keep showing the old one.
+   * Grava o nome de exibição de uma identidade já registrada, como veio nesta entrada ({@code
+   * GOV-27}). Vazio apaga o nome: a entrada mais recente é a fonte, e quem tirou o nome no provedor
+   * não pode continuar mostrando o antigo.
    *
-   * <p>Changes the display name and nothing else, and reveals nothing: the caller learns neither
-   * whether the identity exists nor whether the name changed. Concurrent sign-ins of the same
-   * person write the same value; the last one wins.
+   * <p>Muda o nome de exibição e mais nada, e não revela nada: quem chama não fica sabendo se a
+   * identidade existe nem se o nome mudou. Entradas simultâneas da mesma pessoa gravam o mesmo
+   * valor; a última vence.
    */
   void recordDisplayName(ExternalIdentity externalIdentity, Optional<DisplayName> displayName);
 }

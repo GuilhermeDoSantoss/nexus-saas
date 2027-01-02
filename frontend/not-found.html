@@ -1,15 +1,15 @@
 <!doctype html>
 <!--
-  What a person receives when the address they opened leads nowhere. It has no address of its own:
-  the backend sends it in the place of the page that does not exist, with the status of the
-  refusal (ProblemRepresentation, in the backend).
+  O que uma pessoa recebe quando o endereço que abriu não leva a lugar nenhum. Ela não tem endereço
+  próprio: o backend a envia no lugar da página que não existe, com a situação da recusa
+  (ProblemRepresentation, no backend).
 
-  No script: the page needs none, and an address that leads nowhere should not start the session
-  of the interface. The way out is /home, which is right with or without a session: it takes the
-  signed-in person to their organizations and everyone else to the entry page.
+  Sem script: a página não precisa de nenhum, e um endereço que não leva a lugar nenhum não deve
+  iniciar a sessão da interface. A saída é /home, que está certa com ou sem sessão: leva a pessoa
+  conectada às organizações dela e as demais à página de entrada.
 
-  It says "does not exist or cannot be opened" because the backend does not tell the two apart to
-  whoever is not signed in, and the page must not claim more than the answer does.
+  Ela diz "não existe ou não pode ser aberta" porque o backend não distingue os dois casos para quem
+  não está conectado, e a página não pode afirmar mais do que a resposta.
 -->
 <html lang="pt-BR">
   <head>

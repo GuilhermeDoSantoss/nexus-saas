@@ -5,25 +5,25 @@ import com.guilhermedosantoss.nexus.projects.domain.project.ProjectId;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 
 /**
- * What the integration reads of the API ({@code API-07}) have in common, and why they need no
- * matrix decision.
+ * O que as leituras da API de integração ({@code API-07}) têm em comum, e por que não precisam de
+ * uma decisão da matriz.
  *
- * <p>The scope of the operation ({@code projects:read} or {@code tasks:read}) is required by the
- * security chain from a closed catalog; the organization is resolved against the principal's active
- * link, at this request, by the integration access resolver, which also refuses a suspended
- * organization. An integration has no role: it acts for the organization and reads all of it, as
- * OWNER and ADMIN do. Every read runs through the read-only integration transaction, over the same
- * queries the browser API pages with ({@code API-02}), so a partner and a person see the same
- * projects in the same order under the same cursor rules.
+ * <p>O scope da operação ({@code projects:read} ou {@code tasks:read}) é exigido pela cadeia de
+ * segurança, a partir de um catálogo fechado; a organização é resolvida contra o vínculo ativo do
+ * principal, nesta requisição, pelo resolvedor de acesso da integração, que também recusa uma
+ * organização suspensa. Uma integração não tem papel: age pela organização e a lê inteira, como
+ * OWNER e ADMIN. Toda leitura roda pela transação de integração, só de leitura, sobre as mesmas
+ * consultas com que a API do navegador pagina ({@code API-02}), então um parceiro e uma pessoa com
+ * a mesma visão veem os mesmos projetos, na mesma ordem e com as mesmas regras de cursor.
  */
 final class IntegrationProjectReading {
 
   private IntegrationProjectReading() {}
 
   /**
-   * Requires the project to exist in the organization before its tasks are read, so a task route
-   * answers {@code project.not_found} for a project of another organization, as the browser API
-   * does. Must run inside the read transaction that then reads the tasks.
+   * Exige que o projeto exista na organização antes de as tarefas dele serem lidas, para uma rota
+   * de tarefas responder {@code project.not_found} para um projeto de outra organização, como a API
+   * do navegador. Tem de rodar dentro da transação de leitura que depois lê as tarefas.
    */
   static void requireProject(ProjectQueries projects, TenantId tenantId, ProjectId projectId) {
     projects.findInOrganization(tenantId, projectId).orElseThrow(ProjectNotFoundException::new);

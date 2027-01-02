@@ -1,6 +1,6 @@
 /**
- * The line of details under the name of an entry of a list: its parts, its separator and its
- * dates.
+ * A linha de detalhes abaixo do nome de um item de uma lista: as partes, o separador e as datas
+ * dela.
  */
 import { describe, expect, it } from 'vitest';
 import { dated, metaLine } from '../../src/shared/components/meta-line.js';

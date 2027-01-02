@@ -1,4 +1,4 @@
-# Test fixture: publishes a lookup function of its own, the first step of the evolution proof.
+# Exemplo de teste: publica uma função de consulta só dele, o primeiro passo da prova de evolução.
 databaseChangeLog:
   - include:
       file: db/fixture/restricted-membership-lookup/evolution.sql

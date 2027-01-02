@@ -6,18 +6,18 @@ import java.util.Objects;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * The identity providers whose principals may be registered ({@code nexus.identity}).
+ * Os provedores de identidade cujos principais podem ser registrados ({@code nexus.identity}).
  *
- * <p>Bound in {@code application.yaml} to the same {@code NEXUS_OIDC_ISSUER_URI} that pins the
- * {@code iss} of every token, so token validation and registration cannot disagree. A list, because
- * the BFF client registration of {@code IAM-02} could in principle sit on another realm; today it
- * holds exactly one issuer.
+ * <p>Em {@code application.yaml}, é ligado à mesma {@code NEXUS_OIDC_ISSUER_URI} que fixa o {@code
+ * iss} de todo token, para a validação de tokens e o registro não poderem discordar. É uma lista
+ * porque o registro de cliente do BFF ({@code IAM-02}) poderia, em princípio, ficar em outro realm;
+ * hoje ela tem exatamente um emissor.
  *
- * <p>Comparison is by exact string, like OpenID Connect compares issuers: a trailing slash or a
- * different case is a different issuer. An empty list is refused at startup: it would make every
- * registration fail at run time instead of failing the deployment.
+ * <p>A comparação é pela string exata, como o OpenID Connect compara emissores: uma barra no fim ou
+ * uma letra maiúscula fazem outro emissor. Uma lista vazia é recusada na subida: ela faria todo
+ * registro falhar em execução, em vez de falhar a implantação.
  *
- * @param trustedIssuers the configured issuers, exactly as tokens carry them
+ * @param trustedIssuers os emissores configurados, exatamente como os tokens os levam
  */
 @ConfigurationProperties("nexus.identity")
 record TrustedIdentityIssuerSettings(List<String> trustedIssuers)

@@ -7,12 +7,12 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Objects;
 
 /**
- * Default {@link RecordPlanExpirationUseCase}: one short transaction of the organization.
+ * O {@link RecordPlanExpirationUseCase} padrão: uma transação curta da organização.
  *
- * <p><b>It does not take the quota lock</b> ({@code usage}), unlike everything that depends on the
- * plan in force: nothing is decided here, and a routine must not make a project creation wait. The
- * row of the period is enough to keep two instances, or an operator interrupting the plan at that
- * moment, from both writing its end (ADR-006).
+ * <p><b>Ele não pega o lock da quota</b> ({@code usage}), ao contrário de tudo o que depende do
+ * plano em vigor: nada é decidido aqui, e uma rotina não pode fazer a criação de um projeto
+ * esperar. A linha do período basta para impedir duas instâncias, ou um operador que interrompe o
+ * plano naquele momento, de gravarem ambos o fim dele (ADR-006).
  */
 public final class DefaultRecordPlanExpirationUseCase implements RecordPlanExpirationUseCase {
 

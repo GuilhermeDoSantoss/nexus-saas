@@ -17,8 +17,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
- * Behaviour of the correlation id at the edge: which inbound values are trusted, where the id is
- * visible while a request is served and, above all, that nothing of it survives the request.
+ * O comportamento do identificador de correlação na borda: quais valores recebidos são aceitos,
+ * onde ele fica visível enquanto uma requisição é atendida e, sobretudo, que nada dele sobrevive à
+ * requisição.
  */
 class CorrelationIdFilterTest {
 
@@ -63,10 +64,10 @@ class CorrelationIdFilterTest {
   }
 
   /**
-   * The inbound header is attacker-controlled and is written to logs and responses. Values that are
-   * too short, too long, or contain anything able to break a log line, a JSON string or an HTTP
-   * header (whitespace, line breaks, quotes, markup, separators) are replaced, never passed through
-   * and never a reason to refuse the request.
+   * O cabeçalho recebido é controlado por quem ataca e é escrito em logs e respostas. Valores
+   * curtos demais, longos demais, ou com qualquer coisa capaz de quebrar uma linha de log, um texto
+   * JSON ou um cabeçalho HTTP (espaços, quebras de linha, aspas, marcação, separadores) são
+   * substituídos, nunca repassados e nunca um motivo para recusar a requisição.
    */
   @ParameterizedTest
   @ValueSource(
@@ -92,8 +93,9 @@ class CorrelationIdFilterTest {
   }
 
   /**
-   * Request threads are pooled. If the id stayed in the logging context after the request, the
-   * thread would stamp it on whatever it logs next, attributing entries to the wrong request.
+   * As threads de requisição são reaproveitadas. Se o identificador ficasse no contexto de log
+   * depois da requisição, a thread o carimbaria no que registrasse a seguir, atribuindo entradas à
+   * requisição errada.
    */
   @Test
   void leavesNothingInTheLogContextAfterTheRequest() throws Exception {
@@ -102,7 +104,7 @@ class CorrelationIdFilterTest {
     assertThat(MDC.get(CorrelationId.MDC_KEY)).isNull();
   }
 
-  /** Same guarantee on the failure path, which is where a missing {@code finally} would show. */
+  /** A mesma garantia no caminho de falha, que é onde a falta de um {@code finally} apareceria. */
   @Test
   void leavesNothingInTheLogContextWhenTheRequestFails() {
     FilterChain failing =
@@ -129,9 +131,9 @@ class CorrelationIdFilterTest {
   }
 
   /**
-   * The container renders some errors in a second pass over the same request (dispatcher type
-   * ERROR), after the first pass cleared the logging context. The error must keep the id of the
-   * original request, otherwise the response the caller sees could not be matched to its logs.
+   * O contêiner monta alguns erros numa segunda passagem sobre a mesma requisição (despacho ERROR),
+   * depois de a primeira ter limpado o contexto de log. O erro tem de manter o identificador da
+   * requisição original, ou a resposta que quem chama vê não poderia ser ligada aos logs dela.
    */
   @Test
   void errorDispatchReusesTheIdOfTheOriginalRequest() throws Exception {

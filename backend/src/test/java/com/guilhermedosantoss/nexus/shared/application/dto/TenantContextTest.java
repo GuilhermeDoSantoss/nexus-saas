@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** A context without a tenant, or that forgot its actor, must be impossible to build. */
+/** Um contexto sem organização, ou que esqueceu o autor, tem de ser impossível de montar. */
 class TenantContextTest {
 
   private static final TenantId TENANT = new TenantId(UUID.randomUUID());
@@ -35,7 +35,10 @@ class TenantContextTest {
         .withMessage("identity");
   }
 
-  /** Nobody is behind the work of a routine, and whoever asks for a name is told so. */
+  /**
+   * Ninguém está por trás do trabalho de uma rotina, e quem pergunta por um nome recebe essa
+   * resposta.
+   */
   @Test
   void workOfThePlatformHasNobodyToName() {
     TenantContext context = new TenantContext(TENANT, Optional.empty());

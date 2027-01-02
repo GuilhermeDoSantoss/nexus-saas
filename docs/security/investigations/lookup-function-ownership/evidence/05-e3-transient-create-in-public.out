@@ -1,5 +1,5 @@
 \ir shared/constants.inc.sql
--- Fixed identifiers of the throwaway model (no real data).
+-- Identificadores fixos do modelo descartável (nenhum dado real).
 \set tenant_a 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 \set tenant_b 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 \set identity_1 '11111111-1111-4111-8111-111111111111'
@@ -21,9 +21,9 @@ select current_user, session_user;
 begin;
 BEGIN
 \ir shared/create-lookup-function.inc.sql
--- Creates <fn_schema>.memberships_of_principal. The caller sets :fn_schema. The body is identical in
--- every alternative: exact-match lookup by (issuer, subject), four output columns, schema-qualified
--- references, search_path pinned with pg_temp last.
+-- Cria <fn_schema>.memberships_of_principal. Quem chama define :fn_schema. O corpo é idêntico em
+-- todas as alternativas: busca exata por (issuer, subject), quatro colunas de saída, referências
+-- com o schema no nome e search_path fixado com pg_temp por último.
 create function :fn_schema.memberships_of_principal(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql
@@ -150,7 +150,7 @@ LOCATION:  aclcheck_error, aclchk.c:2843
 CHECK-SQLSTATE expected=42501 observed=42501
 rollback;
 ROLLBACK
--- The owner of the schema (nexus_migrator) can always drop and start over.
+-- A dona do schema (nexus_migrator) sempre pode apagar e recomeçar.
 begin;
 BEGIN
 drop function public.memberships_of_principal(text, text);

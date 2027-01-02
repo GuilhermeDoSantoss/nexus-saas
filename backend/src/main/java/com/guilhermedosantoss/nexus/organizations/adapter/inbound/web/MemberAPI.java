@@ -23,36 +23,36 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
- * Members of an organization on the browser surface ({@code ACC-02}).
+ * Membros de uma organização na superfície do navegador ({@code ACC-02}).
  *
- * <p>Every route names the organization in {@code {tenantId}} and receives a {@link TenantAccess}
- * resolved for the person of the session ({@code ISO-06}): no membership, or a revoked one, is
- * {@code 404 tenant.not_found} before anything here runs; a suspended organization is {@code 403
- * tenant.suspended}. Without a session the answer is {@code 401}; a write without the CSRF token is
- * {@code 403 auth.csrf_rejected}.
+ * <p>Toda rota nomeia a organização em {@code {tenantId}} e recebe um {@link TenantAccess}
+ * resolvido para a pessoa da sessão ({@code ISO-06}): a falta de membership, ou uma revogada, é
+ * {@code 404 tenant.not_found} antes de qualquer coisa daqui rodar; uma organização suspensa é
+ * {@code 403 tenant.suspended}. Sem sessão, a resposta é {@code 401}; uma escrita sem o token de
+ * CSRF é {@code 403 auth.csrf_rejected}.
  *
  * <ul>
- *   <li>{@code GET .../members} lists with role and status (OWNER, ADMIN, MANAGER). {@code
- *       status=ACTIVE} (default) or {@code REVOKED} for the removal history.
- *   <li>{@code GET .../collaborators} lists the active members by identifier only (every role but
- *       VIEWER).
- *   <li>{@code PATCH .../members/{identityId}} with {@code {"role": "..."}} changes the role;
- *       {@code 200} with the member, also when the role was already the requested one.
- *   <li>{@code DELETE .../members/{identityId}} removes the member: {@code 204}; the membership is
- *       revoked and kept as history.
+ *   <li>{@code GET .../members} lista com papel e situação (OWNER, ADMIN, MANAGER). {@code
+ *       status=ACTIVE} (o padrão) ou {@code REVOKED}, para o histórico de remoções.
+ *   <li>{@code GET .../collaborators} lista os membros ativos só com identificador e nome de
+ *       exibição (todo papel menos VIEWER).
+ *   <li>{@code PATCH .../members/{identityId}} com {@code {"role": "..."}} muda o papel; {@code
+ *       200} com o membro, também quando o papel já era o pedido.
+ *   <li>{@code DELETE .../members/{identityId}} remove o membro: {@code 204}; a membership é
+ *       revogada e mantida como histórico.
  * </ul>
  *
- * <p>Lists are paged: {@code limit} from 1 to 100 (default 50) and the opaque {@code cursor} of the
- * previous page's {@code nextCursor}, which is {@code null} on the last page. Errors: {@code 400}
- * invalid {@code limit}, {@code status}, {@code cursor}, member identifier or role; {@code 403
- * authorization.permission_denied} when the role does not allow the action on that member; {@code
- * 404 organization.member_not_found}; {@code 409 organization.last_owner}, {@code
- * organization.membership_already_revoked} or {@code organization.membership_changed_concurrently};
- * {@code 503} when the database is unavailable or a concurrent change held the rows too long, with
- * nothing changed.
+ * <p>As listas são paginadas: {@code limit} de 1 a 100 (50 por padrão) e o {@code cursor} opaco do
+ * {@code nextCursor} da página anterior, que é {@code null} na última. Erros: {@code 400} para
+ * {@code limit}, {@code status}, {@code cursor}, identificador de membro ou papel inválido; {@code
+ * 403 authorization.permission_denied} quando o papel não permite a ação sobre aquele membro;
+ * {@code 404 organization.member_not_found}; {@code 409 organization.last_owner}, {@code
+ * organization.membership_already_revoked} ou {@code organization.membership_changed_concurrently};
+ * {@code 503} quando o banco está indisponível ou uma mudança simultânea segurou as linhas por
+ * tempo demais, sem nada alterado.
  *
- * <p>Not exposed on the integration API ({@code /api/v1}): member administration is for people; a
- * service principal has no role (ADR-016).
+ * <p>Não é exposta na API de integração ({@code /api/v1}): a administração de membros é para
+ * pessoas; um service principal não tem papel (ADR-016).
  */
 public interface MemberAPI {
 

@@ -5,18 +5,18 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.VersionCondition;
 import java.util.Objects;
 
 /**
- * Changes the settings of the organization the access was resolved for: its display name, the only
- * setting ({@code ORG-03}, FR-ORG-06).
+ * Muda as configurações da organização para a qual o acesso foi resolvido: o nome de exibição, a
+ * única que há ({@code ORG-03}, FR-ORG-06).
  *
- * @param access the caller's resolved access; the organization is its tenant, never a parameter
- * @param name the requested name, as received; validated and normalized by the domain
- * @param condition the precondition sent with the change, evaluated by the use case after its
- *     normal checks; the change applies only if the current version is one it accepts
+ * @param access o acesso já resolvido de quem chama; a organização é a dele, nunca um parâmetro
+ * @param name o nome pedido, como recebido; validado e normalizado pelo domínio
+ * @param condition a precondição enviada com a mudança, avaliada pelo caso de uso depois das
+ *     conferências normais; a mudança só vale se a versão atual for uma que ela aceita
  */
 public record UpdateOrganizationSettingsCommand(
     TenantAccess access, String name, VersionCondition condition) {
 
-  /** Rejects an incomplete command. */
+  /** Recusa um comando incompleto. */
   public UpdateOrganizationSettingsCommand {
     Objects.requireNonNull(access, "access");
     Objects.requireNonNull(name, "name");

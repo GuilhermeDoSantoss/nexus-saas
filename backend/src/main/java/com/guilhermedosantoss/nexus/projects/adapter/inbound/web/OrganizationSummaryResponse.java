@@ -4,22 +4,22 @@ import com.guilhermedosantoss.nexus.projects.application.dto.OrganizationSummary
 import com.guilhermedosantoss.nexus.projects.application.dto.WorkIndicators;
 
 /**
- * The summary of an organization as the browser API shows it ({@code WEB-05}). Only numbers: no
- * name, identifier or date of a project, a task or a person.
+ * O resumo de uma organização como a API do navegador o mostra ({@code WEB-05}). Só números: nenhum
+ * nome, identificador ou data de um projeto, de uma tarefa ou de uma pessoa.
  *
- * <p>{@code scope} says what the projects and tasks cover: {@code ORGANIZATION} for all of them,
- * {@code ASSIGNED} for the ones the caller takes part in. {@code activeMembers} is {@code null} for
- * a role that may not see the collaborators, never zero.
+ * <p>{@code scope} diz o que os projetos e as tarefas cobrem: {@code ORGANIZATION} para todos,
+ * {@code ASSIGNED} para aqueles de que quem chama participa. {@code activeMembers} é {@code null}
+ * para um papel que não pode ver os colaboradores, nunca zero.
  */
 public record OrganizationSummaryResponse(
     String scope, ProjectCounts projects, TaskCounts tasks, Long activeMembers) {
 
-  /** The projects in the scope, by status. */
+  /** Os projetos do alcance, por situação. */
   public record ProjectCounts(long active, long archived) {}
 
   /**
-   * The tasks of the active projects in the scope, by status. {@code overdue} is a part of the open
-   * ones ({@code todo}, {@code inProgress} and {@code blocked}), not an addition to them.
+   * As tarefas dos projetos ativos do alcance, por situação. {@code overdue} é uma parte das
+   * abertas ({@code todo}, {@code inProgress} e {@code blocked}), e não uma soma a elas.
    */
   public record TaskCounts(
       long todo, long inProgress, long blocked, long done, long canceled, long overdue) {}

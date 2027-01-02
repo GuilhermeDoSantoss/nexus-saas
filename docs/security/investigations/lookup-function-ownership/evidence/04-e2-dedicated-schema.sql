@@ -48,7 +48,7 @@ set local role nexus_lookup;
 select current_user, session_user;
 \ir shared/create-lookup-function.inc.sql
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
--- The baseline default privileges belong to nexus_migrator. This function was created by nexus_lookup.
+-- Os privilégios padrão da base são de nexus_migrator. Esta função foi criada por nexus_lookup.
 select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl,
        has_function_privilege('public', p.oid, 'EXECUTE') as public_may_execute
   from pg_proc p where p.oid = 'lookup_a1.memberships_of_principal(text, text)'::regprocedure;
@@ -147,7 +147,7 @@ select current_user, session_user;
 begin;
 grant usage on schema lookup_a2 to nexus_app;
 \ir shared/create-lookup-function.inc.sql
--- Created by nexus_migrator: the baseline default privileges apply, PUBLIC gets nothing.
+-- Criada por nexus_migrator: valem os privilégios padrão da base, e PUBLIC não recebe nada.
 select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl,
        has_function_privilege('public', p.oid, 'EXECUTE') as public_may_execute
   from pg_proc p where p.oid = 'lookup_a2.memberships_of_principal(text, text)'::regprocedure;
@@ -155,14 +155,14 @@ select (not has_function_privilege('public', 'lookup_a2.memberships_of_principal
 \echo CHECK [:ok] a function created by nexus_migrator is not executable by PUBLIC (baseline default privileges)
 grant execute on function lookup_a2.memberships_of_principal(text, text) to nexus_app;
 savepoint before_owner_change;
--- nexus_lookup has no privilege on the dedicated schema yet
+-- nexus_lookup ainda não tem privilégio nenhum no schema dedicado
 alter function lookup_a2.memberships_of_principal(text, text) owner to nexus_lookup;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 rollback to savepoint before_owner_change;
 grant create on schema lookup_a2 to nexus_lookup;
 alter function lookup_a2.memberships_of_principal(text, text) owner to nexus_lookup;
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
--- CREATE was needed only for the transfer; it is taken back before the transaction commits.
+-- O CREATE só era necessário para a passagem; ele é retirado antes de a transação confirmar.
 revoke create on schema lookup_a2 from nexus_lookup;
 select p.oid::regprocedure as function, pg_get_userbyid(p.proowner) as owner, p.proacl as acl
   from pg_proc p where p.oid = 'lookup_a2.memberships_of_principal(text, text)'::regprocedure;
@@ -198,28 +198,30 @@ create or replace function lookup_a2.memberships_of_principal(p_issuer text, p_s
 as $$ select null::uuid, null::text, null::text, null::text where false $$;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 rollback;
--- Under the identity of nexus_lookup: without USAGE on the schema the owner cannot even name its own function.
+-- Com a identidade de nexus_lookup: sem USAGE no schema, a dona não consegue nem citar a própria
+-- função.
 begin;
 set local role nexus_lookup;
 select current_user, session_user;
 alter function lookup_a2.memberships_of_principal(text, text) set search_path = pg_catalog, pg_temp;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 rollback;
--- With USAGE (granted for the duration of this transaction) an attribute change needs ownership only...
+-- Com USAGE (concedido enquanto dura esta transação), mudar um atributo só exige ser a dona...
 begin;
 grant usage on schema lookup_a2 to nexus_lookup;
 set local role nexus_lookup;
 alter function lookup_a2.memberships_of_principal(text, text) set search_path = pg_catalog, pg_temp;
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
 savepoint s;
--- ...but CREATE OR REPLACE needs CREATE on the schema again.
+-- ...mas CREATE OR REPLACE exige CREATE no schema de novo.
 create or replace function lookup_a2.memberships_of_principal(p_issuer text, p_subject text)
   returns table (tenant_id uuid, role text, membership_status text, tenant_status text)
   language sql stable strict security definer set search_path = pg_catalog, pg_temp
 as $$ select null::uuid, null::text, null::text, null::text where false $$;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 rollback;
--- The schema owner may drop the function it does not own: replace = drop + create + grant + transfer.
+-- A dona do schema pode apagar a função que não é dela: substituir = drop + create + grant +
+-- passagem.
 begin;
 drop function lookup_a2.memberships_of_principal(text, text);
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
@@ -232,7 +234,8 @@ set local role nexus_lookup;
 select current_user, session_user;
 create function lookup_a2.created_with_standing_create() returns integer language sql as $$ select 1 $$;
 \echo CHECK-SQLSTATE expected=00000 observed=:SQLSTATE
--- (looked up through the catalog: with CREATE but no USAGE the role cannot resolve the name it just created)
+-- (procurada pelo catálogo: com CREATE mas sem USAGE, a role não resolve o nome que acabou de
+-- criar)
 select n.nspname as schema, p.proname as function, pg_get_userbyid(p.proowner) as owner,
        has_function_privilege('public', p.oid, 'EXECUTE') as public_may_execute
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

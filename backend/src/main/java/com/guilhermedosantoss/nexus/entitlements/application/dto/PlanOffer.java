@@ -5,15 +5,15 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * What the paid plan costs an organization at this moment, as the catalog says ({@code GOV-38}).
+ * Quanto o plano pago custa a uma organização neste momento, como diz o catálogo ({@code GOV-38}).
  *
- * <p>This is how a price reaches the module that charges it: read by the server, inside the
- * transaction that records the purchase, and never taken from the request.
+ * <p>É assim que um preço chega ao módulo que o cobra: lido pelo servidor, dentro da transação que
+ * registra a compra, e nunca tirado da requisição.
  *
- * @param price the amount of one payment
- * @param periodDays how many days one payment buys
- * @param offeredAt the instant of the database at which the offer was read, for the deadlines that
- *     the purchase starts counting
+ * @param price o valor de um pagamento
+ * @param periodDays quantos dias um pagamento compra
+ * @param offeredAt o instante do banco em que a oferta foi lida, para os prazos que a compra começa
+ *     a contar
  */
 public record PlanOffer(Money price, int periodDays, Instant offeredAt) {
 

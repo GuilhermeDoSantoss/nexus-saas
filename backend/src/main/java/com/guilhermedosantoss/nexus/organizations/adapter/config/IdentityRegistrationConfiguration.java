@@ -8,12 +8,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires identity registration ({@code IAM-04}): the framework-free use case with the JDBC registry
- * and the configured trusted issuers.
+ * Monta o registro de identidades ({@code IAM-04}): o caso de uso, sem framework, com o registro
+ * JDBC e os emissores confiáveis configurados.
  *
- * <p>Only the use case is meant for other modules; they reach it through {@link
- * RegisterIdentityUseCase}. No HTTP route exposes it: the first access happens in the BFF login of
- * {@code IAM-02}, where {@code IdentityRegisteringOidcUserService} in {@code access} calls it.
+ * <p>Só o caso de uso é para outros módulos, que chegam a ele por {@link RegisterIdentityUseCase}.
+ * Nenhuma rota HTTP o expõe: o primeiro acesso acontece na entrada do BFF ({@code IAM-02}), em que
+ * {@code IdentityRegisteringOidcUserService}, de {@code access}, o chama.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(TrustedIdentityIssuerSettings.class)

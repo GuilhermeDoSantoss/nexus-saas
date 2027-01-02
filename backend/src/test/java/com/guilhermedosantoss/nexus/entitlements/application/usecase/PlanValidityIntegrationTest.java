@@ -50,19 +50,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The plan in force over time ({@code ENT-04}, ADR-012, decision D1), through the real project
- * creation, change and archive, on PostgreSQL. Every instant comes from the database's clock, the
- * one the reservation decides with, so the test never depends on the JVM's clock agreeing with it.
+ * O plano em vigor ao longo do tempo ({@code ENT-04}, ADR-012, decisão D1), pela criação, mudança e
+ * arquivamento reais de projetos, no PostgreSQL. Todo instante vem do relógio do banco, aquele com
+ * que a reserva decide, então o teste nunca depende de o relógio da JVM concordar com ele.
  *
  * <ul>
- *   <li>A PRO period that has not started yet leaves FREE.
- *   <li>After a PRO period ends, an organization above FREE keeps every project, can still change
- *       and archive them, and creates again only once archiving brings it below the limit; each
- *       archive gives back exactly one slot.
- *   <li>A creation whose transaction began before the end of PRO, but that obtained the quota lock
- *       only after it, decides under FREE: the instant is read after the lock, not at the start of
- *       the transaction.
- *   <li>Suspending and reactivating the organization does not stop the period's clock.
+ *   <li>Um período PRO que ainda não começou deixa o FREE.
+ *   <li>Depois do fim de um período PRO, uma organização acima do FREE mantém todos os projetos,
+ *       ainda pode mudá-los e arquivá-los, e só volta a criar quando o arquivamento a traz para
+ *       baixo do limite; cada arquivamento devolve exatamente uma vaga.
+ *   <li>Uma criação cuja transação começou antes do fim do PRO, mas que só obteve o lock da quota
+ *       depois dele, decide pelo FREE: o instante é lido depois do lock, e não no começo da
+ *       transação.
+ *   <li>Suspender e reativar a organização não para o relógio do período.
  * </ul>
  */
 @IntegrationTest
@@ -91,7 +91,10 @@ class PlanValidityIntegrationTest {
     owner = person("owner", MembershipRole.OWNER);
   }
 
-  /** A paid period that starts in an hour is not in force: five active projects fill FREE. */
+  /**
+   * Um período pago que começa daqui a uma hora não está em vigor: cinco projetos ativos enchem o
+   * FREE.
+   */
   @Test
   void aPaidPeriodThatHasNotStartedLeavesFree() throws SQLException {
     Instant now = databaseNow();
@@ -105,9 +108,9 @@ class PlanValidityIntegrationTest {
   }
 
   /**
-   * GOV-14, ADR-012: a PRO period that ended leaves eight active projects, three above FREE. All of
-   * them stay, one is renamed, archiving gives back one slot each, creation is refused at or above
-   * five and allowed again at four, and the counter always equals the active projects.
+   * GOV-14, ADR-012: um período PRO que terminou deixa oito projetos ativos, três acima do FREE.
+   * Todos ficam, um é renomeado, cada arquivamento devolve uma vaga, a criação é recusada com cinco
+   * ou mais e permitida de novo com quatro, e o contador é sempre igual aos projetos ativos.
    */
   @Test
   void afterProEndsProjectsStayUsableAndCreationWaitsForAFreeSlot() throws SQLException {
@@ -146,11 +149,11 @@ class PlanValidityIntegrationTest {
   }
 
   /**
-   * The mandatory case of decision D1. Five active projects and a PRO period that ends three
-   * seconds from now. The usage row is held; a creation starts its transaction (PRO still in force:
-   * checked in {@code pg_stat_activity}) and waits for the row; the period ends; the row is
-   * released. The creation decides at the clock it reads after the lock, past the end, under FREE:
-   * refused, the counter unchanged.
+   * O caso obrigatório da decisão D1. Cinco projetos ativos e um período PRO que termina daqui a
+   * três segundos. A linha de uso está presa; uma criação começa a transação dela (o PRO ainda em
+   * vigor: conferido em {@code pg_stat_activity}) e espera a linha; o período termina; a linha é
+   * solta. A criação decide pelo relógio que lê depois do lock, passado o fim, pelo FREE: é
+   * recusada, e o contador não muda.
    */
   @RepeatedTest(2)
   void aCreationThatObtainsTheLockAfterProEndsDecidesUnderFree() throws Exception {
@@ -165,8 +168,8 @@ class PlanValidityIntegrationTest {
   }
 
   /**
-   * The control of the previous case: the same wait with a PRO period that does not end during it.
-   * The creation succeeds, so what refused it above is the end of the period, not the wait.
+   * O controle do caso anterior: a mesma espera com um período PRO que não termina durante ela. A
+   * criação dá certo, então o que a recusou acima é o fim do período, e não a espera.
    */
   @Test
   void waitingForTheLockAloneChangesNothing() throws Exception {
@@ -181,7 +184,7 @@ class PlanValidityIntegrationTest {
     assertThat(ProjectQuotaScenario.counter(a)).isEqualTo(6);
   }
 
-  /** GOV-14: the contracted period keeps running while the organization is suspended. */
+  /** GOV-14: o período contratado continua correndo enquanto a organização está suspensa. */
   @Test
   void aSuspensionDoesNotStopThePeriodsClock() throws SQLException {
     Instant now = databaseNow();
@@ -200,11 +203,11 @@ class PlanValidityIntegrationTest {
         .containsExactly("true");
   }
 
-  // ------------------------------------------------------------------------------ the wait
+  // -------------------------------------------------------------------------------------- a espera
 
-  // Holds the usage row, starts a creation and checks it waits with a transaction begun before
-  // "until"; releases the row once the database clock passes "until". Returns the creation's
-  // failure, or null when it succeeded.
+  // Segura a linha de uso, começa uma criação e confere que ela espera com uma transação iniciada
+  // antes de "until"; solta a linha quando o relógio do banco passa de "until". Devolve a falha da
+  // criação, ou null quando deu certo.
   private Throwable createWhileTheCounterIsHeldUntil(Instant until) throws Exception {
     ExecutorService pool = Executors.newSingleThreadExecutor();
     try (Connection holder = PostgresTestDatabase.shared().connectAsSuperuser()) {
@@ -235,7 +238,7 @@ class PlanValidityIntegrationTest {
     }
   }
 
-  // The start of the transaction waiting for the usage row, once PostgreSQL shows it waiting.
+  // O começo da transação que espera a linha de uso, quando o PostgreSQL a mostra esperando.
   private static Instant waitingTransactionStart() throws SQLException {
     long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
     while (true) {
@@ -254,7 +257,7 @@ class PlanValidityIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private void createProject(String name) {
     create.execute(new CreateProjectCommand(resolver.resolve(owner, a), name, null));

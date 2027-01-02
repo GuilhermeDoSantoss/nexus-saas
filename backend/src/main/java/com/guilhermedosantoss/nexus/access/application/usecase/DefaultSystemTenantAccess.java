@@ -6,9 +6,9 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.Optional;
 
 /**
- * Default {@link SystemTenantAccess} ({@code PAY-06}): it does nothing but create the context, and
- * it exists so that this happens in the {@code access} module, like every other context, and can be
- * found by whoever looks for the ways into an organization.
+ * O {@link SystemTenantAccess} padrão ({@code PAY-06}): não faz nada além de criar o contexto, e
+ * existe para isso acontecer no módulo {@code access}, como com todo outro contexto, e poder ser
+ * encontrado por quem procura os caminhos para dentro de uma organização.
  */
 public final class DefaultSystemTenantAccess implements SystemTenantAccess {
 

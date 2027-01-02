@@ -13,23 +13,23 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link ProvisioningRequestRegistry} over {@code provisioning_requests} and {@code
+ * O {@link ProvisioningRequestRegistry} sobre {@code provisioning_requests} e {@code
  * lookup.provisioning_result} (ADR-014).
  *
- * <p>Registration is {@code INSERT ... ON CONFLICT DO NOTHING}: with a concurrent uncommitted row
- * for the same key, PostgreSQL makes this statement wait for it, then inserts (the other rolled
- * back) or reports no row (the other committed). No conflict target is named on purpose: naming the
- * key columns requires {@code SELECT} on them, which the runtime role must not have (ADR-014).
- * Without a target every unique index arbitrates; besides the primary key there is only the one on
- * {@code organization_id}, always a fresh server-generated identifier, so in practice only the key
- * can conflict. The runtime role has no {@code SELECT} on the table; the previous result is read
- * through the restricted lookup function, a new statement that sees the row committed meanwhile
- * (read committed).
+ * <p>O registro é {@code INSERT ... ON CONFLICT DO NOTHING}: com uma linha simultânea da mesma
+ * chave ainda não confirmada, o PostgreSQL faz este comando esperar por ela e então inserir (a
+ * outra foi desfeita) ou não informar linha nenhuma (a outra foi confirmada). Nenhum alvo de
+ * conflito é nomeado, de propósito: nomear as colunas da chave exige {@code SELECT} nelas, que a
+ * role de runtime não pode ter (ADR-014). Sem alvo, todo índice único arbitra; além da chave
+ * primária só há o de {@code organization_id}, sempre um identificador novo gerado pelo servidor,
+ * então na prática só a chave pode conflitar. A role de runtime não tem {@code SELECT} na tabela; o
+ * resultado anterior é lido pela função de consulta restrita, um comando novo que vê a linha
+ * confirmada nesse meio-tempo (read committed).
  */
 @Component
 final class JdbcProvisioningRequestRegistry implements ProvisioningRequestRegistry {
 
-  /** The only operation recorded so far; the column and its check allow future ones. */
+  /** A única operação registrada até agora; a coluna e a CHECK dela admitem outras no futuro. */
   static final String CREATE_ORGANIZATION = "organization.create";
 
   private static final String REGISTER =

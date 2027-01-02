@@ -17,13 +17,16 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * An invitation repository for unit tests of member administration: it records each revocation
- * request ({@code GOV-33}) and answers with the identifiers it was told to return. Every other
- * operation is outside what those tests exercise and fails loudly if reached.
+ * Um repositório de convites para testes unitários da administração de membros: registra cada
+ * pedido de revogação ({@code GOV-33}) e responde com os identificadores que lhe mandaram devolver.
+ * Toda outra operação está fora do que esses testes exercitam e falha às claras se for alcançada.
  */
 final class RecordingInvitationRepository implements InvitationRepository {
 
-  /** One call to {@link #revokePendingIssuedBy}: whose invitations, and what stays grantable. */
+  /**
+   * Uma chamada a {@link #revokePendingIssuedBy}: de quem são os convites e o que continua podendo
+   * ser concedido.
+   */
   record Revocation(TenantId tenant, IdentityId issuer, Set<MembershipRole> stillGrantable) {}
 
   private final List<Revocation> revocations = new ArrayList<>();

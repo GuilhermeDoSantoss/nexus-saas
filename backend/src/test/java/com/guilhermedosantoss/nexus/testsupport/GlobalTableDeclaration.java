@@ -5,24 +5,26 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Why one table of the application schema has no {@code tenant_id}, and exactly what the runtime
- * role may do with it ({@code ISO-04}).
+ * Por que uma tabela do schema da aplicação não tem {@code tenant_id}, e exatamente o que a role de
+ * runtime pode fazer com ela ({@code ISO-04}).
  *
- * <p>Why a declaration: a table without {@code tenant_id} cannot carry the canonical tenant policy,
- * so the tenant isolation check ({@link TenantIsolationCatalog}) can only ask whether it is
- * declared global. Declared alone, a global table would escape every rule: a {@code SELECT} grant
- * or a {@code USING (true)} policy for the runtime role would expose every row of every customer.
- * {@link GlobalTableCatalog} holds each declared table to this record, both ways: anything granted
- * that is not declared, and anything declared that is not granted, is a violation. The lookup
- * role's reads are not declared here; they belong to {@link ApprovedLookupAccess}.
+ * <p>Por que uma declaração: uma tabela sem {@code tenant_id} não pode levar a política canônica da
+ * organização, então a conferência de isolamento ({@link TenantIsolationCatalog}) só consegue
+ * perguntar se ela é declarada global. Só com isso, uma tabela global escaparia de toda regra: uma
+ * concessão de {@code SELECT} ou uma política {@code USING (true)} para a role de runtime exporia
+ * todas as linhas de todos os clientes. {@link GlobalTableCatalog} cobra este registro de cada
+ * tabela declarada, nos dois sentidos: o que é concedido e não está declarado, e o que está
+ * declarado e não é concedido, é uma violação. As leituras da role de consulta não são declaradas
+ * aqui; pertencem a {@link ApprovedLookupAccess}.
  *
- * @param purpose why the table is global; read in review, never by the check
- * @param runtimeGrants every privilege of the runtime role, as {@code PRIVILEGE} for a table-level
- *     grant or {@code PRIVILEGE(column)} for a column-level one
- * @param runtimePolicies every policy of the runtime role, permissive and for that role alone
- * @param writerGrants every privilege of the display name writer role ({@code
- *     nexus_profile_writer}, ADR-015), same notation; empty for every table but {@code identities}
- * @param writerPolicies every policy of the display name writer role
+ * @param purpose por que a tabela é global; lido na revisão, nunca pela conferência
+ * @param runtimeGrants todo privilégio da role de runtime, como {@code PRIVILEGE} numa concessão na
+ *     tabela inteira ou {@code PRIVILEGE(column)} numa por coluna
+ * @param runtimePolicies toda política da role de runtime, permissiva e só dessa role
+ * @param writerGrants todo privilégio da role que grava o nome de exibição ({@code
+ *     nexus_profile_writer}, ADR-015), na mesma notação; vazio em toda tabela, menos {@code
+ *     identities}
+ * @param writerPolicies toda política da role que grava o nome de exibição
  */
 public record GlobalTableDeclaration(
     String purpose,
@@ -31,30 +33,31 @@ public record GlobalTableDeclaration(
     Set<String> writerGrants,
     List<RuntimePolicy> writerPolicies) {
 
-  /** A global table the display name writer does not touch. */
+  /** Uma tabela global em que a role do nome de exibição não toca. */
   public GlobalTableDeclaration(
       String purpose, Set<String> runtimeGrants, List<RuntimePolicy> runtimePolicies) {
     this(purpose, runtimeGrants, runtimePolicies, Set.of(), List.of());
   }
 
   /**
-   * One policy as PostgreSQL stores it.
+   * Uma política como o PostgreSQL a guarda.
    *
    * @param command {@code r} (select), {@code a} (insert), {@code w} (update), {@code d} (delete)
-   *     or {@code *} (all)
-   * @param using deparsed {@code USING} expression, or null when the command has none
-   * @param check deparsed {@code WITH CHECK} expression, or null when the command has none
+   *     ou {@code *} (todos)
+   * @param using expressão {@code USING} reescrita pelo banco, ou nula quando o comando não tem uma
+   * @param check expressão {@code WITH CHECK} reescrita pelo banco, ou nula quando o comando não
+   *     tem uma
    */
   public record RuntimePolicy(String command, String using, String check) {}
 
   /**
-   * The global tables of the migrated application schema. Adding a table, or widening one, is a
-   * security decision reviewed with the change that makes it.
+   * As tabelas globais do schema migrado da aplicação. Acrescentar uma tabela, ou ampliar uma, é
+   * uma decisão de segurança, revisada junto com a mudança que a faz.
    */
   /**
-   * The one global table whose rows the runtime role may read (ADR-014, GOV-24): the plan catalog.
-   * The exception is by name; {@link GlobalTableCatalog} reports any other declaration that grants
-   * the runtime role a read, so the exception cannot become a precedent by copy and paste.
+   * A única tabela global cujas linhas a role de runtime pode ler (ADR-014, GOV-24): o catálogo de
+   * planos. A exceção é pelo nome; {@link GlobalTableCatalog} acusa qualquer outra declaração que
+   * dê uma leitura à role de runtime, então a exceção não vira precedente por cópia.
    */
   public static final String NOMINAL_CATALOG_READ = "plans";
 

@@ -5,11 +5,11 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Body of {@code POST .../projects/{projectId}/tasks} (TSK-02): {@code {"title": "...",
- * "description": "...", "assigneeId": "...", "dueDate": "YYYY-MM-DD"}}. Only the title is required.
- * The sizes here only bound what is read before the domain decides; the rules are the domain's
- * ({@code TaskTitle}, {@code TaskDescription}). Anything else in the body (status, version,
- * creator, project) is ignored: a task is born {@code TODO} in the route's project.
+ * Corpo de {@code POST .../projects/{projectId}/tasks} (TSK-02): {@code {"title": "...",
+ * "description": "...", "assigneeId": "...", "dueDate": "YYYY-MM-DD"}}. Só o título é obrigatório.
+ * Os tamanhos daqui só limitam o que é lido antes de o domínio decidir; as regras são dele ({@code
+ * TaskTitle}, {@code TaskDescription}). Qualquer outra coisa no corpo (situação, versão, quem
+ * criou, projeto) é ignorada: uma tarefa nasce {@code TODO} no projeto da rota.
  */
 public record CreateTaskRequest(
     @Schema(example = "Revisar textos da home") @NotNull @Size(max = 600) String title,

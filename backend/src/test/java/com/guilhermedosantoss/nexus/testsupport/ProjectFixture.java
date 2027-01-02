@@ -14,26 +14,26 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Project states that no production route can create yet, written as the superuser in tests only.
+ * Estados de projeto gravados diretamente como o superusuário, só em testes, para um teste partir
+ * deles sem percorrer as operações que levariam até lá.
  *
  * <ul>
- *   <li>Assigning a member to a project is the administration of participants ({@code PRJ-05});
- *       until it exists, the visibility of MANAGER, MEMBER and VIEWER is tested on assignments
- *       written here.
- *   <li>Archiving is {@code PRJ-04}; the refusal of changes to an archived project is tested on a
- *       status written here.
- *   <li>Projects with a chosen creation time let the ordering and the keyset be tested on ties and
- *       on known positions, which the database clock never produces on demand.
+ *   <li>Uma participação: a visibilidade de MANAGER, MEMBER e VIEWER é testada com participações
+ *       gravadas aqui; a administração de participantes ({@code PRJ-05}) tem testes próprios.
+ *   <li>Um arquivamento: a recusa de mudanças num projeto arquivado é testada com uma situação
+ *       gravada aqui; o arquivamento em si ({@code PRJ-04}) tem testes próprios.
+ *   <li>Projetos com instante de criação escolhido deixam testar a ordem e a paginação por chave em
+ *       empates e em posições conhecidas, que o relógio do banco nunca produz sob encomenda.
  * </ul>
  *
- * <p>Only {@link #counted} touches the usage counter; the other projects are fixtures of
- * visibility, not of quota. None of these writes is reachable by the runtime role.
+ * <p>Só {@link #counted} toca no contador de uso; os outros projetos servem à visibilidade, não à
+ * quota. Nenhuma destas escritas está ao alcance da role de runtime.
  */
 public final class ProjectFixture {
 
   private ProjectFixture() {}
 
-  /** A new active project of {@code tenant} created by {@code creator} at {@code createdAt}. */
+  /** Um novo projeto ativo de {@code tenant}, criado por {@code creator} em {@code createdAt}. */
   public static ProjectId project(
       TenantId tenant, IdentityId creator, String name, Instant createdAt) throws SQLException {
     ProjectId id = ProjectId.generate();
@@ -50,8 +50,8 @@ public final class ProjectFixture {
   }
 
   /**
-   * A new active project that also holds its slot of the quota, as if it had been created through
-   * the real creation: the usage counter goes up by one with it. For tests that release slots.
+   * Um novo projeto ativo que também ocupa a vaga dele na quota, como se tivesse passado pela
+   * criação real: o contador de uso sobe um com ele. Para testes que liberam vagas.
    */
   public static ProjectId counted(TenantId tenant, IdentityId creator, String name)
       throws SQLException {
@@ -62,7 +62,7 @@ public final class ProjectFixture {
     return id;
   }
 
-  /** Records that {@code member} takes part in the project, as {@code PRJ-05} will. */
+  /** Grava que {@code member} participa do projeto. */
   public static void assign(TenantId tenant, ProjectId project, IdentityId member)
       throws SQLException {
     update(
@@ -72,7 +72,7 @@ public final class ProjectFixture {
         member.value());
   }
 
-  /** Removes {@code member} from the project, as {@code PRJ-05} will. */
+  /** Tira {@code member} do projeto. */
   public static void unassign(TenantId tenant, ProjectId project, IdentityId member)
       throws SQLException {
     update(
@@ -83,7 +83,7 @@ public final class ProjectFixture {
         member.value());
   }
 
-  /** Archives the project, as {@code PRJ-04} will (the counter is left alone here). */
+  /** Arquiva o projeto sem tocar no contador, ao contrário do arquivamento real. */
   public static void archive(TenantId tenant, ProjectId project) throws SQLException {
     update(
         "update public.projects set status = 'ARCHIVED', archived_at = now()"
@@ -92,7 +92,7 @@ public final class ProjectFixture {
         project.value());
   }
 
-  /** The stored version of the project. */
+  /** A versão gravada do projeto. */
   public static long version(TenantId tenant, ProjectId project) throws SQLException {
     return number(
         "select version from public.projects where tenant_id = ? and id = ?",
@@ -100,7 +100,7 @@ public final class ProjectFixture {
         project.value());
   }
 
-  /** {@code name|description|version|status} as stored; description {@code -} when absent. */
+  /** {@code name|description|version|status} como gravados; descrição {@code -} quando ausente. */
   public static String stored(TenantId tenant, ProjectId project) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement =
@@ -116,7 +116,7 @@ public final class ProjectFixture {
     }
   }
 
-  /** Audit events naming {@code project} with {@code action}. */
+  /** Eventos de auditoria que citam {@code project} com {@code action}. */
   public static long audited(TenantId tenant, ProjectId project, String action)
       throws SQLException {
     return number(
@@ -127,7 +127,7 @@ public final class ProjectFixture {
         project.toString());
   }
 
-  /** A random identifier that names no project. */
+  /** Um identificador aleatório que não é de projeto nenhum. */
   public static ProjectId unknown() {
     return new ProjectId(UUID.randomUUID());
   }

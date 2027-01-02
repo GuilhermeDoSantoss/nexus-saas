@@ -23,9 +23,9 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /**
- * The order and the refusals of starting the FREE plan, without a database: everything happens
- * inside the tenant transaction of the organization, the catalog is read before anything is
- * written, and a wrong catalog writes nothing.
+ * A ordem e as recusas do início do plano FREE, sem banco: tudo acontece dentro da transação de
+ * tenant da organização, o catálogo é lido antes de qualquer coisa ser gravada, e um catálogo
+ * errado não grava nada.
  */
 class DefaultStartFreePlanUseCaseTest {
 

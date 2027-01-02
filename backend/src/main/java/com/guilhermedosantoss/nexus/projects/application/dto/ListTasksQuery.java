@@ -6,12 +6,12 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
 
 /**
- * A page of a project's tasks (TSK-02).
+ * Uma página das tarefas de um projeto (TSK-02).
  *
- * @param access the caller's resolved access
- * @param projectId the project named by the route
- * @param filter the optional status and assignee filters
- * @param page the position after which to continue
+ * @param access o acesso já resolvido de quem chama
+ * @param projectId o projeto que a rota nomeia
+ * @param filter os filtros opcionais de situação e responsável
+ * @param page a posição depois da qual continuar
  */
 public record ListTasksQuery(
     TenantAccess access, ProjectId projectId, TaskFilter filter, PageRequest<TaskCursor> page) {

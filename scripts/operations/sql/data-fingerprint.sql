@@ -1,10 +1,11 @@
--- Data fingerprint of the application tables (VAL-03): for every table of the public schema, the
--- number of rows and an MD5 over the rows in a stable order. Comparing it between the source
--- (taken with the backup) and the restored database proves that every row came back unchanged,
--- including the Liquibase history, which is what keeps migrations from being re-applied.
+-- Impressão digital dos dados das tabelas da aplicação (VAL-03): para cada tabela do schema public,
+-- a quantidade de linhas e um MD5 das linhas numa ordem estável. Compará-la entre a origem (tirada
+-- junto com o backup) e o banco restaurado prova que toda linha voltou sem mudança, inclusive o
+-- histórico do Liquibase, que é o que impede migrations de serem aplicadas de novo.
 --
--- Must run as the cluster administrator: Row-Level Security filters every other role, so a count
--- made as the application would only see the rows of one tenant, or none. Read only.
+-- Tem de rodar como o administrador do cluster: a Row-Level Security filtra toda outra role, então
+-- uma contagem feita como a aplicação só veria as linhas de uma organização, ou nenhuma. Só
+-- leitura.
 select format(
          'select %L || ''|rows='' || count(*) || ''|md5='' || coalesce(md5(string_agg(t::text, %L order by t::text)), ''-'') from %I.%I t',
          'table|' || schemaname || '.' || tablename, E'\n', schemaname, tablename)

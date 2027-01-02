@@ -234,8 +234,12 @@ class StaticPageDeliveryIntegrationTest {
    * arquivo.
    */
   @ParameterizedTest
-  @CsvSource({SCRIPT + ",text/javascript", STYLE_SHEET + ",text/css"})
-  void theFilesOfAPageAreServedWithTheirTypeAndCachedAsImmutable(String path, String type) {
+  @CsvSource({
+    SCRIPT + ",text/javascript,nexus-web-fixture",
+    STYLE_SHEET + ",text/css,.fixture-rule-40"
+  })
+  void theFilesOfAPageAreServedWithTheirTypeAndCachedAsImmutable(
+      String path, String type, String endOfTheFile) {
     HttpResponse<String> response = http.get(path);
 
     assertThat(response.statusCode()).isEqualTo(200);
@@ -243,9 +247,10 @@ class StaticPageDeliveryIntegrationTest {
         .hasValueSatisfying(contentType -> assertThat(contentType).startsWith(type));
     assertThat(response.headers().firstValue("Cache-Control"))
         .hasValue("max-age=31536000, public, immutable");
-    // Só publicaria quando a imagem foi construída; nada revalida um arquivo imutável.
+    // Só revelaria a data em que a imagem foi construída; nada revalida um arquivo imutável.
     assertThat(response.headers().firstValue("Last-Modified")).isEmpty();
-    assertThat(response.body()).contains("Stands in for a built");
+    // Um trecho do fim de cada arquivo: o corpo chegou inteiro.
+    assertThat(response.body()).contains(endOfTheFile);
   }
 
   /**

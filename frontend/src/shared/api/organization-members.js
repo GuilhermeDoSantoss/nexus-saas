@@ -1,14 +1,14 @@
 /**
- * The administrative list of the members of an organization: name, role, status and dates.
+ * A lista administrativa dos membros de uma organização: nome, papel, situação e datas.
  *
  *   GET /app/api/v1/organizations/{tenantId}/members?status=&limit=&cursor=
  *
- * Read by the screen that administers the members and by the one that assigns a task, which needs
- * the role of each person: a leitor cannot be given one. That is why it is here and not in either
- * of them. What changes a member is in the screen that offers it (features/members).
+ * Lida pela tela que administra os membros e pela que atribui uma tarefa, que precisa do papel de
+ * cada pessoa: um leitor não pode receber uma. É por isso que está aqui, e não em nenhuma das duas.
+ * O que muda um membro fica na tela que o oferece (features/members).
  *
- * Answered to proprietário, administrador and gestor; the backend decides on each request, with
- * the role the person has at that moment.
+ * Respondida a proprietário, administrador e gestor; o backend decide a cada requisição, com o
+ * papel que a pessoa tem naquele momento.
  */
 import { withQuery } from './http-client.js';
 
@@ -17,27 +17,27 @@ import { withQuery } from './http-client.js';
 
 /**
  * @typedef {object} Member
- * @property {string} identityId identifier of the person in the platform
- * @property {string | null} displayName name from the person's last sign-in; data, written as
- *   text. `null` for a person without one and, always, for a member that was removed
- * @property {RoleCode} role the person's role in the organization
- * @property {'ACTIVE' | 'REVOKED'} status whether the membership is in force
- * @property {string} joinedAt instant the membership began
- * @property {string | null} revokedAt instant it was revoked, when it was
+ * @property {string} identityId o identificador da pessoa na plataforma
+ * @property {string | null} displayName o nome do último acesso da pessoa; um dado, escrito como
+ *   texto. `null` para quem não tem um e, sempre, para um membro que foi removido
+ * @property {RoleCode} role o papel da pessoa na organização
+ * @property {'ACTIVE' | 'REVOKED'} status se a membership está em vigor
+ * @property {string} joinedAt o instante em que a membership começou
+ * @property {string | null} revokedAt o instante em que foi revogada, quando foi
  */
 
 /**
- * Reads one page of the members of the organization.
+ * Lê uma página dos membros da organização.
  *
- * @param {OrganizationScope} scope the organization on screen
+ * @param {OrganizationScope} scope a organização na tela
  * @param {object} page
- * @param {'ACTIVE' | 'REVOKED'} page.status which memberships to list
- * @param {string | null} page.cursor position of the page; null for the first
- * @param {number} page.limit items per page
- * @param {AbortSignal} [page.signal] cancels the request when aborted
- * @returns {Promise<unknown>} `{ items: Member[], nextCursor }`, checked by the pager
- * @throws {import('./problem.js').ApiError} `403` when the role may not list members, or a failure
- *   of the service
+ * @param {'ACTIVE' | 'REVOKED'} page.status quais memberships listar
+ * @param {string | null} page.cursor a posição da página; null para a primeira
+ * @param {number} page.limit itens por página
+ * @param {AbortSignal} [page.signal] cancela a requisição quando abortado
+ * @returns {Promise<unknown>} `{ items: Member[], nextCursor }`, conferido pelo paginador
+ * @throws {import('./problem.js').ApiError} `403` quando o papel não pode listar membros, ou uma
+ *   falha do serviço
  */
 export function listMembers(scope, { status, cursor, limit, signal }) {
   return scope.request(withQuery('/members', { status, limit, cursor }), { signal });

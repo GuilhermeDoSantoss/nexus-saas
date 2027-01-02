@@ -5,20 +5,20 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * The terms of the PRO plan for a purchase, with the organization's plan state locked until the
- * caller's transaction ends ({@code PAY-03}, ADR-006).
+ * As condições do plano PRO para uma compra, com o estado do plano da organização travado até o fim
+ * da transação de quem chama ({@code PAY-03}, ADR-006).
  *
- * <p>Why the lock comes with the price: the first step of a purchase has to be the first step of
- * the global lock order. The usage counter is the row that every change of plan takes first, so two
- * purchases of the same organization, or a purchase and an activation, are decided one after the
- * other, and none of them can wait for the other in a cycle.
+ * <p>Por que o lock vem com o preço: o primeiro passo de uma compra tem de ser o primeiro da ordem
+ * global de locks. O contador de consumo é a linha que toda mudança de plano pega primeiro, então
+ * duas compras da mesma organização, ou uma compra e uma ativação, são decididas uma depois da
+ * outra, e nenhuma pode esperar pela outra em ciclo.
  *
- * <p>Joins the caller's read-write tenant transaction and never opens one; called outside one, it
- * fails before touching the database. The wait is bounded; past the bound the call fails as a
- * transient error, never as a business refusal. Whether the organization may buy is not decided
- * here: see {@link IsPaidPlanInForceUseCase}.
+ * <p>Participa da transação de tenant de leitura e escrita de quem chama e nunca abre uma; chamado
+ * fora de uma, falha antes de tocar no banco. A espera é limitada; passado o limite, a chamada
+ * falha como erro passageiro, nunca como recusa de negócio. Se a organização pode comprar não é
+ * decidido aqui: ver {@link IsPaidPlanInForceUseCase}.
  *
- * @throws IllegalStateException if the organization has no counter (a broken provisioning) or the
- *     catalog has no price for the plan
+ * @throws IllegalStateException se a organização não tem contador (uma criação defeituosa) ou o
+ *     catálogo não tem preço para o plano
  */
 public interface LockProPlanOfferUseCase extends UseCase<TenantContext, PlanOffer> {}

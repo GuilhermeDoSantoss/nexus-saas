@@ -1,14 +1,14 @@
 /**
- * The organization in which the runtime scenarios of projects and of tasks happen: owned by
- * Bruno, with Carla as its member.
+ * A organização em que acontecem os cenários de runtime de projetos e de tarefas: de propriedade do
+ * Bruno, com a Carla como membro.
  *
- * It is created by the first run on an environment and found again by its identifier prefix on
- * later runs, so a run does not spend the limit of creations the application allows a person;
- * besides it, Bruno creates only the one of each run of the purchase of a plan
- * (../runtime/payments.spec.js), because this one has to stay on FREE. A project is never deleted,
- * so each run leaves its projects archived, where they do not count in the plan: the organization
- * grows by a few archived projects per run, which is its nature. A run that was interrupted is put
- * right by the next one, through the contract, before its first scenario.
+ * Ela é criada pela primeira execução em um ambiente e reencontrada pelo prefixo do identificador
+ * nas seguintes, e assim uma execução não gasta o limite de criações que a aplicação permite a uma
+ * pessoa; além dela, o Bruno só cria a de cada execução da contratação de um plano
+ * (../runtime/payments.spec.js), porque esta precisa continuar no FREE. Um projeto nunca é
+ * excluído, então cada execução deixa os dela arquivados, onde não contam no plano: a organização
+ * cresce alguns projetos arquivados por execução, o que é da natureza dela. Uma execução
+ * interrompida é consertada pela seguinte, pelo contrato, antes do primeiro cenário.
  */
 import { expect } from '@playwright/test';
 import {
@@ -22,23 +22,23 @@ import {
 } from './runtime-api.js';
 import { CARLA, signIn } from './sign-in.js';
 
-/** The identifier prefix of the organization, on every run. */
+/** O prefixo do identificador da organização, em toda execução. */
 const LABORATORY_SLUG = 'laboratorio-de-projetos-';
 
-/** Why a scenario is skipped when there is no organization to run it in. */
+/** Por que um cenário é pulado quando não há organização em que rodá-lo. */
 export const LIMIT_SPENT =
   'No organization of an earlier run exists, and the creation limit of this person is spent.';
 
 /**
- * The organization of these scenarios: the one a previous run created, or a new one.
+ * A organização destes cenários: a que uma execução anterior criou, ou uma nova.
  *
- * The creation limit is a production value no test relaxes: a first run that finds it spent
- * reports its scenarios as skipped, never as passed.
+ * O limite de criações é um valor de produção que nenhum teste afrouxa: uma primeira execução que o
+ * encontra gasto informa os cenários dela como pulados, nunca como aprovados.
  *
- * @param {import('@playwright/test').Page} page a page signed in as Bruno
- * @param {string} run what distinguishes the data of this run from the data of every other
- * @returns {Promise<{ id: string, name: string } | null>} null when there is none and the
- *   application does not let this person create one now
+ * @param {import('@playwright/test').Page} page uma página conectada como o Bruno
+ * @param {string} run o que distingue os dados desta execução dos dados de todas as outras
+ * @returns {Promise<{ id: string, name: string } | null>} null quando não há nenhuma e a aplicação
+ *   não deixa esta pessoa criar uma agora
  */
 export async function laboratory(page, run) {
   const existing = (await listOrganizations(page)).find(
@@ -55,10 +55,10 @@ export async function laboratory(page, run) {
 }
 
 /**
- * The active projects of the organization, as the application lists them.
+ * Os projetos ativos da organização, como a aplicação os lista.
  *
- * @param {import('@playwright/test').Page} page a page signed in as Bruno
- * @param {string} tenantId the organization
+ * @param {import('@playwright/test').Page} page uma página conectada como o Bruno
+ * @param {string} tenantId a organização
  * @returns {Promise<Array<{ id: string, name: string, status: string }>>}
  */
 export async function activeProjects(page, tenantId) {
@@ -66,10 +66,11 @@ export async function activeProjects(page, tenantId) {
 }
 
 /**
- * Puts the organization as a run should find it: no active project, so the whole plan is free.
+ * Deixa a organização como uma execução deve encontrá-la: nenhum projeto ativo, e assim o plano
+ * inteiro livre.
  *
- * @param {import('@playwright/test').Page} page a page signed in as Bruno
- * @param {string} tenantId the organization
+ * @param {import('@playwright/test').Page} page uma página conectada como o Bruno
+ * @param {string} tenantId a organização
  * @returns {Promise<void>}
  */
 export async function leaveAsFound(page, tenantId) {
@@ -79,16 +80,16 @@ export async function leaveAsFound(page, tenantId) {
 }
 
 /**
- * Makes Carla a member of the organization with the role of Membro, unless she already is.
+ * Torna a Carla membro da organização com o papel de Membro, a menos que ela já seja.
  *
- * She accepts on the invitation page with her own account, as any invited person does: the
- * application only lets the person an invitation was sent to accept it. A scenario that gives
- * her another role gives this one back; a run interrupted in between is put right here.
+ * Ela aceita na página do convite com a própria conta, como faz qualquer pessoa convidada: a
+ * aplicação só deixa aceitar quem recebeu o convite. Um cenário que dá a ela outro papel devolve
+ * este; uma execução interrompida no meio é consertada aqui.
  *
- * @param {import('@playwright/test').Page} page a page signed in as Bruno
- * @param {import('@playwright/test').Browser} browser where Carla's own session is opened
- * @param {string} tenantId the organization
- * @returns {Promise<string>} the identifier of Carla in the application
+ * @param {import('@playwright/test').Page} page uma página conectada como o Bruno
+ * @param {import('@playwright/test').Browser} browser onde a sessão da própria Carla é aberta
+ * @param {string} tenantId a organização
+ * @returns {Promise<string>} o identificador da Carla na aplicação
  */
 export async function withCarlaAsMember(page, browser, tenantId) {
   const carlaAmong = async () =>

@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Default {@link ListProjectsForIntegrationUseCase}: one keyset statement over the organization's
- * projects in a read-only transaction, {@code limit + 1} rows, no count. Access was decided before
- * it runs ({@link IntegrationProjectReading}).
+ * O {@link ListProjectsForIntegrationUseCase} padrão: um comando paginado por cursor sobre os
+ * projetos da organização, numa transação só de leitura, com {@code limit + 1} linhas e sem
+ * contagem. O acesso foi decidido antes de ele rodar ({@link IntegrationProjectReading}).
  */
 public final class DefaultListProjectsForIntegrationUseCase
     implements ListProjectsForIntegrationUseCase {

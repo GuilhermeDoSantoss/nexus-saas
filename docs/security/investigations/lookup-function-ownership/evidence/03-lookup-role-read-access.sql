@@ -41,18 +41,18 @@ select count(*) as memberships_visible, (select count(*) from public.tenants) as
 select count(*) = 3 as ok from public.memberships \gset
 \echo CHECK [:ok] with grants and FOR SELECT policies nexus_lookup reads the three memberships
 savepoint s;
--- a column that was not granted
+-- uma coluna que não foi concedida
 select slug from public.tenants;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 rollback to savepoint s;
--- no write privilege
+-- nenhum privilégio de escrita
 update public.memberships set role = 'OWNER';
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 rollback to savepoint s;
 delete from public.memberships;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 rollback to savepoint s;
--- no DDL: it owns no table
+-- nenhum DDL: ela não é dona de tabela nenhuma
 alter table public.memberships no force row level security;
 \echo CHECK-SQLSTATE expected=42501 observed=:SQLSTATE
 rollback to savepoint s;

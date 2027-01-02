@@ -10,8 +10,8 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import java.util.Objects;
 
 /**
- * Default {@link LockProPlanOfferUseCase}: the counter's row lock first, then the catalog. A plan
- * without a price stops the purchase with an error instead of selling it for nothing.
+ * O {@link LockProPlanOfferUseCase} padrão: primeiro o lock da linha do contador, depois o
+ * catálogo. Um plano sem preço interrompe a compra com um erro, em vez de ser vendido de graça.
  */
 public final class DefaultLockProPlanOfferUseCase implements LockProPlanOfferUseCase {
 

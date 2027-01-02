@@ -1,6 +1,6 @@
 /**
- * What becomes of a form when somebody else changed what it edits: nothing typed is lost, and
- * nothing somebody else did is overwritten without the person seeing it.
+ * O que é feito de um formulário quando outra pessoa mudou o que ele edita: nada do que foi
+ * digitado se perde, e nada do que outra pessoa fez é sobrescrito sem que a pessoa o veja.
  */
 import { describe, expect, it } from 'vitest';
 import { changedFields, mergeWithCurrent } from '../../src/shared/utils/version-merge.js';
@@ -132,7 +132,7 @@ describe('changedFields', () => {
       current,
     });
 
-    // The current version is the new base: the next save is the deliberate one.
+    // A versão atual é a nova base: o próximo salvamento é o deliberado.
     expect(changedFields({ fields: FIELDS, base: current, typed: values })).toEqual({
       name: 'Portal 2.0',
     });

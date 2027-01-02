@@ -1,11 +1,11 @@
-%% Nexus SaaS - optimistic concurrency with ETag and If-Match (API-04, ORG-03).
-%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/shared/adapter/inbound/web/VersionPrecondition.java,
+%% Nexus SaaS - concorrência otimista com ETag e If-Match (API-04, ORG-03).
+%% Sustentado por: backend/src/main/java/com/guilhermedosantoss/nexus/shared/adapter/inbound/web/VersionPrecondition.java,
 %% organizations/adapter/inbound/web/OrganizationController.java,
 %% organizations/adapter/outbound/persistence/JdbcOrganizationRepository.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/organizations/application/usecase/OrganizationWorkspaceIntegrationTest.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/organizations/adapter/inbound/web/OrganizationWorkspaceHttpIntegrationTest.java,
 %% docs/api/CONDITIONAL_REQUESTS.md.
-%% Colours and border styles come from theme/<theme>.classes.mmd; never write a colour here.
+%% Cores e estilos de borda vêm de theme/<tema>.classes.mmd: nunca escrever uma cor aqui.
 flowchart TB
   accTitle: Concorrência otimista com ETag e If-Match
   accDescr {

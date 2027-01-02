@@ -58,13 +58,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Project participants (PRJ-05) on PostgreSQL, as the runtime role, through the real resolver,
- * matrix, project lock, membership pair lock and audit trail; and the end of a membership ({@code
- * ACC-02}) removing every assignment (GOV-05 Q6). Every outcome is read back as the superuser: rows
- * of {@code project_members}, audit events, and what each person can read.
+ * Os participantes do projeto (PRJ-05) no PostgreSQL, como a role de runtime, pelo resolvedor, pela
+ * matriz, pelo lock do projeto, pelo lock do par de memberships e pela trilha de auditoria reais; e
+ * o fim de uma membership ({@code ACC-02}) removendo toda participação (GOV-05 Q6). Todo resultado
+ * é lido de volta como o superusuário: as linhas de {@code project_members}, os eventos de
+ * auditoria e o que cada pessoa pode ler.
  *
- * <p>Organization A has one member of each role and a project its OWNER created through the real
- * creation (OWNER assigned). Organization B has its own OWNER and a member of its own.
+ * <p>A organização A tem um membro de cada papel e um projeto que o OWNER dela criou pela criação
+ * real (OWNER participante). A B tem o próprio OWNER e um membro próprio.
  */
 @IntegrationTest
 class ProjectParticipantsIntegrationTest {
@@ -122,11 +123,11 @@ class ProjectParticipantsIntegrationTest {
         create.execute(new CreateProjectCommand(resolver.resolve(owner, a), "Equipe", null)).id();
   }
 
-  // ------------------------------------------------------------------------------ assigning
+  // -------------------------------------------------------------------------------------- inclusão
 
   /**
-   * OWNER, ADMIN and an assigned MANAGER assign: one row, one event with the assigner as actor, and
-   * the assigned person can now read the project. Assigning again changes nothing.
+   * OWNER, ADMIN e um MANAGER participante incluem: uma linha, um evento com quem incluiu como
+   * autor, e a pessoa incluída agora pode ler o projeto. Incluir de novo não muda nada.
    */
   @Test
   void managersAssignAndTheAssignedMemberSeesTheProject() throws SQLException {
@@ -136,7 +137,7 @@ class ProjectParticipantsIntegrationTest {
     for (int index = 0; index < assigners.size(); index++) {
       AuthenticatedIdentity target = targets.get(index);
       if (target == admin) {
-        // ADMIN reads every project; the assignment adds nothing to what it sees.
+        // O ADMIN lê todos os projetos; a participação não acrescenta nada ao que ele vê.
         assertThat(readAs(target)).isTrue();
       } else {
         assertThatThrownBy(() -> readAs(target)).isInstanceOf(ProjectNotFoundException.class);
@@ -151,7 +152,7 @@ class ProjectParticipantsIntegrationTest {
     }
   }
 
-  /** Removing an assignment hides the project again; removing it twice changes nothing. */
+  /** Remover uma participação oculta o projeto de novo; removê-la duas vezes não muda nada. */
   @Test
   void unassigningHidesTheProjectAgain() throws SQLException {
     assign.execute(command(owner, member));
@@ -166,9 +167,9 @@ class ProjectParticipantsIntegrationTest {
   }
 
   /**
-   * MEMBER and VIEWER manage no project's members, even assigned (403, before any transaction); an
-   * unassigned MANAGER does not see the project (404); a project of another organization and an
-   * unknown one are not found. Nothing is written in any case.
+   * MEMBER e VIEWER não administram os participantes de projeto nenhum, nem participando (403,
+   * antes de qualquer transação); um MANAGER que não participa não vê o projeto (404); um projeto
+   * de outra organização e um desconhecido não são encontrados. Nada é gravado em nenhum caso.
    */
   @Test
   void callersWhoMayNotManageMembersChangeNothing() throws SQLException {
@@ -198,10 +199,10 @@ class ProjectParticipantsIntegrationTest {
   }
 
   /**
-   * FR-PRJ-06 and invariant I7: only an active member of this organization can be assigned. A
-   * revoked member, a member of another organization and an unknown identity are refused the same
-   * way, and nothing is written; the composite foreign key would refuse a cross-organization row
-   * even without the check.
+   * FR-PRJ-06 e invariante I7: só um membro ativo desta organização pode ser incluído. Um membro
+   * revogado, um de outra organização e uma identidade desconhecida são recusados do mesmo jeito, e
+   * nada é gravado; a foreign key composta recusaria uma linha entre organizações mesmo sem a
+   * conferência.
    */
   @Test
   void onlyActiveMembersOfTheOrganizationCanBeAssigned() throws SQLException {
@@ -221,8 +222,8 @@ class ProjectParticipantsIntegrationTest {
   }
 
   /**
-   * An archived project is read-only (FR-PRJ-08): assigning and unassigning answer {@code 409} and
-   * nothing changes, while its members are still listed.
+   * Um projeto arquivado é só de leitura (FR-PRJ-08): incluir e remover respondem {@code 409}, e
+   * nada muda, enquanto os participantes dele continuam sendo listados.
    */
   @Test
   void anArchivedProjectKeepsItsMembersAndRefusesChanges() throws SQLException {
@@ -239,10 +240,10 @@ class ProjectParticipantsIntegrationTest {
   }
 
   /**
-   * No assignment is protected (approved on 2026-12-25): the creator can be removed, and a MANAGER
-   * can remove itself, losing the project at its next request. Only the participation goes:
-   * created_by and the audit history stay, and OWNER and ADMIN keep reading the project, so it is
-   * never orphaned.
+   * Nenhuma participação é protegida (aprovado em 2026-12-25): quem criou o projeto pode ser
+   * removido, e um MANAGER pode remover a si mesmo, perdendo o projeto já na requisição seguinte.
+   * Só a participação sai: created_by e o histórico de auditoria ficam, e OWNER e ADMIN continuam
+   * lendo o projeto, então ele nunca fica órfão.
    */
   @Test
   void theCreatorAndTheCallerItselfCanBeRemoved() throws SQLException {
@@ -256,7 +257,7 @@ class ProjectParticipantsIntegrationTest {
     assertThat(readAs(owner)).isTrue();
     assertThat(readAs(admin)).isTrue();
     assertThat(ProjectFixture.stored(a, project)).isEqualTo("Equipe|-|0|ACTIVE");
-    // Only the participation goes: the creator and the history stay as they were.
+    // Só a participação sai: o autor e o histórico ficam como estavam.
     assertThat(text("select created_by::text from public.projects where id = ?", project.value()))
         .containsExactly(owner.identityId().toString());
     assertThat(
@@ -270,11 +271,12 @@ class ProjectParticipantsIntegrationTest {
         .containsExactly("project.created project.member_unassigned project.member_unassigned");
   }
 
-  // ------------------------------------------------------------------------------ re-checks
+  // ---------------------------------------------------------------------------- novas conferências
 
   /**
-   * The caller's role is read again, locked, in the transaction: a MANAGER revoked after its
-   * request was resolved gets {@code 404 tenant.not_found}; one demoted to MEMBER gets {@code 403}.
+   * O papel de quem chama é lido de novo, travado, na transação: um MANAGER revogado depois de a
+   * requisição dele ser resolvida recebe {@code 404 tenant.not_found}; um rebaixado para MEMBER
+   * recebe {@code 403}.
    */
   @Test
   void aRoleLostAfterResolutionIsCaughtInTheTransaction() throws SQLException {
@@ -293,7 +295,7 @@ class ProjectParticipantsIntegrationTest {
     assertThat(rows(project)).containsExactlyInAnyOrder(owner, manager);
   }
 
-  /** The audit trail fails after the row was written: the assignment is rolled back. */
+  /** A trilha de auditoria falha depois de a linha ser gravada: a inclusão é desfeita. */
   @Test
   void aFailingAuditUndoesTheAssignment() throws SQLException {
     AssignProjectMemberUseCase failing =
@@ -315,13 +317,13 @@ class ProjectParticipantsIntegrationTest {
     assertThat(eventsOf(project)).isZero();
   }
 
-  // ------------------------------------------------------------------------------ departure
+  // ----------------------------------------------------------------------------------------- saída
 
   /**
-   * GOV-05 Q6: removing a member from the organization removes its assignments in every project,
-   * archived ones included, in the same transaction, each audited with the administrator as actor.
-   * When the same membership becomes active again (the transition a new invitation performs,
-   * ACC-04), the person sees no old project: it starts from nothing.
+   * GOV-05 Q6: remover um membro da organização remove as participações dele em todo projeto,
+   * inclusive os arquivados, na mesma transação, cada uma com um evento de auditoria com o
+   * administrador como autor. Quando a mesma membership volta a ficar ativa (a transição que um
+   * convite novo faz, ACC-04), a pessoa não vê projeto antigo nenhum: começa do nada.
    */
   @Test
   void aMemberWhoLeavesAndReturnsGetsNoOldProjectBack() throws SQLException {
@@ -352,7 +354,7 @@ class ProjectParticipantsIntegrationTest {
         .isEmpty();
   }
 
-  /** The departure's cleanup fails: the removal itself is rolled back, assignments included. */
+  /** A limpeza na saída falha: a própria remoção é desfeita, inclusive as participações. */
   @Test
   void aFailingDepartureCleanupUndoesTheRemoval() throws SQLException {
     assign.execute(command(owner, member));
@@ -373,7 +375,7 @@ class ProjectParticipantsIntegrationTest {
     assertThat(readAs(member)).isTrue();
   }
 
-  /** A departure in organization B leaves A untouched, even for a person in both. */
+  /** Uma saída na organização B deixa A intacta, mesmo para uma pessoa que é das duas. */
   @Test
   void aDepartureTouchesOnlyItsOrganization() throws SQLException {
     scenario.grant(b, member.identityId(), MembershipRole.MEMBER);
@@ -386,11 +388,11 @@ class ProjectParticipantsIntegrationTest {
     assertThat(readAs(member)).isTrue();
   }
 
-  // ------------------------------------------------------------------------------ listing
+  // -------------------------------------------------------------------------------------- listagem
 
   /**
-   * Whoever reads the project lists its members in identity order, page by page with no gap or
-   * repetition; whoever does not read it gets {@code 404}.
+   * Quem lê o projeto lista os participantes dele na ordem da identidade, página a página, sem
+   * falha nem repetição; quem não o lê recebe {@code 404}.
    */
   @Test
   void readersListTheMembersPageByPage() throws SQLException {
@@ -403,7 +405,7 @@ class ProjectParticipantsIntegrationTest {
     KeysetSlice<ProjectMember> third =
         page(viewer, new PageRequest<>(second.continueAfter(ProjectMember::identityId), 2));
 
-    // Canonical lowercase text sorts like PostgreSQL's uuid order (bytewise).
+    // O texto canônico em minúsculas segue a mesma ordem do uuid no PostgreSQL (por bytes).
     List<String> listed =
         Stream.of(first, second, third)
             .flatMap(slice -> slice.items().stream())
@@ -423,7 +425,7 @@ class ProjectParticipantsIntegrationTest {
         .isInstanceOf(ProjectNotFoundException.class);
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private ProjectMemberCommand command(AuthenticatedIdentity caller, AuthenticatedIdentity target) {
     return new ProjectMemberCommand(resolver.resolve(caller, a), project, target.identityId());
@@ -476,7 +478,7 @@ class ProjectParticipantsIntegrationTest {
             .getFirst());
   }
 
-  // The REVOKED to ACTIVE transition a new invitation performs on the same row (ACC-04).
+  // A transição de REVOKED para ACTIVE que um convite novo faz na mesma linha (ACC-04).
   private static void reactivate(TenantId tenant, IdentityId person, String role)
       throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsSuperuser();

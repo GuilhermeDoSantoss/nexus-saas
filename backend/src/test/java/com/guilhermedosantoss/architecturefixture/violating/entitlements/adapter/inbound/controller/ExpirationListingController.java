@@ -3,7 +3,7 @@ package com.guilhermedosantoss.architecturefixture.violating.entitlements.adapte
 import com.guilhermedosantoss.architecturefixture.violating.entitlements.application.usecase.FindExpiredPlansUseCase;
 import java.util.List;
 
-/** Violation: a request reads which organizations, of the whole platform, lost their paid plan. */
+/** Violação: uma requisição lê quais organizações, da plataforma inteira, perderam o plano pago. */
 public final class ExpirationListingController {
 
   private final FindExpiredPlansUseCase findExpiredPlans;

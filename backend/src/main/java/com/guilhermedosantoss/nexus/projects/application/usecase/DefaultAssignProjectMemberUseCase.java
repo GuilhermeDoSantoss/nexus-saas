@@ -13,11 +13,11 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import java.util.Objects;
 
 /**
- * Default {@link AssignProjectMemberUseCase}: the shared locks and re-checks of {@link
- * ProjectMemberAdministration}, then the target must hold an active membership of this organization
- * ({@code 404 project.member_not_found} otherwise), then the assignment is recorded and, only if it
- * is new, {@code project.member_assigned} is audited. Any role may be assigned; the matrix decides
- * what the assignment lets it do.
+ * O {@link AssignProjectMemberUseCase} padrão: os locks e as novas conferências comuns de {@link
+ * ProjectMemberAdministration}; depois, o alvo tem de ter uma membership ativa nesta organização
+ * (senão, {@code 404 project.member_not_found}); depois a participação é gravada e, só se for nova,
+ * {@code project.member_assigned} é auditado. Qualquer papel pode participar; é a matriz que decide
+ * o que a participação permite a ele.
  */
 public final class DefaultAssignProjectMemberUseCase implements AssignProjectMemberUseCase {
 

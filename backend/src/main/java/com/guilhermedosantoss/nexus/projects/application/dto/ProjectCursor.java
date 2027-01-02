@@ -5,15 +5,17 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Position in the project list (PRJ-02, {@code API-02}): the creation time and the identifier of
- * the last project of the previous page. The list's total order is newest first, ties broken by the
- * identifier, so two projects created in the same microsecond never swap places between pages.
+ * Posição na lista de projetos (PRJ-02, {@code API-02}): a data de criação e o identificador do
+ * último projeto da página anterior. A ordem total da lista é do mais recente ao mais antigo, com
+ * desempate pelo identificador, então dois projetos criados no mesmo microssegundo nunca trocam de
+ * lugar entre páginas.
  *
- * <p>A position, never a permission: the scope is decided again on every page, so a cursor kept by
- * a member who lost access shows nothing it should no longer see.
+ * <p>É uma posição, nunca uma permissão: o alcance é decidido de novo a cada página, então um
+ * cursor guardado por um membro que perdeu o acesso não mostra nada que ele não deva mais ver.
  *
- * @param createdAt creation time of the last project shown, at the database's microsecond precision
- * @param id identifier of the last project shown
+ * @param createdAt a data de criação do último projeto mostrado, na precisão de microssegundos do
+ *     banco
+ * @param id o identificador do último projeto mostrado
  */
 public record ProjectCursor(Instant createdAt, ProjectId id) {
 

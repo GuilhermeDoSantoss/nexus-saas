@@ -1,17 +1,17 @@
 /**
- * How the tasks are being looked at: as a board or as a list, whose they are and, in the list, in
- * which state.
+ * Como as tarefas estão sendo vistas: em quadro ou em lista, de quem são e, na lista, em que
+ * situação.
  *
- * The choice is kept in the address of the page, so a reload keeps it, a link carries it to
- * somebody else, and two tabs can look at the same project in two ways. "Minhas tarefas" is
- * written as `me` and not as an identifier: the link means the tasks of whoever opens it.
+ * A escolha fica no endereço da página, então uma recarga a mantém, um link a leva a outra pessoa,
+ * e duas abas podem ver o mesmo projeto de dois jeitos. "Minhas tarefas" é escrito como `me`, e não
+ * como um identificador: o link quer dizer as tarefas de quem o abrir.
  *
- * The address is input like any other. It is read once, when the page opens, and whatever is not
- * a value this screen knows counts as absent: it never becomes part of a request.
+ * O endereço é uma entrada como qualquer outra. É lido uma vez, quando a página abre, e o que não
+ * for um valor que esta tela conhece conta como ausente: nunca vira parte de uma requisição.
  *
- * There is no filter for what is late nor for what has no assignee, because the API has none
- * (tasks-api.js): filtering the page on screen would leave out, without saying so, the tasks of
- * the other pages.
+ * Não há filtro para o que está atrasado nem para o que não tem responsável, porque a API não tem
+ * nenhum (tasks-api.js): filtrar a página na tela deixaria de fora, sem dizer, as tarefas das
+ * outras páginas.
  */
 import { selectField, selectOption } from '../../shared/components/fields.js';
 import { el } from '../../shared/utils/dom.js';
@@ -20,13 +20,13 @@ import { TASK_STATUS_CODES, isTaskStatus, taskStatusLabel } from './task-view.js
 
 /** @typedef {import('./tasks-api.js').TaskStatus} TaskStatus */
 
-/** The assignee filter that means whoever is signed in. */
+/** O filtro por responsável que quer dizer quem está conectado. */
 export const MINE = 'me';
 
-/** From this width on, the columns of the board fit side by side (components.css). */
+/** A partir desta largura, as colunas do quadro cabem lado a lado (components.css). */
 const ROOM_FOR_THE_BOARD = '(width >= 992px)';
 
-/** The two ways to look at the tasks, in the order of the control. */
+/** As duas formas de ver as tarefas, na ordem do controle. */
 const VIEWS = [
   { view: 'board', option: 'Quadro' },
   { view: 'list', option: 'Lista' },
@@ -34,20 +34,20 @@ const VIEWS = [
 
 /**
  * @typedef {object} TaskSelection
- * @property {'board' | 'list'} view how the tasks are shown
- * @property {TaskStatus | null} status the state shown by the list; null for every state. The
- *   board shows a column for each state and does not use it
- * @property {string | null} assignee whose tasks: {@link MINE}, the identifier of a person, or
- *   null for everybody's
+ * @property {'board' | 'list'} view como as tarefas são mostradas
+ * @property {TaskStatus | null} status a situação que a lista mostra; null para todas. O quadro
+ *   mostra uma coluna para cada uma e não usa este campo
+ * @property {string | null} assignee de quem são as tarefas: {@link MINE}, o identificador de uma
+ *   pessoa, ou null para as de todos
  */
 
 /**
- * The selection the address names.
+ * A seleção que o endereço nomeia.
  *
- * With no view in the address, the board opens where its columns fit and the list everywhere
- * else: on a phone the board shows one column at a time and hides the others.
+ * Sem uma forma de ver no endereço, o quadro abre onde as colunas cabem e a lista em todo o resto:
+ * em um celular, o quadro mostra uma coluna por vez e esconde as outras.
  *
- * @param {string} [search] the query string of the address; defaults to the current one
+ * @param {string} [search] a parte de consulta do endereço; por padrão, a atual
  * @returns {TaskSelection}
  */
 export function taskSelectionInAddress(search = window.location.search) {
@@ -68,8 +68,8 @@ export function taskSelectionInAddress(search = window.location.search) {
 }
 
 /**
- * Writes the selection in the address, in place: going back leaves the page, it does not undo a
- * filter.
+ * Escreve a seleção no endereço, no lugar da anterior: voltar sai da página, e não desfaz um
+ * filtro.
  *
  * @param {TaskSelection} selection
  * @returns {void}
@@ -87,10 +87,10 @@ export function keepTaskSelection({ view, status, assignee }) {
 }
 
 /**
- * The control that chooses between the board and the list.
+ * O controle que escolhe entre o quadro e a lista.
  *
- * @param {'board' | 'list'} selected the view on screen
- * @param {(view: 'board' | 'list') => void} onChange called with the view chosen
+ * @param {'board' | 'list'} selected a forma que está na tela
+ * @param {(view: 'board' | 'list') => void} onChange chamada com a forma escolhida
  * @returns {HTMLElement}
  */
 export function viewSwitch(selected, onChange) {
@@ -122,10 +122,10 @@ export function viewSwitch(selected, onChange) {
 }
 
 /**
- * The filter by state, for the list.
+ * O filtro por situação, para a lista.
  *
- * @param {TaskStatus | null} selected the state filtered by
- * @param {(status: TaskStatus | null) => void} onChange called with the state chosen
+ * @param {TaskStatus | null} selected a situação filtrada
+ * @param {(status: TaskStatus | null) => void} onChange chamada com a situação escolhida
  * @returns {HTMLElement}
  */
 export function statusFilter(selected, onChange) {
@@ -144,20 +144,20 @@ export function statusFilter(selected, onChange) {
 }
 
 /**
- * The filter by assignee.
+ * O filtro por responsável.
  *
- * It starts with everybody's tasks, the person's own and, when the address names somebody else,
- * that person, so that what is being filtered is always written on the control. The other
- * participants of the project arrive later (`offer`).
+ * Ele começa com as tarefas de todos, as da própria pessoa e, quando o endereço nomeia outra, essa
+ * pessoa, para o que está sendo filtrado estar sempre escrito no controle. Os outros participantes
+ * do projeto chegam depois (`offer`).
  *
  * @param {object} options
- * @param {string | null} options.selected whose tasks are shown ({@link TaskSelection})
- * @param {string} options.ownId identifier of the signed-in person, who is "Minhas tarefas"
- * @param {(identityId: string) => string} options.nameOf the name a person is shown by
- * @param {(assignee: string | null) => void} options.onChange called with the choice
- * @returns {{ element: HTMLElement, offer: (identityIds: Iterable<string>) => void, clear: () => void }}
- *   `offer` lists the participants, keeping what is chosen; `clear` goes back to everybody's
- *   tasks without calling `onChange`
+ * @param {string | null} options.selected de quem são as tarefas mostradas ({@link TaskSelection})
+ * @param {string} options.ownId o identificador da pessoa conectada, que é "Minhas tarefas"
+ * @param {(identityId: string) => string} options.nameOf o nome por que uma pessoa é mostrada
+ * @param {(assignee: string | null) => void} options.onChange chamada com a escolha
+ * @returns {{ element: HTMLElement, offer: (identityIds: Iterable<string>) => void, clear: () =>
+ *   void }} `offer` lista os participantes, mantendo o que está escolhido; `clear` volta às tarefas
+ *   de todos sem chamar `onChange`
  */
 export function assigneeFilter({ selected, ownId, nameOf, onChange }) {
   const { group, input } = selectField({
@@ -167,7 +167,7 @@ export function assigneeFilter({ selected, ownId, nameOf, onChange }) {
     choices: [],
   });
 
-  /** Writes the choices, with `chosen` taken and always among them. */
+  /** Escreve as opções, com `chosen` escolhida e sempre entre elas. */
   function write(identityIds, chosen) {
     const others = new Set(identityIds);
     others.delete(ownId);

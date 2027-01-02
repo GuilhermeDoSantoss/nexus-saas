@@ -12,9 +12,9 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import java.util.Objects;
 
 /**
- * Default {@link GetOrganizationUseCase}: the permission matrix, then one read-only tenant
- * transaction that reads the organization of the context. Row-Level Security limits the read to
- * that organization; the role in the answer is the one resolved for this request.
+ * O {@link GetOrganizationUseCase} padrão: a matriz de permissões e depois uma transação de tenant
+ * só de leitura, que lê a organização do contexto. O Row-Level Security limita a leitura a essa
+ * organização; o papel da resposta é o resolvido para esta requisição.
  */
 public final class DefaultGetOrganizationUseCase implements GetOrganizationUseCase {
 
@@ -41,8 +41,9 @@ public final class DefaultGetOrganizationUseCase implements GetOrganizationUseCa
             () ->
                 organizations
                     .findById(access.context().tenantId())
-                    // The resolver found the organization a moment ago and organizations are
-                    // never deleted; absent here means it is not this transaction's to see.
+                    // O resolvedor encontrou a organização há um instante, e organizações nunca são
+                    // apagadas; não a encontrar aqui significa que ela não está à vista desta
+                    // transação.
                     .orElseThrow(TenantNotFoundException::new));
     return OrganizationViews.details(organization, organization.version(), access.role());
   }

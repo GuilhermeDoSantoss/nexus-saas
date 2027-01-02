@@ -12,13 +12,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires what other modules ask about memberships: the lookup the tenant access resolver relies on
- * ({@code ISO-06}), and the in-transaction role check of capabilities that must act with the role
- * still held at commit ({@code PRJ-01}).
+ * Monta o que outros módulos perguntam sobre memberships: a consulta em que o resolvedor de acesso
+ * à organização se apoia ({@code ISO-06}) e a conferência de papel dentro da transação, das
+ * capacidades que têm de agir com o papel que a pessoa ainda tem na confirmação ({@code PRJ-01}).
  *
- * <p>Only the use cases are meant for other modules, through {@link FindActiveMembershipUseCase}
- * and {@link LockMembershipRoleUseCase} and {@link LockMemberPairUseCase}. No HTTP route exposes
- * them.
+ * <p>Só os casos de uso são para outros módulos: {@link FindActiveMembershipUseCase}, {@link
+ * LockMembershipRoleUseCase} e {@link LockMemberPairUseCase}. Nenhuma rota HTTP os expõe.
  */
 @Configuration(proxyBeanMethods = false)
 class MembershipLookupConfiguration {

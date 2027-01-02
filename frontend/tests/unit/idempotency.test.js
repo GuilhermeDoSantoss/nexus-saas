@@ -1,8 +1,8 @@
-/** Idempotency keys follow the intent of the person, not each request. */
+/** As chaves de idempotência seguem a intenção da pessoa, e não cada requisição. */
 import { describe, expect, it } from 'vitest';
 import { createIdempotentIntent, newIdempotencyKey } from '../../src/shared/api/idempotency.js';
 
-/** The format the API accepts (openapi/nexus-api.yaml, `Idempotency-Key`). */
+/** O formato que a API aceita (openapi/nexus-api.yaml, `Idempotency-Key`). */
 const ACCEPTED_BY_THE_API = /^[A-Za-z0-9_-]{16,128}$/;
 
 describe('newIdempotencyKey', () => {

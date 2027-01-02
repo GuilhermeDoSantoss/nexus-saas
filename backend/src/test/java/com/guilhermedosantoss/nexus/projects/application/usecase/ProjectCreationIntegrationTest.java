@@ -67,12 +67,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.CannotAcquireLockException;
 
 /**
- * Project creation with its quota (PRJ-01, ENT-02) on PostgreSQL, as the runtime role, through the
- * real resolver, permission matrix, quota reservation, membership lock, store and audit trail.
- * Every assertion about the outcome reads the tables back as the superuser.
+ * A criação de projetos com a quota dela (PRJ-01, ENT-02) no PostgreSQL, como a role de runtime,
+ * pelo resolvedor, pela matriz de permissões, pela reserva da quota, pelo lock da membership, pelo
+ * armazenamento e pela trilha de auditoria reais. Toda conferência do resultado lê as tabelas de
+ * volta como o superusuário.
  *
- * <p>Organization A has one member of each role; organization B has its own OWNER. Both start on
- * FREE with zero active projects, as provisioning leaves them.
+ * <p>A organização A tem um membro de cada papel; a B tem o próprio OWNER. As duas partem do FREE
+ * com zero projetos ativos, como a criação da organização as deixa.
  */
 @IntegrationTest
 class ProjectCreationIntegrationTest {
@@ -119,12 +120,12 @@ class ProjectCreationIntegrationTest {
     ownerOfB = member(b, "owner-b", MembershipRole.OWNER);
   }
 
-  // ------------------------------------------------------------------------------ who creates
+  // ------------------------------------------------------------------------------------- quem cria
 
   /**
-   * Scenarios 1 to 3, 16 to 19: OWNER, ADMIN and MANAGER each create a project. Each one is stored
-   * ACTIVE at version 0 with its creator, the creator is assigned to it, the counter advances by
-   * one and one {@code project.created} event names it, with the creator as actor.
+   * Cenários 1 a 3, 16 a 19: OWNER, ADMIN e MANAGER criam um projeto cada. Cada um é gravado ACTIVE
+   * na versão 0 com o autor dele, o autor passa a participar, o contador avança em um, e um evento
+   * {@code project.created} o nomeia, com quem o criou como autor.
    */
   @Test
   void ownerAdminAndManagerCreateAndEverythingIsStoredOnce() throws SQLException {
@@ -164,7 +165,7 @@ class ProjectCreationIntegrationTest {
     assertThat(counter(b)).isZero();
   }
 
-  /** Scenarios 4 and 5: MEMBER and VIEWER are refused and nothing is written. */
+  /** Cenários 4 e 5: MEMBER e VIEWER são recusados, e nada é gravado. */
   @Test
   void memberAndViewerCreateNothing() throws SQLException {
     for (AuthenticatedIdentity refused : List.of(member, viewer)) {
@@ -174,9 +175,9 @@ class ProjectCreationIntegrationTest {
     assertNothingCreated(a);
   }
 
-  // -------------------------------------------------------------------------------- the quota
+  // --------------------------------------------------------------------------------------- a quota
 
-  /** FREE with zero, then four, then five active projects: the sixth creation is refused. */
+  /** FREE com zero, depois quatro, depois cinco projetos ativos: a sexta criação é recusada. */
   @Test
   void freeAllowsFiveActiveProjectsAndRefusesTheSixth() throws SQLException {
     ProjectQuotaScenario.occupy(a, owner.identityId(), 4);
@@ -191,7 +192,7 @@ class ProjectCreationIntegrationTest {
     assertThat(counter(a)).isEqualTo(5);
     assertThat(activeProjects(a)).isEqualTo(5);
     assertThat(audited(a, CREATED)).isEqualTo(1);
-    // Scoped to the organization: other tests of the shared database create their own "Sexto".
+    // Restrito à organização: outros testes do banco compartilhado criam o próprio "Sexto".
     assertThat(
             text(
                 "select count(*)::text from public.projects where tenant_id = ? and name = 'Sexto'",
@@ -199,7 +200,7 @@ class ProjectCreationIntegrationTest {
         .containsExactly("0");
   }
 
-  /** PRO in force: 49 active projects leave one slot of 50; the 51st is refused. */
+  /** PRO em vigor: 49 projetos ativos deixam uma vaga de 50; o 51º é recusado. */
   @Test
   void proInForceAllowsFiftyActiveProjects() throws SQLException {
     Instant now = Instant.now();
@@ -217,9 +218,9 @@ class ProjectCreationIntegrationTest {
   }
 
   /**
-   * GOV-15 and FR-ENT-07: a PRO period that ended, or one suspended after a reversal, leaves the
-   * FREE limit. An organization with twelve active projects is refused, and none of them is
-   * touched.
+   * GOV-15 e FR-ENT-07: um período do PRO que terminou, ou um suspenso depois de uma reversão,
+   * deixa o limite do FREE. Uma organização com doze projetos ativos é recusada, e nenhum deles é
+   * tocado.
    */
   @Test
   void anEndedOrSuspendedPaidPeriodLeavesTheFreeLimitAndTouchesNothing() throws SQLException {
@@ -236,9 +237,9 @@ class ProjectCreationIntegrationTest {
     assertThat(activeProjects(a)).isEqualTo(12);
   }
 
-  // ---------------------------------------------------------------------------- atomicity
+  // ----------------------------------------------------------------------------------- atomicidade
 
-  /** The project is inserted, then the step after fails: project and slot are both rolled back. */
+  /** O projeto é inserido, e o passo seguinte falha: projeto e vaga são desfeitos. */
   @Test
   void aFailureAfterTheProjectInsertRollsBackTheProjectAndTheSlot() throws SQLException {
     ProjectRepository failingAfterInsert =
@@ -261,7 +262,7 @@ class ProjectCreationIntegrationTest {
     assertNothingCreated(a);
   }
 
-  /** The counter update fails after the lock and the decision: nothing is created. */
+  /** A atualização do contador falha depois do lock e da decisão: nada é criado. */
   @Test
   void aFailureWhileAdvancingTheCounterCreatesNothing() throws SQLException {
     ProjectQuotaRepository failingCounter =
@@ -302,8 +303,8 @@ class ProjectCreationIntegrationTest {
   }
 
   /**
-   * Scenario 21: the audit insert happens, then fails. Project, assignment, slot and event are all
-   * rolled back; a retry afterwards succeeds and takes exactly one slot.
+   * Cenário 21: a inserção da auditoria acontece e depois falha. Projeto, participação, vaga e
+   * evento são todos desfeitos; repetir depois dá certo e ocupa exatamente uma vaga.
    */
   @Test
   void aFailingAuditRollsEverythingBackAndARetrySucceeds() throws SQLException {
@@ -329,7 +330,7 @@ class ProjectCreationIntegrationTest {
     assertThat(audited(a, CREATED)).isEqualTo(1);
   }
 
-  /** A failure right after the slot was taken, before the project: the slot is given back. */
+  /** Uma falha logo depois de a vaga ser ocupada, antes do projeto: a vaga é devolvida. */
   @Test
   void aFailureRightAfterTheReservationGivesTheSlotBack() throws SQLException {
     CreateProjectUseCase failing =
@@ -348,9 +349,9 @@ class ProjectCreationIntegrationTest {
     assertNothingCreated(a);
   }
 
-  // ------------------------------------------------------------- the request in flight
+  // --------------------------------------------------------------------- a requisição em andamento
 
-  /** Scenario 11: the membership is revoked after the request was resolved. */
+  /** Cenário 11: a membership é revogada depois de a requisição ser resolvida. */
   @Test
   void aMembershipRevokedAfterResolutionCreatesNothing() throws SQLException {
     TenantAccess resolved = resolver.resolve(manager, a);
@@ -361,7 +362,10 @@ class ProjectCreationIntegrationTest {
     assertNothingCreated(a);
   }
 
-  /** A MANAGER demoted to MEMBER after the request was resolved: the role held now decides. */
+  /**
+   * Um MANAGER rebaixado para MEMBER depois de a requisição ser resolvida: decide o papel que ele
+   * tem agora.
+   */
   @Test
   void aRoleLostAfterResolutionCreatesNothing() throws SQLException {
     TenantAccess resolved = resolver.resolve(manager, a);
@@ -373,11 +377,12 @@ class ProjectCreationIntegrationTest {
   }
 
   /**
-   * The share lock is what makes the re-check hold at commit. The creation pauses right after the
-   * role re-check and before its insert, the one window no foreign key lock covers yet; an OWNER
-   * demoting that MANAGER then waits (PostgreSQL shows the wait) until the creation commits, and
-   * only then applies. The project exists, created by a MANAGER, and the member is a MEMBER
-   * afterwards; the demotion never slips between the decision and the write.
+   * É o lock compartilhado que faz a nova conferência valer na confirmação. A criação para logo
+   * depois de conferir de novo o papel e antes da inserção dela, a única janela que nenhum lock de
+   * foreign key cobre ainda; um OWNER que rebaixa esse MANAGER então espera (o PostgreSQL mostra a
+   * espera) até a criação confirmar, e só depois se aplica. O projeto existe, criado por um
+   * MANAGER, e o membro é MEMBER depois disso; o rebaixamento nunca entra entre a decisão e a
+   * escrita.
    */
   @Test
   void aDemotionWaitsForACreationInFlight(@Autowired ChangeMemberRoleUseCase changeRole)
@@ -428,7 +433,7 @@ class ProjectCreationIntegrationTest {
         .containsExactly("MEMBER");
   }
 
-  /** Scenario 10: a suspended organization is refused when the request is resolved. */
+  /** Cenário 10: uma organização suspensa é recusada quando a requisição é resolvida. */
   @Test
   void aSuspendedOrganizationIsRefusedBeforeAnyCreation() throws SQLException {
     TenantAccessScenario.suspend(a);
@@ -438,10 +443,11 @@ class ProjectCreationIntegrationTest {
     assertNothingCreated(a);
   }
 
-  // ------------------------------------------------------------ broken data, wrong use
+  // ------------------------------------------------------------------- dados quebrados, uso errado
 
   /**
-   * A missing counter or a missing FREE baseline fails closed: never a creation without a limit.
+   * Um contador ausente ou a falta do FREE de base é recusada por segurança: nunca uma criação sem
+   * limite.
    */
   @Test
   void aBrokenProvisioningFailsClosed() throws SQLException {
@@ -456,7 +462,7 @@ class ProjectCreationIntegrationTest {
     assertNothingCreated(b);
   }
 
-  /** The reservation never runs on its own: outside a tenant transaction it fails untouched. */
+  /** A reserva nunca roda sozinha: fora de uma transação de tenant ela falha sem tocar em nada. */
   @Test
   void theReservationRefusesToRunOutsideATransaction() throws SQLException {
     assertThatThrownBy(() -> reserve.execute(new TenantContext(a, owner.identityId())))
@@ -467,8 +473,8 @@ class ProjectCreationIntegrationTest {
   }
 
   /**
-   * The counter stays locked past the bound by another transaction: the creation fails as a
-   * transient error (503), not as a quota refusal, and creates nothing.
+   * O contador continua travado por outra transação além do limite de espera: a criação falha como
+   * erro passageiro (503), e não como recusa da quota, e não cria nada.
    */
   @Test
   void aLockWaitPastTheBoundIsTransientNotAQuotaRefusal() throws Exception {
@@ -487,7 +493,7 @@ class ProjectCreationIntegrationTest {
     assertNothingCreated(a);
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private static void await(CountDownLatch latch) {
     try {
@@ -500,7 +506,7 @@ class ProjectCreationIntegrationTest {
     }
   }
 
-  // Waits until PostgreSQL shows a runtime transaction waiting on a lock.
+  // Espera até o PostgreSQL mostrar uma transação de runtime esperando por um lock.
   private static void awaitALockWaiter() throws SQLException {
     long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
     while (Long.parseLong(

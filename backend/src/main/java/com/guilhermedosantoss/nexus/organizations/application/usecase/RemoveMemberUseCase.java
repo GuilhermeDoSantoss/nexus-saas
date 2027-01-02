@@ -4,12 +4,12 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.RemoveMemberCo
 import com.guilhermedosantoss.nexus.shared.application.usecase.UnitUseCase;
 
 /**
- * Removes a member from the organization ({@code ACC-02}, {@code UC-ACC-07}).
+ * Remove um membro da organização ({@code ACC-02}, {@code UC-ACC-07}).
  *
- * <p>The membership is revoked, not deleted: the row stays as history and the person loses access
- * from the next request on. The global identity and the person's memberships in other organizations
- * are untouched. OWNER removes anybody; ADMIN removes members that are not OWNER; nobody else
- * removes. The last active OWNER is never removed, also under concurrent requests. The removal and
- * its audit event commit together or not at all.
+ * <p>A membership é revogada, e não apagada: a linha fica como histórico, e a pessoa perde o acesso
+ * a partir da próxima requisição. A identidade global e as memberships da pessoa em outras
+ * organizações não são tocadas. OWNER remove qualquer um; ADMIN remove quem não é OWNER; ninguém
+ * mais remove. O último OWNER ativo nunca é removido, nem com requisições simultâneas. A remoção e
+ * o evento de auditoria dela são confirmados juntos ou não acontecem.
  */
 public interface RemoveMemberUseCase extends UnitUseCase<RemoveMemberCommand> {}

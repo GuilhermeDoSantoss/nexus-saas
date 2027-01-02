@@ -22,8 +22,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
- * One round of the reconciliation (PAY-06): one payment never stops the others, and what is counted
- * and written to the log. That the application really runs it is proven in {@code
+ * Uma rodada da reconciliação (PAY-06): um pagamento nunca para os outros, e o que é contado e
+ * escrito no log. Que a aplicação de fato a executa está provado em {@code
  * PaymentReconciliationJobIntegrationTest}.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -36,7 +36,7 @@ class PaymentReconciliationJobTest {
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
   private final List<DuePayment> reconciled = new ArrayList<>();
 
-  /** A series born with its first event has nothing before it to be compared with. */
+  /** Uma série que nasce com o primeiro evento não tem nada antes dele com que se comparar. */
   @Test
   void everyOutcomeIsCountedFromZero() {
     job(due -> List.of());
@@ -75,7 +75,9 @@ class PaymentReconciliationJobTest {
     assertThat(output).contains("synthetic failure");
   }
 
-  /** One check may be more than one question, and none of the answers hides another (PAY-05). */
+  /**
+   * Uma conferência pode ser mais de uma pergunta, e nenhuma das respostas esconde outra (PAY-05).
+   */
   @Test
   void eachAnswerAboutAPaymentIsCountedAndReported(CapturedOutput output) {
     job(due ->
@@ -92,7 +94,7 @@ class PaymentReconciliationJobTest {
         .hasSize(2);
   }
 
-  /** Another worker has it, or there is nothing to find out: the provider was not asked. */
+  /** Outro trabalhador está com ele, ou não há nada a descobrir: o provedor não foi consultado. */
   @Test
   void aPaymentThatWasNotAskedAboutIsNotCounted(CapturedOutput output) {
     job(due -> List.of()).round();
@@ -123,7 +125,7 @@ class PaymentReconciliationJobTest {
     }
   }
 
-  /** The framework reports it, and the round is measured as one that did not succeed. */
+  /** O framework o relata, e a rodada é medida como uma que não deu certo. */
   @Test
   void aRoundThatCannotFindThePaymentsFails() {
     IllegalStateException failure = new IllegalStateException("synthetic failure");
@@ -138,7 +140,7 @@ class PaymentReconciliationJobTest {
     assertThatThrownBy(job::round).isSameAs(failure);
   }
 
-  /** The payment in hand is finished, and the others stay due for whoever comes next. */
+  /** O pagamento em mãos é terminado, e os outros continuam devidos para quem vier depois. */
   @Test
   void anApplicationThatIsClosingTakesNoOtherPayment() {
     PaymentReconciliationJob[] job = new PaymentReconciliationJob[1];

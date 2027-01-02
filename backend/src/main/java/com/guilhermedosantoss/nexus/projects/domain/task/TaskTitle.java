@@ -3,21 +3,22 @@ package com.guilhermedosantoss.nexus.projects.domain.task;
 import com.guilhermedosantoss.nexus.projects.domain.text.BoundedText;
 
 /**
- * The title of a task: one line, normalized to NFC with whitespace runs collapsed, 1 to {@value
- * #MAXIMUM_LENGTH} code points, no control or text direction characters. The same rule as a project
- * name ({@link BoundedText}); mirrored by the {@code tasks_title_valid} constraint.
+ * O título de uma tarefa: uma linha, normalizada para NFC e com as sequências de espaços reduzidas,
+ * de 1 a {@value #MAXIMUM_LENGTH} code points, sem caracteres de controle ou de direção de texto. É
+ * a mesma regra do nome de um projeto ({@link BoundedText}); a constraint {@code tasks_title_valid}
+ * a repete.
  *
- * @param value the normalized title
+ * @param value o título normalizado
  */
 public record TaskTitle(String value) {
 
-  /** Upper bound in code points, mirrored by the {@code tasks_title_valid} constraint. */
+  /** Limite superior em code points, repetido pela constraint {@code tasks_title_valid}. */
   public static final int MAXIMUM_LENGTH = 150;
 
   /**
-   * Accepts only an already normalized, valid value; use {@link #of(String)} for input.
+   * Só aceita um valor válido e já normalizado; para entrada, use {@link #of(String)}.
    *
-   * @throws InvalidTaskTitleException if it is not
+   * @throws InvalidTaskTitleException se não é
    */
   public TaskTitle {
     if (value == null
@@ -28,9 +29,9 @@ public record TaskTitle(String value) {
   }
 
   /**
-   * Normalizes and validates a title supplied from outside.
+   * Normaliza e valida um título vindo de fora.
    *
-   * @throws InvalidTaskTitleException if nothing valid remains after normalization
+   * @throws InvalidTaskTitleException se nada válido resta depois da normalização
    */
   public static TaskTitle of(String text) {
     if (text == null) {

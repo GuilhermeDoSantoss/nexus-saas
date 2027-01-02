@@ -5,11 +5,12 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * The position in a task list (TSK-02): the creation time and identifier of the last task shown.
- * The list is newest first with ties broken by identifier, so the pair is unique and stable.
+ * A posição numa lista de tarefas (TSK-02): a data de criação e o identificador da última tarefa
+ * mostrada. A lista vai da mais recente à mais antiga, com desempate pelo identificador, então o
+ * par é único e estável.
  *
- * @param createdAt the creation time of the last task shown
- * @param id its identifier
+ * @param createdAt a data de criação da última tarefa mostrada
+ * @param id o identificador dela
  */
 public record TaskCursor(Instant createdAt, TaskId id) {
 

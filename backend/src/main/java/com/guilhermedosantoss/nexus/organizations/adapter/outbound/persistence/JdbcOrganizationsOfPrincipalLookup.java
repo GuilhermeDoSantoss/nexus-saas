@@ -14,21 +14,21 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link OrganizationsOfPrincipalLookup} on the restricted function {@code
- * lookup.organizations_of_principal} (ADR-013), as the runtime role ({@code ORG-03}).
+ * O {@link OrganizationsOfPrincipalLookup} sobre a função restrita {@code
+ * lookup.organizations_of_principal} (ADR-013), com a role de runtime ({@code ORG-03}).
  *
- * <p><b>One statement for the whole list.</b> The function joins identity, memberships and
- * organizations inside the database and returns every organization of the principal at once, in
- * slug order, from one snapshot: no query per organization, and no state mixed from two moments.
+ * <p><b>Um comando para a lista inteira.</b> A função junta identidade, memberships e organizações
+ * dentro do banco e devolve todas as organizações do principal de uma vez, na ordem do slug, de uma
+ * fotografia só: não há uma consulta por organização, nem estado misturado de dois momentos.
  *
- * <p><b>No tenant context.</b> The function is {@code SECURITY DEFINER}, owned by {@code
- * nexus_lookup}, and returns only the rows of the principal named in its arguments. The runtime
- * role still cannot read {@code tenants} or {@code memberships} across organizations directly.
+ * <p><b>Sem contexto de tenant.</b> A função é {@code SECURITY DEFINER}, da {@code nexus_lookup}, e
+ * só devolve as linhas do principal nomeado nos argumentos. A role de runtime continua sem poder
+ * ler diretamente {@code tenants} ou {@code memberships} de várias organizações.
  *
- * <p><b>Failures.</b> A database failure propagates unchanged ({@code 503} at the edge). A value
- * the constraints make impossible (unknown role or status) fails with {@link
- * IllegalStateException}: the store is inconsistent and nothing is returned. Nothing is logged: the
- * subject identifies a person.
+ * <p><b>Falhas.</b> Uma falha do banco segue sem mudança ({@code 503} na borda). Um valor que as
+ * constraints tornam impossível (papel ou situação desconhecida) falha com {@link
+ * IllegalStateException}: os dados estão inconsistentes, e nada é devolvido. Nada é registrado em
+ * log: o subject identifica uma pessoa.
  */
 @Component
 final class JdbcOrganizationsOfPrincipalLookup implements OrganizationsOfPrincipalLookup {
@@ -65,8 +65,8 @@ final class JdbcOrganizationsOfPrincipalLookup implements OrganizationsOfPrincip
         role(row.getString("role")));
   }
 
-  // Explicit names, so renaming a constant can never change what is read. The defaults are
-  // unreachable while the CHECK constraints of memberships and tenants hold.
+  // Nomes explícitos, para a renomeação de uma constante nunca mudar o que é lido. Os casos padrão
+  // são inalcançáveis enquanto as CHECK de memberships e tenants valerem.
   private static TenantRole role(String stored) {
     return switch (stored) {
       case "OWNER" -> TenantRole.OWNER;

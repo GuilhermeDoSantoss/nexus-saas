@@ -37,10 +37,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Project changes against the real permission matrix, with recording stand-ins for the store, the
- * membership lock and the audit trail: the order of the steps, what is refused before any
- * transaction, what answers as not found, and when nothing is written. The database behaviour is
- * proven against PostgreSQL in {@code ProjectUpdateIntegrationTest}.
+ * Mudanças de projeto com a matriz de permissões real e substitutos que registram no lugar do
+ * armazenamento, do lock da membership e da trilha de auditoria: a ordem dos passos, o que é
+ * recusado antes de qualquer transação, o que responde como não encontrado e quando nada é gravado.
+ * O comportamento do banco está provado no PostgreSQL em {@code ProjectUpdateIntegrationTest}.
  */
 class DefaultUpdateProjectUseCaseTest {
 

@@ -5,9 +5,8 @@ import com.guilhermedosantoss.nexus.organizations.domain.invitation.InvitationSt
 import java.time.Instant;
 
 /**
- * One invitation in the listing ({@code GOV-29}). Never the token or its hash. {@code status} is
- * the effective one at the time of the read: a pending invitation past its validity is {@code
- * EXPIRED}.
+ * Um convite na listagem ({@code GOV-29}). Nunca o token nem o hash dele. {@code status} é a
+ * situação efetiva no momento da leitura: um convite pendente depois da validade é {@code EXPIRED}.
  */
 public record InvitationResponse(
     String id,

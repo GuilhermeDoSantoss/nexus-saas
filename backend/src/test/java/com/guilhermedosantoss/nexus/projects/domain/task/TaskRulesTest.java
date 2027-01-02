@@ -20,9 +20,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The task domain (TSK-01, GOV-05, GOV-13): every one of the 25 pairs of statuses against the
- * approved state machine, the text rules of title and description, the optional due date, and that
- * a change which changes nothing is no change.
+ * O domínio das tarefas (TSK-01, GOV-05, GOV-13): cada um dos 25 pares de situações conferido com a
+ * máquina de estados aprovada, as regras de texto do título e da descrição, o prazo opcional, e que
+ * uma mudança que não muda nada não é uma mudança.
  */
 class TaskRulesTest {
 
@@ -31,7 +31,7 @@ class TaskRulesTest {
   private static final IdentityId CREATOR = new IdentityId(UUID.randomUUID());
   private static final IdentityId PARTICIPANT = new IdentityId(UUID.randomUUID());
 
-  // The approved table (GOV-05, 2026-12-25), written out independently of TaskStatus.
+  // A tabela aprovada (GOV-05, 2026-12-25), escrita por extenso, sem depender de TaskStatus.
   private static final Map<TaskStatus, Set<TaskStatus>> APPROVED =
       Map.of(
           TaskStatus.TODO, EnumSet.of(TaskStatus.IN_PROGRESS, TaskStatus.CANCELED),
@@ -48,8 +48,8 @@ class TaskRulesTest {
   }
 
   /**
-   * 25 pairs: an approved move yields the task in the new status, staying put is no change, and
-   * every other move is refused, leaving nothing changed.
+   * 25 pares: uma passagem aprovada produz a tarefa na situação nova, ficar onde está não é
+   * mudança, e toda outra passagem é recusada, sem deixar nada mudado.
    */
   @ParameterizedTest(name = "{0} → {1}")
   @MethodSource("everyPairOfStatuses")

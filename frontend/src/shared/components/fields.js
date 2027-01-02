@@ -1,31 +1,31 @@
 /**
- * The fields of a form: a label, the control and the help text, tied together.
+ * Os campos de um formulário: um rótulo, o controle e o texto de ajuda, ligados entre si.
  *
- * Every field built here follows the same rules, so a screen cannot forget one:
+ * Todo campo montado aqui segue as mesmas regras, e uma tela não pode esquecer nenhuma:
  *
- * - a visible `<label>` bound to the control by `for`/`id`; a placeholder is never the label;
- * - the help text is the description of the control (`aria-describedby`), read with it;
- * - `name` is the name the API uses for the field, which is how a refusal that names a field
- *   finds it (form.js);
- * - a group of choices is a `<fieldset>` named by its `<legend>`, and each choice may carry the
- *   explanation of what choosing it means.
+ * - um `<label>` visível ligado ao controle por `for`/`id`; um placeholder nunca é o rótulo;
+ * - o texto de ajuda é a descrição do controle (`aria-describedby`), lido junto com ele;
+ * - `name` é o nome que a API usa para o campo, e é por ele que uma recusa que nomeia um campo o
+ *   encontra (form.js);
+ * - um grupo de opções é um `<fieldset>` nomeado pelo `<legend>` dele, e cada opção pode trazer a
+ *   explicação do que escolhê-la significa.
  *
- * The identifiers are derived from a prefix the caller gives, unique in the page, so two forms on
- * screen never share one.
+ * Os identificadores derivam de um prefixo que quem chama dá, único na página, e assim dois
+ * formulários na tela nunca dividem um.
  */
 import { el } from '../utils/dom.js';
 
 /**
- * A labelled text field with its help text.
+ * Um campo de texto com rótulo e texto de ajuda.
  *
  * @param {object} options
- * @param {string} options.idPrefix prefix of the identifiers, unique in the page
- * @param {string} options.name name of the field, the one the API uses
- * @param {string} options.label visible label
- * @param {string} [options.help] what to type, shown under the field and read with it
- * @param {string} [options.type] type of the input; defaults to `text`
- * @param {Record<string, string | number | boolean>} [options.attrs] other attributes of the input
- * @returns {{ group: HTMLElement, input: HTMLInputElement }} the block and its input
+ * @param {string} options.idPrefix o prefixo dos identificadores, único na página
+ * @param {string} options.name o nome do campo, o que a API usa
+ * @param {string} options.label o rótulo visível
+ * @param {string} [options.help] o que digitar, mostrado abaixo do campo e lido junto com ele
+ * @param {string} [options.type] o tipo do campo; por padrão, `text`
+ * @param {Record<string, string | number | boolean>} [options.attrs] outros atributos do campo
+ * @returns {{ group: HTMLElement, input: HTMLInputElement }} o bloco e o campo dele
  */
 export function textField({ idPrefix, name, label, help, type = 'text', attrs = {} }) {
   const id = `${idPrefix}-${name}`;
@@ -51,20 +51,19 @@ export function textField({ idPrefix, name, label, help, type = 'text', attrs = 
 }
 
 /**
- * A labelled field for a text of several lines, with its help text.
+ * Um campo com rótulo para um texto de várias linhas, com o texto de ajuda.
  *
- * A `<textarea>`, so a line break typed by the person is kept. It is optional unless the caller
- * says otherwise: the long text of a form (a description) usually is.
+ * Um `<textarea>`, então uma quebra de linha digitada pela pessoa é mantida. É opcional, a menos
+ * que quem chama diga o contrário: o texto longo de um formulário (uma descrição) costuma ser.
  *
  * @param {object} options
- * @param {string} options.idPrefix prefix of the identifiers, unique in the page
- * @param {string} options.name name of the field, the one the API uses
- * @param {string} options.label visible label
- * @param {string} [options.help] what to type, shown under the field and read with it
- * @param {number} [options.rows] height of the field, in lines; defaults to 4
- * @param {Record<string, string | number | boolean>} [options.attrs] other attributes of the
- *   field
- * @returns {{ group: HTMLElement, input: HTMLTextAreaElement }} the block and its field
+ * @param {string} options.idPrefix o prefixo dos identificadores, único na página
+ * @param {string} options.name o nome do campo, o que a API usa
+ * @param {string} options.label o rótulo visível
+ * @param {string} [options.help] o que digitar, mostrado abaixo do campo e lido junto com ele
+ * @param {number} [options.rows] a altura do campo, em linhas; por padrão, 4
+ * @param {Record<string, string | number | boolean>} [options.attrs] outros atributos do campo
+ * @returns {{ group: HTMLElement, input: HTMLTextAreaElement }} o bloco e o campo dele
  */
 export function textAreaField({ idPrefix, name, label, help, rows = 4, attrs = {} }) {
   const id = `${idPrefix}-${name}`;
@@ -83,22 +82,21 @@ export function textAreaField({ idPrefix, name, label, help, rows = 4, attrs = {
 }
 
 /**
- * A labelled list of choices of which one is taken.
+ * Uma lista com rótulo, da qual uma opção é escolhida.
  *
- * A native `<select>`, for choices that are many or that are data (the people of a project): the
- * keyboard, the typing of the first letters and the picker of a phone come with it. A few fixed
- * choices with a meaning to explain belong in {@link choiceField}.
+ * Um `<select>` nativo, para opções que são muitas ou que são dados (as pessoas de um projeto): o
+ * teclado, a busca pelas primeiras letras e o seletor de um celular vêm com ele. Poucas opções
+ * fixas com um significado a explicar ficam melhor em {@link choiceField}.
  *
  * @param {object} options
- * @param {string} options.idPrefix prefix of the identifiers, unique in the page
- * @param {string} options.name name of the field, the one the API uses
- * @param {string} options.label visible label
- * @param {string} [options.help] what to choose, shown under the field and read with it
- * @param {Array<{ value: string, label: string }>} options.choices the choices, in the order
- *   shown; a label may be data and is inserted as text
- * @param {string} [options.selected] value of the choice that starts selected; the first one by
- *   default
- * @returns {{ group: HTMLElement, input: HTMLSelectElement }} the block and its field
+ * @param {string} options.idPrefix o prefixo dos identificadores, único na página
+ * @param {string} options.name o nome do campo, o que a API usa
+ * @param {string} options.label o rótulo visível
+ * @param {string} [options.help] o que escolher, mostrado abaixo do campo e lido junto com ele
+ * @param {Array<{ value: string, label: string }>} options.choices as opções, na ordem em que
+ *   aparecem; um rótulo pode ser um dado e é inserido como texto
+ * @param {string} [options.selected] o valor da opção que começa escolhida; por padrão, a primeira
+ * @returns {{ group: HTMLElement, input: HTMLSelectElement }} o bloco e o campo dele
  */
 export function selectField({ idPrefix, name, label, help, choices, selected }) {
   const id = `${idPrefix}-${name}`;
@@ -121,10 +119,10 @@ export function selectField({ idPrefix, name, label, help, choices, selected }) 
 }
 
 /**
- * One choice of a `<select>`.
+ * Uma opção de um `<select>`.
  *
- * @param {{ value: string, label: string }} choice its value, and what it is shown by
- * @param {boolean} [selected] whether it is the one taken
+ * @param {{ value: string, label: string }} choice o valor, e o texto por que ela é mostrada
+ * @param {boolean} [selected] se é a escolhida
  * @returns {HTMLElement}
  */
 export function selectOption({ value, label }, selected = false) {
@@ -132,20 +130,20 @@ export function selectOption({ value, label }, selected = false) {
 }
 
 /**
- * A group of mutually exclusive choices, each with an optional explanation.
+ * Um grupo de opções que se excluem, cada uma com uma explicação, se for o caso.
  *
- * Radio buttons and not a `<select>`: the choices are few, and what each one means is on screen
- * before the person chooses, instead of hidden behind a list.
+ * Botões de opção, e não um `<select>`: as opções são poucas, e o que cada uma significa está na
+ * tela antes de a pessoa escolher, em vez de escondido atrás de uma lista.
  *
  * @param {object} options
- * @param {string} options.idPrefix prefix of the identifiers, unique in the page
- * @param {string} options.name name of the field, the one the API uses
- * @param {string} options.legend what is being chosen
- * @param {Array<{ value: string, label: string, description?: string }>} options.choices the
- *   choices, in the order shown
- * @param {string | null} [options.selected] value of the choice that starts selected
- * @returns {{ group: HTMLFieldSetElement, inputs: HTMLInputElement[] }} the group and its radio
- *   buttons, in the order of `choices`
+ * @param {string} options.idPrefix o prefixo dos identificadores, único na página
+ * @param {string} options.name o nome do campo, o que a API usa
+ * @param {string} options.legend o que está sendo escolhido
+ * @param {Array<{ value: string, label: string, description?: string }>} options.choices as opções,
+ *   na ordem em que aparecem
+ * @param {string | null} [options.selected] o valor da opção que começa escolhida
+ * @returns {{ group: HTMLFieldSetElement, inputs: HTMLInputElement[] }} o grupo e os botões de
+ *   opção dele, na ordem de `choices`
  */
 export function choiceField({ idPrefix, name, legend, choices, selected = null }) {
   const inputs = [];

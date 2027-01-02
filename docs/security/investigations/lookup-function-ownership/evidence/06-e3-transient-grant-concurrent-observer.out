@@ -14,7 +14,7 @@ select pg_sleep(2);
  
 (1 row)
 
--- The writer is inside its transaction, sleeping.
+-- Quem grava está dentro da transação dele, dormindo.
 select usename, state, (xact_start is not null) as in_transaction, wait_event
   from pg_stat_activity
  where usename = 'nexus_migrator' and query like '%pg_sleep(6)%';
@@ -49,7 +49,7 @@ select pg_sleep(6);
  
 (1 row)
 
--- The writer has committed by now.
+-- Quem grava já confirmou a esta altura.
 select pg_get_userbyid(p.proowner) as owner, has_schema_privilege('nexus_lookup', 'public', 'CREATE') as lookup_create_on_public
   from pg_proc p where p.proname = 'transient_grant_probe';
     owner     | lookup_create_on_public 

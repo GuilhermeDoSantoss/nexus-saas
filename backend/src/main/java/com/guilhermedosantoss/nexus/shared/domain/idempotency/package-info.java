@@ -1,7 +1,7 @@
 /**
- * What makes a creation safe to repeat: the key that identifies one attempt and the fingerprint
- * that identifies what it asked for. In the shared kernel because {@code organizations} and {@code
- * payments} mean the same thing by them; each module keeps its own record of the attempts and its
- * own canonical form.
+ * O que torna segura a repetição de uma criação: a chave que identifica uma tentativa e a impressão
+ * que identifica o que ela pediu. Fica no núcleo compartilhado porque {@code organizations} e
+ * {@code payments} querem dizer a mesma coisa com elas; cada módulo mantém o próprio registro das
+ * tentativas e a própria forma canônica.
  */
 package com.guilhermedosantoss.nexus.shared.domain.idempotency;

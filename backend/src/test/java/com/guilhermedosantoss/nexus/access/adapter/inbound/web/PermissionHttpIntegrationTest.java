@@ -37,22 +37,22 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Authentication, tenant resolution and the permission matrix together, over HTTP, with the real
- * browser login and real memberships ({@code ACC-01} on {@code ISO-06}).
+ * Autenticação, resolução da organização e matriz de permissões juntas, por HTTP, com o login real
+ * do navegador e memberships reais ({@code ACC-01} sobre {@code ISO-06}).
  *
- * <p>Two fixture routes, present only in this test's application context, exercise the matrix
- * through the HTTP edge independently of the business routes: reading the audit trail ({@code
- * AUDIT_READ}, OWNER and ADMIN) and changing the organization's settings ({@code
- * ORGANIZATION_UPDATE_SETTINGS}, OWNER only). Each handler receives the resolved {@link
- * TenantAccess} and asks the production {@link PermissionGuard}, exactly as a use case will.
+ * <p>Duas rotas de exemplo, presentes só no contexto de aplicação deste teste, exercitam a matriz
+ * pela borda HTTP sem depender das rotas de negócio: ler a trilha de auditoria ({@code AUDIT_READ},
+ * OWNER e ADMIN) e mudar as configurações da organização ({@code ORGANIZATION_UPDATE_SETTINGS}, só
+ * OWNER). Cada uma recebe o {@link TenantAccess} resolvido e pergunta ao {@link PermissionGuard} de
+ * produção, exatamente como um caso de uso faz.
  *
- * <p>Scenario: person 1 is OWNER of A, MEMBER of B, revoked ADMIN of C, without membership in D and
- * MEMBER of a suspended organization; person 2 is ADMIN of A and VIEWER of B.
+ * <p>Cenário: a pessoa 1 é OWNER de A, MEMBER de B, ADMIN revogada de C, não tem membership em D e
+ * é MEMBER de uma organização suspensa; a pessoa 2 é ADMIN de A e VIEWER de B.
  *
- * <p>The answers this proves: {@code 401} without a session; {@code 404} without an active
- * membership; {@code 403 tenant.suspended} in a suspended organization; {@code 403
- * authorization.permission_denied} for a member whose role does not allow the action, with nothing
- * in the document that names a role; and the CSRF check before any of it on a write.
+ * <p>As respostas que isto prova: {@code 401} sem sessão; {@code 404} sem uma membership ativa;
+ * {@code 403 tenant.suspended} numa organização suspensa; {@code 403
+ * authorization.permission_denied} para um membro cujo papel não permite a ação, sem nada no
+ * documento que nomeie um papel; e a conferência de CSRF antes de tudo isso numa escrita.
  */
 @IntegrationTest
 @Import(PermissionHttpIntegrationTest.Fixture.class)
@@ -90,7 +90,7 @@ class PermissionHttpIntegrationTest {
     }
   }
 
-  /** Two actions of future capabilities, each guarded as their use cases will be. */
+  /** Duas ações, cada uma protegida como os casos de uso delas a protegem. */
   @RestController
   static class GuardedFixtureController {
 
@@ -138,7 +138,7 @@ class PermissionHttpIntegrationTest {
     scenario.grant(organizationB, identity2, MembershipRole.VIEWER);
   }
 
-  /** The OWNER of A changes A's settings; as a MEMBER of B the same person cannot change B's. */
+  /** O OWNER de A muda as configurações de A; como MEMBER de B, a mesma pessoa não muda as de B. */
   @Test
   void ownerActionsWorkOnlyWhereThePersonIsOwner() {
     assertThat(put(person1, SETTINGS, organizationA).statusCode()).isEqualTo(204);
@@ -149,14 +149,14 @@ class PermissionHttpIntegrationTest {
         .isEqualTo(204);
   }
 
-  /** The ADMIN reads the audit trail and still cannot change settings reserved to the OWNER. */
+  /** O ADMIN lê a trilha de auditoria e mesmo assim não muda configurações reservadas ao OWNER. */
   @Test
   void anAdminReadsTheAuditTrailButCannotActAsOwner() {
     assertThat(person2.get(String.format(AUDIT, organizationA)).statusCode()).isEqualTo(200);
     assertDenied(put(person2, SETTINGS, organizationA));
   }
 
-  /** MEMBER and VIEWER: no audit, no writes. */
+  /** MEMBER e VIEWER: nenhuma auditoria, nenhuma escrita. */
   @Test
   void membersAndViewersNeitherReadTheAuditTrailNorWrite() {
     assertDenied(person1.get(String.format(AUDIT, organizationB)));
@@ -164,7 +164,10 @@ class PermissionHttpIntegrationTest {
     assertDenied(put(person2, SETTINGS, organizationB));
   }
 
-  /** Before any permission: no membership is 404, a suspended organization is its own 403. */
+  /**
+   * Antes de qualquer permissão: sem membership é 404, e uma organização suspensa tem o próprio
+   * 403.
+   */
   @Test
   void withoutAnActiveMembershipTheMatrixIsNeverReached() {
     for (TenantId absent : List.of(organizationC, organizationD, new TenantId(UUID.randomUUID()))) {
@@ -177,7 +180,7 @@ class PermissionHttpIntegrationTest {
     assertThat(suspension.code()).isEqualTo("tenant.suspended");
   }
 
-  /** A promotion and a demotion made between two requests apply to the next request. */
+  /** Uma promoção e um rebaixamento feitos entre duas requisições valem na requisição seguinte. */
   @Test
   void aRoleChangedBetweenRequestsAppliesToTheNextRequest() throws SQLException {
     assertDenied(person2.get(String.format(AUDIT, organizationB)));
@@ -197,7 +200,9 @@ class PermissionHttpIntegrationTest {
         .isEqualTo(401);
   }
 
-  /** CSRF protection answers first: an OWNER's write without the token never reaches the matrix. */
+  /**
+   * A proteção de CSRF responde primeiro: a escrita de um OWNER sem o token nunca chega à matriz.
+   */
   @Test
   void aWriteWithoutTheCsrfTokenIsRefusedBeforeAnyPermission() {
     ProblemDocument problem =

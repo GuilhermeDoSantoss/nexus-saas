@@ -1,13 +1,13 @@
 <!doctype html>
 <!--
-  Acceptance of an invitation: the page an invitation link opens. The token of the invitation is
-  in the fragment of the address (`#token=...`), which a browser never sends to a server; it is
-  transmitted only in the body of the request that accepts it, when the person presses the button
+  O aceite de um convite: a página que o link de um convite abre. O token do convite está no
+  fragmento do endereço (`#token=...`), que um navegador nunca envia a um servidor; ele só é
+  transmitido no corpo da requisição que o aceita, quando a pessoa aperta o botão
   (src/features/members/invitation-page.js).
 
-  The document itself holds no data and is served without a session. Unlike the other internal
-  pages, it does not send a visitor without a session away: it explains the invitation and offers
-  the sign-in. The skeleton below is what is on screen until the session answer arrives.
+  O documento em si não traz dados e é servido sem sessão. Ao contrário das outras páginas internas,
+  ele não manda embora quem visita sem sessão: explica o convite e oferece o login. O esqueleto
+  abaixo é o que fica na tela até a resposta da sessão chegar.
 -->
 <html lang="pt-BR">
   <head>

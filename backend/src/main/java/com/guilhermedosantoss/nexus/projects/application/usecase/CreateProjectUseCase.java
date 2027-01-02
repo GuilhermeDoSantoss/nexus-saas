@@ -5,19 +5,20 @@ import com.guilhermedosantoss.nexus.projects.application.dto.CreatedProject;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Creates a project within the organization's plan quota (PRJ-01, ENT-02, FR-PRJ-01).
+ * Cria um projeto dentro da quota do plano da organização (PRJ-01, ENT-02, FR-PRJ-01).
  *
- * <p>Allowed to OWNER, ADMIN and MANAGER by the permission matrix ({@code PROJECT_CREATE}). The
- * project, the quota slot, the creator's assignment and the audit event are written in one tenant
- * transaction: all of them exist, or none does.
+ * <p>É permitido a OWNER, ADMIN e MANAGER pela matriz de permissões ({@code PROJECT_CREATE}). O
+ * projeto, a vaga da quota, a participação de quem cria e o evento de auditoria são gravados numa
+ * transação de tenant: todos existem, ou nenhum existe.
  *
- * <p><b>Outcomes.</b> {@code 403 authorization.permission_denied} for a role without the
- * permission, including a role lost during the request; {@code 404 tenant.not_found} when the
- * membership was revoked during the request; {@code 400 project.invalid_name} or {@code
- * project.invalid_description}; {@code 409 entitlements.quota_exceeded} at the plan's limit; {@code
- * 503} when the quota row stays locked past the bound or the database is unavailable.
+ * <p><b>Resultados.</b> {@code 403 authorization.permission_denied} para um papel sem a permissão,
+ * inclusive um perdido durante a requisição; {@code 404 tenant.not_found} quando a membership foi
+ * revogada durante a requisição; {@code 400 project.invalid_name} ou {@code
+ * project.invalid_description}; {@code 409 entitlements.quota_exceeded} no limite do plano; {@code
+ * 503} quando a linha da quota continua travada além do limite de espera ou o banco está
+ * indisponível.
  *
- * <p>Not idempotent: two identical requests create two projects, each taking a slot. No contract
- * asks for a creation key yet; the alternatives are recorded in the checklist.
+ * <p>Não é idempotente: duas requisições iguais criam dois projetos, cada um com a vaga dele.
+ * Nenhum contrato pede ainda uma chave de criação; as alternativas estão registradas no checklist.
  */
 public interface CreateProjectUseCase extends UseCase<CreateProjectCommand, CreatedProject> {}

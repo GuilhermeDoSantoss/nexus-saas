@@ -4,26 +4,26 @@ import java.util.Objects;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Refuses to go on while a transaction is open: what every call to an external service asks first
- * ({@code PAY-04}, ADR-007).
+ * Recusa seguir adiante com uma transação aberta: é o que toda chamada a um serviço externo
+ * pergunta primeiro ({@code PAY-04}, ADR-007).
  *
- * <p>An external service answers when it can. Called inside a transaction, it would keep a
- * connection and every lock of that transaction for as long as it takes, and a few slow answers
- * would stop all organizations. The use cases are written so that this does not happen, but a
- * tenant transaction is joined in silence by whatever runs inside it: a new caller that opened one
- * around such a use case would bring the problem back with nothing to show for it. This makes it
- * fail the first time that it runs.
+ * <p>Um serviço externo responde quando pode. Chamado dentro de uma transação, ele prenderia uma
+ * conexão e todos os locks dela pelo tempo que levasse, e algumas respostas lentas parariam todas
+ * as organizações. Os casos de uso são escritos para isso não acontecer, mas uma transação de
+ * tenant recebe em silêncio o que quer que rode dentro dela: um chamador novo que abrisse uma em
+ * volta de um caso de uso desses traria o problema de volta sem nenhum sinal. Isto o faz falhar na
+ * primeira vez que rodar.
  *
- * <p>Lives here because only this package touches the transaction API, like {@link AfterCommit}.
+ * <p>Fica aqui porque só este pacote toca a API de transações, como {@link AfterCommit}.
  */
 public final class NoOpenTransaction {
 
   private NoOpenTransaction() {}
 
   /**
-   * @param call what is about to be done, for the message of the failure
-   * @throws IllegalStateException if a transaction is open in this thread. It is a defect of the
-   *     caller, and never a passing failure
+   * @param call o que está para ser feito, para a mensagem da falha
+   * @throws IllegalStateException se há uma transação aberta nesta thread. É um defeito de quem
+   *     chama, nunca uma falha passageira
    */
   public static void requireFor(String call) {
     Objects.requireNonNull(call, "call");

@@ -1,11 +1,12 @@
--- Synthetic data of a database that was in use before the organization lifecycle migrations
--- (organizations-platform-operators onwards), loaded by MigrationUpgradeIntegrationTest at that
--- schema and carried through every later changeset.
+-- Dados sintéticos de um banco que já estava em uso antes das migrations do ciclo de vida das
+-- organizações (de organizations-platform-operators em diante), carregados por
+-- MigrationUpgradeIntegrationTest naquele schema e levados por todo changeset posterior.
 --
--- Rules: only columns that exist at that schema; at least one row in every table, so no later
--- migration runs over an empty one; two organizations with data, so isolation can be observed
--- after the upgrade; one organization already suspended, the state the suspension migration has to
--- complete. Runs as the administrator, because every table is under FORCE ROW LEVEL SECURITY.
+-- Regras: só colunas que existem naquele schema; pelo menos uma linha em cada tabela, para nenhuma
+-- migration posterior rodar sobre uma vazia; duas organizações com dados, para o isolamento poder
+-- ser observado depois da atualização; uma organização já suspensa, o estado que a migration da
+-- suspensão tem de completar. Roda como o administrador, porque toda tabela está sob FORCE ROW
+-- LEVEL SECURITY.
 
 insert into public.identities (id, issuer, subject, display_name) values
   ('a0000000-0000-4000-8000-000000000001', 'https://identity.upgrade.invalid/realms/nexus', 'upgrade-owner', 'Pessoa Um'),

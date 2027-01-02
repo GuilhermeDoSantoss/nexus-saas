@@ -52,13 +52,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Acceptance of invitations under real concurrency ({@code ACC-04}, FR-ACC-06), against PostgreSQL.
+ * O aceite de convites sob concorrência real ({@code ACC-04}, FR-ACC-06), no PostgreSQL.
  *
- * <p>The application pool is raised to 24 connections for this class only, so the 20 simultaneous
- * attempts each run on a connection of their own instead of queueing for the 4 of the shared test
- * context. Every attempt waits at a barrier and starts together; no attempt reads first and then
- * decides: the outcome is decided by row locks, and each test checks the persisted state against
- * the orders of execution that are valid, not only the exceptions.
+ * <p>O pool da aplicação sobe para 24 conexões só nesta classe, para cada uma das 20 tentativas
+ * simultâneas rodar numa conexão própria, em vez de esperar na fila das 4 do contexto de teste
+ * compartilhado. Toda tentativa espera numa barreira e parte junto com as outras; nenhuma lê antes
+ * para depois decidir: o resultado é decidido por locks de linha, e cada teste confere o estado
+ * gravado com as ordens de execução válidas, e não só as exceções.
  */
 @IntegrationTest
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=24")
@@ -90,7 +90,7 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
   }
 
   /**
-   * Twenty simultaneous acceptances of one invitation: one consumption, one membership, one audit.
+   * Vinte aceites simultâneos de um convite: um consumo, uma membership, um evento de auditoria.
    */
   @Test
   void twentySimultaneousAcceptancesHaveExactlyOneWinner() throws Exception {
@@ -130,9 +130,7 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
         .isEqualTo(1);
   }
 
-  /**
-   * An acceptance and a revocation at the same instant: one of the two valid orders, never both.
-   */
+  /** Um aceite e uma revogação no mesmo instante: uma das duas ordens válidas, nunca as duas. */
   @Test
   void anAcceptanceAndARevocationNeverBothSucceed() throws Exception {
     Recipient bruno = recipient("bruno");
@@ -173,9 +171,9 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
   }
 
   /**
-   * An acceptance and a new invitation to the same address at the same instant. Valid orders: the
-   * acceptance first, then a new pending invitation; or the re-invitation refused as already
-   * pending, then the acceptance. The acceptance always succeeds.
+   * Um aceite e um convite novo para o mesmo endereço no mesmo instante. Ordens válidas: o aceite
+   * primeiro, depois um convite pendente novo; ou o novo convite recusado por já haver um pendente,
+   * e depois o aceite. O aceite sempre dá certo.
    */
   @Test
   void anAcceptanceAndAReinvitationEndInAValidOrder() throws Exception {
@@ -215,9 +213,9 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
   }
 
   /**
-   * A suspension that holds the organization's row makes the acceptance wait at its shared lock;
-   * once the suspension commits, the acceptance sees it and admits nobody. The wait is observed in
-   * pg_stat_activity, not guessed with a sleep.
+   * Uma suspensão que segura a linha da organização faz o aceite esperar no lock compartilhado
+   * dele; confirmada a suspensão, o aceite a vê e não admite ninguém. A espera é observada em
+   * pg_stat_activity, e não suposta com um sleep.
    */
   @Test
   void anAcceptanceWaitsForAConcurrentSuspensionAndThenRefuses() throws Exception {
@@ -253,12 +251,12 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
   }
 
   /**
-   * An acceptance and the demotion of its inviter (an ADMIN made VIEWER, who may no longer invite)
-   * at the same instant, both through the real use cases. They lock the inviter's membership row,
-   * so one waits for the other. Valid orders: the acceptance first, then the demotion (both
-   * succeed, the accepted invitation stays accepted); or the demotion first, which revokes the
-   * invitation ({@code GOV-33}), then the acceptance refused as not pending. The demotion always
-   * succeeds.
+   * Um aceite e o rebaixamento de quem convidou (um ADMIN que vira VIEWER e não pode mais convidar)
+   * no mesmo instante, os dois pelos casos de uso reais. Eles travam a linha de membership de quem
+   * convidou, então um espera o outro. Ordens válidas: o aceite primeiro, depois o rebaixamento (os
+   * dois dão certo, o convite aceito continua aceito); ou o rebaixamento primeiro, que revoga o
+   * convite ({@code GOV-33}), e depois o aceite recusado por não estar mais pendente. O
+   * rebaixamento sempre dá certo.
    */
   @Test
   void anAcceptanceAndTheInvitersDemotionEndInAValidOrder() throws Exception {
@@ -281,7 +279,7 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
     race.assertAValidOrder(outcomes.get(0), Refusal.REVOKED_ON_AUTHORITY_LOSS);
   }
 
-  /** The same race with the inviter's removal instead of a demotion. */
+  /** A mesma disputa, com a remoção de quem convidou no lugar de um rebaixamento. */
   @Test
   void anAcceptanceAndTheInvitersRemovalEndInAValidOrder() throws Exception {
     InviterRace race = anInvitationFromAnAdmin();
@@ -302,12 +300,12 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
   }
 
   /**
-   * The order the races above cannot force: a change of the inviter that holds their membership row
-   * makes the acceptance wait for it (observed in pg_stat_activity); once it commits, the
-   * acceptance reads the inviter again and refuses. The change is made directly in SQL, bypassing
-   * member administration and so the revocation of {@code GOV-33}: what refuses is the inviter
-   * check of the acceptance itself, the defense kept for such changes. Shown for a demotion and for
-   * a removal.
+   * A ordem que as disputas acima não conseguem forçar: uma mudança de quem convidou que segura a
+   * linha de membership dele faz o aceite esperá-la (observado em pg_stat_activity); confirmada, o
+   * aceite lê de novo quem convidou e recusa. A mudança é feita diretamente em SQL, por fora da
+   * administração de membros e, portanto, da revogação da {@code GOV-33}: quem recusa é a
+   * conferência do próprio aceite sobre quem convidou, a defesa mantida para mudanças assim.
+   * Mostrado para um rebaixamento e para uma remoção.
    */
   @Test
   void anAcceptanceWaitsForTheInvitersChangeAndThenRefuses() throws Exception {
@@ -337,7 +335,7 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
     }
   }
 
-  /** Ten organizations, ten acceptances at once: no lock is shared, every one succeeds. */
+  /** Dez organizações, dez aceites de uma vez: nenhum lock é compartilhado, todos dão certo. */
   @Test
   void acceptancesInDifferentOrganizationsDoNotBlockEachOther() throws Exception {
     List<Callable<Void>> attempts = new ArrayList<>();
@@ -365,17 +363,20 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
     }
   }
 
-  // ---------------------------------------------------------------------------------- helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
-  /** Why a refused acceptance was refused, and what the invitation must then look like. */
+  /** Por que um aceite recusado foi recusado, e como o convite tem de ficar depois. */
   private enum Refusal {
-    /** Member administration revoked the invitation first ({@code GOV-33}). */
+    /** A administração de membros revogou o convite antes ({@code GOV-33}). */
     REVOKED_ON_AUTHORITY_LOSS,
-    /** The inviter changed outside member administration; the acceptance's own check refused. */
+    /**
+     * Quem convidou mudou por fora da administração de membros; a própria conferência do aceite
+     * recusou.
+     */
     INVITER_CHECK
   }
 
-  /** A fresh ADMIN of the organization invites a fresh person as MEMBER. */
+  /** Um ADMIN novo da organização convida uma pessoa nova como MEMBER. */
   private InviterRace anInvitationFromAnAdmin() {
     AuthenticatedIdentity edu = register("edu");
     scenario.grant(a, edu.identityId(), MembershipRole.ADMIN);
@@ -384,10 +385,10 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
   }
 
   /**
-   * An invitation whose inviter changes while it is accepted, with the two outcomes that are valid,
-   * checked on the persisted rows: accepted (one ACCEPTED invitation, one membership, one
-   * acceptance audit, no revocation) or refused (no membership, no acceptance audit, and the
-   * invitation as the refusal requires).
+   * Um convite cujo autor muda enquanto ele é aceito, com os dois resultados válidos, conferidos
+   * nas linhas gravadas: aceito (um convite ACCEPTED, uma membership, um evento de aceite, nenhuma
+   * revogação) ou recusado (nenhuma membership, nenhum evento de aceite, e o convite como a recusa
+   * exige).
    */
   private record InviterRace(
       AcceptInvitationUseCase accept,
@@ -448,7 +449,10 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
     }
   }
 
-  /** Runs every task on its own thread; all start together at a barrier. Returns their failures. */
+  /**
+   * Roda cada tarefa na própria thread; todas partem juntas de uma barreira. Devolve as falhas
+   * delas.
+   */
   private static List<Throwable> together(List<Callable<Void>> tasks) throws Exception {
     CyclicBarrier start = new CyclicBarrier(tasks.size());
     ExecutorService pool = Executors.newFixedThreadPool(tasks.size());
@@ -471,7 +475,7 @@ class InvitationAcceptanceConcurrencyIntegrationTest {
     }
   }
 
-  /** Polls pg_stat_activity until a session of the runtime role waits for a lock. */
+  /** Consulta pg_stat_activity até uma sessão da role de runtime esperar por um lock. */
   private static void awaitABackendWaitingForALock() throws Exception {
     Instant deadline = Instant.now().plus(Duration.ofSeconds(20));
     while (Instant.now().isBefore(deadline)) {

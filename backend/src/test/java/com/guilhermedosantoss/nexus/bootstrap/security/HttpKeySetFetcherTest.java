@@ -19,12 +19,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.util.unit.DataSize;
 
 /**
- * Failure reporting of {@link HttpKeySetFetcher} against a local HTTP endpoint.
+ * O relato de falhas de {@link HttpKeySetFetcher} contra um endpoint HTTP local.
  *
- * <p>The guarantee under test is a security boundary: whatever the provider sends back on failure
- * (error page, oversized body, malformed document) must not appear in the exception, because that
- * exception is written to the error log. Each scenario plants a marker in the provider's answer and
- * checks the exception message and its whole cause chain.
+ * <p>A garantia em teste é um limite de segurança: seja o que for que o provedor devolva numa falha
+ * (página de erro, corpo grande demais, documento malformado), não pode aparecer na exceção, porque
+ * ela é escrita no log de erros. Cada cenário planta um marcador na resposta do provedor e confere
+ * a mensagem da exceção e toda a cadeia de causas dela.
  */
 class HttpKeySetFetcherTest {
 
@@ -63,7 +63,9 @@ class HttpKeySetFetcherTest {
         fetcherFor(serve(500, "{\"error\":\"" + MARKER + "\"}")), "answered HTTP 500");
   }
 
-  /** A wrong realm or path: the most likely configuration error, so it is named as such. */
+  /**
+   * Um realm ou caminho errado: o erro de configuração mais provável, e por isso tem nome próprio.
+   */
   @Test
   void aMissingKeySetIsReportedAsAWrongLocation() {
     assertReportedWithoutProviderText(
@@ -103,7 +105,7 @@ class HttpKeySetFetcherTest {
         .isThrownBy(fetcher::fetch)
         .withMessageContaining(expectedReason)
         .withMessageNotContaining(MARKER)
-        // A cause would carry the HTTP or JSON layer's message, which quotes the provider.
+        // Uma causa levaria a mensagem da camada HTTP ou JSON, que cita o provedor.
         .withNoCause();
   }
 

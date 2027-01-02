@@ -1,6 +1,6 @@
 /**
- * The numbers that open a page: each one tied to its label, and a matter said in words and never
- * by the color alone.
+ * Os números que abrem uma página: cada um ligado ao rótulo dele, e um problema dito em palavras e
+ * nunca só pela cor.
  */
 import { describe, expect, it } from 'vitest';
 import { formatCount, statTiles } from '../../src/shared/components/stat-tiles.js';

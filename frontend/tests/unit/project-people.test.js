@@ -1,6 +1,6 @@
 /**
- * Who takes part in a project and who may be given a task of it: how much is read to know, where
- * the reading stops, and that a leitor is never offered.
+ * Quem participa de um projeto e quem pode receber uma tarefa dele: quanto é lido para saber, onde
+ * a leitura para, e que um leitor nunca é oferecido.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';

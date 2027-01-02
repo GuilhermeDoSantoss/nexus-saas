@@ -3,8 +3,9 @@ package com.guilhermedosantoss.architecturefixture.violating.billing.application
 import com.guilhermedosantoss.architecturefixture.violating.access.application.usecase.PermissionGate;
 
 /**
- * Violation: a business module importing the access module directly instead of the shared contract.
- * Even through a published use case of {@code access}, the dependency points the wrong way.
+ * Violação: um módulo de negócio que importa o módulo de acesso diretamente, em vez do contrato
+ * comum. Mesmo por um caso de uso publicado por {@code access}, a dependência aponta para o lado
+ * errado.
  */
 public final class AccessCoupledUseCase {
 

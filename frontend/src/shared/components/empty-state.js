@@ -1,24 +1,25 @@
 /**
- * Empty state: what a list or a panel shows when there is nothing in it.
+ * Estado vazio: o que uma lista ou um painel mostra quando não há nada nele.
  *
- * An empty area must say why it is empty and what the person can do next; a blank space reads as
- * a failure to load. It never imitates data: no sample rows, no placeholder numbers.
+ * Uma área vazia precisa dizer por que está vazia e o que a pessoa pode fazer em seguida; um espaço
+ * em branco parece uma falha de carregamento. Ele nunca imita dados: nenhuma linha de amostra,
+ * nenhum número de enfeite.
  */
 import { el } from '../utils/dom.js';
 import { icon } from './icon.js';
 
 /**
- * Creates an empty state.
+ * Cria um estado vazio.
  *
  * @param {object} options
- * @param {import('lucide').IconNode} options.iconNode icon that represents the missing content
- * @param {string} options.title short statement of the situation
- * @param {string} [options.description] what it means and what to do next
- * @param {Array<Node>} [options.actions] buttons or links offered to the person
- * @param {1 | 2 | 3} [options.headingLevel] level of the title in the outline of the page: 1 when
- *   the empty state is all the page has to show, and so is its main heading; 2 directly under the
- *   page's main heading; 3 inside a section that has its own; defaults to 3
- * @returns {HTMLElement} the block, to be placed where the content would be
+ * @param {import('lucide').IconNode} options.iconNode o ícone que representa o conteúdo ausente
+ * @param {string} options.title uma frase curta sobre a situação
+ * @param {string} [options.description] o que ela significa e o que fazer em seguida
+ * @param {Array<Node>} [options.actions] os botões ou links oferecidos à pessoa
+ * @param {1 | 2 | 3} [options.headingLevel] o nível do título na estrutura da página: 1 quando o
+ *   estado vazio é tudo o que a página tem a mostrar, e por isso o título principal dela; 2 logo
+ *   abaixo do título principal; 3 dentro de uma seção que tem o próprio; por padrão, 3
+ * @returns {HTMLElement} o bloco, para ser posto onde estaria o conteúdo
  */
 export function emptyState({ iconNode, title, description, actions = [], headingLevel = 3 }) {
   return el('div', { className: 'nx-empty-state' }, [

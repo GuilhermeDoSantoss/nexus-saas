@@ -1,25 +1,25 @@
 /**
- * Cancellation of work whose answer is no longer wanted.
+ * Cancelamento de um trabalho cuja resposta ninguém mais quer.
  *
- * A screen starts a request and, before the answer arrives, the person types another search term,
- * asks for another page or leaves the organization. The first answer must not be drawn: it
- * describes a question nobody is asking anymore, and drawn late it would overwrite the right one.
- * The helpers here make that rule mechanical instead of something each screen has to remember.
+ * Uma tela inicia uma requisição e, antes de a resposta chegar, a pessoa digita outra busca, pede
+ * outra página ou sai da organização. A primeira resposta não pode ser desenhada: ela responde a
+ * uma pergunta que ninguém mais faz e, desenhada tarde, cobriria a certa. As funções daqui tornam
+ * essa regra mecânica, em vez de algo que cada tela precise lembrar.
  *
- * A cancelled piece of work ends by throwing the reason of its `AbortSignal`, by default an
- * `AbortError`. That is not a failure to report: callers test it with {@link isCancellation} and
- * simply stop.
+ * Um trabalho cancelado termina lançando o motivo do `AbortSignal` dele, por padrão um
+ * `AbortError`. Isso não é uma falha a informar: quem chama testa com {@link isCancellation} e
+ * simplesmente para.
  */
 
 /**
- * Whether a thrown value is a cancellation rather than a failure.
+ * Diz se um valor lançado é um cancelamento, e não uma falha.
  *
- * Recognized by name, not by `instanceof`: the error of an aborted signal may be created by
- * another realm (a frame, or the runtime under the test environment), where `DOMException` is a
- * different constructor.
+ * Reconhecido pelo nome, e não por `instanceof`: o erro de um sinal abortado pode ser criado em
+ * outro contexto (um frame, ou o ambiente por baixo dos testes), onde `DOMException` é outro
+ * construtor.
  *
- * @param {unknown} cause what a cancelled request or task threw
- * @returns {boolean} true for an `AbortError`
+ * @param {unknown} cause o que uma requisição ou tarefa cancelada lançou
+ * @returns {boolean} true para um `AbortError`
  */
 export function isCancellation(cause) {
   return (
@@ -30,26 +30,28 @@ export function isCancellation(cause) {
 }
 
 /**
- * The error a cancelled task ends with.
+ * O erro com que uma tarefa cancelada termina.
  *
- * @param {string} message why the work was cancelled; for whoever debugs, never shown
- * @returns {DOMException} an `AbortError`
+ * @param {string} message por que o trabalho foi cancelado; para quem depura, nunca exibido
+ * @returns {DOMException} um `AbortError`
  */
 export function cancellation(message) {
   return new DOMException(message, 'AbortError');
 }
 
 /**
- * A controller that aborts as soon as any of the given signals does, with that signal's reason.
+ * Um controlador que aborta assim que qualquer um dos sinais dados aborta, com o motivo desse
+ * sinal.
  *
- * Written by hand instead of `AbortSignal.any` because that method is newer than the browsers the
- * build targets. The listeners on every source are removed as soon as one of them aborts, so a
- * long-lived signal (the one of an organization scope) does not accumulate a listener per request;
- * callers that finish normally call `release()` for the same reason.
+ * Escrito à mão, em vez de `AbortSignal.any`, porque esse método é mais novo do que os navegadores
+ * que o build atende. Os listeners em todas as origens são removidos assim que uma delas aborta,
+ * então um sinal de vida longa (o de um escopo de organização) não acumula um listener por
+ * requisição; quem termina normalmente chama `release()` pelo mesmo motivo.
  *
- * @param {Array<AbortSignal | null | undefined>} signals the signals to follow; absent ones are ignored
- * @returns {{ signal: AbortSignal, release: () => void }} the combined signal, and a function that
- *   stops following the sources once the work is over
+ * @param {Array<AbortSignal | null | undefined>} signals os sinais a acompanhar; os ausentes são
+ *   ignorados
+ * @returns {{ signal: AbortSignal, release: () => void }} o sinal combinado, e uma função que para
+ *   de acompanhar as origens quando o trabalho termina
  */
 export function anySignal(signals) {
   const controller = new AbortController();
@@ -67,7 +69,7 @@ export function anySignal(signals) {
       'abort',
       () => {
         controller.abort(source.reason);
-        // The first abort decides; the other sources are no longer followed.
+        // O primeiro a abortar decide; as outras origens deixam de ser acompanhadas.
         detach.abort();
       },
       { signal: detach.signal },
@@ -77,14 +79,14 @@ export function anySignal(signals) {
 }
 
 /**
- * Waits for work that several callers share, without letting one of them cancel it for the others.
+ * Espera um trabalho que várias partes dividem, sem deixar uma delas cancelá-lo para as outras.
  *
- * A caller that no longer wants the answer stops waiting; the work goes on for whoever still does.
+ * Quem não quer mais a resposta para de esperar; o trabalho continua para quem ainda a quer.
  *
  * @template T
- * @param {Promise<T>} work the work being waited for
- * @param {AbortSignal} [signal] ends this wait, and only this wait, when aborted
- * @returns {Promise<T>} what the work resolved, or a rejection with the reason of the signal
+ * @param {Promise<T>} work o trabalho que se espera
+ * @param {AbortSignal} [signal] encerra esta espera, e só ela, quando abortado
+ * @returns {Promise<T>} o que o trabalho devolveu, ou uma rejeição com o motivo do sinal
  */
 export async function unlessAborted(work, signal) {
   if (!signal) {
@@ -105,18 +107,18 @@ export async function unlessAborted(work, signal) {
 }
 
 /**
- * Runs tasks of which only the most recent matters.
+ * Roda tarefas das quais só a mais recente importa.
  *
- * Each call to `run` cancels the task started by the previous call and guarantees that the older
- * task never delivers a result, even when its answer had already arrived and was only waiting to
- * be handed over. Used wherever a newer question replaces an older one: search boxes, filters and
- * page changes of a list.
+ * Cada chamada a `run` cancela a tarefa iniciada pela anterior e garante que a mais antiga nunca
+ * entregue um resultado, mesmo quando a resposta já tinha chegado e só esperava ser entregue. Usado
+ * onde uma pergunta mais nova substitui outra: campos de busca, filtros e trocas de página de uma
+ * lista.
  *
  * @returns {{
  *   run: <T>(task: (signal: AbortSignal) => Promise<T>) => Promise<T>,
  *   cancel: () => void,
- * }} `run` resolves with the task's result or throws a cancellation when a newer task replaced
- *   it; `cancel` cancels the task in flight without starting another
+ * }} `run` termina com o resultado da tarefa, ou lança um cancelamento quando uma tarefa mais nova
+ *   a substituiu; `cancel` cancela a tarefa em andamento sem iniciar outra
  */
 export function createLatestOnly() {
   /** @type {AbortController | null} */
@@ -131,7 +133,7 @@ export function createLatestOnly() {
     cancel();
     const controller = new AbortController();
     current = controller;
-    // Ends the wait as soon as the task is replaced, even when the task ignores its signal.
+    // Encerra a espera assim que a tarefa é substituída, mesmo quando ela ignora o próprio sinal.
     const replaced = new Promise((_resolve, reject) => {
       controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {
         once: true,
@@ -139,12 +141,12 @@ export function createLatestOnly() {
     });
     try {
       const result = await Promise.race([task(controller.signal), replaced]);
-      // The task may have finished just before being replaced: a replaced task has no result
-      // to give.
+      // A tarefa pode ter terminado logo antes de ser substituída: uma tarefa substituída não tem
+      // resultado a dar.
       controller.signal.throwIfAborted();
       return result;
     } catch (cause) {
-      // A replaced task that failed for another reason is still a replaced task.
+      // Uma tarefa substituída que falhou por outro motivo ainda é uma tarefa substituída.
       if (controller.signal.aborted) {
         throw controller.signal.reason;
       }

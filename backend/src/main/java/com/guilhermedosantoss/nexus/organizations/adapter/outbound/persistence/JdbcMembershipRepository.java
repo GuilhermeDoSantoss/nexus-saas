@@ -26,41 +26,41 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link MembershipRepository} on the tenant-scoped table {@code memberships}, as the runtime role
- * ({@code ORG-06}).
+ * O {@link MembershipRepository} sobre a tabela {@code memberships}, restrita à organização, com a
+ * role de runtime ({@code ORG-06}).
  *
- * <p><b>Isolation.</b> The canonical policy compares {@code tenant_id} with the tenant bound to the
- * transaction; each method first asks {@link TenantTransactionGuard} to confirm the transaction
- * belongs to the organization named, so a call outside {@code TenantTransactionRunner} fails loudly
- * instead of reading nothing. The statements still filter by {@code tenant_id}: the policy is the
- * last barrier, not the only one (ISO-02).
+ * <p><b>Isolamento.</b> A política canônica compara {@code tenant_id} com a organização ligada à
+ * transação; cada método pede antes ao {@link TenantTransactionGuard} que confirme que a transação
+ * é da organização nomeada, então uma chamada fora do {@code TenantTransactionRunner} falha às
+ * claras, em vez de não ler nada. Os comandos ainda filtram por {@code tenant_id}: a política é a
+ * última barreira, não a única (ISO-02).
  *
- * <p><b>Privileges.</b> The runtime role holds SELECT, INSERT on {@code (tenant_id, identity_id,
- * role)} and UPDATE on {@code (role, status)} only: a new membership starts from the column
- * defaults, so it is always active; a membership never moves to another organization or person; the
- * database stamps when it ended (trigger {@code memberships_stamp_revocation}). No DELETE: a
- * removed member is a revoked row.
+ * <p><b>Privilégios.</b> A role de runtime só tem SELECT, INSERT em {@code (tenant_id, identity_id,
+ * role)} e UPDATE em {@code (role, status)}: uma membership nova começa dos valores padrão das
+ * colunas, então está sempre ativa; uma membership nunca passa para outra organização ou pessoa; é
+ * o banco que carimba quando ela terminou (trigger {@code memberships_stamp_revocation}). Não há
+ * DELETE: um membro removido é uma linha revogada.
  *
- * <p><b>Locks ({@code ACC-02}, {@code PRJ-01}, {@code PRJ-05}).</b> Three statements lock
- * membership rows: {@link #lockForAdministration} for update, for member administration; {@link
- * #lockAgainstChange} for share, for a capability that must act with the role the member still
- * holds at commit (project creation); and {@link #lockAllAgainstChange} for share, the same for
- * several members at once in identity order (project participants). Both bound their wait with a
- * transaction-local {@code lock_timeout}; a wait past it fails as {@code
- * CannotAcquireLockException}, a transient error the HTTP edge answers with {@code 503}, after the
- * transaction rolled back with nothing changed.
+ * <p><b>Locks ({@code ACC-02}, {@code PRJ-01}, {@code PRJ-05}).</b> Três comandos travam linhas de
+ * membership: {@link #lockForAdministration}, para alteração, na administração de membros; {@link
+ * #lockAgainstChange}, compartilhado, para uma capacidade que tem de agir com o papel que o membro
+ * ainda tem na confirmação (a criação de um projeto); e {@link #lockAllAgainstChange}, também
+ * compartilhado, o mesmo para vários membros de uma vez, na ordem da identidade (os participantes
+ * de um projeto). Todos limitam a espera com um {@code lock_timeout} local da transação; uma espera
+ * maior falha como {@code CannotAcquireLockException}, um erro passageiro a que a borda HTTP
+ * responde {@code 503}, depois de a transação ser desfeita sem nada alterado.
  *
- * <p><b>Errors.</b> Only a unique violation of {@code memberships_pkey} means "already a member". A
- * missing identity or organization (foreign keys), a check constraint or a policy refusal is a
- * defect of the caller and propagates unchanged.
+ * <p><b>Erros.</b> Só uma violação de unicidade de {@code memberships_pkey} significa "já é
+ * membro". A falta da identidade ou da organização (chaves estrangeiras), uma CHECK ou a recusa de
+ * uma política são defeitos de quem chama e seguem sem mudança.
  *
- * <p>Role and status are stored as the names the Blueprint uses and mapped explicitly, so renaming
- * an enum constant can never change what is stored or read.
+ * <p>Papel e situação são gravados com os nomes que o Blueprint usa e mapeados explicitamente, para
+ * a renomeação de uma constante do enum nunca mudar o que é gravado ou lido.
  */
 @Component
 final class JdbcMembershipRepository implements MembershipRepository, MembershipLock {
 
-  /** The primary key (tenant_id, identity_id), as declared in the changeset. */
+  /** A chave primária (tenant_id, identity_id), como declarada no changeset. */
   static final String PRIMARY_KEY = "memberships_pkey";
 
   private static final String INSERT =
@@ -69,9 +69,9 @@ final class JdbcMembershipRepository implements MembershipRepository, Membership
       values (:tenantId, :identityId, :role)
       """;
 
-  // FOR SHARE: blocks a role change or a revocation (UPDATE) until this transaction ends, without
-  // blocking another share lock. In READ COMMITTED, waiting for a change in progress returns the
-  // row as that change committed it.
+  // FOR SHARE: impede uma mudança de papel ou uma revogação (UPDATE) até esta transação terminar,
+  // sem impedir outro lock compartilhado. Em READ COMMITTED, esperar por uma mudança em andamento
+  // devolve a linha como essa mudança a confirmou.
   private static final String LOCK_AGAINST_CHANGE =
       """
       select tenant_id, identity_id, role, status
@@ -81,7 +81,8 @@ final class JdbcMembershipRepository implements MembershipRepository, Membership
          for share
       """;
 
-  // The same share lock over several rows, taken in identity order in one pass (PRJ-05).
+  // O mesmo lock compartilhado sobre várias linhas, pego na ordem da identidade numa passada só
+  // (PRJ-05).
   private static final String LOCK_ALL_AGAINST_CHANGE =
       """
       select tenant_id, identity_id, role, status
@@ -101,25 +102,27 @@ final class JdbcMembershipRepository implements MembershipRepository, Membership
       """;
 
   /**
-   * How long a member administration change waits for the rows another one holds. Changes are short
-   * (a few statements, no external call), so a wait this long means something is stuck; the caller
-   * gets a retryable error instead of holding a connection indefinitely.
+   * Quanto uma mudança de membros espera pelas linhas que outra segura. As mudanças são curtas
+   * (poucos comandos, nenhuma chamada externa), então uma espera deste tamanho significa que algo
+   * travou; quem chama recebe um erro que pode ser tentado de novo, em vez de prender uma conexão
+   * indefinidamente.
    */
   static final String LOCK_TIMEOUT = "5s";
 
-  // SET LOCAL: the bound lasts until the end of this transaction and never leaks to the pooled
-  // connection. Not set_config: only the tenant transaction runner names session settings through
-  // it (TenantSettingOwnershipTest). A literal, because SET takes no bind parameter.
+  // SET LOCAL: o limite dura até o fim desta transação e nunca vaza para a conexão do pool. Não é
+  // set_config: só quem roda a transação de tenant nomeia configurações de sessão por ele
+  // (TenantSettingOwnershipTest). É um literal porque SET não aceita parâmetro.
   private static final String BOUND_LOCK_WAIT = "set local lock_timeout = '" + LOCK_TIMEOUT + "'";
 
-  // The rows a member change depends on, locked in one statement. ORDER BY is applied before the
-  // locks and identity_id cannot change, so every transaction that locks membership rows through
-  // this statement takes them in one pass, in identity order: among such transactions no waiting
-  // cycle forms on these rows (reasoned, not testable deterministically).
-  // In READ COMMITTED a statement that waited for a row re-reads its committed version and
-  // re-applies the WHERE: an OWNER demoted or removed by the transaction it waited for is no longer
-  // returned, which is exactly what keeps two concurrent changes from removing the last two OWNERs.
-  // The actor and the target are always returned (when they exist), whatever their role.
+  // As linhas de que uma mudança de membro depende, travadas num comando só. O ORDER BY é aplicado
+  // antes dos locks, e identity_id não pode mudar, então toda transação que trava linhas de
+  // membership por este comando as pega numa passada, na ordem da identidade: entre elas não se
+  // forma um ciclo de espera nestas linhas (é um raciocínio, que não se consegue testar de forma
+  // determinística). Em READ COMMITTED, um comando que esperou por uma linha lê de novo a versão
+  // confirmada e reaplica o WHERE: um OWNER rebaixado ou removido pela transação esperada não é
+  // mais devolvido, e é exatamente isso que impede duas mudanças simultâneas de tirarem os dois
+  // últimos OWNERs. Quem age e o alvo são sempre devolvidos (quando existem), seja qual for o
+  // papel.
   private static final String LOCK_FOR_ADMINISTRATION =
       """
       select tenant_id, identity_id, role, status
@@ -204,8 +207,8 @@ final class JdbcMembershipRepository implements MembershipRepository, Membership
         actorRow = Optional.of(row);
       }
       if (row.identityId().equals(target)) {
-        // A separate instance when the actor acts on itself, so changing the target can never
-        // alter the actor value the caller already checked.
+        // É uma instância à parte quando a pessoa age sobre si mesma, para alterar o alvo nunca
+        // mudar o valor de quem age, que já foi conferido.
         targetRow = Optional.of(copyOf(row));
       }
     }
@@ -272,9 +275,9 @@ final class JdbcMembershipRepository implements MembershipRepository, Membership
         status(row.getString("status")));
   }
 
-  // Unreachable defaults while the memberships_role_valid and memberships_status_valid
-  // constraints hold; failing is the safe answer if they ever do not. Package-private: the member
-  // directory reads the same columns and must map them the same way.
+  // Casos padrão inalcançáveis enquanto as constraints memberships_role_valid e
+  // memberships_status_valid valerem; falhar é a resposta segura se um dia não valerem. É privado
+  // do pacote: o diretório de membros lê as mesmas colunas e tem de mapeá-las do mesmo jeito.
   static MembershipRole role(String stored) {
     return switch (stored) {
       case "OWNER" -> MembershipRole.OWNER;
@@ -294,7 +297,7 @@ final class JdbcMembershipRepository implements MembershipRepository, Membership
     };
   }
 
-  /** The constraint the server names in the error (field {@code n}), or null. */
+  /** A constraint que o servidor nomeia no erro (campo {@code n}), ou null. */
   private static String violatedConstraint(DuplicateKeyException duplicate) {
     for (Throwable cause = duplicate; cause != null; cause = cause.getCause()) {
       if (cause instanceof PSQLException psql) {

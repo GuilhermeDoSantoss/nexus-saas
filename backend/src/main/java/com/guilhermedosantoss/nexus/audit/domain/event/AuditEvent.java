@@ -8,27 +8,29 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * One event of the audit trail, before it is stored.
+ * Um evento da trilha de auditoria, antes de ser gravado.
  *
- * <p>Invariants, the same the database checks: the action is lower-case words separated by dots
- * ({@code organization.provisioned}), the resource type one lower-case word, the resource
- * identifier a canonical UUID or a pair of them ({@link AuditShapes}). Checking here first gives
- * the caller a clear programming error instead of a constraint violation in the middle of its
- * transaction; the database checks again because it is the last barrier. The time of the event is
- * not here: the database stamps it, so no caller can backdate one.
+ * <p>As invariantes são as mesmas que o banco confere: a ação são palavras minúsculas separadas por
+ * pontos ({@code organization.provisioned}), o tipo de recurso é uma palavra minúscula, e o
+ * identificador do recurso é um UUID canônico ou um par deles ({@link AuditShapes}). Conferir aqui
+ * primeiro dá a quem chama um erro de programação claro, em vez de uma violação de constraint no
+ * meio da transação; o banco confere de novo porque é a última barreira. O instante do evento não
+ * está aqui: quem o carimba é o banco, então quem chama não pode antedatar um.
  *
- * <p>A role change carries the member's previous and new role ({@code ACC-02}), both or neither,
- * and never the same role twice: two closed values, not free-form metadata, so no personal data can
- * enter through them. Every other event leaves both empty.
+ * <p>Uma mudança de papel leva o papel anterior e o novo do membro ({@code ACC-02}), os dois ou
+ * nenhum, e nunca o mesmo papel duas vezes: são dois valores fechados, não metadados livres, então
+ * nenhum dado pessoal pode entrar por eles. Todo outro evento deixa os dois vazios.
  *
- * @param tenantId the organization the event belongs to
- * @param id the event's identifier
- * @param actor the identity that performed the action; empty when the platform did it by itself
- * @param action what happened
- * @param resourceType the kind of resource acted upon
- * @param resourceId which resource
- * @param previousRole the role the member had, for a role change; otherwise {@code null}
- * @param newRole the role the member received, for a role change; otherwise {@code null}
+ * @param tenantId a organização a que o evento pertence
+ * @param id o identificador do evento
+ * @param actor a identidade que fez a ação; vazia quando a plataforma a fez sozinha
+ * @param action o que aconteceu
+ * @param resourceType o tipo de recurso sobre o qual se agiu
+ * @param resourceId qual recurso
+ * @param previousRole o papel que o membro tinha, numa mudança de papel; nos demais casos, {@code
+ *     null}
+ * @param newRole o papel que o membro recebeu, numa mudança de papel; nos demais casos, {@code
+ *     null}
  */
 public record AuditEvent(
     TenantId tenantId,
@@ -55,7 +57,7 @@ public record AuditEvent(
     }
   }
 
-  /** An event of a person that is not a role change. */
+  /** Um evento de uma pessoa que não é mudança de papel. */
   public AuditEvent(
       TenantId tenantId,
       UUID id,
@@ -66,7 +68,7 @@ public record AuditEvent(
     this(tenantId, id, Optional.of(actor), action, resourceType, resourceId, null, null);
   }
 
-  // The shapes are AuditShapes', shared with the query filters and mirrored by the constraints.
+  // As formas são as de AuditShapes, comuns aos filtros da consulta e repetidas nas constraints.
   private static void require(String value, boolean wellShaped, String name) {
     Objects.requireNonNull(value, name);
     if (!wellShaped) {

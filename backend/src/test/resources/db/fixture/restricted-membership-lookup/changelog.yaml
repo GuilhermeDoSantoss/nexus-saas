@@ -1,5 +1,6 @@
-# Test fixture changelog for the restricted membership lookup (ISO-03). Never included by the
-# application changelog; applied by RestrictedLookupFixture with its own bookkeeping tables.
+# Changelog de exemplo para a consulta restrita de memberships (ISO-03). Nunca é incluído pelo
+# changelog da aplicação; é aplicado por RestrictedMembershipLookupFixture com tabelas de registro
+# próprias.
 databaseChangeLog:
   - include:
       file: db/fixture/restricted-membership-lookup/model.sql

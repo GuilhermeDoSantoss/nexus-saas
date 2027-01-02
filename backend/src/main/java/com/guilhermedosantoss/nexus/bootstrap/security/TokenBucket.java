@@ -3,24 +3,25 @@ package com.guilhermedosantoss.nexus.bootstrap.security;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Token bucket of one rate-limit key (SEC-02, ADR-019): holds up to {@code burst} tokens, gains
- * tokens continuously at the sustained rate and spends one per request.
+ * O balde de fichas de uma chave de limite de frequência (SEC-02, ADR-019): guarda até {@code
+ * burst} fichas, ganha fichas continuamente no ritmo sustentado e gasta uma por requisição.
  *
- * <p>Why a token bucket: it allows the short bursts a browser produces when a page loads (several
- * requests at once) while bounding the sustained rate, and its whole state is two numbers, so a
- * bucket per caller is cheap. A fixed window would allow twice the limit across a window boundary;
- * a sliding log would keep one timestamp per request.
+ * <p>Por que um balde de fichas: ele permite as rajadas curtas que um navegador produz quando uma
+ * página carrega (várias requisições de uma vez) e ainda limita o ritmo sustentado, e todo o estado
+ * dele são dois números, então um balde por cliente sai barato. Uma janela fixa permitiria o dobro
+ * do limite na virada de uma janela para outra; um registro deslizante guardaria um horário por
+ * requisição.
  *
- * <p>Concurrency: the state is one immutable value swapped with compare-and-set, so concurrent
- * requests of the same caller never spend the same token twice and never block each other; a lost
- * race simply retries with the fresh state. No lock is held, and nothing here touches the database:
- * this is an admission control in front of the application, not a consistency mechanism (quota and
- * authorization stay in PostgreSQL).
+ * <p>Concorrência: o estado é um único valor imutável, trocado por comparação e troca
+ * (compare-and-set), então requisições simultâneas do mesmo cliente nunca gastam a mesma ficha duas
+ * vezes nem se bloqueiam; quem perde a corrida apenas tenta de novo com o estado atual. Nenhuma
+ * trava é mantida, e nada aqui toca o banco: isto é um controle de admissão na frente da aplicação,
+ * não um mecanismo de consistência (quota e autorização ficam no PostgreSQL).
  *
- * <p>Time comes from the caller in nanoseconds on any monotonic or wall scale. A time earlier than
- * the last one seen (a clock adjusted backwards, or a thread that read the clock before another one
- * committed) adds no tokens and never moves the stored instant backwards, so it can neither mint
- * tokens nor make a later request refill the same interval twice.
+ * <p>O horário vem de quem chama, em nanossegundos, em qualquer escala, monotônica ou de relógio.
+ * Um horário anterior ao último visto (um relógio atrasado, ou uma thread que o leu antes de outra
+ * gravar) não acrescenta fichas e nunca move para trás o instante guardado, então não consegue
+ * criar fichas nem fazer uma requisição posterior encher duas vezes pelo mesmo intervalo.
  */
 final class TokenBucket {
 
@@ -29,10 +30,10 @@ final class TokenBucket {
   private final AtomicReference<State> state;
 
   /**
-   * Creates a full bucket.
+   * Cria um balde cheio.
    *
-   * @param limit capacity and sustained rate
-   * @param now current time in nanoseconds
+   * @param limit capacidade e ritmo sustentado
+   * @param now horário atual em nanossegundos
    */
   TokenBucket(RateLimit limit, long now) {
     this.burst = limit.burst();
@@ -41,11 +42,11 @@ final class TokenBucket {
   }
 
   /**
-   * Spends one token if one is available.
+   * Gasta uma ficha, se houver.
    *
-   * @param now current time in nanoseconds
-   * @return zero when the request is admitted; otherwise how many nanoseconds until a token is
-   *     available (at least one), without spending anything
+   * @param now horário atual em nanossegundos
+   * @return zero quando a requisição é aceita; nos demais casos, quantos nanossegundos faltam para
+   *     haver uma ficha (no mínimo um), sem gastar nada
    */
   long tryConsume(long now) {
     while (true) {
@@ -62,9 +63,9 @@ final class TokenBucket {
   }
 
   /**
-   * Whether the bucket has refilled completely. A full bucket behaves exactly like a bucket that
-   * does not exist yet, so dropping it loses nothing: that is what lets {@link RateLimiter} bound
-   * its memory without ever giving a caller tokens it would not have had.
+   * Se o balde se encheu por completo. Um balde cheio se comporta exatamente como um que ainda não
+   * existe, então descartá-lo não perde nada: é isso que permite a {@link RateLimiter} limitar a
+   * própria memória sem nunca dar a um cliente fichas que ele não teria.
    */
   boolean isFull(long now) {
     return availableAt(state.get(), now) >= burst;
@@ -75,6 +76,6 @@ final class TokenBucket {
     return Math.min(burst, current.tokens() + elapsed * tokensPerNanosecond);
   }
 
-  /** Tokens left at the instant of the last refill. */
+  /** Fichas que restavam no instante do último enchimento. */
   private record State(double tokens, long refilledAt) {}
 }

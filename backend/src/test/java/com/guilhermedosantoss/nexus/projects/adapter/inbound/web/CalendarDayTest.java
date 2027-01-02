@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** What the API accepts as a calendar day, for due dates and for the day of a summary. */
+/** O que a API aceita como dia do calendário, para prazos e para o dia de um resumo. */
 class CalendarDayTest {
 
   @Test
@@ -19,8 +19,8 @@ class CalendarDayTest {
   }
 
   /**
-   * Days that do not exist, other forms, instants, and the signed years {@code LocalDate} alone
-   * would accept. The refusal never repeats the text received.
+   * Dias que não existem, outras formas, instantes e os anos com sinal que {@code LocalDate}
+   * sozinho aceitaria. A recusa nunca repete o texto recebido.
    */
   @ParameterizedTest
   @ValueSource(

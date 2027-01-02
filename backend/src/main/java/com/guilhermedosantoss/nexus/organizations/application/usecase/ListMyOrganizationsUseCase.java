@@ -6,15 +6,15 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 import java.util.List;
 
 /**
- * Lists the organizations of the authenticated person ({@code ORG-03}, UC-ORG-02, FR-ORG-04).
+ * Lista as organizações da pessoa autenticada ({@code ORG-03}, UC-ORG-02, FR-ORG-04).
  *
- * <p>The person is always the one of the session, never a parameter a client can choose. Each
- * organization comes with its name, slug, status and the person's role there; revoked memberships
- * are absent and suspended organizations are present with their status. An empty list is a normal
- * answer: it is what a person sees before creating or joining an organization.
+ * <p>A pessoa é sempre a da sessão, nunca um parâmetro que o cliente possa escolher. Cada
+ * organização vem com nome, slug, situação e o papel da pessoa ali; memberships revogadas não
+ * aparecem, e organizações suspensas aparecem com a situação delas. Uma lista vazia é uma resposta
+ * normal: é o que a pessoa vê antes de criar uma organização ou entrar em uma.
  *
- * <p>Listing authorizes nothing: opening one of these organizations is a new request, resolved
- * again by the server against the membership as it is then.
+ * <p>Listar não autoriza nada: abrir uma dessas organizações é uma requisição nova, resolvida de
+ * novo pelo servidor contra a membership como ela estiver então.
  */
 public interface ListMyOrganizationsUseCase
     extends UseCase<AuthenticatedIdentity, List<MyOrganization>> {}

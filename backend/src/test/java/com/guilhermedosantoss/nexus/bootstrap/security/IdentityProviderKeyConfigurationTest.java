@@ -13,16 +13,17 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.util.unit.DataSize;
 
 /**
- * Startup rules of the replaced JWT decoder.
+ * As regras de início do decodificador de JWT substituído.
  *
- * <p>Spring Boot's own decoder silently skips the issuer or audience check when the property is
- * empty. The replacement must not inherit that: a token API without those checks accepts tokens
- * issued to any other client of the same provider. Building the decoder must also not contact the
- * provider, so an unavailable provider never blocks startup.
+ * <p>O decodificador do próprio Spring Boot pula em silêncio a conferência de emissor ou de
+ * audiência quando a propriedade está vazia. O substituto não pode herdar isso: uma API de tokens
+ * sem essas conferências aceita tokens emitidos para qualquer outro cliente do mesmo provedor.
+ * Montar o decodificador também não pode contatar o provedor, para um indisponível nunca impedir o
+ * início.
  */
 class IdentityProviderKeyConfigurationTest {
 
-  /** Nothing listens here: building the decoder must not try to connect. */
+  /** Nada atende aqui: montar o decodificador não pode tentar se conectar. */
   private static final String UNREACHABLE = "http://127.0.0.1:9/realms/nexus/certs";
 
   private static final IdentityProviderKeySettings SETTINGS =
@@ -57,8 +58,9 @@ class IdentityProviderKeyConfigurationTest {
   }
 
   /**
-   * The ID token decoder factory shares the key source and builds its decoder lazily, so it can be
-   * created without the provider too; the decoder is the same instance for every login.
+   * A fábrica do decodificador de ID token usa a mesma fonte de chaves e só monta o decodificador
+   * quando precisa, então também pode ser criada sem o provedor; o decodificador é a mesma
+   * instância em todo login.
    */
   @Test
   void theIdTokenDecoderIsBuiltOncePerRegistrationWithoutContactingTheProvider() {

@@ -5,8 +5,8 @@ import com.guilhermedosantoss.nexus.projects.application.dto.UpdateTaskCommand;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Changes a task's details, status or assignee in one request (TSK-03, FR-TSK-03, FR-TSK-04), with
- * the {@code If-Match} precondition of {@code API-04}. Returns the task as stored with its new
- * version, or as it was when the request changes nothing.
+ * Muda os detalhes, a situação ou o responsável de uma tarefa numa requisição só (TSK-03,
+ * FR-TSK-03, FR-TSK-04), com a precondição {@code If-Match} de {@code API-04}. Devolve a tarefa
+ * como gravada, com a nova versão, ou como estava quando a requisição não muda nada.
  */
 public interface UpdateTaskUseCase extends UseCase<UpdateTaskCommand, TaskDetails> {}

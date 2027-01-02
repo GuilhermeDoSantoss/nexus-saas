@@ -11,15 +11,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Reads the columns every project statement of this package returns, in one place, so the list, the
- * single read and the change all build a project the same way.
+ * Lê, num lugar só, as colunas que todo comando de projeto deste pacote devolve, para a lista, a
+ * leitura de um projeto e a mudança montarem um projeto do mesmo jeito.
  *
- * <p>Values come from rows the constraints of {@code projects} already accepted; an unknown status
- * fails instead of being guessed.
+ * <p>Os valores vêm de linhas que as constraints de {@code projects} já aceitaram; uma situação
+ * desconhecida falha, em vez de ser adivinhada.
  */
 final class ProjectRows {
 
-  /** The columns, qualified by the alias {@code p}, in the order every statement selects them. */
+  /** As colunas, qualificadas pelo apelido {@code p}, na ordem em que todo comando as seleciona. */
   static final String COLUMNS =
       "p.id, p.name, p.description, p.status, p.version, p.created_at, p.updated_at";
 
@@ -40,7 +40,8 @@ final class ProjectRows {
     return row.getObject(column, OffsetDateTime.class).toInstant();
   }
 
-  // Unreachable default while projects_status_valid holds; failing is the safe answer otherwise.
+  // Caso padrão inalcançável enquanto projects_status_valid valer; falhar é a resposta segura se um
+  // dia não valer.
   static ProjectStatus status(String stored) {
     return switch (stored) {
       case "ACTIVE" -> ProjectStatus.ACTIVE;

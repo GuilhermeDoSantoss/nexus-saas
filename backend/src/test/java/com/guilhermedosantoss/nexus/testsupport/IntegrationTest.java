@@ -12,22 +12,22 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
 /**
- * Full application context over HTTP on a random port, backed by a real PostgreSQL started by
- * Testcontainers.
+ * O contexto inteiro da aplicação por HTTP numa porta aleatória, sobre um PostgreSQL real iniciado
+ * pelo Testcontainers.
  *
- * <p>What it starts: the complete Spring context, Liquibase migrations (executed with the migration
- * role) and the runtime connection pool, which connects as the least-privileged runtime role
- * exactly as in production. Tokens are validated against a local JWKS stub, so the real JWT
- * validation path runs without an identity provider container.
+ * <p>O que inicia: o contexto completo do Spring e o pool de conexões de runtime, que se conecta
+ * como a role de privilégio mínimo, exatamente como em produção, a um banco já migrado pelo código
+ * do job de migração ({@link PostgresTestDatabase}). Os tokens são validados contra um JWKS local,
+ * então o caminho real de validação do JWT roda sem um contêiner de provedor de identidade.
  *
- * <p>What it does not start: Keycloak or any external provider.
+ * <p>O que não inicia: o Keycloak nem provedor externo nenhum.
  *
- * <p>The application clock is a {@link MutableClock} ({@link TestClockConfiguration}): it tells the
- * real time until a test moves it, and a test that moves it resets it afterwards.
+ * <p>O relógio da aplicação é um {@link MutableClock} ({@link TestClockConfiguration}): ele diz a
+ * hora real até um teste movê-lo, e o teste que o move o restaura depois.
  *
- * <p>Tests are tagged {@code integration} and run in the {@code integrationTest} Gradle task. The
- * database container is shared by the whole test JVM; tests must isolate themselves through their
- * own data, never by assuming an empty database.
+ * <p>Os testes levam a tag {@code integration} e rodam na tarefa {@code integrationTest} do Gradle.
+ * O contêiner do banco é dividido pela JVM de teste inteira; os testes têm de se isolar pelos
+ * próprios dados, nunca supondo um banco vazio.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

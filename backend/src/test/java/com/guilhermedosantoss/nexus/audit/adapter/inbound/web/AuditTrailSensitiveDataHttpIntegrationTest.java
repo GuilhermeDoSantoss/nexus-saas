@@ -20,13 +20,13 @@ import org.springframework.beans.factory.annotation.Value;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * No personal or secret data reaches the audit trail through the real flows (AUD-04). Over HTTP,
- * with the real use cases: an organization whose name is a person's, an invitation to an e-mail
- * address with its token, the acceptance by the invited person, a project whose name and
- * description carry a card number and an e-mail, and a task whose title and description carry a
- * phone number and a password. Every one of those values is then looked for in every column of
- * every event of the organization, and in the trail query's answer: none may appear, while the
- * events themselves are there.
+ * Nenhum dado pessoal ou secreto chega à trilha de auditoria pelos fluxos reais (AUD-04). Por HTTP,
+ * com os casos de uso reais: uma organização cujo nome é o de uma pessoa, um convite para um
+ * endereço de e-mail com o token dele, o aceite pela pessoa convidada, um projeto cujo nome e
+ * descrição levam um número de cartão e um e-mail, e uma tarefa cujo título e descrição levam um
+ * telefone e uma senha. Cada um desses valores é depois procurado em toda coluna de todo evento da
+ * organização e na resposta da consulta da trilha: nenhum pode aparecer, e os próprios eventos têm
+ * de estar lá.
  */
 @IntegrationTest
 class AuditTrailSensitiveDataHttpIntegrationTest {
@@ -108,10 +108,10 @@ class AuditTrailSensitiveDataHttpIntegrationTest {
             "Ana Souza",
             INVITEE_EMAIL,
             token,
-            // Fragments chosen so that they cannot occur by chance in the identifiers and instants
-            // the trail legitimately holds: a short digit run such as "4111" or "99999" also
-            // appears inside random UUIDs (about one run in a hundred), a space or a 16-digit run
-            // never does.
+            // Trechos escolhidos para não poderem ocorrer por acaso nos identificadores e instantes
+            // que a trilha guarda legitimamente: uma sequência curta de algarismos, como "4111" ou
+            // "99999", também aparece dentro de UUIDs aleatórios (cerca de uma execução em cem); um
+            // espaço ou uma sequência de 16 algarismos, nunca.
             "4111 1111",
             "4111111111111111",
             PROJECT_DESCRIPTION,
@@ -133,7 +133,7 @@ class AuditTrailSensitiveDataHttpIntegrationTest {
     return browser.send("POST", path, headers, body);
   }
 
-  // Every column of every event of the organization, as the administrator reads them.
+  // Toda coluna de todo evento da organização, como o administrador do banco as lê.
   private static List<String> storedEvents(String tenant) throws SQLException {
     List<String> rows = new ArrayList<>();
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();

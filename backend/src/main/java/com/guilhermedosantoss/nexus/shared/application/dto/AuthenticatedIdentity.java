@@ -4,30 +4,31 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * The person on whose behalf a request runs, as established by authentication.
+ * A pessoa em nome de quem uma requisição roda, como a autenticação a estabeleceu.
  *
- * <p>Every value comes from the server side: {@code issuer} and {@code subject} are read from an
- * identity token the application validated (signature, issuer, audience, expiry, nonce) when the
- * session was created, and {@code identityId} is the platform identity registered for that pair at
- * the same moment. None of them is ever taken from a header, a query parameter, a body or anything
- * the browser stores. Only inbound adapters that hold an authenticated principal build this value.
+ * <p>Todo valor vem do lado do servidor: {@code issuer} e {@code subject} são lidos de um token de
+ * identidade que a aplicação validou (assinatura, emissor, audiência, vencimento, nonce) quando a
+ * sessão foi criada, e {@code identityId} é a identidade da plataforma registrada para esse par no
+ * mesmo momento. Nenhum deles é tirado de um cabeçalho, de um parâmetro de consulta, de um corpo ou
+ * de qualquer coisa que o navegador guarde. Só os adaptadores de entrada que têm um principal
+ * autenticado constroem este valor.
  *
- * <p>Holding it proves authentication, not access to any organization: that is decided by the
- * tenant access resolver.
+ * <p>Tê-lo prova a autenticação, não o acesso a uma organização: isso quem decide é o resolvedor de
+ * acesso à organização.
  *
- * <p>{@link #toString()} omits the subject, which identifies a person at the identity provider.
+ * <p>{@link #toString()} omite o subject, que identifica uma pessoa no provedor de identidade.
  *
- * @param identityId platform identity registered for this principal
- * @param issuer issuer of the validated identity token
- * @param subject subject of the validated identity token
+ * @param identityId identidade da plataforma registrada para este principal
+ * @param issuer emissor do token de identidade validado
+ * @param subject subject do token de identidade validado
  */
 public record AuthenticatedIdentity(IdentityId identityId, String issuer, String subject) {
 
   /**
-   * Rejects an incomplete principal.
+   * Recusa um principal incompleto.
    *
-   * @throws NullPointerException if any component is null
-   * @throws IllegalArgumentException if the issuer or the subject is blank
+   * @throws NullPointerException se algum componente for nulo
+   * @throws IllegalArgumentException se o emissor ou o subject estiver em branco
    */
   public AuthenticatedIdentity {
     Objects.requireNonNull(identityId, "identityId");

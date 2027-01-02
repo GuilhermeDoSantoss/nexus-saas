@@ -12,24 +12,27 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
 
 /**
- * The task side of a role change (TSK-03): when the new role can no longer hold tasks ({@code
- * TASK_HOLD_ASSIGNMENT}, denied to VIEWER) and the previous one could, the member is unassigned
- * from its open tasks ({@code TODO}, {@code IN_PROGRESS}, {@code BLOCKED}) in active projects, each
- * audited as {@code task.unassigned} with the administrator who changed the role as actor.
+ * O lado das tarefas numa mudança de papel (TSK-03): quando o papel novo não pode mais ser
+ * responsável por tarefas ({@code TASK_HOLD_ASSIGNMENT}, negada a VIEWER) e o anterior podia, as
+ * tarefas abertas do membro ({@code TODO}, {@code IN_PROGRESS}, {@code BLOCKED}) em projetos ativos
+ * ficam sem responsável, cada uma auditada como {@code task.unassigned}, com quem mudou o papel
+ * como autor.
  *
- * <p><b>What stays.</b> Finished and canceled tasks keep who did them: history. Tasks of archived
- * projects are not touched: an archived project is read-only (GOV-05), and its open tasks will not
- * move anyway. The project participation stays too: a VIEWER still reads the project. A later
- * promotion restores nothing; whoever manages the project assigns again.
+ * <p><b>O que fica.</b> Tarefas concluídas e canceladas mantêm quem as fez: é histórico. As de
+ * projetos arquivados não são tocadas: um projeto arquivado é só de leitura (GOV-05), e as tarefas
+ * abertas dele não vão andar de qualquer modo. A participação no projeto também fica: um VIEWER
+ * continua lendo o projeto. Uma promoção posterior não restaura nada; quem administra o projeto
+ * atribui de novo.
  *
- * <p><b>Why the matrix decides.</b> The rule is asked of the permission matrix, not written as
- * "VIEWER" here, so who may hold tasks has one definition, also used when assigning and reopening.
+ * <p><b>Por que a matriz decide.</b> A regra é perguntada à matriz de permissões, e não escrita
+ * aqui como "VIEWER", então quem pode ser responsável por tarefas tem uma definição só, usada
+ * também ao atribuir e ao reabrir.
  *
- * <p><b>Locks.</b> Runs inside the role change's transaction, which holds the membership {@code FOR
- * UPDATE}. Every writer that assigns a task locks the assignee's membership {@code FOR SHARE}
- * first, so it either commits before this unassignment (and is unassigned by it) or reads the new
- * role and refuses. Projects are read, not locked: an archive committing at the same instant can
- * leave a just-archived project's open task unassigned, which keeps the rule and is audited.
+ * <p><b>Locks.</b> Roda dentro da transação da mudança de papel, que tem a membership {@code FOR
+ * UPDATE}. Quem atribui uma tarefa trava antes a membership do responsável {@code FOR SHARE}, então
+ * ou confirma antes desta retirada (e é alcançado por ela) ou lê o papel novo e recusa. Os projetos
+ * são lidos, e não travados: um arquivamento confirmado no mesmo instante pode deixar sem
+ * responsável a tarefa aberta de um projeto recém-arquivado, o que mantém a regra e é auditado.
  */
 public final class ReleaseTasksOnRoleChange implements MembershipRoleChangedHandler {
 

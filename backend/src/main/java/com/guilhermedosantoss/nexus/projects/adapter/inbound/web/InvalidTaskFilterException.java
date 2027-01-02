@@ -5,14 +5,14 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * A filter of the task list is not a task status or a canonical member identifier (TSK-02).
- * Constant detail; the rejected value is never echoed.
+ * Um filtro da lista de tarefas não é uma situação de tarefa nem um identificador canônico de
+ * membro (TSK-02). O detalhe é constante; o valor recusado nunca é repetido.
  */
 final class InvalidTaskFilterException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   static final ErrorCode CODE = ErrorCode.of("task.invalid_filter");
 
   InvalidTaskFilterException() {

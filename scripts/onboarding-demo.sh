@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
+# Demonstração em laboratório do primeiro fluxo de negócio (ORG-02). Duas pessoas sintéticas entram
+# pelo provedor de identidade real, e cada uma cria uma organização pela API real do navegador, com
+# sessão, CSRF e Idempotency-Key. Depois, o banco é inspecionado para mostrar o que ficou gravado e
+# que uma organização está isolada da outra.
 #
-# Laboratory demonstration of the first business flow (ORG-02): two synthetic people sign in
-# through the real identity provider and each creates an organization through the real browser API,
-# with session, CSRF and Idempotency-Key. Then the database is inspected to show what was stored and
-# that each organization is isolated from the other.
-#
-# Usage (with the Compose environment running: docker compose up --detach --wait):
+# Uso (com o ambiente do Compose em execução: docker compose up --detach --wait):
 #   scripts/onboarding-demo.sh
 #
-# Two kinds of evidence, labelled in the output:
-#   HTTP  what the browser API answered (status and problem code), through real endpoints only;
-#   DB    what PostgreSQL holds, read by the container's administrator, and what the runtime role
-#         (nexus_app) sees inside each organization's context. No production endpoint reads an
-#         organization yet (ORG-03), so cross-organization access is shown at the database, where
-#         Row-Level Security enforces it.
+# Dois tipos de evidência, identificados na saída:
+#   HTTP  o que a API do navegador respondeu (status e código do problema), só por endpoints reais;
+#   DB    o que o PostgreSQL guarda, lido pelo administrador do contêiner, e o que a role de
+#         execução (nexus_app) vê no contexto de cada organização. O acesso cruzado é mostrado
+#         aqui no banco, onde o Row-Level Security o barra; pela API, quem o mostra é
+#         scripts/adversarial-campaign.sh.
 #
-# Data is synthetic: Ana and Bruno are created in the local realm for this run and deleted at the
-# end (scripts/lib/laboratory-identities.sh). Nothing secret is printed: no cookie, token, password or idempotency key.
-# Exit status 1 if any check fails.
+# Os dados são sintéticos: Ana e Bruno são criados no realm local para esta execução e apagados no
+# fim (scripts/lib/laboratory-identities.sh). Nada secreto é impresso: nem cookie, token, senha ou
+# chave de idempotência. O status de saída é 1 se alguma verificação falhar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
@@ -33,7 +32,7 @@ jars=$(mktemp -d)
 trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -42,13 +41,13 @@ check() { # check <label> <expected> <actual>
   fi
 }
 
-browser() { # browser <person> <curl args...>: one cookie jar per person, redirects not followed
+browser() { # browser <pessoa> <args do curl...>: cookies por pessoa, sem seguir redirecionamentos
   local person=$1
   shift
   curl -sS --noproxy '*' --max-time 15 -c "$jars/$person" -b "$jars/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization page action
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   page=$(browser "$1" "$authorization")
@@ -61,7 +60,7 @@ sign_in() { # sign_in <person> <username>
   browser "$1" -o /dev/null "$APP/app/api/v1/session"
 }
 
-create() { # create <person> <key> <name> <slug>: prints "<status> <body>"
+create() { # create <pessoa> <chave> <nome> <slug>: imprime "<status> <corpo>"
   local csrf
   csrf=$(awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1")
   browser "$1" -w ' %{http_code}' -X POST "$APP/app/api/v1/organizations" \
@@ -73,8 +72,8 @@ status_of() { printf '%s' "${1##* }"; }
 field_of() { printf '%s' "${1% *}" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"; }
 
 admin() { docker compose exec -T postgres psql -U postgres -d nexus -At -c "$1"; }
-as_runtime() { # as_runtime <organization> <sql>: as nexus_app, inside that organization's context;
-  # never fails itself: several probes EXPECT a refusal, which the caller compares
+as_runtime() { # as_runtime <organização> <sql>: como nexus_app, no contexto dessa organização;
+  # nunca falha por si: várias sondas ESPERAM uma recusa, que quem chama compara
   printf "begin;\nselect set_config('app.tenant_id', '%s', true) \\gset\n%s;\nrollback;\n" "$1" "$2" \
     | docker compose exec -T -e PGPASSWORD="$NEXUS_DB_APP_PASSWORD" postgres \
       psql -h localhost -U nexus_app -d nexus -At -q -v ON_ERROR_STOP=1 2>&1 | tail -n 1 || true

@@ -12,14 +12,13 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 
 /**
- * Default {@link TenantJoining} ({@code ACC-04}): the organization comes from the invitation that
- * carries the token hash, through the lookup published by {@code organizations}, and from nothing
- * else.
+ * O {@link TenantJoining} padrão ({@code ACC-04}): a organização vem do convite que tem o hash do
+ * token, pela consulta que {@code organizations} publica, e de mais nada.
  *
- * <p>The context holds the acceptor's identity and the invitation's organization, for exactly one
- * transaction. It grants nothing by itself: Row-Level Security confines the work to that
- * organization, and the work decides, under locks, whether the person may join. Nested use is
- * refused by the transaction runner.
+ * <p>O contexto tem a identidade de quem aceita e a organização do convite, para exatamente uma
+ * transação. Sozinho, não concede nada: o Row-Level Security confina o trabalho àquela organização,
+ * e é o trabalho que decide, sob locks, se a pessoa pode entrar. O uso aninhado é recusado por quem
+ * roda a transação.
  */
 public final class DefaultTenantJoining implements TenantJoining {
 

@@ -1,26 +1,27 @@
 /**
- * Application header of the internal pages: brand, the organization in view with the way to
- * another one, and the account menu with the way out.
+ * Cabeçalho das páginas internas: a marca, a organização na tela com o caminho para outra, e o menu
+ * da conta com a saída.
  *
- * Built by script because every internal page has the same header and an HTML-only multi-page
- * application has no include mechanism; one function keeps the pages from drifting apart. The
- * public entry page has its own static header and does not use this one.
+ * Montado por script porque toda página interna tem o mesmo cabeçalho, e uma aplicação de várias
+ * páginas só em HTML não tem como incluir um trecho comum; uma função impede que as páginas se
+ * afastem umas das outras. A página pública de entrada tem o próprio cabeçalho estático e não usa
+ * este.
  *
- * Two things the product promises are kept here, on every internal page:
+ * Duas coisas que o produto promete são garantidas aqui, em toda página interna:
  *
- * - The organization on screen is always named. A person who works in more than one must never
- *   have to guess where a change is about to land.
- * - Another organization is always one step away. Each entry of the switcher is a plain link to
- *   the page of that organization, whose identifier is in the address (app-routes.js), so
- *   choosing one is a navigation and nothing else: no state is kept, nothing is written to
- *   storage, and a tab left open on another organization is not affected.
+ * - A organização na tela é sempre nomeada. Quem trabalha em mais de uma nunca pode ter de
+ *   adivinhar onde uma mudança vai cair.
+ * - Outra organização está sempre a um passo. Cada item do seletor é um link simples para a página
+ *   daquela organização, cujo identificador está no endereço (app-routes.js). Escolher uma é uma
+ *   navegação e nada mais: nenhum estado é guardado, nada é escrito em armazenamento, e uma aba
+ *   deixada aberta em outra organização não é afetada.
  *
- * The header decides nothing about access. It draws the session and the list of organizations it
- * is given, both answers of the API; a suspended organization is listed and labelled, and what the
- * person may do in any of them is decided by the backend when they try.
+ * O cabeçalho não decide nada sobre acesso. Ele desenha a sessão e a lista de organizações que
+ * recebe, ambas respostas da API; uma organização suspensa é listada e identificada, e o que a
+ * pessoa pode fazer em qualquer uma é decidido pelo backend quando ela tenta.
  */
-// Imported for its effect: the module registers the delegated listeners that open, close and
-// handle the keyboard of every `data-bs-toggle="dropdown"`, including the two rendered below.
+// Importado pelo efeito: o módulo registra os listeners delegados que abrem, fecham e tratam o
+// teclado de todo `data-bs-toggle="dropdown"`, inclusive os dois desenhados abaixo.
 import 'bootstrap/js/src/dropdown.js';
 import { Building2, Check, ChevronDown, ChevronsUpDown, LayoutList, LogOut, Plus } from 'lucide';
 import markUrl from '../brand/nexus-mark.svg';
@@ -31,20 +32,20 @@ import { describeRole } from '../utils/roles.js';
 import { avatar } from './avatar.js';
 import { icon } from './icon.js';
 
-/** What the account menu calls a person whose identity provider informed no name. */
+/** Como o menu da conta chama uma pessoa cujo provedor de identidade não informou nome. */
 const UNNAMED_ACCOUNT = 'Sua conta';
 
 /**
- * The brand link: mark and wordmark, leading to the start of a signed-in person.
+ * O link da marca: símbolo e nome, levando ao início de uma pessoa conectada.
  *
- * @returns {HTMLElement} an anchor with the accessible name "Nexus, página inicial"
+ * @returns {HTMLElement} uma âncora com o nome acessível "Nexus, página inicial"
  */
 function brand() {
   return el(
     'a',
     { className: 'nx-brand', attrs: { href: HOME_PATH, 'aria-label': 'Nexus, página inicial' } },
     [
-      // Empty alt: the link is already named, and the mark next to the word adds nothing to it.
+      // `alt` vazio: o link já tem nome, e o símbolo ao lado da palavra não acrescenta nada.
       el('img', {
         className: 'nx-brand__mark',
         attrs: { src: markUrl, alt: '', width: '28', height: '28' },
@@ -55,15 +56,15 @@ function brand() {
 }
 
 /**
- * One organization of the switcher: its name, the person's role in it, and whether it is
- * suspended or the one on screen.
+ * Uma organização do seletor: o nome, o papel da pessoa nela, e se está suspensa ou é a que está na
+ * tela.
  *
- * A status is never a color alone: "Suspensa" is a word next to the role, and the organization on
- * screen is marked for assistive technology (`aria-current`) as well as by the check.
+ * Uma situação nunca é só uma cor: "Suspensa" é uma palavra ao lado do papel, e a organização na
+ * tela é marcada para a tecnologia assistiva (`aria-current`) além do sinal visual.
  *
- * @param {import('../api/organizations-api.js').MyOrganization} organization an entry of the list
- * @param {boolean} current whether it is the organization the page shows
- * @returns {HTMLElement} the list item, with a link to the page of the organization
+ * @param {import('../api/organizations-api.js').MyOrganization} organization um item da lista
+ * @param {boolean} current se é a organização que a página mostra
+ * @returns {HTMLElement} o item da lista, com um link para a página da organização
  */
 function switcherEntry(organization, current) {
   const role = describeRole(organization.role).label;
@@ -80,7 +81,7 @@ function switcherEntry(organization, current) {
       },
       [
         el('span', { className: 'nx-org-switcher__item-text' }, [
-          // The name was typed by whoever created the organization: written as text.
+          // O nome foi digitado por quem criou a organização: é escrito como texto.
           el('span', { className: 'nx-org-switcher__item-name', text: organization.name }),
           el('span', { className: 'nx-org-switcher__item-meta', text: meta }),
         ]),
@@ -91,16 +92,16 @@ function switcherEntry(organization, current) {
 }
 
 /**
- * The organization switcher.
+ * O seletor de organizações.
  *
- * Without a list (it could not be loaded) the switcher is a link to the page that lists the
- * organizations, where the failure is reported and can be retried: the way to another organization
- * is still there.
+ * Sem a lista (ela não pôde ser carregada), o seletor é um link para a página que lista as
+ * organizações, onde a falha é informada e pode ser tentada de novo: o caminho para outra
+ * organização continua lá.
  *
- * @param {Array<import('../api/organizations-api.js').MyOrganization> | null} organizations the
- *   person's organizations, or null when the list is not available
- * @param {string | null} currentId identifier of the organization on screen, if the page has one
- * @returns {HTMLElement} the control, to be placed after the brand
+ * @param {Array<import('../api/organizations-api.js').MyOrganization> | null} organizations as
+ *   organizações da pessoa, ou null quando a lista não está disponível
+ * @param {string | null} currentId o identificador da organização na tela, se a página tiver uma
+ * @returns {HTMLElement} o controle, para ficar depois da marca
  */
 function organizationSwitcher(organizations, currentId) {
   if (organizations === null) {
@@ -125,7 +126,7 @@ function organizationSwitcher(organizations, currentId) {
     },
     [
       icon(Building2),
-      // The accessible name is the visible text plus what it is: "Organização atual: Aurora".
+      // O nome acessível é o texto visível mais o que ele é: "Organização atual: Aurora".
       current && el('span', { className: 'visually-hidden', text: 'Organização atual: ' }),
       el('span', {
         className: 'nx-org-switcher__name',
@@ -169,15 +170,15 @@ function organizationSwitcher(organizations, currentId) {
 }
 
 /**
- * The account menu: who is signed in, and the way out.
+ * O menu da conta: quem está conectado, e a saída.
  *
- * The name is the one the platform recorded at this sign-in, the same colleagues see in the member
- * lists; it is data and is written as text. The platform identity stays in the menu because it is
- * what support asks for.
+ * O nome é o que a plataforma registrou neste login, o mesmo que os colegas veem nas listas de
+ * membros; é um dado, e é escrito como texto. A identidade na plataforma fica no menu porque é o
+ * que o suporte pede.
  *
- * @param {import('../api/session-api.js').Session} session the signed-in session
- * @param {(button: HTMLButtonElement) => void} onSignOut called when "Sair" is activated
- * @returns {HTMLElement} the dropdown, to be placed at the end of the header
+ * @param {import('../api/session-api.js').Session} session a sessão da pessoa conectada
+ * @param {(button: HTMLButtonElement) => void} onSignOut chamada quando "Sair" é acionado
+ * @returns {HTMLElement} o menu, para ficar no fim do cabeçalho
  */
 function accountMenu(session, onSignOut) {
   const name = session.displayName;
@@ -189,7 +190,8 @@ function accountMenu(session, onSignOut) {
         type: 'button',
         'data-bs-toggle': 'dropdown',
         'aria-expanded': 'false',
-        // Contains the visible name, so speech input can activate the control by what is shown.
+        // Contém o nome visível, para a entrada por voz poder acionar o controle pelo que está
+        // escrito.
         'aria-label': name ? `Menu da conta de ${name}` : 'Menu da conta',
       },
     },
@@ -213,7 +215,7 @@ function accountMenu(session, onSignOut) {
         text: name ?? UNNAMED_ACCOUNT,
       }),
       el('p', { className: 'nx-account-menu__label', text: 'Identidade na plataforma' }),
-      // The identifier comes from the API and is written as text.
+      // O identificador vem da API e é escrito como texto.
       el('p', { className: 'nx-account-menu__value nx-code', text: session.identityId }),
     ]),
     el('li', {}, [el('hr', { className: 'dropdown-divider' })]),
@@ -224,18 +226,19 @@ function accountMenu(session, onSignOut) {
 }
 
 /**
- * Renders the header into its container.
+ * Desenha o cabeçalho no lugar dele.
  *
- * @param {HTMLElement} container the `<header>` element of the page
+ * @param {HTMLElement} container o elemento `<header>` da página
  * @param {object} options
- * @param {import('../api/session-api.js').Session} options.session the signed-in session
- * @param {Array<import('../api/organizations-api.js').MyOrganization> | null} [options.organizations]
- *   the person's organizations, or null when the list could not be loaded
- * @param {string | null} [options.currentOrganizationId] the organization the page shows; marked
- *   as current only when it is one of `organizations`, so an identifier the backend did not list
- *   never puts a name in the header
- * @param {(button: HTMLButtonElement) => void} options.onSignOut called when "Sair" is activated,
- *     with the button so the caller can mark it busy while the request runs
+ * @param {import('../api/session-api.js').Session} options.session a sessão da pessoa conectada
+ * @param {Array<import('../api/organizations-api.js').MyOrganization> | null}
+ *   [options.organizations] as organizações da pessoa, ou null quando a lista não pôde ser
+ *   carregada
+ * @param {string | null} [options.currentOrganizationId] a organização que a página mostra; só é
+ *   marcada como atual quando é uma de `organizations`, para um identificador que o backend não
+ *   listou nunca pôr um nome no cabeçalho
+ * @param {(button: HTMLButtonElement) => void} options.onSignOut chamada quando "Sair" é acionado,
+ *   com o botão, para quem chama poder marcá-lo como ocupado enquanto a requisição corre
  * @returns {void}
  */
 export function renderAppHeader(

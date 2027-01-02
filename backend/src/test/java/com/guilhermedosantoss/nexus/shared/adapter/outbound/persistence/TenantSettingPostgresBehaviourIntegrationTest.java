@@ -15,16 +15,16 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins the PostgreSQL behaviour the tenant transaction boundary is built on.
+ * Fixa o comportamento do PostgreSQL em que se apoia a fronteira da transação de tenant.
  *
- * <p>These are facts about the database, not about the application code: how a transaction-local
- * setting behaves at commit and rollback, what a connection reports before and after, and why the
- * session-level variant is forbidden. They are checked on the pinned server version because the
- * whole isolation design rests on them; if an upgrade changed any of them, this class fails before
- * any business test does.
+ * <p>São fatos sobre o banco, não sobre o código da aplicação: como uma configuração local da
+ * transação se comporta na confirmação e no desfazimento, o que uma conexão responde antes e
+ * depois, e por que a variante no nível da sessão é proibida. São conferidos na versão fixada do
+ * servidor porque todo o desenho do isolamento repousa neles; se uma atualização mudasse algum,
+ * esta classe falharia antes de qualquer teste de negócio.
  *
- * <p>Each test uses its own plain JDBC connection as the runtime role, with no pool and no Spring
- * transaction, so nothing but PostgreSQL is being observed.
+ * <p>Cada teste usa a própria conexão JDBC simples como a role de runtime, sem pool e sem transação
+ * do Spring, então nada além do PostgreSQL está sendo observado.
  */
 @IntegrationTest
 class TenantSettingPostgresBehaviourIntegrationTest {
@@ -35,7 +35,7 @@ class TenantSettingPostgresBehaviourIntegrationTest {
   private static final String POLICY_VALUE =
       "select nullif(current_setting('app.tenant_id', true), '')::uuid";
 
-  /** PostgreSQL SQLSTATE of text that cannot be converted to the requested type. */
+  /** SQLSTATE do PostgreSQL para um texto que não pode ser convertido ao tipo pedido. */
   private static final String INVALID_TEXT_REPRESENTATION = "22P02";
 
   @BeforeAll
@@ -43,7 +43,9 @@ class TenantSettingPostgresBehaviourIntegrationTest {
     TenantIsolationProbe.createTable();
   }
 
-  /** A connection that never had a tenant reports SQL NULL: the setting does not exist yet. */
+  /**
+   * Uma conexão que nunca teve uma organização responde SQL NULL: a configuração ainda não existe.
+   */
   @Test
   void aFreshConnectionHasNoTenant() throws SQLException {
     try (Connection connection = connectAsRuntimeRole()) {
@@ -66,9 +68,9 @@ class TenantSettingPostgresBehaviourIntegrationTest {
   }
 
   /**
-   * After the transaction the setting is an empty string, not NULL. This is why every policy wraps
-   * it in {@code nullif(..., '')}: casting the empty string to {@code uuid} would raise an error
-   * instead of matching no row.
+   * Depois da transação a configuração é um texto vazio, não NULL. É por isso que toda política a
+   * envolve em {@code nullif(..., '')}: converter o texto vazio para {@code uuid} levantaria um
+   * erro, em vez de não corresponder a linha nenhuma.
    */
   @Test
   void commitDiscardsATransactionLocalTenantAndLeavesAnEmptyString() throws SQLException {
@@ -97,9 +99,9 @@ class TenantSettingPostgresBehaviourIntegrationTest {
   }
 
   /**
-   * Outside an explicit transaction each statement is its own transaction, so a "local" tenant ends
-   * with the statement that set it. Binding the tenant without opening a transaction first protects
-   * nothing, which is why only the transaction runner may do it.
+   * Fora de uma transação explícita, cada comando é a própria transação, então uma organização
+   * "local" termina com o comando que a definiu. Definir a organização sem antes abrir uma
+   * transação não protege nada, e por isso só o executor de transações pode fazê-lo.
    */
   @Test
   void aTransactionLocalTenantSetInAutocommitDoesNotReachTheNextStatement() throws SQLException {
@@ -113,9 +115,9 @@ class TenantSettingPostgresBehaviourIntegrationTest {
   }
 
   /**
-   * Control experiment for the third argument of {@code set_config}. With {@code false} the tenant
-   * survives the commit and stays on the session: on a pooled connection it would be inherited by
-   * the next request. The connection is private to this test and closed at the end.
+   * Experimento de controle para o terceiro argumento de {@code set_config}. Com {@code false}, a
+   * organização sobrevive à confirmação e fica na sessão: numa conexão do pool, a requisição
+   * seguinte a herdaria. A conexão é só deste teste e é fechada no fim.
    */
   @Test
   void aSessionLevelTenantWouldSurviveCommitWhichIsWhyItIsForbidden() throws SQLException {
@@ -130,7 +132,10 @@ class TenantSettingPostgresBehaviourIntegrationTest {
     }
   }
 
-  /** The setting accepts a tenant in a read-only transaction, so read paths can be read-only. */
+  /**
+   * A configuração aceita uma organização numa transação só de leitura, então os caminhos de
+   * leitura podem ser só de leitura.
+   */
   @Test
   void aTenantCanBeBoundInAReadOnlyTransaction() throws SQLException {
     String tenant = UUID.randomUUID().toString();
@@ -145,8 +150,9 @@ class TenantSettingPostgresBehaviourIntegrationTest {
   }
 
   /**
-   * A value that is not a UUID makes the policy expression fail, so a query against a protected
-   * table raises an error. An invalid context can produce an error or no rows, never rows.
+   * Um valor que não é um UUID faz a expressão da política falhar, então uma consulta a uma tabela
+   * protegida levanta um erro. Um contexto inválido pode produzir um erro ou nenhuma linha, nunca
+   * linhas.
    */
   @Test
   void aMalformedTenantMakesProtectedQueriesFailInsteadOfReturningRows() throws SQLException {
@@ -159,7 +165,7 @@ class TenantSettingPostgresBehaviourIntegrationTest {
               SQLException.class,
               () -> queryObject(connection, "select count(*) from tenant_isolation_probe"));
 
-      // SQLException is also an Iterable, so the assertion target is stated explicitly.
+      // SQLException também é Iterable, então o alvo da asserção é dito explicitamente.
       assertThat((Throwable) failure).isNotNull();
       assertThat(failure.getSQLState()).isEqualTo(INVALID_TEXT_REPRESENTATION);
       connection.rollback();

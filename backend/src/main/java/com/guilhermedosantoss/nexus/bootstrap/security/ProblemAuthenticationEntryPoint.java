@@ -12,14 +12,16 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * Answers an unauthenticated request with the same error document the rest of the application uses.
+ * Responde a uma requisição sem autenticação com o mesmo documento de erro que o resto da aplicação
+ * usa.
  *
- * <p>Authentication fails inside the security filter chain, before Spring MVC is involved, so the
- * global exception handler would never see it. This entry point hands the exception to the MVC
- * exception resolver, which keeps a single place where error bodies are written.
+ * <p>A autenticação falha dentro da cadeia de segurança, antes de o Spring MVC participar, então o
+ * tratador global de exceções nunca a veria. Este ponto de entrada entrega a exceção ao resolvedor
+ * de exceções do MVC, o que mantém um lugar só onde os corpos de erro são escritos.
  *
- * <p>Order of the two steps is significant. The challenge header is set first; the resolver runs
- * second because it writes the body and commits the response, after which no header can be added.
+ * <p>A ordem dos dois passos importa. O cabeçalho de desafio é posto primeiro; o resolvedor roda
+ * depois porque escreve o corpo e envia a resposta, e a partir daí nenhum cabeçalho pode ser
+ * acrescentado.
  */
 final class ProblemAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
@@ -34,15 +36,18 @@ final class ProblemAuthenticationEntryPoint implements AuthenticationEntryPoint 
   }
 
   /**
-   * Entry point of a surface that authenticates with bearer tokens.
+   * Ponto de entrada de uma superfície que autentica com bearer tokens.
    *
-   * @param exceptionResolver the MVC resolver that reaches the global exception handler
+   * @param exceptionResolver o resolvedor do MVC que alcança o tratador global de exceções
    */
   static ProblemAuthenticationEntryPoint bearer(HandlerExceptionResolver exceptionResolver) {
     return new ProblemAuthenticationEntryPoint(BearerChallenge::of, exceptionResolver);
   }
 
-  /** Entry point for a surface that offers no authentication scheme, so there is no challenge. */
+  /**
+   * Ponto de entrada de uma superfície que não oferece esquema de autenticação; por isso, não há
+   * desafio.
+   */
   static ProblemAuthenticationEntryPoint withoutChallenge(
       HandlerExceptionResolver exceptionResolver) {
     return new ProblemAuthenticationEntryPoint(failure -> null, exceptionResolver);
@@ -57,7 +62,7 @@ final class ProblemAuthenticationEntryPoint implements AuthenticationEntryPoint 
       response.setHeader(HttpHeaders.WWW_AUTHENTICATE, headerValue);
     }
     if (exceptionResolver.resolveException(request, response, null, failure) == null) {
-      // Fail closed: if no handler wrote a body, the request is still refused.
+      // Falha fechada: se nenhum tratador escreveu um corpo, a requisição continua recusada.
       response.setStatus(HttpStatus.UNAUTHORIZED.value());
     }
   }

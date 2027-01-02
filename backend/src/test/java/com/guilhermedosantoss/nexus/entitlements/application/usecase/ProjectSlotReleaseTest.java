@@ -16,9 +16,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The two steps archiving takes on the quota (PRJ-04): locking the counter fails closed without
- * one, and releasing a slot never goes below zero. The SQL floor is proven against PostgreSQL in
- * {@code ProjectArchivingIntegrationTest}.
+ * Os dois passos do arquivamento na quota (PRJ-04): travar o contador é recusado por segurança
+ * quando não há um, e devolver uma vaga nunca o deixa abaixo de zero. O piso em SQL está provado no
+ * PostgreSQL em {@code ProjectArchivingIntegrationTest}.
  */
 class ProjectSlotReleaseTest {
 

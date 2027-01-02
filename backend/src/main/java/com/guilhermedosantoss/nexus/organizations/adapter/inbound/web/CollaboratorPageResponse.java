@@ -4,10 +4,10 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.CollaboratorPa
 import java.util.List;
 
 /**
- * A page of the collaboration view.
+ * Uma página da visão de colaboração.
  *
- * @param items the active members, in a stable order
- * @param nextCursor what to send as {@code cursor} for the next page; {@code null} on the last page
+ * @param items os membros ativos, em ordem estável
+ * @param nextCursor o que enviar como {@code cursor} para a próxima página; {@code null} na última
  */
 public record CollaboratorPageResponse(List<CollaboratorResponse> items, String nextCursor) {
 

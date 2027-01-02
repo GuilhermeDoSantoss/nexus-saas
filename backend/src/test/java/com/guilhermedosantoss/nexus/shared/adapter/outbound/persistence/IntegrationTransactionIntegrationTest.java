@@ -17,9 +17,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * The integration transaction ({@code API-07}) as the application wires it: bound to the linked
- * organization like a tenant transaction, and read-only in PostgreSQL itself, so the integration
- * API cannot write even if a future handler tried.
+ * A transação de integração ({@code API-07}) como a aplicação a monta: amarrada à organização
+ * vinculada, como uma transação de tenant, e só de leitura no próprio PostgreSQL, então a API de
+ * integração não grava nem que uma rota futura tente.
  */
 @IntegrationTest
 class IntegrationTransactionIntegrationTest {
@@ -59,7 +59,7 @@ class IntegrationTransactionIntegrationTest {
         .isEqualTo(a.tenantId().value());
   }
 
-  /** The database refuses the write; the rule does not depend on the absence of a route. */
+  /** O banco recusa a escrita; a regra não depende da ausência de uma rota. */
   @Test
   void aWriteInsideAnIntegrationTransactionIsRefusedByTheDatabase() {
     TenantContext a = TenantIsolationProbe.newTenant();

@@ -44,18 +44,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Listing and reading projects (PRJ-02, FR-PRJ-03, FR-PRJ-04) on PostgreSQL, as the runtime role,
- * through the real resolver, permission matrix and queries.
+ * Listar e ler projetos (PRJ-02, FR-PRJ-03, FR-PRJ-04) no PostgreSQL, como a role de runtime, pelo
+ * resolvedor, pela matriz de permissões e pelas consultas reais.
  *
- * <p>Organization A has one member of each role and projects created at known instants, one second
- * apart (fixtures, so ordering is exact); organization B has its own OWNER and project. Assignments
- * are written by {@link ProjectFixture}, because administering participants is PRJ-05. Every test
- * also checks that reading never touches the plan's quota.
+ * <p>A organização A tem um membro de cada papel e projetos criados em instantes conhecidos, a um
+ * segundo um do outro (preparados diretamente, para a ordem ser exata); a B tem o próprio OWNER e o
+ * próprio projeto. As participações são gravadas por {@link ProjectFixture}, porque administrar
+ * participantes é o assunto de {@code ProjectParticipantsIntegrationTest}. Todo teste também
+ * confere que ler nunca toca a quota do plano.
  */
 @IntegrationTest
 class ProjectListingIntegrationTest {
 
-  // Whole seconds: at the database's microsecond precision, so cursors round-trip exactly.
+  // Segundos inteiros: na precisão de microssegundos do banco, para os cursores irem e voltarem
+  // iguais.
   private static final Instant BASE = Instant.parse("2026-11-01T12:00:00Z");
 
   @Autowired private ListProjectsUseCase list;
@@ -92,11 +94,12 @@ class ProjectListingIntegrationTest {
     ownerOfB = person(b, "owner-b", MembershipRole.OWNER);
   }
 
-  // ------------------------------------------------------------------------------ the scope
+  // ------------------------------------------------------------------------------------- o alcance
 
   /**
-   * Scenarios 1 to 5: OWNER and ADMIN see every project of A, newest first; MANAGER, MEMBER and
-   * VIEWER see exactly the projects they are assigned to, also newest first; nobody sees B's.
+   * Cenários 1 a 5: OWNER e ADMIN veem todos os projetos de A, do mais novo para o mais antigo;
+   * MANAGER, MEMBER e VIEWER veem exatamente os projetos de que participam, na mesma ordem; ninguém
+   * vê os de B.
    */
   @Test
   void eachRoleSeesExactlyWhatTheMatrixAllows() throws SQLException {
@@ -118,9 +121,9 @@ class ProjectListingIntegrationTest {
   }
 
   /**
-   * Scenario "invisible first": ten projects the MANAGER cannot see are newer than the three it
-   * can. Pages of two are still full, then the last holds one: the scope is filtered in the query
-   * before the limit, never on rows read for everyone.
+   * Cenário "os invisíveis primeiro": dez projetos que o MANAGER não pode ver são mais novos que os
+   * três que pode. Páginas de dois continuam cheias, e a última tem um: o alcance é filtrado na
+   * consulta antes do limite, nunca em linhas lidas para todos.
    */
   @Test
   void invisibleProjectsSortedFirstNeverShortenAPage() throws SQLException {
@@ -145,9 +148,9 @@ class ProjectListingIntegrationTest {
     assertThat(last.continueAfter()).isEmpty();
   }
 
-  // ------------------------------------------------------------------------------ the pages
+  // ------------------------------------------------------------------------------------ as páginas
 
-  /** Scenarios 6 and 7: no project, then exactly one; neither has a next page. */
+  /** Cenários 6 e 7: nenhum projeto, depois exatamente um; nenhum dos dois tem próxima página. */
   @Test
   void emptyAndSingleListsHaveNoNextPage() throws SQLException {
     ProjectPage empty = page(owner, a, 50, Optional.empty());
@@ -161,8 +164,8 @@ class ProjectListingIntegrationTest {
   }
 
   /**
-   * Scenarios 8, 15 to 17: seven projects in pages of three: first and middle pages are full and
-   * point further, the last holds one and does not; nothing repeats or is skipped.
+   * Cenários 8, 15 a 17: sete projetos em páginas de três: a primeira e a do meio estão cheias e
+   * apontam adiante, a última tem um e não aponta; nada se repete nem é pulado.
    */
   @Test
   void pagesWalkTheListOnceInOrder() throws SQLException {
@@ -181,8 +184,8 @@ class ProjectListingIntegrationTest {
   }
 
   /**
-   * Scenario 22: six projects created in the same microsecond are ordered by identifier,
-   * descending, and pages of two cut that order without repeating or skipping any of them.
+   * Cenário 22: seis projetos criados no mesmo microssegundo são ordenados pelo identificador, em
+   * ordem decrescente, e páginas de dois cortam essa ordem sem repetir nem pular nenhum.
    */
   @Test
   void tiesOnTheCreationTimeAreBrokenByTheIdentifier() throws SQLException {
@@ -207,8 +210,8 @@ class ProjectListingIntegrationTest {
   }
 
   /**
-   * Scenario 9: a person with memberships in two organizations lists each one separately; the
-   * projects of one never appear in the other's list.
+   * Cenário 9: uma pessoa com memberships em duas organizações lista cada uma separadamente; os
+   * projetos de uma nunca aparecem na lista da outra.
    */
   @Test
   void aPersonInTwoOrganizationsListsEachOneApart() throws SQLException {
@@ -222,9 +225,9 @@ class ProjectListingIntegrationTest {
   }
 
   /**
-   * Scenario 23: the scope is decided again for every page. Between two pages the MANAGER loses one
-   * assignment and the OWNER becomes a MANAGER with one assignment: the next page shows only what
-   * each may read now, whatever the cursor they hold.
+   * Cenário 23: o alcance é decidido de novo a cada página. Entre duas páginas o MANAGER perde uma
+   * participação, e o OWNER vira um MANAGER com uma participação: a página seguinte só mostra o que
+   * cada um pode ler agora, seja qual for o cursor que tenha.
    */
   @Test
   void aChangeOfPermissionBetweenPagesAppliesToTheNextPage() throws SQLException {
@@ -245,7 +248,7 @@ class ProjectListingIntegrationTest {
         .containsExactly(ofA.get(0));
   }
 
-  /** Scenarios 12 and 13: a revoked member and a suspended organization list nothing. */
+  /** Cenários 12 e 13: um membro revogado e uma organização suspensa não listam nada. */
   @Test
   void revokedMembersAndSuspendedOrganizationsAreRefusedBeforeAnyRead() throws SQLException {
     projects(a, owner, 2);
@@ -258,12 +261,12 @@ class ProjectListingIntegrationTest {
         .isInstanceOf(TenantSuspendedException.class);
   }
 
-  // ------------------------------------------------------------------------------ one project
+  // ------------------------------------------------------------------------------------ um projeto
 
   /**
-   * Scenarios 10, 11 and FR-PRJ-04: a readable project is returned with its version; a project the
-   * caller is not assigned to, one of another organization and an unknown identifier all answer
-   * {@link ProjectNotFoundException}, the same way.
+   * Cenários 10, 11 e FR-PRJ-04: um projeto que se pode ler é devolvido com a versão dele; um de
+   * que quem chama não participa, um de outra organização e um identificador desconhecido respondem
+   * todos {@link ProjectNotFoundException}, do mesmo jeito.
    */
   @Test
   void readingAProjectAnswersHiddenForeignAndUnknownTheSameWay() throws SQLException {
@@ -287,7 +290,7 @@ class ProjectListingIntegrationTest {
     assertNoQuotaChange();
   }
 
-  /** An archived project stays readable and listed, with its status (FR-PRJ-07). */
+  /** Um projeto arquivado continua podendo ser lido e listado, com a situação dele (FR-PRJ-07). */
   @Test
   void anArchivedProjectStaysReadable() throws SQLException {
     ProjectId archived = ProjectFixture.project(a, owner.identityId(), "Encerrado", BASE);
@@ -300,7 +303,7 @@ class ProjectListingIntegrationTest {
         .isEqualTo(ProjectStatus.ARCHIVED);
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private List<ProjectId> projects(TenantId tenant, AuthenticatedIdentity creator, int count)
       throws SQLException {
@@ -331,7 +334,8 @@ class ProjectListingIntegrationTest {
     return projects.stream().map(ProjectDetails::id).toList();
   }
 
-  // Fixture projects never move the counter, so it is still zero only if reading left it alone.
+  // Projetos preparados diretamente nunca mexem no contador, então ele só continua zero se a
+  // leitura o deixou em paz.
   private void assertNoQuotaChange() throws SQLException {
     assertThat(counter(a)).as("usage of A").isZero();
     assertThat(counter(b)).as("usage of B").isZero();

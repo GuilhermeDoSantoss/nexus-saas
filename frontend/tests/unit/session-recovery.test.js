@@ -1,6 +1,6 @@
 /**
- * What a page does when the session ends while the person is working: it keeps the page, offers a
- * sign-in in another tab and only accepts the session back for the same identity.
+ * O que uma página faz quando a sessão termina enquanto a pessoa trabalha: ela mantém a página,
+ * oferece um login em outra aba e só aceita a sessão de volta para a mesma identidade.
  */
 import Modal from 'bootstrap/js/src/modal.js';
 import Offcanvas from 'bootstrap/js/src/offcanvas.js';
@@ -23,37 +23,38 @@ const problem = (status, code) =>
 const sessionOf = (identityId) =>
   json({ identityId, firstAccess: false, identityProviderLogoutUrl: 'https://idp.example/logout' });
 
-/** What the simulated backend answers for the session; each test sets it. */
+/** O que o backend simulado responde para a sessão; cada teste o define. */
 let sessionAnswer;
 let watcher;
 let navigate;
 
-/** A request of the page that finds the session gone, as a product screen would make. */
+/** Uma requisição da página que não encontra a sessão, como faria uma tela do produto. */
 async function loseSession() {
   await request('/organizations').catch(() => {});
   vi.runAllTimers();
 }
 
-/** The person comes back to this tab. */
+/** A pessoa volta a esta aba. */
 async function returnToTab() {
   window.dispatchEvent(new Event('focus'));
-  // The session is read again and its answer handled.
+  // A sessão é lida de novo e a resposta dela tratada.
   await vi.advanceTimersByTimeAsync(0);
-  // Long enough for the dialog to close, short enough for the confirmation to still be on screen.
+  // Tempo suficiente para o diálogo fechar, e curto o bastante para a confirmação ainda estar na
+  // tela.
   vi.advanceTimersByTime(1000);
 }
 
 const dialog = () => document.querySelector('.modal');
 
-/** The dialog of the notice, told apart from a dialog of the page. */
+/** O diálogo do aviso, distinguido de um diálogo da página. */
 const sessionDialog = () => document.querySelector('.modal[data-nx-session-notice]');
 
-/** The notice drawn inside an overlay of the page, instead of as a dialog of its own. */
+/** O aviso desenhado dentro de uma sobreposição da página, em vez de em um diálogo próprio. */
 const noticeInside = (overlay) => overlay.querySelector('.alert[role="alert"]');
 
 /**
- * A dialog or a drawer of the page that is open, as Bootstrap leaves it: on screen, with the
- * field the person was typing in.
+ * Um diálogo ou uma gaveta da página que está aberta, como o Bootstrap a deixa: na tela, com o
+ * campo em que a pessoa estava digitando.
  *
  * @param {'modal' | 'offcanvas'} kind
  */
@@ -71,19 +72,19 @@ function openOverlay(kind) {
   return { overlay, body, field };
 }
 
-/** The overlay finished closing, as Bootstrap reports it. */
+/** A sobreposição terminou de fechar, como o Bootstrap o informa. */
 function closeOverlay(overlay, kind) {
   overlay.classList.remove('show');
   overlay.dispatchEvent(new Event(`hidden.bs.${kind}`, { bubbles: true }));
 }
 
-/** The real components of Bootstrap created by a test, released when it ends. */
+/** Os componentes reais do Bootstrap criados por um teste, liberados quando ele termina. */
 let instances = [];
 
 /**
- * A dialog or a drawer of the page driven by Bootstrap itself, with a control of the page behind
- * it: its opening and closing go through the transitions and the events a product screen sees.
- * Nothing is shown until the test asks (`instance.show()`).
+ * Um diálogo ou uma gaveta da página conduzido pelo próprio Bootstrap, com um controle da página
+ * atrás dele: a abertura e o fechamento passam pelas transições e pelos eventos que uma tela do
+ * produto vê. Nada é mostrado até o teste pedir (`instance.show()`).
  *
  * @param {'modal' | 'offcanvas'} kind
  */
@@ -94,7 +95,8 @@ function realOverlay(kind) {
   header.className = `${kind}-header`;
   const body = document.createElement('div');
   body.className = `${kind}-body`;
-  // A control of the overlay's own, which is where its focus trap sends a focus that left it.
+  // Um controle da própria sobreposição, que é para onde a retenção de foco dela manda um foco que
+  // saiu.
   const inner = document.createElement('button');
   inner.textContent = 'Inside';
   body.append(inner);
@@ -136,7 +138,8 @@ beforeEach(() => {
 afterEach(() => {
   watcher.stop();
   vi.runAllTimers();
-  // Releases the focus traps and the scroll lock a real overlay left on the document.
+  // Libera as retenções de foco e o bloqueio de rolagem que uma sobreposição real deixou no
+  // documento.
   for (const instance of instances) {
     instance.dispose();
   }
@@ -192,8 +195,8 @@ describe('watchSession', () => {
   });
 
   it('holds Tab while its dialog is still opening, and lets it go once the dialog is on screen', async () => {
-    // Bootstrap keeps the focus inside a dialog only once it finished opening. This notice
-    // leaves the focus where the person was, so until then Tab would walk the page behind it.
+    // O Bootstrap só mantém o foco dentro de um diálogo depois que ele terminou de abrir. Este
+    // aviso deixa o foco onde a pessoa estava, então até lá o Tab percorreria a página atrás dele.
     await request('/organizations').catch(() => {});
     expect(dialog()).not.toBeNull();
     const whileOpening = new KeyboardEvent('keydown', {
@@ -235,7 +238,7 @@ describe('coming back to the tab', () => {
   });
 
   it('closes the dialog even when the person is back before it finished opening', async () => {
-    // Bootstrap ignores a request to close a dialog that is still opening.
+    // O Bootstrap ignora um pedido de fechar um diálogo que ainda está abrindo.
     await request('/organizations').catch(() => {});
     expect(dialog()).not.toBeNull();
     sessionAnswer = () => sessionOf(ANA);
@@ -261,7 +264,7 @@ describe('coming back to the tab', () => {
   });
 
   it('leaves for the start page when somebody else signed in', async () => {
-    // The page still shows what the first person saw: it must not stay on screen.
+    // A página ainda mostra o que a primeira pessoa viu: isso não pode continuar na tela.
     await loseSession();
     sessionAnswer = () => sessionOf(BRUNO);
 
@@ -296,8 +299,8 @@ describe('coming back to the tab', () => {
     await loseSession();
     fetch.mockClear();
 
-    // As it happens: the person had left, and a browser reports the return twice (the window got
-    // the focus, the tab became visible).
+    // Como acontece: a pessoa tinha saído, e um navegador informa a volta duas vezes (a janela
+    // recebeu o foco, a aba ficou visível).
     window.dispatchEvent(new Event('blur'));
     window.dispatchEvent(new Event('focus'));
     document.dispatchEvent(new Event('visibilitychange'));
@@ -307,8 +310,8 @@ describe('coming back to the tab', () => {
   });
 
   /**
-   * A read of the session that is answered when the test says, and what the reads after it are
-   * answered with.
+   * Uma leitura da sessão que é respondida quando o teste diz, e o que respondem as leituras depois
+   * dela.
    */
   function slowFirstRead(later) {
     let answerFirst;
@@ -323,7 +326,7 @@ describe('coming back to the tab', () => {
     return { answerFirst, reads: () => reads };
   }
 
-  /** Lets every answer already given be handled, and the requests it leads to be answered. */
+  /** Deixa toda resposta já dada ser tratada, e as requisições a que ela leva serem respondidas. */
   async function settle() {
     for (let round = 0; round < 5; round += 1) {
       await vi.advanceTimersByTimeAsync(0);
@@ -331,8 +334,8 @@ describe('coming back to the tab', () => {
   }
 
   it('reads the session again when the person left and came back during the read', async () => {
-    // The read in flight is answered with what was true before somebody else signed in in the
-    // other tab: it cannot be the last word on who is using this page.
+    // A leitura em andamento é respondida com o que era verdade antes de outra pessoa entrar na
+    // outra aba: ela não pode ser a última palavra sobre quem usa esta página.
     const { answerFirst, reads } = slowFirstRead(() => sessionOf(BRUNO));
     window.dispatchEvent(new Event('focus'));
 
@@ -399,8 +402,8 @@ describe('coming back to the tab', () => {
   });
 
   it('leaves for the start page when somebody else signed in, with no dialog on screen', async () => {
-    // No request of this page failed: the other person signed in in another tab, and from then
-    // on everything this page sent would be sent as them.
+    // Nenhuma requisição desta página falhou: a outra pessoa entrou em outra aba, e daí em diante
+    // tudo o que esta página enviasse seria enviado como ela.
     sessionAnswer = () => sessionOf(BRUNO);
 
     await returnToTab();
@@ -431,7 +434,7 @@ describe('coming back to the tab', () => {
   });
 
   it('shows nothing by itself when the tab comes back without a session', async () => {
-    // The notice belongs to a request of the page that failed, which keeps the reason on screen.
+    // O aviso pertence a uma requisição da página que falhou, o que mantém o motivo na tela.
     await returnToTab();
 
     expect(dialog()).toBeNull();
@@ -497,8 +500,8 @@ describe('closing the dialog', () => {
     const save = document.createElement('button');
     document.body.append(save);
     save.focus();
-    // What a browser does when the focused button is disabled while its request runs: the focus
-    // is on the document when the `401` arrives (measured in Chromium; jsdom keeps it).
+    // O que um navegador faz quando o botão em foco é desabilitado enquanto a requisição dele roda:
+    // o foco está no documento quando o `401` chega (medido no Chromium; o jsdom o mantém).
     save.blur();
     expect(document.activeElement).toBe(document.body);
     await loseSession();
@@ -513,7 +516,7 @@ describe('closing the dialog', () => {
     const { overlay, field } = openOverlay('offcanvas');
     field.blur();
     await loseSession();
-    // The notice took the focus for its sign-in link, and left with the overlay.
+    // O aviso tomou o foco para o link de login dele, e saiu junto com a sobreposição.
     closeOverlay(overlay, 'offcanvas');
     expect(document.activeElement).toBe(document.body);
     await loseSession();
@@ -527,8 +530,8 @@ describe('closing the dialog', () => {
 
 describe.each([['modal'], ['offcanvas']])('with a %s of the page already open', (kind) => {
   it('draws the notice inside it instead of opening a dialog over it', async () => {
-    // Bootstrap does not support one modal over another: the second takes the focus trap of the
-    // first and does not give it back.
+    // O Bootstrap não suporta um modal sobre outro: o segundo toma a retenção de foco do primeiro e
+    // não a devolve.
     const { overlay, body, field } = openOverlay(kind);
     field.value = 'Atlas';
 
@@ -538,13 +541,13 @@ describe.each([['modal'], ['offcanvas']])('with a %s of the page already open', 
     const notice = noticeInside(overlay);
     expect(notice.textContent).toContain('Sua sessão terminou');
     expect(field.value).toBe('Atlas');
-    // Right before the body, and not in it: the body is what the screen redraws.
+    // Logo antes do corpo, e não dentro dele: o corpo é o que a tela redesenha.
     expect(body.previousElementSibling).toBe(notice);
     expect(body.contains(notice)).toBe(false);
   });
 
   it('keeps the notice when the screen redraws the body of the overlay', async () => {
-    // What a drawer does when its load failed: it draws its own error state in its body.
+    // O que uma gaveta faz quando a carga dela falhou: desenha o próprio estado de erro no corpo.
     const { overlay, body } = openOverlay(kind);
     await loseSession();
 
@@ -566,7 +569,7 @@ describe.each([['modal'], ['offcanvas']])('with a %s of the page already open', 
   });
 
   it('announces again when the screen took the notice off the page', async () => {
-    // A redraw of the whole overlay: no event of Bootstrap says the notice is gone.
+    // Um redesenho da sobreposição inteira: nenhum evento do Bootstrap diz que o aviso sumiu.
     const { overlay } = openOverlay(kind);
     await loseSession();
     noticeInside(overlay).remove();
@@ -630,7 +633,7 @@ describe.each([['modal'], ['offcanvas']])('with a %s of the page already open', 
     expect(noticeInside(overlay)).toBeNull();
 
     await loseSession();
-    // The page is free now: the notice is a dialog of its own.
+    // A página está livre agora: o aviso é um diálogo próprio.
     expect(document.querySelector('.modal[role="dialog"]')).not.toBeNull();
   });
 
@@ -638,7 +641,7 @@ describe.each([['modal'], ['offcanvas']])('with a %s of the page already open', 
     const { overlay, body } = openOverlay(kind);
     await loseSession();
 
-    // The events of Bootstrap bubble: this one is of a component nested in the overlay.
+    // Os eventos do Bootstrap sobem pela árvore: este é de um componente aninhado na sobreposição.
     body.dispatchEvent(new Event(`hidden.bs.${kind}`, { bubbles: true }));
 
     expect(noticeInside(overlay)).not.toBeNull();
@@ -649,7 +652,7 @@ describe.each([['modal'], ['offcanvas']])('with a %s of the page already open', 
     await loseSession();
     field.focus();
 
-    // The events of Bootstrap bubble: this one is of a component nested in the overlay.
+    // Os eventos do Bootstrap sobem pela árvore: este é de um componente aninhado na sobreposição.
     body.dispatchEvent(new Event(`shown.bs.${kind}`, { bubbles: true }));
 
     expect(document.activeElement).toBe(field);
@@ -667,8 +670,8 @@ describe.each([['modal'], ['offcanvas']])('with a %s of the page already open', 
 
 describe.each([['modal'], ['offcanvas']])('with a real %s of the page', (kind) => {
   it('draws the notice inside it while it is still opening', async () => {
-    // The common case: a drawer loads its content when it opens, and the `401` arrives long
-    // before the end of the transition, which is when Bootstrap marks the overlay as shown.
+    // O caso comum: uma gaveta carrega o conteúdo quando abre, e o `401` chega muito antes do fim
+    // da transição, que é quando o Bootstrap marca a sobreposição como mostrada.
     const { overlay, body, instance } = realOverlay(kind);
     instance.show();
     expect(overlay.classList.contains('show')).toBe(false);
@@ -687,14 +690,15 @@ describe.each([['modal'], ['offcanvas']])('with a real %s of the page', (kind) =
     vi.runAllTimers();
 
     expect(overlay.classList.contains('show')).toBe(true);
-    // Bootstrap takes the focus for the overlay when the opening ends; the notice gets it back.
+    // O Bootstrap toma o foco para a sobreposição quando a abertura termina; o aviso o recebe de
+    // volta.
     expect(document.activeElement).toBe(noticeInside(overlay).querySelector('a'));
     behind.focus();
     expect(overlay.contains(document.activeElement)).toBe(true);
   });
 
   it('keeps the focus inside the overlay when the control the person used is behind it', async () => {
-    // The row that opened the drawer had the focus when the `401` of its load arrived.
+    // A linha que abriu a gaveta tinha o foco quando o `401` da carga dela chegou.
     const { overlay, behind, instance } = realOverlay(kind);
     behind.focus();
     instance.show();
@@ -707,7 +711,7 @@ describe.each([['modal'], ['offcanvas']])('with a real %s of the page', (kind) =
 
     expect(noticeInside(overlay)).toBeNull();
     expect(document.activeElement).toBe(overlay);
-    // Never sent behind the overlay, not even for its focus trap to bring it back.
+    // Nunca mandado para trás da sobreposição, nem para a retenção de foco dela o trazer de volta.
     expect(focusBehind).not.toHaveBeenCalled();
   });
 
@@ -723,7 +727,7 @@ describe.each([['modal'], ['offcanvas']])('with a real %s of the page', (kind) =
   });
 
   it('opens a dialog of its own when the overlay already started to close', async () => {
-    // A notice drawn inside an overlay on its way out would leave with it.
+    // Um aviso desenhado dentro de uma sobreposição que está saindo sairia com ela.
     const { overlay, instance } = realOverlay(kind);
     instance.show();
     vi.runAllTimers();
@@ -773,7 +777,7 @@ describe.each([['modal'], ['offcanvas']])('with a real %s of the page', (kind) =
   });
 
   it('still chooses the overlay that opened last after the page cancelled its closing', async () => {
-    // The one that opened last comes first in the document: only the order of opening tells.
+    // A que abriu por último vem primeiro no documento: só a ordem de abertura as distingue.
     const first = realOverlay(kind);
     first.instance.show();
     vi.runAllTimers();
@@ -816,7 +820,7 @@ describe.each([['modal'], ['offcanvas']])('with a real %s of the page', (kind) =
   });
 
   it('does not take its own dialog for an overlay of the page', async () => {
-    // The first notice is a dialog; closed by the person, it must not be where the next one goes.
+    // O primeiro aviso é um diálogo; fechado pela pessoa, ele não pode ser para onde vai o próximo.
     await loseSession();
     sessionDialog().querySelector('.btn-close').click();
     vi.runAllTimers();
@@ -836,7 +840,7 @@ describe('stopping', () => {
     watcher.stop();
     vi.runAllTimers();
     expect(dialog()).toBeNull();
-    // Closed as a dialog is: the scroll lock it put on the page is released.
+    // Fechado como um diálogo é: o bloqueio de rolagem que ele pôs na página é liberado.
     expect(document.body.style.overflow).toBe('');
 
     await loseSession();

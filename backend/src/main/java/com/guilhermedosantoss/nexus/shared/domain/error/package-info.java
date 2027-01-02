@@ -1,10 +1,10 @@
 /**
- * Transport-agnostic vocabulary for failures: a stable {@link
- * com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode code}, a {@link
- * com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory category} and the base exception
- * every module extends.
+ * Vocabulário de falhas que não depende do transporte: um {@link
+ * com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode código} estável, uma {@link
+ * com.guilhermedosantoss.nexus.shared.domain.error.ErrorCategory categoria} e a exceção base que
+ * todo módulo estende.
  *
- * <p>Nothing here knows about HTTP. The translation to a status code and to a response body is done
- * once, in the composition root, so domain and application code can never depend on the transport.
+ * <p>Nada aqui conhece HTTP. A tradução para um status e para um corpo de resposta é feita uma vez,
+ * na raiz de composição, então o código de domínio e de aplicação nunca depende do transporte.
  */
 package com.guilhermedosantoss.nexus.shared.domain.error;

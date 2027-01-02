@@ -1,11 +1,11 @@
 /**
- * What a change of role brings besides the role itself, said before the person confirms.
+ * O que uma troca de papel traz além do próprio papel, dito antes de a pessoa confirmar.
  *
- * The sentences follow rules the backend applies in the same transaction as the change
- * (docs/architecture/INVITATIONS.md, section 12, and MEMBER_ADMINISTRATION.md): invitations issued
- * by whoever loses the authority to invite are revoked, and whoever becomes leitor has their open
- * tasks unassigned. Every pair of roles is checked, because a consequence left unsaid cannot be
- * undone by changing the role back.
+ * As frases seguem regras que o backend aplica na mesma transação da troca
+ * (docs/architecture/INVITATIONS.md, seção 12, e MEMBER_ADMINISTRATION.md): os convites emitidos
+ * por quem perde a autoridade de convidar são revogados, e quem vira leitor tem as tarefas em
+ * aberto desatribuídas. Todo par de papéis é conferido, porque uma consequência não dita não se
+ * desfaz trocando o papel de volta.
  */
 import { describe, expect, it } from 'vitest';
 import { roleChangeConsequences } from '../../src/features/members/role-change.js';
@@ -17,7 +17,7 @@ const OWNER_INVITATIONS =
 const TASKS =
   'As tarefas abertas atribuídas a esta pessoa em projetos ativos ficam sem responsável. Voltar a outro papel depois não as devolve.';
 
-/** The consequences of every change between two different roles, written out. */
+/** As consequências de toda troca entre dois papéis diferentes, escritas por extenso. */
 const EXPECTED = {
   OWNER: {
     ADMIN: [OWNER_INVITATIONS],

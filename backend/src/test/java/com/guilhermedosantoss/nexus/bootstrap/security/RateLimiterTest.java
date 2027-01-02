@@ -7,7 +7,7 @@ import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
-/** Keys, isolation between keys and the memory bound of one limiter (SEC-02). */
+/** As chaves, o isolamento entre elas e o limite de memória de um limitador (SEC-02). */
 class RateLimiterTest {
 
   private static final RateLimit TWO_PER_MINUTE = new RateLimit(2, 2, Duration.ofMinutes(1));
@@ -22,7 +22,7 @@ class RateLimiterTest {
     assertThat(limiter.acquire("a")).isZero();
     assertThat(limiter.acquire("a")).isPositive();
 
-    // The exhausted key does not affect another one.
+    // A chave esgotada não afeta outra.
     assertThat(limiter.acquire("b")).isZero();
     assertThat(limiter.acquire("b")).isZero();
   }
@@ -40,9 +40,9 @@ class RateLimiterTest {
   }
 
   /**
-   * Memory bound: with the map full of drained callers, a new key is refused rather than evicting a
-   * caller that is being limited; once the drained buckets have refilled, the sweep drops them and
-   * new keys are admitted again.
+   * O limite de memória: com o mapa cheio de chamadores esgotados, uma chave nova é recusada, em
+   * vez de tirar do mapa um que está sendo limitado; quando os baldes esgotados se enchem de novo,
+   * a limpeza os descarta, e chaves novas voltam a ser aceitas.
    */
   @Test
   void theMemoryBoundRefusesNewKeysUntilFullBucketsCanBeDropped() {
@@ -54,7 +54,7 @@ class RateLimiterTest {
 
     assertThat(limiter.acquire("d")).isPositive();
     assertThat(limiter.trackedKeys()).isEqualTo(3);
-    // An existing key keeps its own budget in that state.
+    // Uma chave que já existe mantém a própria cota nesse estado.
     assertThat(limiter.acquire("a")).isPositive();
 
     now.addAndGet(Duration.ofMinutes(1).toNanos());

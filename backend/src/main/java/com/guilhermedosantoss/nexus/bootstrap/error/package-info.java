@@ -1,10 +1,10 @@
 /**
- * The single place where failures become HTTP responses: problems of RFC 9457 (Problem Details),
- * sent as they are to a program and as a page of the interface to a person who opened an address.
+ * O único lugar onde falhas viram respostas HTTP: problemas da RFC 9457 (Problem Details), enviados
+ * como são a um programa e como uma página da interface a quem abriu um endereço.
  *
- * <p>Modules throw transport-agnostic exceptions; this package owns the catalogue of problem types,
- * the mapping to status codes and the rule that nothing internal (stack trace, SQL, exception
- * message, data of another tenant) reaches the caller. No module declares its own exception
- * handler.
+ * <p>Os módulos lançam exceções que não conhecem o transporte; este pacote é dono do catálogo de
+ * tipos de problema, do mapeamento para os status e da regra de que nada interno (pilha de
+ * chamadas, SQL, mensagem de exceção, dado de outra organização) chega a quem chama. Nenhum módulo
+ * declara tratador de exceções próprio.
  */
 package com.guilhermedosantoss.nexus.bootstrap.error;

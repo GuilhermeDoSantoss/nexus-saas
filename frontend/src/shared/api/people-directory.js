@@ -1,28 +1,28 @@
 /**
- * The names of the people of the organization, for a screen that only has their identifiers.
+ * Os nomes das pessoas da organização, para uma tela que só tem os identificadores delas.
  *
- * A participant of a project is answered as an identifier and a date; the name is in another
- * read, the list of collaborators (`GET /collaborators`), which gives every active member with
- * the name of their last sign-in and nothing else. The directory reads that list page by page,
- * only as far as it takes to name the people asked for, and remembers what it read while the page
- * is open. It is kept in memory and nowhere else.
+ * Um participante de um projeto é respondido como um identificador e uma data; o nome está em outra
+ * leitura, a lista de colaboradores (`GET /collaborators`), que dá cada membro ativo com o nome do
+ * último login e nada mais. O diretório lê essa lista página por página, só até onde é preciso para
+ * nomear as pessoas pedidas, e lembra o que leu enquanto a página está aberta. Fica na memória e em
+ * nenhum outro lugar.
  *
- * The names are a courtesy on top of a list that is already correct, so nothing here may break
- * that list:
+ * Os nomes são uma cortesia sobre uma lista que já está certa, então nada aqui pode quebrar essa
+ * lista:
  *
- * - A person the directory cannot name is shown by the end of the identifier, which still tells
- *   two people apart.
- * - The role of leitor is not answered the list of collaborators. For a leitor the directory asks
- *   for nothing and says so, and the screen explains why it shows no names.
- * - A failed read leaves the names unknown and is told to whoever asked for them; it is tried
- *   again the next time names are asked for. The one failure that is not kept here is the one
- *   that is news about the whole page (the organization was suspended, or is no longer the
- *   person's): it is handed back for the page to react to.
- * - Several parts of a page ask at the same time (the participants and each column of the board
- *   of tasks). They share the read in flight: the same page is never asked for twice, and a part
- *   that no longer wants its answer stops waiting without taking the read from the others.
- * - The reads are bounded: an organization with more people than the bound has the others shown
- *   by the end of their identifier.
+ * - Uma pessoa que o diretório não sabe nomear é mostrada pelo fim do identificador, que ainda
+ *   distingue duas pessoas.
+ * - O papel de leitor não recebe a lista de colaboradores. Para um leitor, o diretório não pede
+ *   nada e diz isso, e a tela explica por que não mostra nomes.
+ * - Uma leitura que falhou deixa os nomes desconhecidos e é contada a quem os pediu; é tentada de
+ *   novo na próxima vez que nomes forem pedidos. A única falha que não fica aqui é a que é novidade
+ *   sobre a página inteira (a organização foi suspensa, ou não é mais da pessoa): ela é devolvida
+ *   para a página reagir.
+ * - Várias partes de uma página perguntam ao mesmo tempo (os participantes e cada coluna do quadro
+ *   de tarefas). Elas dividem a leitura em andamento: a mesma página nunca é pedida duas vezes, e
+ *   uma parte que não quer mais a resposta para de esperar sem tirar a leitura das outras.
+ * - As leituras têm um limite: em uma organização com mais pessoas do que ele, as demais são
+ *   mostradas pelo fim do identificador.
  */
 import { isCancellation, unlessAborted } from '../utils/cancellation.js';
 import { isResourceId } from '../utils/identifiers.js';
@@ -30,82 +30,85 @@ import { LARGEST_PAGE } from './cursor-pager.js';
 import { listCollaborators } from './organization-collaborators.js';
 
 /**
- * How many pages of collaborators are read at most while the page is open: with the largest page
- * the API answers, the names of a thousand people. Far below the budget of requests of one person
- * (docs/security/RATE_LIMITING.md), and far above the organizations the plans are meant for.
+ * Quantas páginas de colaboradores são lidas, no máximo, enquanto a página está aberta: com a maior
+ * página que a API responde, os nomes de mil pessoas. Muito abaixo do orçamento de requisições de
+ * uma pessoa (docs/security/RATE_LIMITING.md), e muito acima das organizações para as quais os
+ * planos foram feitos.
  */
 const MOST_PAGES = 10;
 
-/** What a list says when the names of its people could not be read. */
+/** O que uma lista diz quando os nomes das pessoas dela não puderam ser lidos. */
 export const NAMES_UNAVAILABLE =
   'Os nomes não puderam ser carregados agora: cada pessoa aparece pelo final do identificador. Atualize a página para tentar de novo.';
 
 /**
- * What became of the names asked for, which the screen may have to explain.
+ * O que aconteceu com os nomes pedidos, que a tela pode precisar explicar.
  *
- * @typedef {'named' | 'unavailable' | 'not-offered'} DirectoryState
- * `named`: they were looked up. `unavailable`: a read failed, and people may be missing a name
- * they have. `not-offered`: the person's role is not answered the names.
+ * @typedef {'named' | 'unavailable' | 'not-offered'} DirectoryState `named`: foram procurados.
+ *   `unavailable`: uma leitura falhou, e pode faltar a alguém um nome que tem. `not-offered`: o
+ *   papel da pessoa não recebe os nomes.
  */
 
 /**
  * @typedef {object} PeopleDirectory
- * @property {(identityIds: string[], signal?: AbortSignal) => Promise<DirectoryState>} resolve
- *   reads as much of the list as it takes to name these people; never rejects for a failure of
- *   the names themselves, and says what became of them
- * @property {(collaborators: unknown) => void} learn keeps the names of a page of collaborators
- *   that a screen read for a purpose of its own, so that they are not asked for again
- * @property {(identityId: unknown) => string} nameOf the name to show for a person
- * @property {(identityId: unknown) => string | null} knownName the person's name, or null when
- *   the directory does not have it
+ * @property {(identityIds: string[], signal?: AbortSignal) => Promise<DirectoryState>} resolve lê
+ *   da lista o quanto for preciso para nomear estas pessoas; nunca rejeita por uma falha dos
+ *   próprios nomes, e diz o que aconteceu com eles
+ * @property {(collaborators: unknown) => void} learn guarda os nomes de uma página de colaboradores
+ *   que uma tela leu para outro fim, para não serem pedidos de novo
+ * @property {(identityId: unknown) => string} nameOf o nome a mostrar para uma pessoa
+ * @property {(identityId: unknown) => string | null} knownName o nome da pessoa, ou null quando o
+ *   diretório não o tem
  */
 
 /**
- * Creates the directory of the page.
+ * Cria o diretório da página.
  *
  * @param {object} options
- * @param {import('./organization-scope.js').OrganizationScope} options.scope the
- *   organization on screen
- * @param {import('./session-api.js').Session} options.session the signed-in
- *   session: the person's own name comes from it, for every role
- * @param {boolean} options.offered whether the person's role is answered the list of
- *   collaborators (permissions.js)
- * @param {(error: unknown) => boolean} options.leavesPage whether a refusal ended what the page
- *   can show (organization-page-host.js)
+ * @param {import('./organization-scope.js').OrganizationScope} options.scope a organização na tela
+ * @param {import('./session-api.js').Session} options.session a sessão da pessoa conectada: o nome
+ *   dela vem daqui, para todos os papéis
+ * @param {boolean} options.offered se o papel da pessoa recebe a lista de colaboradores
+ *   (permissions.js)
+ * @param {(error: unknown) => boolean} options.leavesPage se uma recusa encerrou o que a página
+ *   pode mostrar (organization-page-host.js)
  * @returns {PeopleDirectory}
  */
 export function createPeopleDirectory({ scope, session, offered, leavesPage }) {
-  /** Name of each person read so far; null for a person without one. */
+  /** O nome de cada pessoa lida até agora; null para uma pessoa sem nome. */
   const names = /** @type {Map<string, string | null>} */ (new Map());
-  /** Cursor of the next page to read; null before the first read and after the last. */
+  /** O cursor da próxima página a ler; null antes da primeira leitura e depois da última. */
   let cursor = /** @type {string | null} */ (null);
   let pagesRead = 0;
-  /** True once the list was read to its end, or to the bound. */
+  /** True quando a lista foi lida até o fim, ou até o limite. */
   let exhausted = false;
-  /** The page being read now, for everyone who asks meanwhile; null when none is. */
+  /**
+   * A página sendo lida agora, para todos que perguntam nesse meio-tempo; null quando não há
+   * nenhuma.
+   */
   let reading = /** @type {Promise<void> | null} */ (null);
 
-  /** A name as text worth showing, or null. */
+  /** Um nome como texto que vale mostrar, ou null. */
   const usable = (name) => (typeof name === 'string' && name.trim() ? name.trim() : null);
 
   const ownName = usable(session.displayName);
 
   /**
-   * Keeps the names of the entries of a page of collaborators.
+   * Guarda os nomes dos itens de uma página de colaboradores.
    *
-   * @param {unknown} items the entries, as the API answered them
+   * @param {unknown} items os itens, como a API os respondeu
    */
   function learn(items) {
     for (const item of Array.isArray(items) ? items : []) {
-      // Only an entry with the form of one is kept: a name is never tied to something that is
-      // not an identifier.
+      // Só um item com a forma esperada é guardado: um nome nunca fica preso a algo que não seja um
+      // identificador.
       if (isResourceId(item?.identityId)) {
         names.set(item.identityId.toLowerCase(), usable(item.displayName));
       }
     }
   }
 
-  /** Reads the next page of the list into the directory. */
+  /** Lê para o diretório a próxima página da lista. */
   async function readNextPage() {
     const page = /** @type {{ items?: unknown, nextCursor?: unknown } | null} */ (
       await listCollaborators(scope, { cursor, limit: LARGEST_PAGE })
@@ -117,10 +120,10 @@ export function createPeopleDirectory({ scope, session, offered, leavesPage }) {
   }
 
   /**
-   * The read of the next page: the one in flight when there is one, or a new one.
+   * A leitura da próxima página: a que está em andamento, quando há uma, ou uma nova.
    *
-   * It carries the signal of nobody who asked. It ends with the page of the document, when the
-   * scope is closed; until then what it brings is kept, whoever stopped waiting for it.
+   * Ela não leva o sinal de ninguém que pediu. Termina com a página do documento, quando o escopo é
+   * fechado; até lá, o que ela traz é guardado, quem quer que tenha parado de esperar.
    *
    * @returns {Promise<void>}
    */
@@ -129,14 +132,14 @@ export function createPeopleDirectory({ scope, session, offered, leavesPage }) {
       reading = readNextPage().finally(() => {
         reading = null;
       });
-      // Everyone who asked may have stopped waiting: a failure is then nobody's to handle.
+      // Todos que pediram podem ter parado de esperar: aí uma falha não é de ninguém para tratar.
       reading.catch(() => {});
     }
     return reading;
   }
 
   /**
-   * The person's name, or null when the directory does not have it.
+   * O nome da pessoa, ou null quando o diretório não o tem.
    *
    * @param {unknown} identityId
    * @returns {string | null}
@@ -145,7 +148,7 @@ export function createPeopleDirectory({ scope, session, offered, leavesPage }) {
     if (typeof identityId !== 'string') {
       return null;
     }
-    // The person's own name comes from the session, so every role sees it, a leitor included.
+    // O nome da própria pessoa vem da sessão, então todos os papéis o veem, um leitor inclusive.
     if (identityId === session.identityId && ownName) {
       return ownName;
     }
@@ -169,7 +172,7 @@ export function createPeopleDirectory({ scope, session, offered, leavesPage }) {
         if (isCancellation(error) || leavesPage(error)) {
           throw error;
         }
-        // The names stay unknown and the list they decorate is shown anyway.
+        // Os nomes continuam desconhecidos, e a lista que eles enfeitam é mostrada mesmo assim.
         return 'unavailable';
       }
       return 'named';

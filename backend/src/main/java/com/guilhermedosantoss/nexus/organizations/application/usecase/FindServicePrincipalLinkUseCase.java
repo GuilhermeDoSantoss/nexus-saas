@@ -6,8 +6,9 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 import java.util.Optional;
 
 /**
- * The published way for other modules to learn whether a service principal is linked to an
- * organization ({@code IAM-05}); used by the integration access resolver of {@code access}.
+ * O caminho publicado para outros módulos saberem se um service principal está vinculado a uma
+ * organização ({@code IAM-05}); quem o usa é o resolvedor de acesso da integração, de {@code
+ * access}.
  */
 public interface FindServicePrincipalLinkUseCase
     extends UseCase<ServicePrincipalLinkQuery, Optional<ServicePrincipalLink>> {}

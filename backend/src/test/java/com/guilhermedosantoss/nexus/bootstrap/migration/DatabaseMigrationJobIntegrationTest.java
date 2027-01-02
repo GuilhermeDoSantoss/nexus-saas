@@ -25,14 +25,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * The migration job against real PostgreSQL clusters provisioned like new environments ({@code
- * GOV-36}): each test gets its own cluster, never the shared test database.
+ * O job de migração contra clusters reais de PostgreSQL, provisionados como ambientes novos ({@code
+ * GOV-36}): cada teste tem o próprio cluster, nunca o banco de teste compartilhado.
  *
- * <p>What it proves: an empty database is migrated completely; a second run applies nothing; a
- * changeset that fails halfway leaves nothing behind, is not recorded and releases the lock; jobs
- * started together apply each changeset exactly once; the job refuses to run without its
- * credential; and the application's startup check refuses a schema that is behind its code and
- * accepts a current one, through the runtime role, which cannot read the migration history.
+ * <p>O que prova: um banco vazio é migrado por inteiro; uma segunda execução não aplica nada; um
+ * changeset que falha no meio não deixa nada para trás, não é registrado e solta o lock; jobs
+ * iniciados juntos aplicam cada changeset exatamente uma vez; o job se recusa a rodar sem a
+ * credencial dele; e a conferência de início da aplicação recusa um schema atrasado em relação ao
+ * código e aceita um atual, pela role de runtime, que não pode ler o histórico de migrations.
  */
 @Tag("integration")
 class DatabaseMigrationJobIntegrationTest {
@@ -70,7 +70,7 @@ class DatabaseMigrationJobIntegrationTest {
     assertThat(lockHeld()).isFalse();
   }
 
-  /** A changeset that fails halfway changes nothing, is not recorded and frees the lock. */
+  /** Um changeset que falha no meio não muda nada, não é registrado e solta o lock. */
   @Test
   void aFailingChangesetLeavesNothingBehindAndReleasesTheLock() throws SQLException {
     DatabaseMigrations.apply(
@@ -95,9 +95,7 @@ class DatabaseMigrationJobIntegrationTest {
     assertThat(lockHeld()).isFalse();
   }
 
-  /**
-   * Jobs started together: one applies everything, the others wait for the lock and find nothing.
-   */
+  /** Jobs iniciados juntos: um aplica tudo; os outros esperam o lock e não encontram nada. */
   @Test
   void concurrentJobsApplyEachChangesetExactlyOnce() throws Exception {
     int changesets = SchemaCurrencyCheck.expectedChangesets().size();
@@ -142,8 +140,8 @@ class DatabaseMigrationJobIntegrationTest {
   }
 
   /**
-   * The application's startup check, through the runtime role: a current schema passes, a schema
-   * missing one changeset (the job failed or did not run) stops the startup, an empty database too.
+   * A conferência de início da aplicação, pela role de runtime: um schema atual passa; um a que
+   * falta um changeset (o job falhou ou não rodou) impede o início, e um banco vazio também.
    */
   @Test
   void theStartupCheckRefusesASchemaBehindTheCode() throws SQLException {
@@ -168,9 +166,10 @@ class DatabaseMigrationJobIntegrationTest {
   }
 
   /**
-   * The gauge behind the stuck-migration alert (OBS-07), read as the runtime role: 0 with the lock
-   * free, 1 while a job that died left it taken, and not a number, never 0, when the database
-   * cannot answer. The runtime role still cannot read the lock table itself.
+   * O indicador por trás do alerta de migração presa (OBS-07), lido como a role de runtime: 0 com o
+   * lock livre, 1 enquanto um job que morreu o deixou preso, e um valor que não é número, nunca 0,
+   * quando o banco não pode responder. A role de runtime continua sem poder ler a própria tabela do
+   * lock.
    */
   @Test
   void theMigrationLockIsReportedThroughTheRuntimeRole() throws SQLException {
@@ -200,7 +199,8 @@ class DatabaseMigrationJobIntegrationTest {
     assertThat(gauge.value()).isNaN();
   }
 
-  // What a killed job leaves behind: the row marked as locked, with no process holding it.
+  // O que um job encerrado à força deixa para trás: a linha marcada como travada, sem nenhum
+  // processo que a segure.
   private void setLock(boolean locked) throws SQLException {
     try (Connection admin = database.connectAsSuperuser();
         PreparedStatement update =

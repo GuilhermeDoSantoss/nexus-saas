@@ -1,6 +1,6 @@
 /**
- * What the members list and the invitations list share: how a person is named and how a role is
- * written.
+ * O que a lista de membros e a de convites compartilham: como uma pessoa é nomeada e como um papel
+ * é escrito.
  */
 import { describe, expect, it } from 'vitest';
 import { nameOf, roleBadge } from '../../src/features/members/people-view.js';
@@ -31,7 +31,7 @@ describe('nameOf', () => {
     expect(nameOf({ identityId: undefined, displayName: null, status: 'REVOKED' })).toBe(
       'Pessoa removida',
     );
-    // A name that did come is shown whatever the status.
+    // Um nome que veio é mostrado, seja qual for a situação.
     expect(nameOf({ identityId: ID, displayName: 'Ana Souza', status: 'REVOKED' })).toBe(
       'Ana Souza',
     );

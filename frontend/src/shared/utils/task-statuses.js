@@ -1,18 +1,19 @@
 /**
- * The names of the states of a task, in the person's language.
+ * Os nomes das situações de uma tarefa, na língua da pessoa.
  *
- * The API names a state by its code (`IN_PROGRESS`). A screen never shows the code. The names are
- * written here, once, because two features say them: the tasks of a project (task-view.js, which
- * also knows the changes each state allows) and the indicators of the organization.
+ * A API nomeia uma situação pelo código (`IN_PROGRESS`). Uma tela nunca mostra o código. Os nomes
+ * são escritos aqui, uma vez, porque duas funcionalidades os dizem: as tarefas de um projeto
+ * (task-view.js, que também sabe as mudanças que cada situação permite) e os indicadores da
+ * organização.
  */
 
 /** @typedef {'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'DONE' | 'CANCELED'} TaskStatusCode */
 
 /**
- * `label` names the state of one task; `plural`, the group of the tasks in it.
+ * `label` nomeia a situação de uma tarefa; `plural`, o grupo das tarefas que estão nela.
  *
- * In the order a task goes through them, which is the order of the columns of a board. The bar of
- * the indicators has an order of its own, chosen so that neighbouring colors are told apart.
+ * Na ordem em que uma tarefa passa por elas, que é a ordem das colunas de um quadro. A barra dos
+ * indicadores tem uma ordem própria, escolhida para que cores vizinhas se distingam.
  *
  * @type {Record<TaskStatusCode, { label: string, plural: string }>}
  */

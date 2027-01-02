@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
+# Demonstração em laboratório do vínculo de service principals (IAM-05, ADR-016) contra o ambiente
+# do Compose em execução. O provedor de identidade real emite um token de client credentials para o
+# cliente de integração de exemplo; o operador vincula esse cliente a uma organização com os blocos
+# SQL do runbook (docs/operations/runbooks/service-principal-link.md), extraídos do próprio arquivo;
+# e a consulta restrita, chamada com a role da aplicação, só responde por aquela organização.
 #
-# Laboratory demonstration of service principal links (IAM-05, ADR-016) against the running
-# Compose environment: the real identity provider issues a client credentials token to the sample
-# integration client; the operator links that client to one organization with the SQL blocks of the
-# runbook (docs/operations/runbooks/service-principal-link.md), extracted from the file itself; the
-# restricted lookup, called as the application role, answers only for that organization.
-#
-# Usage (with the Compose environment running: docker compose up --detach --wait):
+# Uso (com o ambiente do Compose em execução: docker compose up --detach --wait):
 #   scripts/service-principal-link-demo.sh
 #
-# Evidence, labelled in the output:
-#   HTTP  what the browser API and the integration API answered;
-#   DB    what PostgreSQL answered to the runbook (as administrator) and to the lookup (as the
-#         application role).
+# Evidência, identificada na saída:
+#   HTTP  o que a API do navegador e a de integração responderam;
+#   DB    o que o PostgreSQL respondeu ao runbook (como administrador) e à consulta (com a role
+#         da aplicação).
 #
-# Data is synthetic. Nothing secret is printed: no token, client secret, cookie or subject. The
-# script revokes the link it creates, so it can run again. Exit status 1 if any check fails.
+# Os dados são sintéticos. Nada secreto é impresso: nem token, segredo do cliente, cookie ou
+# subject. O script revoga o vínculo que cria, então pode rodar de novo. O status de saída é 1 se
+# alguma verificação falhar.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -35,7 +35,7 @@ jars=$(mktemp -d)
 trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -50,7 +50,7 @@ browser() {
   curl -sS --noproxy '*' --max-time 15 -c "$jars/$person" -b "$jars/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization page action callback
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   page=$(browser "$1" "$authorization")
@@ -65,7 +65,7 @@ sign_in() { # sign_in <person> <username>
 
 csrf_of() { awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1"; }
 
-create_organization() { # create_organization <name>: prints "<body> <status>"
+create_organization() { # create_organization <nome>: imprime "<corpo> <status>"
   browser ana -w ' %{http_code}' -X POST "$APP/app/api/v1/organizations" \
     -H "X-XSRF-TOKEN: $(csrf_of ana)" -H "Content-Type: application/json" \
     -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
@@ -74,13 +74,13 @@ create_organization() { # create_organization <name>: prints "<body> <status>"
 
 id_of() { printf '%s' "${1% *}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p'; }
 
-# Runs a runbook block as the database administrator, with the psql variables of the runbook.
-runbook() { # runbook <block> <tenant_id>
+# Roda um bloco do runbook como administrador do banco, com as variáveis de psql que o runbook usa.
+runbook() { # runbook <bloco> <tenant_id>
   runbook_block "$RUNBOOK" "$1" | docker compose exec -T postgres psql -U postgres -d nexus -At -q \
     -v ON_ERROR_STOP=1 -v tenant_id="$2" -v issuer="$issuer" -v subject="$subject" -f - 2>&1
 }
 
-# The restricted lookup, called by the application role, as the application calls it.
+# A consulta restrita, chamada com a role da aplicação, como a aplicação a chama.
 lookup_as_runtime() { # lookup_as_runtime <tenant_id>
   docker compose exec -T -e PGPASSWORD="$NEXUS_DB_APP_PASSWORD" postgres \
     psql -h localhost -U nexus_app -d nexus -At \

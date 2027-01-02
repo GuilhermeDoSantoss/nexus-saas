@@ -4,12 +4,12 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.InvitationLoca
 import java.util.Optional;
 
 /**
- * The published way for {@code access} to learn which organization an invitation token leads to, so
- * it can open the acceptance transaction there ({@code ACC-04}). Takes the SHA-256 of the token,
- * never the token.
+ * O caminho publicado para {@code access} saber a que organização um token de convite leva, para
+ * poder abrir ali a transação da aceitação ({@code ACC-04}). Recebe o SHA-256 do token, nunca o
+ * token.
  */
 public interface FindInvitationByTokenHashUseCase {
 
-  /** The invitation carrying exactly {@code tokenHash} (32 bytes), if any. */
+  /** O convite que tem exatamente {@code tokenHash} (32 bytes), se houver. */
   Optional<InvitationLocator> find(byte[] tokenHash);
 }

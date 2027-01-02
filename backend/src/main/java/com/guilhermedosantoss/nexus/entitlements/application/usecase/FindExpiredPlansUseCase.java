@@ -5,9 +5,11 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.util.List;
 
 /**
- * Which organizations have a paid period that ended and is not in their audit trail yet ({@code
- * PAY-06}). It only finds them: {@link RecordPlanExpirationUseCase} decides what is left to record.
+ * Quais organizações têm um período pago que terminou e ainda não está na trilha de auditoria delas
+ * ({@code PAY-06}). Só as encontra: {@link RecordPlanExpirationUseCase} é que decide o que falta
+ * registrar.
  *
- * <p>For the platform's own routine. It answers across organizations, so no request reaches it.
+ * <p>É da rotina da própria plataforma. Responde sobre várias organizações, então nenhuma
+ * requisição chega a ele.
  */
 public interface FindExpiredPlansUseCase extends NullaryUseCase<List<TenantId>> {}

@@ -4,18 +4,18 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UnitUseCase;
 
 /**
- * Takes one active project slot of the organization's plan in force (ENT-02), or refuses with
- * {@code entitlements.quota_exceeded}. The only way another module consumes project quota: the
- * limit, the plan and the counter stay inside {@code entitlements}.
+ * Ocupa uma vaga de projeto ativo do plano em vigor da organização (ENT-02), ou recusa com {@code
+ * entitlements.quota_exceeded}. É o único jeito de outro módulo consumir a quota de projetos: o
+ * limite, o plano e o contador ficam dentro de {@code entitlements}.
  *
- * <p><b>Joins the caller's transaction, never opens one.</b> The slot must be taken in the same
- * transaction that creates the project, so that a rollback of either gives the slot back: there is
- * no reservation to release later, and none can be abandoned. Called outside a read-write tenant
- * transaction it fails before touching the counter.
+ * <p><b>Participa da transação de quem chama, nunca abre uma.</b> A vaga tem de ser ocupada na
+ * mesma transação que cria o projeto, para que desfazer um dos dois a devolva: não há reserva a
+ * liberar depois, e nenhuma pode ser abandonada. Chamado fora de uma transação de tenant de leitura
+ * e escrita, falha antes de tocar no contador.
  *
- * <p><b>Concurrency.</b> The counter row is locked for the rest of the transaction: concurrent
- * creations in one organization are serialized, and each sees the count the previous one committed;
- * organizations never wait for each other. A wait longer than the lock timeout fails as a transient
- * error ({@code 503}), not as a quota refusal.
+ * <p><b>Concorrência.</b> A linha do contador fica travada pelo resto da transação: criações
+ * simultâneas numa organização são serializadas, e cada uma vê a contagem confirmada pela anterior;
+ * organizações nunca esperam umas pelas outras. Uma espera maior que o limite falha como erro
+ * passageiro ({@code 503}), não como recusa de quota.
  */
 public interface ReserveProjectSlotUseCase extends UnitUseCase<TenantContext> {}

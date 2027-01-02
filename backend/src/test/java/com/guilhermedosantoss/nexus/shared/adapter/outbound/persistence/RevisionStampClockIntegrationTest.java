@@ -14,18 +14,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The change stamps of tasks, projects, memberships and payments are taken when the row changes,
- * not when the changing transaction began, so a transaction that waited for a lock can change a row
- * created after it began.
+ * Os instantes de mudança de tarefas, projetos, memberships e pagamentos são tomados quando a linha
+ * muda, não quando a transação que a muda começou; assim, uma transação que esperou por um lock
+ * pode mudar uma linha criada depois de ela começar.
  *
- * <p>The defect this guards: the four stamping triggers used {@code now()}, the start of the
- * transaction. A member removal that began, waited for the member's row while a task was created
- * for that member, and then unassigned the task stamped {@code updated_at} before {@code
- * created_at}; {@code tasks_updated_after_created} refused the whole removal and the task stayed
- * assigned to the person leaving. {@code TaskCreationConcurrencyIntegrationTest} showed it
- * intermittently; this test shows it every time, without threads: the older transaction runs one
- * statement (fixing its {@code now()}), the newer one creates and commits the row, and the older
- * one then changes it. Before the correction each case failed with the table's constraint.
+ * <p>O defeito contra o qual isto protege: os quatro triggers que gravam o instante usavam {@code
+ * now()}, o início da transação. A remoção de um membro que começou, esperou pela linha do membro
+ * enquanto uma tarefa era criada para ele e depois deixou a tarefa sem responsável gravava {@code
+ * updated_at} antes de {@code created_at}; {@code tasks_updated_after_created} recusava a remoção
+ * inteira, e a tarefa continuava com a pessoa que saía. {@code
+ * TaskCreationConcurrencyIntegrationTest} o mostrava de vez em quando; este teste o mostra sempre,
+ * sem threads: a transação mais antiga executa um comando (fixando o {@code now()} dela), a mais
+ * nova cria e confirma a linha, e a mais antiga então a muda. Antes da correção, cada caso falhava
+ * na constraint da tabela.
  */
 @IntegrationTest
 class RevisionStampClockIntegrationTest {
@@ -69,7 +70,10 @@ class RevisionStampClockIntegrationTest {
     }
   }
 
-  /** A task created after the changing transaction began: its change is stamped after creation. */
+  /**
+   * Uma tarefa criada depois de a transação que a muda começar: a mudança tem instante posterior à
+   * criação.
+   */
   @Test
   void aTaskCreatedAfterTheChangingTransactionBeganCanBeChanged() throws Exception {
     UUID task = UUID.randomUUID();
@@ -97,7 +101,8 @@ class RevisionStampClockIntegrationTest {
   }
 
   /**
-   * A project created after the changing transaction began: change and archive stamped after it.
+   * Um projeto criado depois de a transação que o muda começar: mudança e arquivamento têm instante
+   * posterior.
    */
   @Test
   void aProjectCreatedAfterTheChangingTransactionBeganCanBeChangedAndArchived() throws Exception {
@@ -124,7 +129,10 @@ class RevisionStampClockIntegrationTest {
     assertThat(stampedAfterCreation("projects", "archived_at", "id", late)).isTrue();
   }
 
-  /** A membership created after the revoking transaction began: its end is stamped after it. */
+  /**
+   * Uma membership criada depois de a transação que a revoga começar: o fim dela tem instante
+   * posterior.
+   */
   @Test
   void aMembershipCreatedAfterTheRevokingTransactionBeganCanBeRevoked() throws Exception {
     UUID member = UUID.randomUUID();
@@ -152,9 +160,9 @@ class RevisionStampClockIntegrationTest {
   }
 
   /**
-   * A payment created after the changing transaction began ({@code PAY-02}): its change, and the
-   * line of history that the change writes, are stamped after the creation. No constraint demands
-   * it there, so without the right clock the history would read out of order in silence.
+   * Um pagamento criado depois de a transação que o muda começar ({@code PAY-02}): a mudança, e a
+   * linha de histórico que ela grava, têm instante posterior à criação. Nenhuma constraint exige
+   * isso ali, então, sem o relógio certo, o histórico seria lido fora de ordem em silêncio.
    */
   @Test
   void aPaymentCreatedAfterTheChangingTransactionBeganKeepsItsHistoryInOrder() throws Exception {
@@ -194,8 +202,8 @@ class RevisionStampClockIntegrationTest {
     }
   }
 
-  // A transaction whose now() is fixed by a first statement, then held open while the newer one
-  // runs; the pause makes the newer transaction's start strictly later.
+  // Uma transação cujo now() é fixado por um primeiro comando e que depois fica aberta enquanto a
+  // mais nova roda; a pausa torna o início da mais nova estritamente posterior.
   private static Connection olderTransaction() throws SQLException, InterruptedException {
     Connection older = PostgresTestDatabase.shared().connectAsSuperuser();
     older.setAutoCommit(false);
@@ -206,7 +214,8 @@ class RevisionStampClockIntegrationTest {
     return older;
   }
 
-  // Table, stamp and key are constants of this class; only the identifiers are bound.
+  // Tabela, coluna do instante e chave são constantes desta classe; só os identificadores são
+  // ligados.
   private boolean stampedAfterCreation(String table, String stamp, String key, UUID id)
       throws SQLException {
     try (Connection admin = PostgresTestDatabase.shared().connectAsSuperuser();

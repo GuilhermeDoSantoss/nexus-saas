@@ -16,9 +16,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the person's organizations ({@code ORG-03}): the list through the restricted lookup, and
- * the read and settings change through the tenant transaction, the permission guard of {@code
- * access} and the published audit use case.
+ * Monta as organizações da pessoa ({@code ORG-03}): a lista, pela consulta restrita; a leitura e a
+ * mudança de configurações, pela transação de tenant, a guarda de permissões de {@code access} e o
+ * caso de uso publicado de auditoria.
  */
 @Configuration(proxyBeanMethods = false)
 class OrganizationWorkspaceConfiguration {

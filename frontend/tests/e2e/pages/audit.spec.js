@@ -1,7 +1,7 @@
 /**
- * The audit trail of one organization (`/audit?organization=<id>`): what was done, by whom, to
- * what and when, who may read it, the filters and the history of a single item. The backend
- * answers are simulated, filters and cursors included (tests/e2e/support/audit.js).
+ * A trilha de auditoria de uma organização (`/audit?organization=<id>`): o que foi feito, por quem,
+ * em que e quando, quem pode lê-la, os filtros e o histórico de um único item. As respostas do
+ * backend são simuladas, filtros e cursores incluídos (tests/e2e/support/audit.js).
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -22,7 +22,7 @@ import { simulateOverview } from '../support/overview.js';
 import { ANA, CARLA } from '../support/people.js';
 import { ARCHIVE_ID, PORTAL_ID } from '../support/workspace.js';
 
-/** The address of the audit trail of an organization, with what else it names. */
+/** O endereço da trilha de auditoria de uma organização, com o que mais ele nomeia. */
 const auditOf = ({ id }, extra = {}) =>
   `/audit?${new URLSearchParams({ organization: id, ...extra })}`;
 
@@ -39,15 +39,15 @@ const apply = (page) => filters(page).getByRole('button', { name: 'Filtrar' }).c
 const clear = (page) => filters(page).getByRole('button', { name: 'Limpar filtros' });
 const itemNote = (page) => page.locator('.nx-note');
 
-/** The sentences on screen, in order. */
+/** As frases na tela, em ordem. */
 const sentences = (page) => page.locator('.nx-activity__text').allTextContents();
 
 /**
- * Opens the page with the simulated backend and waits for the events.
+ * Abre a página com o backend simulado e espera os eventos.
  *
  * @param {import('@playwright/test').Page} page
- * @param {{ role?: string, extra?: object, state?: object }} [options] the role of the person,
- *   what else the address names, and the events and people of the organization
+ * @param {{ role?: string, extra?: object, state?: object }} [options] o papel da pessoa, o que
+ *   mais o endereço nomeia, e os eventos e as pessoas da organização
  */
 async function openAudit(page, { role = 'OWNER', extra, state } = {}) {
   const organization = { ...AURORA, role };
@@ -59,7 +59,7 @@ async function openAudit(page, { role = 'OWNER', extra, state } = {}) {
   return trail;
 }
 
-/** An instant as the page writes it, computed by the browser that shows it. */
+/** Um instante como a página o escreve, calculado pelo navegador que o mostra. */
 const written = (page, instant) =>
   page.evaluate(
     (value) =>
@@ -95,7 +95,8 @@ test.describe('audit trail', () => {
       'Você criou um projeto',
       'Você criou a organização',
     ]);
-    // The item of each: a person by the current name, anything else by the end of the identifier.
+    // O item de cada um: uma pessoa pelo nome atual, qualquer outra coisa pelo fim do
+    // identificador.
     for (const [index, item] of [
       'Projeto (final 0001)',
       'Tarefa (final c3d4)',
@@ -112,7 +113,7 @@ test.describe('audit trail', () => {
         `${await written(page, occurredAt)} · ${item}`,
       );
     }
-    // One reading of the trail, of one page, and one of the names. Nothing else is asked for.
+    // Uma leitura da trilha, de uma página, e uma dos nomes. Nada mais é pedido.
     expect(trail.queries()).toEqual([{ limit: '25' }]);
     expect(trail.requests).toHaveLength(2);
     console.expectClean();
@@ -141,13 +142,13 @@ test.describe('audit trail', () => {
       'O Nexus ativou o plano PRO',
       'O Nexus encerrou o plano PRO no fim do período',
     ]);
-    // Two periods: which one ended is told apart from the one that began after it.
+    // Dois períodos: o que terminou se distingue do que começou depois dele.
     await expect(items(page).locator('.nx-meta-line')).toContainText([
       'Plano (final b7c8)',
       'Plano (final b7c8)',
       'Plano (final a1f0)',
     ]);
-    // The events of a plan are few and the filter shows them all: no history to lead to.
+    // Os eventos de um plano são poucos e o filtro mostra todos: não há histórico a que levar.
     await expect(items(page).getByRole('link')).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText(/pagamento|cobrança|pix|cartão/i);
     console.expectClean();
@@ -168,7 +169,7 @@ test.describe('audit trail', () => {
     ]);
     const current = nav(page).getByRole('link', { name: 'Auditoria' });
     await expect(current).toHaveAttribute('aria-current', 'page');
-    // On a phone the row scrolls: the page on screen is the one that has to be seen in it.
+    // Em um celular a linha rola: a página na tela é a que precisa ser vista nela.
     await expect(current).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
@@ -193,10 +194,10 @@ test.describe('audit trail', () => {
     expect(await hrefs(3)).toEqual([history('membership', CARLA.identityId)]);
     expect(await hrefs(4)).toEqual([history('invitation', INVITATION_ID)]);
     expect(await hrefs(6)).toEqual([project(ARCHIVE_ID), history('project', ARCHIVE_ID)]);
-    // The organization has only itself: its history is the filter by type.
+    // A organização só tem a si mesma: o histórico dela é o filtro por tipo.
     expect(await hrefs(7)).toEqual([]);
 
-    // The same words lead to different places: a screen reader is told which.
+    // As mesmas palavras levam a lugares diferentes: um leitor de tela é informado de qual.
     await expect(
       items(page)
         .nth(0)
@@ -218,7 +219,7 @@ test.describe('audit trail', () => {
     await expect(page.getByRole('main')).toContainText(
       'A aplicação não altera nem apaga nenhum registro.',
     );
-    // The page only reads: the filters are its only controls.
+    // A página só lê: os filtros são os únicos controles dela.
     await expect(page.getByRole('main').getByRole('button')).toHaveText([
       'Filtrar',
       'Limpar filtros',
@@ -257,11 +258,11 @@ test.describe('audit trail', () => {
     });
   }
 
-  // ------------------------------------------------------------------------------- the filters
+  // ------------------------------------------------------------------------------------ os filtros
 
   test.describe('filters', () => {
-    // The browser of these tests is in São Paulo (playwright.config.js), three hours behind UTC, so
-    // a period taken for days of UTC fails here.
+    // O navegador destes testes está em São Paulo (playwright.config.js), três horas atrás do UTC,
+    // e assim um período tomado como dias de UTC reprova aqui.
 
     test('ask for the type, the action and the days of the person, at once and only when applied', async ({
       page,
@@ -272,7 +273,7 @@ test.describe('audit trail', () => {
       await action(page).selectOption({ label: 'Projeto criado' });
       await from(page).fill('2027-01-01');
       await to(page).fill('2027-01-08');
-      // Four fields changed and nothing was asked yet.
+      // Quatro campos mudaram e nada foi pedido ainda.
       expect(trail.queries()).toHaveLength(1);
       await apply(page);
 
@@ -373,7 +374,7 @@ test.describe('audit trail', () => {
 
     await resource(page).selectOption({ label: 'Convites' });
 
-    // Not an empty field either: the choice says that it is every action again.
+    // Nem um campo vazio: a opção diz que são todas as ações de novo.
     await expect(action(page).locator('option:checked')).toHaveText('Todas as ações');
     await expect(action(page).locator('option')).toHaveText([
       'Todas as ações',
@@ -396,7 +397,7 @@ test.describe('audit trail', () => {
     await expect(filters(page)).toContainText('A data final vem antes da inicial.');
     await expect(to(page)).toBeFocused();
     await expect(to(page)).toHaveAccessibleDescription(/A data final vem antes da inicial\./);
-    // The events on screen are still the ones of the filters in force.
+    // Os eventos na tela ainda são os dos filtros em vigor.
     await expect(items(page)).toHaveCount(10);
     expect(trail.queries()).toHaveLength(1);
     expect(new URL(page.url()).searchParams.has('from')).toBe(false);
@@ -424,7 +425,7 @@ test.describe('audit trail', () => {
     page,
   }) => {
     await openAudit(page);
-    // The colour a field settles on: the change of border is animated.
+    // A cor em que um campo se assenta: a mudança da borda é animada.
     const border = (field) =>
       field.evaluate(async (node) => {
         await Promise.all(node.getAnimations().map(({ finished }) => finished));
@@ -436,7 +437,7 @@ test.describe('audit trail', () => {
     await apply(page);
     await expect(to(page)).toHaveAttribute('aria-invalid', 'true');
 
-    // While the field has the focus, and after it left.
+    // Enquanto o campo tem o foco, e depois que ele saiu.
     const refused = await border(to(page));
     expect(refused).not.toBe(resting);
     expect(await border(from(page))).toBe(resting);
@@ -456,7 +457,7 @@ test.describe('audit trail', () => {
     await expect(items(page)).toHaveCount(10);
     await expect(action(page)).toHaveValue('');
     expect(new URL(page.url()).search).toBe(`?organization=${AURORA.id}`);
-    // The button is gone: the focus rests on the filters, not on the document.
+    // O botão sumiu: o foco repousa nos filtros, não no documento.
     await expect(resource(page)).toBeFocused();
   });
 
@@ -494,7 +495,7 @@ test.describe('audit trail', () => {
     await expect(page.getByRole('button', { name: 'Ver todos os eventos' })).toHaveCount(0);
   });
 
-  // --------------------------------------------------------------------- the history of one item
+  // ------------------------------------------------------------------------ o histórico de um item
 
   test('shows the history of one item, says which one, and goes back to all of them', async ({
     page,
@@ -509,13 +510,13 @@ test.describe('audit trail', () => {
     await expect(itemNote(page)).toContainText(
       'Projeto (final 0001). São a criação, as edições e o arquivamento. Os participantes e as tarefas têm eventos próprios.',
     );
-    // The way to the history on screen is not offered again.
+    // O caminho para o histórico que está na tela não é oferecido de novo.
     await expect(items(page).nth(0).getByRole('link')).toHaveText([/^Abrir projeto/]);
     await expectAccessible(page);
 
     await page.getByRole('button', { name: 'Ver todos os itens' }).click();
 
-    // The type stays: what is left is every project.
+    // O tipo fica: o que resta são todos os projetos.
     await expect(items(page)).toHaveCount(3);
     await expect(itemNote(page)).toBeHidden();
     await expect(resource(page)).toBeFocused();
@@ -549,15 +550,18 @@ test.describe('audit trail', () => {
     await resource(page).selectOption({ label: 'Tarefas' });
     await apply(page);
     await expect(itemNote(page)).toBeHidden();
-    // The note leaves before the answer arrives, so the sentence itself has to be waited for.
+    // A nota sai antes de a resposta chegar, então é a própria frase que precisa ser esperada.
     await expect(page.locator('.nx-activity__text')).toHaveText(['Davi Rocha concluiu uma tarefa']);
     expect(trail.queries().at(-1)).toEqual({ limit: '25', resourceType: 'task' });
   });
 
-  // ------------------------------------------------------------------------------ page by page
+  // ------------------------------------------------------------------------------- página a página
 
   test.describe('page by page', () => {
-    /** Sixty events, of two types, so that a page of a filter differs from one of everything. */
+    /**
+     * Sessenta eventos, de dois tipos, para que uma página de um filtro seja diferente de uma de
+     * tudo.
+     */
     const many = () =>
       Array.from({ length: 60 }, (_, index) =>
         auditEvent(
@@ -582,7 +586,7 @@ test.describe('audit trail', () => {
       await resource(page).selectOption({ label: 'Tarefas' });
       await apply(page);
 
-      // A cursor belongs to the filters it was issued for: none travels with the new ones.
+      // Um cursor pertence aos filtros para os quais foi emitido: nenhum viaja com os novos.
       await expect(position(page)).toContainText('Página 1');
       await expect(items(page).first()).toContainText('Tarefa (final c3d4)');
       expect(trail.queries().at(-1)).toEqual({ limit: '25', resourceType: 'task' });
@@ -594,7 +598,7 @@ test.describe('audit trail', () => {
         extra: { type: 'project', item: PORTAL_ID },
       });
       await expect(items(page)).toHaveCount(25);
-      // The note is in the live region of the page: writing it again is announcing it again.
+      // A nota está na região viva da página: escrevê-la de novo é anunciá-la de novo.
       await itemNote(page).evaluate((note) => {
         note.dataset.writes = '0';
         new MutationObserver((records) => {
@@ -622,7 +626,7 @@ test.describe('audit trail', () => {
       await resource(page).selectOption({ label: 'Tarefas' });
       await apply(page);
 
-      // The reading left behind is dropped, and not only ignored: it has no answer to draw.
+      // A leitura deixada para trás é abandonada, e não só ignorada: não há resposta a desenhar.
       await abandoned;
       held.release();
       await expect(items(page)).toHaveCount(1);
@@ -630,7 +634,7 @@ test.describe('audit trail', () => {
     });
   });
 
-  // ---------------------------------------------------------------------- what cannot be shown
+  // ------------------------------------------------------------------- o que não pode ser mostrado
 
   test('says that it does not know what the backend started to record, and shows no code', async ({
     page,
@@ -691,7 +695,7 @@ test.describe('audit trail', () => {
     await expect(page.locator('.nx-people__note')).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
 
-    // The next reading asks for the names again, and the note leaves with the reason for it.
+    // A próxima leitura pede os nomes de novo, e a nota sai junto com o motivo dela.
     await apply(page);
     await expect(items(page).nth(3)).toContainText('Membro: Carla Mendes');
     await expect(page.locator('.nx-people__note')).toBeHidden();
@@ -730,7 +734,7 @@ test.describe('audit trail', () => {
       'Seu papel na organização não permite esta ação.',
     );
     await expect(items(page)).toHaveCount(0);
-    // Asking again would be refused again.
+    // Perguntar de novo seria ser recusado de novo.
     await expect(page.getByRole('button', { name: 'Tentar novamente' })).toHaveCount(0);
   });
 
@@ -805,7 +809,8 @@ test.describe('audit trail', () => {
     await page.goto(`/overview?organization=${AURORA.id}`);
     const link = page.getByRole('link', { name: 'Ver o histórico completo' });
     await expect(link).toBeVisible();
-    // Answers for the page about to open: the simulation registered last is asked first.
+    // Respostas para a página que está prestes a abrir: a simulação registrada por último é
+    // perguntada primeiro.
     await simulateAudit(page, AURORA);
 
     await link.click();

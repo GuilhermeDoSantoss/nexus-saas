@@ -1,13 +1,13 @@
 /**
- * The events of the audit trail, filtered, and page by page.
+ * Os eventos da trilha de auditoria, filtrados, e página por página.
  *
- * Each event says who did what, when, and to which item. It leads to the project when it names
- * one, and to every event of the same item. What it cannot say, it does not pretend to: the trail
- * keeps no name of a project, of a task or of an invited person, and the names of people are the
- * ones they have today.
+ * Cada evento diz quem fez o quê, quando, e em que item. Ele leva ao projeto quando nomeia um, e a
+ * todos os eventos do mesmo item. O que não pode dizer, ele não finge: a trilha não guarda o nome
+ * de um projeto, de uma tarefa ou de uma pessoa convidada, e os nomes das pessoas são os que elas
+ * têm hoje.
  *
- * The list only reads. A new selection is a new list: the one on screen is dropped with what it
- * had in flight, because a cursor belongs to the filters it was issued for.
+ * A lista só lê. Uma seleção nova é uma lista nova: a que está na tela é descartada com o que tinha
+ * em andamento, porque um cursor pertence aos filtros para os quais foi emitido.
  */
 import { History, SearchX } from 'lucide';
 import { listAuditEvents } from '../../shared/api/audit-trail.js';
@@ -34,7 +34,7 @@ import { describeItem, personOf } from './audit-item.js';
 /** @typedef {import('../../shared/utils/audit-events.js').AuditEvent} AuditEvent */
 /** @typedef {import('./audit-filters.js').AuditSelection} AuditSelection */
 
-/** Writes a text only when it is another one, so that what did not change is not announced again. */
+/** Escreve um texto só quando é outro, para o que não mudou não ser anunciado de novo. */
 function write(element, text) {
   if (element.textContent !== text) {
     element.textContent = text;
@@ -42,19 +42,19 @@ function write(element, text) {
 }
 
 /**
- * Creates the filters and the list.
+ * Cria os filtros e a lista.
  *
  * @param {object} context
- * @param {import('../../shared/api/session-api.js').Session} context.session the signed-in
- *   session: the person's own acts are said to be theirs
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization the
- *   organization on screen
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
- * @param {import('../../shared/api/people-directory.js').PeopleDirectory} context.directory the
- *   names of the people
- * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost} context.page
- *   what the list asks of the page
+ * @param {import('../../shared/api/session-api.js').Session} context.session a sessão da pessoa
+ *   conectada: do que ela mesma fez se diz que foi ela
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} context.organization a
+ *   organização na tela
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por onde passa toda requisição da página
+ * @param {import('../../shared/api/people-directory.js').PeopleDirectory} context.directory os
+ *   nomes das pessoas
+ * @param {import('../../shared/components/organization-page-host.js').OrganizationPageHost}
+ *   context.page o que a lista pede à página
  * @returns {{ element: HTMLElement, open: () => void, refresh: () => void, cancel: () => void }}
  */
 export function createEventList({ session, organization, scope, directory, page }) {
@@ -66,7 +66,7 @@ export function createEventList({ session, organization, scope, directory, page 
     attrs: { hidden: true },
   });
 
-  /** Reads one page of events, with the names of the people they were done to. */
+  /** Lê uma página de eventos, com os nomes das pessoas a quem eles dizem respeito. */
   async function loadPage({ cursor, limit, signal }) {
     const result = await listAuditEvents(scope, {
       ...auditQuery(selection),
@@ -81,7 +81,7 @@ export function createEventList({ session, organization, scope, directory, page 
       .map((item) => personOf(item))
       .filter((id) => id !== null);
     const missing = (await directory.resolve(people, signal)) === 'unavailable';
-    // A read that was dropped meanwhile says nothing about what is on screen.
+    // Uma leitura abandonada no meio do caminho nada diz sobre o que está na tela.
     if (!signal.aborted) {
       namesNote.hidden = !missing;
       nameItem();
@@ -90,11 +90,11 @@ export function createEventList({ session, organization, scope, directory, page 
   }
 
   /**
-   * The ways on from an event. Every event has the same words for them, so each link also says,
-   * for a screen reader, which item it is about.
+   * Os caminhos a partir de um evento. Todo evento usa as mesmas palavras para eles, então cada
+   * link também diz, para o leitor de tela, de que item se trata.
    *
    * @param {AuditEvent} event
-   * @param {string} item the item of the event, as written in its entry
+   * @param {string} item o item do evento, como está escrito na linha dele
    * @returns {HTMLElement[]}
    */
   function linksOf(event, item) {
@@ -106,7 +106,7 @@ export function createEventList({ session, organization, scope, directory, page 
       links.push(link('Abrir projeto', projectAddress(organization.id, projectId)));
     }
     const type = resourceTypeOf(event.resourceType);
-    // Already on screen when the list is the history of that very item.
+    // Já está na tela quando a lista é o histórico desse mesmo item.
     if (type?.history && isItemOf(type, event.resourceId) && selection.item !== event.resourceId) {
       links.push(
         link(
@@ -119,7 +119,7 @@ export function createEventList({ session, organization, scope, directory, page 
   }
 
   /**
-   * Draws one event. Names are data typed by people, written as text.
+   * Desenha um evento. Nomes são dados digitados por pessoas, escritos como texto.
    *
    * @param {AuditEvent} event
    * @returns {HTMLElement}
@@ -142,7 +142,7 @@ export function createEventList({ session, organization, scope, directory, page 
     ]);
   }
 
-  /** What the list says when nothing matches, or when there is nothing yet. */
+  /** O que a lista diz quando nada corresponde, ou quando ainda não há nada. */
   function emptyList() {
     if (!isFiltered(selection)) {
       return emptyState({
@@ -165,7 +165,7 @@ export function createEventList({ session, organization, scope, directory, page 
     });
   }
 
-  /** The list for the current selection, not yet read. */
+  /** A lista da seleção atual, ainda sem leitura. */
   const createView = () =>
     pagedList({
       label: 'Eventos da organização',
@@ -180,8 +180,7 @@ export function createEventList({ session, organization, scope, directory, page 
   let view = createView();
   const holder = el('div', {}, [view.element]);
 
-  // Which single item is on screen, when the list is the history of one, and the way back to all
-  // of them.
+  // Qual é o item na tela, quando a lista é o histórico de um só, e o caminho de volta a todos.
   const itemTitle = el('p', { className: 'nx-note__title mb-0' });
   const itemScope = el('p', { className: 'nx-note__text mb-0' });
   const seeAll = el('button', {
@@ -191,7 +190,7 @@ export function createEventList({ session, organization, scope, directory, page 
   });
   seeAll.addEventListener('click', () => {
     select({ item: null });
-    // The button is hidden with the note: the focus goes to the filters, right under it.
+    // O botão é escondido junto com a nota: o foco vai para os filtros, logo abaixo dela.
     filters.focus();
   });
   const itemNote = el('div', { className: 'nx-note nx-stack nx-stack--sm' }, [
@@ -201,10 +200,10 @@ export function createEventList({ session, organization, scope, directory, page 
   ]);
 
   /**
-   * Writes which item the list is about. Asked again after every page read, because until the
-   * names are known a person is shown by the end of the identifier. Written only when it says
-   * something else: the note is in the live region of the page, and writing the same text again
-   * would have it announced at every page.
+   * Escreve de que item a lista trata. Perguntado de novo depois de cada página lida, porque, até
+   * os nomes serem conhecidos, uma pessoa é mostrada pelo fim do identificador. Só é escrito quando
+   * diz outra coisa: a nota fica na região viva da página, e escrever o mesmo texto de novo o faria
+   * ser anunciado a cada página.
    */
   function nameItem() {
     const type = selection.item === null ? null : resourceTypeOf(selection.type);
@@ -217,7 +216,7 @@ export function createEventList({ session, organization, scope, directory, page 
   }
 
   /**
-   * Changes what is being looked at: keeps it in the address and reads the events for it.
+   * Muda o que está sendo visto: guarda no endereço e lê os eventos correspondentes.
    *
    * @param {Partial<AuditSelection>} change
    */
@@ -232,19 +231,19 @@ export function createEventList({ session, organization, scope, directory, page 
     void view.open();
   }
 
-  /** Shows every event again. */
+  /** Volta a mostrar todos os eventos. */
   function clearFilters() {
     filters.reset();
     select(NOTHING_SELECTED);
-    // Used from the empty state, the button is gone with it: the focus goes to the filters the
-    // person has just cleared, not to the top of the document.
+    // Usado a partir do estado vazio, o botão some com ele: o foco vai para os filtros que a pessoa
+    // acabou de limpar, e não para o topo do documento.
     filters.focus();
   }
 
   const filters = auditFilterForm({
     selection,
     onApply: (chosen) =>
-      // One item belongs to one type: with another type chosen, it is no longer what is wanted.
+      // Um item pertence a um tipo: com outro tipo escolhido, ele não é mais o que se quer.
       select({ ...chosen, item: chosen.type === selection.type ? selection.item : null }),
     onClear: () => select(NOTHING_SELECTED),
   });

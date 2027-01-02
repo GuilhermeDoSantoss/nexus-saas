@@ -5,10 +5,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Body of a role change: the role requested, by name. Unknown fields are ignored and change
- * nothing; the member and the organization come from the route and the session.
+ * Corpo de uma mudança de papel: o papel pedido, pelo nome. Campos desconhecidos são ignorados e
+ * não mudam nada; o membro e a organização vêm da rota e da sessão.
  *
- * @param role one of OWNER, ADMIN, MANAGER, MEMBER or VIEWER
+ * @param role um entre OWNER, ADMIN, MANAGER, MEMBER e VIEWER
  */
 public record ChangeMemberRoleRequest(
     @Schema(example = "MANAGER") @NotNull @Size(max = 16) String role) {}

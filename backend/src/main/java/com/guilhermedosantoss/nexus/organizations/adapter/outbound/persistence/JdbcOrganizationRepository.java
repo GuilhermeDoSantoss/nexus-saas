@@ -22,40 +22,42 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link OrganizationRepository} on the PostgreSQL table {@code tenants}, as the runtime role
- * ({@code ORG-01}).
+ * O {@link OrganizationRepository} sobre a tabela {@code tenants} do PostgreSQL, com a role de
+ * runtime ({@code ORG-01}).
  *
- * <p><b>Isolation.</b> The table is the tenant root: its Row-Level Security policy compares the
- * row's {@code id} with the tenant bound to the transaction. Each method first asks {@link
- * TenantTransactionGuard} to confirm that the transaction belongs to the organization named, so a
- * call outside {@code TenantTransactionRunner} fails loudly instead of returning nothing. The
- * policy remains what protects the data if this check were ever skipped.
+ * <p><b>Isolamento.</b> A tabela é a raiz das organizações: a política de Row-Level Security dela
+ * compara o {@code id} da linha com a organização ligada à transação. Cada método pede antes ao
+ * {@link TenantTransactionGuard} que confirme que a transação é da organização nomeada, então uma
+ * chamada fora do {@code TenantTransactionRunner} falha às claras, em vez de não devolver nada. A
+ * política continua sendo o que protege os dados se essa conferência um dia fosse pulada.
  *
- * <p><b>Privileges.</b> The runtime role holds SELECT, INSERT on {@code (id, slug, name)} and
- * UPDATE on {@code (name, version)} only ({@code ORG-03}). Status, version and creation time start
- * from column defaults, so a new organization is active at version 0 whatever this class sends; the
- * application never writes the slug, the status or the creation time after that. The status changes
- * only through the lifecycle procedure {@code change_organization_status} (ORG-04), run by the
- * database administrator, never by this role. There is no DELETE grant.
+ * <p><b>Privilégios.</b> A role de runtime só tem SELECT, INSERT em {@code (id, slug, name)} e
+ * UPDATE em {@code (name, version)} ({@code ORG-03}). Situação, versão e data de criação começam
+ * dos valores padrão das colunas, então uma organização nova está ativa na versão 0, envie esta
+ * classe o que enviar; depois disso, a aplicação nunca grava o slug, a situação ou a data de
+ * criação. A situação só muda pela rotina de ciclo de vida {@code change_organization_status}
+ * (ORG-04), executada por um operador da plataforma, nunca por esta role. Não há concessão de
+ * DELETE.
  *
- * <p><b>Optimistic concurrency.</b> {@link #rename} compares the version and writes in one
- * statement and returns the new version, so of two changes made from the same version exactly one
- * writes; the other finds no row and writes nothing.
+ * <p><b>Concorrência otimista.</b> {@link #rename} compara a versão e grava num comando só e
+ * devolve a nova versão, então, de duas mudanças feitas a partir da mesma versão, exatamente uma
+ * grava; a outra não encontra linha e não grava nada.
  *
- * <p><b>Errors.</b> Only a unique violation of {@code tenants_slug_key}, identified by the
- * constraint name the server reports, means "slug taken". Any other failure (a primary key
- * collision, a check constraint that disagrees with the domain, a policy that rejects the row, a
- * lost connection) is a defect or an outage and propagates unchanged, to be answered as such by the
- * error handler. Treating every integrity error as a duplicate slug would hide real defects behind
- * a plausible message.
+ * <p><b>Erros.</b> Só uma violação de unicidade de {@code tenants_slug_key}, identificada pelo nome
+ * da constraint que o servidor informa, significa "slug em uso". Qualquer outra falha (uma colisão
+ * de chave primária, uma CHECK que discorda do domínio, uma política que recusa a linha, uma
+ * conexão perdida) é um defeito ou uma indisponibilidade e segue sem mudança, para ser respondida
+ * como tal pelo tratamento de erros. Tratar todo erro de integridade como slug repetido esconderia
+ * defeitos reais atrás de uma mensagem plausível.
  *
- * <p>Status values are stored as the Blueprint names them ({@code ACTIVE}, {@code SUSPENDED}) and
- * mapped explicitly, so renaming an enum constant can never change what is stored or read.
+ * <p>As situações são gravadas com os nomes do Blueprint ({@code ACTIVE}, {@code SUSPENDED}) e
+ * mapeadas explicitamente, para a renomeação de uma constante do enum nunca mudar o que é gravado
+ * ou lido.
  */
 @Component
 final class JdbcOrganizationRepository implements OrganizationRepository, OrganizationStatusLock {
 
-  /** Name of the unique constraint on the slug, as declared in the changeset. */
+  /** Nome da constraint de unicidade do slug, como declarada no changeset. */
   static final String SLUG_CONSTRAINT = "tenants_slug_key";
 
   private static final String INSERT =
@@ -64,9 +66,9 @@ final class JdbcOrganizationRepository implements OrganizationRepository, Organi
       values (:id, :slug, :name)
       """;
 
-  // The version check and the write are one statement; RETURNING gives the version this write
-  // produced. Zero rows means the stored version moved (or the organization is not active): the
-  // caller reports a failed precondition and nothing was changed.
+  // A conferência da versão e a gravação são um comando só; o RETURNING dá a versão que esta
+  // gravação produziu. Nenhuma linha significa que a versão gravada mudou (ou que a organização não
+  // está ativa): quem chama comunica uma precondição que falhou, e nada foi alterado.
   private static final String RENAME =
       """
       update public.tenants
@@ -84,8 +86,8 @@ final class JdbcOrganizationRepository implements OrganizationRepository, Organi
        where id = :id
       """;
 
-  // FOR SHARE: a concurrent suspension (an UPDATE of this row) waits until the transaction that
-  // read the organization as active ends; concurrent readers do not block each other.
+  // FOR SHARE: uma suspensão simultânea (um UPDATE desta linha) espera terminar a transação que leu
+  // a organização como ativa; leituras simultâneas não se impedem.
   private static final String LOCK_STATUS =
       """
       select status
@@ -164,14 +166,14 @@ final class JdbcOrganizationRepository implements OrganizationRepository, Organi
     return switch (stored) {
       case "ACTIVE" -> OrganizationStatus.ACTIVE;
       case "SUSPENDED" -> OrganizationStatus.SUSPENDED;
-      // Unreachable while the tenants_status_valid constraint holds; failing is the safe answer.
+      // Inalcançável enquanto a constraint tenants_status_valid valer; falhar é a resposta segura.
       default -> throw new IllegalStateException("Unknown organization status in the store");
     };
   }
 
   /**
-   * The constraint named by the server in the error, or null. Read from the server's own message
-   * (field {@code n}), never parsed from the localized text.
+   * A constraint que o servidor nomeia no erro, ou null. É lida da própria mensagem do servidor
+   * (campo {@code n}), nunca extraída do texto traduzido.
    */
   private static String violatedConstraint(DuplicateKeyException duplicate) {
     for (Throwable cause = duplicate; cause != null; cause = cause.getCause()) {

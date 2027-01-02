@@ -17,19 +17,19 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link MemberDirectory} on {@code memberships}, as the runtime role ({@code ACC-02}).
+ * O {@link MemberDirectory} sobre {@code memberships}, com a role de runtime ({@code ACC-02}).
  *
- * <p><b>Isolation.</b> Each method first asks {@link TenantTransactionGuard} to confirm the
- * transaction belongs to the organization named; the statements filter by {@code tenant_id} and the
- * canonical policy filters again, so a page can only ever hold this organization's members.
+ * <p><b>Isolamento.</b> Cada método pede antes ao {@link TenantTransactionGuard} que confirme que a
+ * transação é da organização nomeada; os comandos filtram por {@code tenant_id}, e a política
+ * canônica filtra de novo, então uma página só pode ter membros desta organização.
  *
- * <p><b>Cost.</b> One statement per page, no per-row query. Keyset pagination on the primary key
- * {@code (tenant_id, identity_id)}: the index delivers the rows of one organization already in
- * identity order, starting after the last identity of the previous page, so a page costs the same
- * however deep it is. The caller bounds the page size.
+ * <p><b>Custo.</b> Um comando por página, sem consulta por linha. A paginação continua pela chave
+ * primária {@code (tenant_id, identity_id)}: o índice entrega as linhas de uma organização já na
+ * ordem da identidade, a partir da última da página anterior, então uma página custa o mesmo por
+ * mais funda que esteja. Quem chama limita o tamanho dela.
  *
- * <p><b>Two statements per page method</b> (first page, next page) instead of a nullable parameter,
- * so each keeps a plain plan on the index.
+ * <p><b>Dois comandos por método de página</b> (a primeira e as seguintes), em vez de um parâmetro
+ * que aceita nulo, para cada um manter um plano simples sobre o índice.
  */
 @Component
 final class JdbcMemberDirectory implements MemberDirectory {
@@ -55,8 +55,8 @@ final class JdbcMemberDirectory implements MemberDirectory {
        limit :size
       """;
 
-  // Only the identifier is selected: the collaboration view must not be able to receive any other
-  // column, whatever the caller does with the result.
+  // Só o identificador é selecionado: a visão de colaboração não pode receber nenhuma outra coluna,
+  // faça o que fizer quem chama com o resultado.
   private static final String ACTIVE_FIRST_PAGE =
       """
       select identity_id
@@ -78,7 +78,7 @@ final class JdbcMemberDirectory implements MemberDirectory {
        limit :size
       """;
 
-  // Stays inside the key range of one organization; the only use is one number per dashboard.
+  // Fica dentro do intervalo de chaves de uma organização; o único uso é um número por painel.
   private static final String COUNT_ACTIVE =
       "select count(*) from public.memberships where tenant_id = :tenantId and status = 'ACTIVE'";
 

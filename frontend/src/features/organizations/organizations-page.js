@@ -1,21 +1,21 @@
 /**
- * The organizations of the signed-in person (`/organizations`): where one is chosen.
+ * As organizações da pessoa conectada (`/organizations`): onde se escolhe uma.
  *
- * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations`, through the shared
- * start of the internal pages (app-page.js). States:
+ * Depende de `GET /app/api/v1/session` e `GET /app/api/v1/organizations`, pelo início comum das
+ * páginas internas (app-page.js). Estados:
  *
- *   loading  the skeleton already in the document;
- *   empty    the person belongs to no organization yet: why, and the two ways in (create one, or
- *            open the invitation link they received);
- *   content  one entry per organization, with the person's role and, for a suspended one, what
- *            the suspension means;
- *   error    the shared error state.
+ *   carregando  o esqueleto que já está no documento;
+ *   vazia       a pessoa ainda não pertence a nenhuma organização: por quê, e os dois jeitos de
+ *               entrar (criar uma, ou abrir o link de convite que recebeu);
+ *   conteúdo    um item por organização, com o papel da pessoa e, em uma suspensa, o que a
+ *               suspensão significa;
+ *   erro        o estado de erro compartilhado.
  *
- * Every entry is a link to the page of that organization. Choosing one writes nothing anywhere:
- * the organization travels in the address (app-routes.js), so two tabs can stay on two
- * organizations. A suspended organization is listed and can be opened; its page explains the
- * suspension, and the backend refuses every operation on it. A membership that was revoked simply
- * is not in the list the backend returns.
+ * Cada item é um link para a página daquela organização. Escolher uma não grava nada em lugar
+ * nenhum: a organização viaja no endereço (app-routes.js), e assim duas abas podem ficar em duas
+ * organizações. Uma suspensa é listada e pode ser aberta; a página dela explica a suspensão, e o
+ * backend recusa toda operação nela. Uma membership revogada simplesmente não está na lista que o
+ * backend devolve.
  */
 import { Building2, ChevronRight, Plus } from 'lucide';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
@@ -29,10 +29,10 @@ const content = /** @type {HTMLElement} */ (document.getElementById('organizatio
 const header = /** @type {HTMLElement} */ (document.getElementById('app-header'));
 
 /**
- * The link that leads to the creation form.
+ * O link que leva ao formulário de criação.
  *
- * @param {string} label text of the link
- * @returns {HTMLElement} an anchor styled as the primary action
+ * @param {string} label o texto do link
+ * @returns {HTMLElement} um link com a aparência da ação principal
  */
 function createLink(label) {
   return el('a', { className: 'btn btn-primary', attrs: { href: NEW_ORGANIZATION_PATH } }, [
@@ -42,21 +42,21 @@ function createLink(label) {
 }
 
 /**
- * One organization of the list.
+ * Uma organização da lista.
  *
- * The whole entry is one link (`stretched-link` on the name), so the target is large and the
- * accessible name is the name of the organization; role and status are read after it as text.
+ * O item inteiro é um link só (`stretched-link` no nome), para o alvo ser grande e o nome acessível
+ * ser o da organização; o papel e a situação são lidos depois dele, como texto.
  *
- * @param {import('../../shared/api/organizations-api.js').MyOrganization} organization an entry
- *   of the backend's list
- * @returns {HTMLElement} the list item
+ * @param {import('../../shared/api/organizations-api.js').MyOrganization} organization um item da
+ *   lista do backend
+ * @returns {HTMLElement} o item da lista
  */
 function organizationEntry(organization) {
   const suspended = organization.status === 'SUSPENDED';
   return el('li', { className: 'nx-org-list__item' }, [
     el('div', { className: 'nx-org-list__body' }, [
       el('h2', { className: 'nx-org-list__name' }, [
-        // The name was typed by whoever created the organization: written as text.
+        // O nome foi digitado por quem criou a organização: escrito como texto.
         el('a', {
           className: 'stretched-link nx-org-list__link',
           text: organization.name,
@@ -80,10 +80,10 @@ function organizationEntry(organization) {
 }
 
 /**
- * Renders the page for the organizations the backend listed.
+ * Desenha a página para as organizações que o backend listou.
  *
- * @param {Array<import('../../shared/api/organizations-api.js').MyOrganization>} organizations the
- *   person's organizations
+ * @param {Array<import('../../shared/api/organizations-api.js').MyOrganization>} organizations as
+ *   organizações da pessoa
  * @returns {void}
  */
 function showOrganizations(organizations) {

@@ -8,26 +8,26 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The memberships a member administration change depends on, locked by the current transaction
- * ({@code ACC-02}). Every value is the committed state at the moment the lock was obtained, and
- * stays true until the transaction ends.
+ * As memberships de que uma mudança da administração de membros depende, travadas pela transação
+ * atual ({@code ACC-02}). Todo valor é o estado confirmado no momento em que o lock foi obtido, e
+ * continua verdadeiro até a transação terminar.
  *
- * @param actor the acting member's membership, if any; absent or revoked means the actor lost
- *     access to the organization while the request was on its way
- * @param target the membership acted upon, if any
- * @param activeOwners the identities holding an active OWNER membership
+ * @param actor a membership de quem age, se houver; ausente ou revogada significa que a pessoa
+ *     perdeu o acesso à organização enquanto a requisição estava a caminho
+ * @param target a membership sobre a qual se age, se houver
+ * @param activeOwners as identidades com uma membership ativa de OWNER
  */
 public record LockedMemberships(
     Optional<Membership> actor, Optional<Membership> target, Set<IdentityId> activeOwners) {
 
-  /** Rejects an incomplete result and freezes the set. */
+  /** Recusa um resultado incompleto e congela o conjunto. */
   public LockedMemberships {
     Objects.requireNonNull(actor, "actor");
     Objects.requireNonNull(target, "target");
     activeOwners = Set.copyOf(Objects.requireNonNull(activeOwners, "activeOwners"));
   }
 
-  /** The last-OWNER rule over the locked OWNERs. */
+  /** A regra do último OWNER sobre os OWNERs travados. */
   public OwnerContinuity ownerContinuity() {
     return OwnerContinuity.of(activeOwners);
   }

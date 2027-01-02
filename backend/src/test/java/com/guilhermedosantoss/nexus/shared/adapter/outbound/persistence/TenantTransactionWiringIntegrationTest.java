@@ -22,11 +22,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * The tenant transaction boundary as the running application wires it.
+ * A fronteira da transação de tenant como a aplicação em execução a monta.
  *
- * <p>The other integration tests build the runner by hand over pools of their own. This class
- * checks the beans a module will actually receive: one runner, the same object acting as the guard,
- * bound to the runtime connection pool and to the application's single transaction manager.
+ * <p>Os outros testes de integração montam o executor à mão, sobre pools próprios. Esta classe
+ * confere os beans que um módulo de fato recebe: um executor, o mesmo objeto agindo como guarda,
+ * ligado ao pool de conexões de runtime e ao único gerenciador de transações da aplicação.
  */
 @IntegrationTest
 class TenantTransactionWiringIntegrationTest {
@@ -53,7 +53,10 @@ class TenantTransactionWiringIntegrationTest {
     TenantIsolationProbe.createTable();
   }
 
-  /** A second implementation of either port would be a second place able to bind a tenant. */
+  /**
+   * Uma segunda implementação de qualquer das portas seria um segundo lugar capaz de definir uma
+   * organização.
+   */
   @Test
   void theApplicationHasExactlyOneRunnerAndItIsAlsoTheGuard() {
     assertThat(applicationContext.getBeansOfType(TenantTransactionRunner.class)).hasSize(1);
@@ -62,15 +65,15 @@ class TenantTransactionWiringIntegrationTest {
     assertThat(runner).isInstanceOf(JdbcTenantTransactionRunner.class);
   }
 
-  /** With two transaction managers, "the active transaction" would stop being a single thing. */
+  /** Com dois gerenciadores de transações, "a transação ativa" deixaria de ser uma coisa só. */
   @Test
   void theApplicationHasASingleTransactionManager() {
     assertThat(applicationContext.getBeansOfType(PlatformTransactionManager.class)).hasSize(1);
   }
 
   /**
-   * Statements issued through the {@code JdbcClient} bean that repositories inject run inside the
-   * runner's transaction, as the runtime role, and are filtered by the bound tenant.
+   * Os comandos feitos pelo bean {@code JdbcClient} que os repositórios injetam rodam dentro da
+   * transação do executor, como a role de runtime, e são filtrados pela organização definida.
    */
   @Test
   void theApplicationJdbcClientRunsInsideTheTenantTransactionAsTheRuntimeRole() {

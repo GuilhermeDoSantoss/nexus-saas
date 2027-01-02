@@ -1,6 +1,6 @@
 /**
- * The list of the members of an organization, read by the screen of the people and by the choice
- * of who does a task: the path, the query and what a refusal becomes.
+ * A lista dos membros de uma organização, lida pela tela das pessoas e pela escolha de quem faz uma
+ * tarefa: o caminho, a consulta e o que uma recusa vira.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listMembers } from '../../src/shared/api/organization-members.js';
@@ -15,11 +15,11 @@ const json = (body, init = {}) =>
     headers: { 'Content-Type': 'application/json', ...init.headers },
   });
 
-/** A refusal as the backend sends it: Problem Details, with the code the interface reads. */
+/** Uma recusa como o backend a envia: Problem Details, com o código que a interface lê. */
 const problem = (status, code) =>
   json({ status, code }, { status, headers: { 'Content-Type': 'application/problem+json' } });
 
-/** What the last request was sent with. */
+/** Com o que a última requisição foi enviada. */
 const sent = () => {
   const [address, options] = fetch.mock.calls.at(-1);
   return { address, method: options.method };

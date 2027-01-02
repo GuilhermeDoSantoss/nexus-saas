@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.compliant.payments.applicatio
 
 import com.guilhermedosantoss.architecturefixture.compliant.shared.application.usecase.SystemTenantAccess;
 
-/** A message of the provider has no person behind it, like a routine. */
+/** Uma mensagem do provedor não tem uma pessoa por trás, como uma rotina. */
 public final class DefaultReceivePaymentNotificationUseCase
     implements ReceivePaymentNotificationUseCase {
 

@@ -12,9 +12,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires organization provisioning: the use case of this module, the provisioning transaction of
- * {@code access} (through its shared contract) and the published use cases of {@code entitlements}
- * and {@code audit}, which join the same transaction.
+ * Monta a criação de organizações: o caso de uso deste módulo, a transação de criação de {@code
+ * access} (pelo contrato compartilhado) e os casos de uso publicados de {@code entitlements} e
+ * {@code audit}, que participam da mesma transação.
  */
 @Configuration(proxyBeanMethods = false)
 class OrganizationProvisioningConfiguration {

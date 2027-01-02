@@ -1,25 +1,31 @@
 /*
- * Design tokens of the Nexus interface: the only place where a raw color, size or duration is
- * written. Everything else (the Bootstrap theme, components, pages) refers to these variables, so
- * a visual decision is changed once and stays consistent.
+ * Tokens de design da interface do Nexus: o único lugar em que uma cor, um tamanho ou uma duração é
+ * escrito diretamente. Todo o resto (o tema do Bootstrap, os componentes, as páginas) usa estas
+ * variáveis, então uma decisão visual é mudada uma vez e continua coerente.
  *
- * Two levels:
- *   1. primitives  the scales (neutral, indigo, status hues, spacing, type). Never used directly by
- *                  a component;
- *   2. semantic    what a value is FOR (text, surface, border, primary action, danger). Components
- *                  use these, so the meaning survives a palette change.
+ * Dois níveis:
+ *   1. primitivos  as escalas (neutro, índigo, cores de situação, espaçamento, tipografia). Nunca
+ *                  usados diretamente por um componente;
+ *   2. semânticos  para o que um valor SERVE (texto, superfície, borda, ação principal, perigo). Os
+ *                  componentes usam estes, e o significado sobrevive a uma troca de paleta.
  *
- * Contrast is part of the contract: tests/unit/design-tokens.test.js parses this file and fails
- * when a text or control pair listed there drops below WCAG 2.1 AA (4.5:1 text, 3:1 boundaries of
- * controls and focus indicators). Change a color here and that test tells whether it still passes.
+ * O contraste faz parte do contrato: tests/unit/design-tokens.test.js lê este arquivo e falha
+ * quando um par de texto ou de controle listado lá fica abaixo do WCAG 2.1 AA (4,5:1 para texto,
+ * 3:1 para o contorno de controles e indicadores de foco). Mude uma cor aqui, e esse teste diz se
+ * ela ainda passa.
  *
- * The `-rgb` twins exist because Bootstrap composes translucent colors from comma-separated
- * triplets (`rgba(var(--bs-primary-rgb), var(--bs-text-opacity))`).
+ * As versões `-rgb` existem porque o Bootstrap compõe cores translúcidas a partir de trios
+ * separados por vírgula (`rgba(var(--bs-primary-rgb), var(--bs-text-opacity))`).
  */
 :root {
-  /* ---------------------------------------------------------------- primitives: color scales */
+  /*
+   * -------------------------------------------------------------------- primitivos: escalas de cor
+   */
 
-  /* Cool neutral with a slight blue tint, so grays sit next to the indigo without looking muddy. */
+  /*
+   * Neutro frio com um leve tom de azul, para os cinzas ficarem ao lado do índigo sem parecer
+   * sujos.
+   */
   --nx-neutral-0: #fff;
   --nx-neutral-25: #fafbfd;
   --nx-neutral-50: #f4f6fa;
@@ -33,7 +39,7 @@
   --nx-neutral-800: #222a3a;
   --nx-neutral-900: #131928;
 
-  /* Brand: deep blue-indigo. 600 is the primary action, 900 the deep brand surface. */
+  /* Marca: azul-índigo profundo. O 600 é a ação principal; o 900, a superfície escura da marca. */
   --nx-indigo-50: #eef1ff;
   --nx-indigo-100: #e0e5ff;
   --nx-indigo-200: #c6cdff;
@@ -46,7 +52,7 @@
   --nx-indigo-900: #201f63;
   --nx-indigo-950: #141440;
 
-  /* Highlights: brighter violet and blue, for emphasis and illustration, never for body text. */
+  /* Destaques: violeta e azul mais vivos, para ênfase e ilustração, nunca para texto corrido. */
   --nx-violet-400: #a58bf7;
   --nx-violet-500: #8a63f2;
   --nx-sky-400: #62b2fb;
@@ -66,18 +72,22 @@
   --nx-red-700: #b3232f;
   --nx-red-800: #8f1c26;
 
-  /* ------------------------------------------------------------------- semantic: surfaces */
+  /*
+   * ----------------------------------------------------------------------- semânticos: superfícies
+   */
   --nx-color-bg: var(--nx-neutral-50);
   --nx-color-surface: var(--nx-neutral-0);
   --nx-color-surface-subtle: var(--nx-neutral-25);
   --nx-color-surface-sunken: var(--nx-neutral-100);
   --nx-color-surface-brand: var(--nx-indigo-950);
 
-  /* A block that stands out of the brand surface (an icon tile), and its edge. */
+  /* Um bloco que se destaca da superfície da marca (o quadro de um ícone), e a borda dele. */
   --nx-color-surface-brand-raised: var(--nx-indigo-900);
   --nx-color-border-on-brand: var(--nx-indigo-800);
 
-  /* ----------------------------------------------------------------------- semantic: text */
+  /*
+   * ----------------------------------------------------------------------------- semânticos: texto
+   */
   --nx-color-text: var(--nx-neutral-900);
   --nx-color-text-muted: var(--nx-neutral-600);
   --nx-color-text-subtle: var(--nx-neutral-500);
@@ -86,18 +96,25 @@
   --nx-color-link: var(--nx-indigo-700);
   --nx-color-link-hover: var(--nx-indigo-800);
 
-  /* Small accents on the brand surface: a section label and the icon inside a raised tile. */
+  /*
+   * Pequenos destaques sobre a superfície da marca: o rótulo de uma seção e o ícone dentro de um
+   * quadro elevado.
+   */
   --nx-color-accent-on-brand: var(--nx-indigo-300);
   --nx-color-icon-on-brand: var(--nx-violet-400);
 
-  /* -------------------------------------------------------------------- semantic: borders */
+  /*
+   * ---------------------------------------------------------------------------- semânticos: bordas
+   */
 
-  /* Decorative separators. A control's boundary uses the stronger `control` border (3:1). */
+  /* Separadores decorativos. O contorno de um controle usa a borda `control`, mais forte (3:1). */
   --nx-color-border: var(--nx-neutral-200);
   --nx-color-border-strong: var(--nx-neutral-300);
   --nx-color-border-control: var(--nx-neutral-400);
 
-  /* ------------------------------------------------------------- semantic: primary action */
+  /*
+   * -------------------------------------------------------------------- semânticos: ação principal
+   */
   --nx-color-primary: var(--nx-indigo-600);
   --nx-color-primary-hover: var(--nx-indigo-700);
   --nx-color-primary-active: var(--nx-indigo-800);
@@ -106,7 +123,9 @@
   --nx-color-on-primary: var(--nx-neutral-0);
   --nx-color-focus: var(--nx-indigo-500);
 
-  /* --------------------------------------------------------------------- semantic: status */
+  /*
+   * -------------------------------------------------------------------------- semânticos: situação
+   */
   --nx-color-success: var(--nx-green-600);
   --nx-color-success-text: var(--nx-green-700);
   --nx-color-success-subtle: var(--nx-green-50);
@@ -126,17 +145,21 @@
   --nx-color-info-border: var(--nx-indigo-200);
 
   /*
-   * The parts of a proportion, one per state of a task (share-bar.js). Each is the color its state
-   * has elsewhere, in the tone that reads as a filled shape. A state without tasks is not drawn,
-   * so any two may touch: every pair stays apart under the three forms of color blindness, which
-   * is why the green is the darker one. What waits is gray: it is context.
+   * As partes de uma proporção, uma por situação de uma tarefa (share-bar.js). Cada uma é a cor que
+   * a situação tem no resto do produto, no tom que funciona como forma preenchida. Uma situação sem
+   * tarefas não é desenhada, então quaisquer duas podem se tocar: todos os pares continuam
+   * distintos nas três formas de daltonismo, e é por isso que o verde é o mais escuro. O que espera
+   * é cinza: é contexto.
    */
   --nx-color-share-done: var(--nx-green-700);
   --nx-color-share-progress: var(--nx-indigo-500);
   --nx-color-share-blocked: var(--nx-amber-600);
   --nx-color-share-waiting: var(--nx-neutral-400);
 
-  /* Triplets of the colors Bootstrap needs in translucent form; keep them equal to the hex above. */
+  /*
+   * Trios das cores de que o Bootstrap precisa em forma translúcida; mantenha-os iguais ao
+   * hexadecimal acima.
+   */
   --nx-neutral-900-rgb: 19, 25, 40;
   --nx-neutral-600-rgb: 76, 86, 106;
   --nx-neutral-50-rgb: 244, 246, 250;
@@ -149,9 +172,14 @@
   --nx-amber-500-rgb: 240, 160, 32;
   --nx-red-600-rgb: 207, 47, 61;
 
-  /* ------------------------------------------------------------------------- typography */
+  /*
+   * ------------------------------------------------------------------------------------ tipografia
+   */
 
-  /* Inter is served by the application itself (fonts.css); the rest is the fallback chain. */
+  /*
+   * A Inter é servida pela própria aplicação (fonts.css); o resto é a sequência de fontes de
+   * reserva.
+   */
   --nx-font-sans:
     'Inter Variable', inter, system-ui, -apple-system, 'Segoe UI', roboto, 'Helvetica Neue', arial,
     sans-serif;
@@ -176,7 +204,9 @@
   --nx-letter-spacing-snug: -0.011em;
   --nx-letter-spacing-wide: 0.04em;
 
-  /* ---------------------------------------------------------------- spacing (4 px grid) */
+  /*
+   * ------------------------------------------------------------------- espaçamento (grade de 4 px)
+   */
   --nx-space-1: 0.25rem;
   --nx-space-2: 0.5rem;
   --nx-space-3: 0.75rem;
@@ -189,25 +219,29 @@
   --nx-space-16: 4rem;
   --nx-space-20: 5rem;
 
-  /* ------------------------------------------------------------------- shape and depth */
+  /*
+   * -------------------------------------------------------------------------- forma e profundidade
+   */
   --nx-radius-sm: 0.375rem;
   --nx-radius-md: 0.5rem;
   --nx-radius-lg: 0.75rem;
   --nx-radius-xl: 1rem;
   --nx-radius-pill: 999px;
 
-  /* Shadows stay faint: depth separates a layer, it is not decoration. */
+  /* As sombras continuam leves: a profundidade separa uma camada, e não é decoração. */
   --nx-shadow-xs: 0 1px 2px rgb(19 25 40 / 6%);
   --nx-shadow-sm: 0 1px 3px rgb(19 25 40 / 8%), 0 1px 2px rgb(19 25 40 / 4%);
   --nx-shadow-md: 0 6px 16px rgb(19 25 40 / 8%), 0 2px 4px rgb(19 25 40 / 4%);
   --nx-shadow-lg: 0 18px 40px rgb(19 25 40 / 14%), 0 4px 10px rgb(19 25 40 / 6%);
 
-  /* Two rings: the page color separates the indicator from the element it surrounds. */
+  /* Dois anéis: a cor da página separa o indicador do elemento que ele contorna. */
   --nx-focus-ring: 0 0 0 2px var(--nx-color-surface), 0 0 0 4px var(--nx-color-focus);
 
-  /* ------------------------------------------------------------------------ interaction */
+  /*
+   * ------------------------------------------------------------------------------------- interação
+   */
 
-  /* Height of buttons and fields. Raised to 44 px for touch in base.css (pointer: coarse). */
+  /* Altura de botões e campos. Sobe para 44 px no toque, em base.css (pointer: coarse). */
   --nx-control-height: 2.375rem;
   --nx-control-height-sm: 2rem;
   --nx-control-height-lg: 2.875rem;
@@ -215,7 +249,9 @@
   --nx-duration-base: 180ms;
   --nx-easing-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  /* ----------------------------------------------------------------------------- layout */
+  /*
+   * ---------------------------------------------------------------------------------------- layout
+   */
   --nx-content-width: 72rem;
   --nx-content-width-narrow: 44rem;
   --nx-header-height: 3.5rem;

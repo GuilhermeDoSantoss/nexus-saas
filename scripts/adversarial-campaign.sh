@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
+# Campanha adversarial contra o ambiente do Compose em execução (SEC-03): ataques de caixa-preta ao
+# provedor de identidade, à API de integração, à sessão do navegador, ao isolamento entre
+# organizações, ao tratamento da entrada e ao transporte HTTP, cada um com o desfecho seguro que
+# precisa ter. Confere também o endurecimento do realm (L3) e a decisão sobre os metadados de
+# recurso protegido (SEC-05). Os achados que ela trouxe, com a classificação e a correção de cada
+# um, estão em docs/security/ADVERSARIAL_CAMPAIGN.md; cada verificação leva o identificador (ADV-nn)
+# usado lá.
 #
-# Adversarial campaign against the running Compose environment (SEC-03): black-box attacks on the
-# identity provider, the integration API, the browser session, tenant isolation, input handling and
-# the HTTP transport, each with the safe outcome it must get. Also verifies the realm hardening
-# (L3) and the protected-resource metadata decision (SEC-05). The findings it led to, and how each
-# was classified and fixed, are in docs/security/ADVERSARIAL_CAMPAIGN.md; every check has the
-# identifier (ADV-nn) used there.
-#
-# Usage (with the Compose environment running: docker compose up --detach --wait):
+# Uso (com o ambiente do Compose em execução: docker compose up --detach --wait):
 #   scripts/adversarial-campaign.sh
 #
-# What it changes: it creates organizations and projects for three synthetic people (ana, bruno,
-# carla) and one user it locks out on purpose, all created in the local realm for this run and
-# deleted at the end. It needs the Keycloak administrator of .env for that and to read the realm
-# settings. Run it on a laboratory environment only.
+# O que ela altera: cria organizações e projetos para três pessoas sintéticas (ana, bruno, carla) e
+# um usuário que ela bloqueia de propósito, todos criados no realm local para esta execução e
+# apagados no fim. Para isso, e para ler as configurações do realm, precisa do administrador do
+# Keycloak que está no .env. Rode só em ambiente de laboratório.
 #
-# Evidence, labelled in the output: HTTP, what the application or the identity provider answered.
-# Nothing secret is printed: no cookie, token, password or client secret. Exit status 1 if any check
-# fails.
+# Evidência, identificada na saída: HTTP, o que a aplicação ou o provedor de identidade respondeu.
+# Nada secreto é impresso: nem cookie, token, senha ou segredo de cliente. O status de saída é 1 se
+# alguma verificação falhar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a
@@ -47,7 +47,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -58,18 +58,18 @@ check() { # check <label> <expected> <actual>
 
 anon() { curl -sS --noproxy '*' --max-time 15 "$@"; }
 
-browser() { # browser <person> <curl args...>: one cookie jar per person, redirects not followed
+browser() { # browser <pessoa> <args do curl...>: cookies por pessoa, sem seguir redirecionamentos
   local person=$1
   shift
   curl -sS --noproxy '*' --max-time 15 -c "$work/$person" -b "$work/$person" "$@"
 }
 
-form_action() { # the action of the login form in an identity provider page read from stdin
+form_action() { # a ação do formulário de login, na página do provedor lida da entrada padrão
   tr -d '\n' | sed -n 's/.*<form[^>]*id="kc-form-login"[^>]*action="\([^"]*\)".*/\1/p' \
     | sed 's/&amp;/\&/g'
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization action callback
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   action=$(browser "$1" "$authorization" | form_action)
@@ -85,21 +85,21 @@ uuid() { cat /proc/sys/kernel/random/uuid; }
 status_of() { printf '%s' "${1##* }"; }
 code_of() { printf '%s' "${1% *}" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p'; }
 field_of() { printf '%s' "${1% *}" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"; }
-header_of() { # header_of <header> <curl args...>: the value of one response header
+header_of() { # header_of <cabeçalho> <args do curl...>: o valor de um cabeçalho da resposta
   local name=$1
   shift
   curl -sS --noproxy '*' --max-time 15 -o /dev/null -D - "$@" | tr -d '\r' \
     | awk -v n="$(printf '%s' "$name" | tr 'A-Z' 'a-z')" -F': ' 'tolower($1) == n { print $2 }'
 }
 
-send() { # send <person> <method> <path> [json body] [extra header]: prints "<body> <status>"
+send() { # send <pessoa> <método> <caminho> [json] [cabeçalho]: imprime "<corpo> <status>"
   local args=(-w ' %{http_code}' -X "$2" "$APP$3" -H "X-XSRF-TOKEN: $(csrf_of "$1")")
   if [ $# -ge 4 ]; then args+=(-H "Content-Type: application/json" --data "$4"); fi
   if [ $# -ge 5 ]; then args+=(-H "$5"); fi
   browser "$1" "${args[@]}"
 }
 
-create_organization() { # create_organization <person> <name>: prints the new organization's id
+create_organization() { # create_organization <pessoa> <nome>: imprime o id da organização nova
   field_of "$(send "$1" POST /app/api/v1/organizations \
     "{\"name\":\"$2\",\"slug\":\"adv-$1-$(date +%s%N | cut -c10-16)\"}" \
     "Idempotency-Key: $(uuid)")" id
@@ -107,7 +107,7 @@ create_organization() { # create_organization <person> <name>: prints the new or
 
 base64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
 
-token_for() { # token_for <scope>: a Client Credentials token of the sample integration client
+token_for() { # token_for <scope>: um token de Client Credentials do cliente de exemplo
   anon --data-urlencode "grant_type=client_credentials" \
     --data-urlencode "client_id=nexus-integration-sample" \
     --data-urlencode "client_secret=$NEXUS_M2M_CLIENT_SECRET" \
@@ -115,26 +115,26 @@ token_for() { # token_for <scope>: a Client Credentials token of the sample inte
     "$REALM_URL/protocol/openid-connect/token" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'
 }
 
-admin_api() { # admin_api <method> <path under /admin/realms/nexus> [json body]: "<body> <status>"
+admin_api() { # admin_api <método> <caminho sob /admin/realms/nexus> [json]: "<corpo> <status>"
   local args=(-w ' %{http_code}' -X "$1" -H "Authorization: Bearer $admin_token")
   if [ $# -ge 3 ]; then args+=(-H "Content-Type: application/json" --data "$3"); fi
   anon "${args[@]}" "$KEYCLOAK/admin/realms/nexus$2"
 }
 
-authorization_url() { # authorization_url [challenge]: the realm's authorization request of the BFF
+authorization_url() { # authorization_url [challenge]: a requisição de autorização do BFF ao realm
   local url="$REALM_URL/protocol/openid-connect/auth?client_id=nexus-bff&response_type=code"
   url+="&scope=openid&state=adv&redirect_uri=$CALLBACK"
   if [ $# -ge 1 ]; then url+="&code_challenge=$1&code_challenge_method=S256"; fi
   printf '%s' "$url"
 }
 
-pkce_pair() { # prints "<verifier> <challenge>" for one S256 authorization request
+pkce_pair() { # imprime "<verifier> <challenge>" para uma requisição de autorização S256
   local verifier
   verifier=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
   printf '%s %s' "$verifier" "$(printf '%s' "$verifier" | openssl dgst -sha256 -binary | base64url)"
 }
 
-direct_login_page() { # direct_login_page <jar> <challenge>: the realm's login form for the BFF client
+direct_login_page() { # direct_login_page <pote> <challenge>: o formulário de login do BFF no realm
   curl -sS --noproxy '*' --max-time 15 -c "$work/$1" -b "$work/$1" "$(authorization_url "$2")"
 }
 

@@ -12,13 +12,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The rules a project is born with (PRJ-01): name, description, identifier and initial status. */
+/**
+ * As regras com que um projeto nasce (PRJ-01): nome, descrição, identificador e situação inicial.
+ */
 class ProjectRulesTest {
 
   @Test
   void aNameIsNormalizedToOneSpaceBetweenWordsAndNfc() {
     assertThat(ProjectName.of("  Site \t novo\n2027  ").value()).isEqualTo("Site novo 2027");
-    // "e" followed by a combining acute accent composes to a single "é".
+    // "e" seguido de um acento agudo combinante se compõe num único "é".
     assertThat(ProjectName.of("Cafe\u0301").value()).isEqualTo("Café");
   }
 
@@ -26,7 +28,7 @@ class ProjectRulesTest {
   void aNameHasOneTo150CharactersCountedAsCodePoints() {
     assertThat(ProjectName.of("x").value()).hasSize(1);
     assertThat(ProjectName.of("a".repeat(150)).value()).hasSize(150);
-    // 150 emoji are 300 UTF-16 units but 150 characters.
+    // 150 emojis são 300 unidades UTF-16, mas 150 caracteres.
     assertThat(ProjectName.of("🚀".repeat(150)).value().codePointCount(0, 300)).isEqualTo(150);
     assertThatThrownBy(() -> ProjectName.of("a".repeat(151)))
         .isInstanceOf(InvalidProjectNameException.class);

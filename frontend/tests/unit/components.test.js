@@ -1,4 +1,4 @@
-/** Accessibility and state contracts of the shared components. */
+/** Os contratos de acessibilidade e de estado dos componentes compartilhados. */
 import { CircleAlert, FolderOpen } from 'lucide';
 import Modal from 'bootstrap/js/src/modal.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -114,7 +114,7 @@ describe('holdUntilRedrawn', () => {
 
     expect(action).not.toHaveBeenCalled();
     expect(button.classList.contains('nx-btn--loading')).toBe(true);
-    // A disabled button would lose the focus, and the list that redraws it would not find it.
+    // Um botão desabilitado perderia o foco, e a lista que o redesenha não o encontraria.
     expect(button.disabled).toBe(false);
     expect(document.activeElement).toBe(button);
 
@@ -159,8 +159,8 @@ describe('setButtonBusy', () => {
   });
 
   /**
-   * What a browser does to a focused button that becomes disabled: the focus is left on the
-   * document, without an event (measured in Chromium; jsdom keeps it on the button).
+   * O que um navegador faz com um botão em foco que fica desabilitado: o foco é deixado no
+   * documento, sem nenhum evento (medido no Chromium; o jsdom o mantém no botão).
    */
   const dropFocusAsABrowserDoes = (button) => button.blur();
 
@@ -178,7 +178,7 @@ describe('setButtonBusy', () => {
   });
 
   it('leaves the focus where it went while the button was busy', () => {
-    // The person moved on, or a component took the focus on purpose (a field with an error).
+    // A pessoa seguiu em frente, ou um componente tomou o foco de propósito (um campo com erro).
     const button = el('button', { text: 'Salvar' });
     const field = el('input');
     document.body.append(button, field);
@@ -257,7 +257,7 @@ describe('runWhileBusy', () => {
 });
 
 describe('errorState', () => {
-  /** Text only the API could have written; the state must never show it. */
+  /** Um texto que só a API poderia ter escrito; o estado nunca pode mostrá-lo. */
   const internal = 'NullPointerException at ProjectController.java:42';
   const unavailable = () =>
     new ApiError({
@@ -321,7 +321,7 @@ describe('errorState', () => {
     expect(errorState(networkError()).querySelector('button')).toBeNull();
   });
 
-  /** The `401` of a request, as the HTTP client hands it to a screen. */
+  /** O `401` de uma requisição, como o cliente HTTP o entrega a uma tela. */
   async function sessionEnded() {
     vi.stubGlobal(
       'fetch',
@@ -364,7 +364,7 @@ describe('errorState', () => {
     try {
       const state = errorState(await sessionEnded());
 
-      // Drawn, so the region is not left empty, and silent: the page already said it.
+      // Desenhado, para a região não ficar vazia, e em silêncio: a página já o disse.
       expect(state.querySelector('h2').textContent).toBe('Sua sessão terminou');
       expect(state.querySelector('[role="alert"]')).toBeNull();
     } finally {
@@ -466,7 +466,7 @@ describe('showToast', () => {
     expect(toast.querySelector('.btn-close').getAttribute('aria-label')).toBe('Fechar notificação');
     expect(document.querySelector('.nx-toast-region').contains(toast)).toBe(true);
 
-    // Ten minutes later it is still there: an error that vanishes unread is no message at all.
+    // Dez minutos depois ele continua lá: um erro que some sem ser lido não é mensagem nenhuma.
     vi.advanceTimersByTime(600_000);
     expect(toast.isConnected).toBe(true);
     expect(toast.classList.contains('show')).toBe(true);
@@ -526,7 +526,7 @@ describe('confirmAction', () => {
     expect(title.textContent).toBe('Arquivar o projeto Atlas?');
     expect(message.textContent).toBe('O projeto sai da lista de ativos.');
     expect(button('Arquivar projeto').classList.contains('btn-danger')).toBe(true);
-    // The safe choice has the focus, so Enter right after opening does not destroy anything.
+    // A escolha segura tem o foco, e assim um Enter logo depois de abrir não destrói nada.
     expect(document.activeElement).toBe(button('Cancelar'));
 
     button('Cancelar').click();
@@ -535,8 +535,8 @@ describe('confirmAction', () => {
   });
 
   /**
-   * The dialog only takes the focus once it is on screen. Until then a key pressed again would
-   * activate again whatever still had it, and ask the same question a second time over the first.
+   * O diálogo só toma o foco quando está na tela. Até lá, uma tecla apertada de novo ativaria outra
+   * vez o que ainda o tivesse, e faria a mesma pergunta uma segunda vez por cima da primeira.
    */
   it('takes the focus away from the control that asked, and gives it back with the answer', async () => {
     vi.useFakeTimers();
@@ -579,10 +579,10 @@ describe('confirmAction', () => {
   });
 
   /**
-   * Bootstrap ignores `hide()` while the dialog is still opening. A confirm click in that window
-   * closes nothing, and must not be remembered: the person who then cancels has cancelled. The
-   * transition takes no time in this environment, so the state Bootstrap is in during it is set
-   * directly on the instance.
+   * O Bootstrap ignora `hide()` enquanto o diálogo ainda abre. Um clique de confirmação nessa
+   * janela não fecha nada, e não pode ser lembrado: a pessoa que depois cancela cancelou. A
+   * transição não leva tempo neste ambiente, então o estado em que o Bootstrap fica durante ela é
+   * definido diretamente na instância.
    */
   it('does not remember a confirm click that closed nothing', async () => {
     vi.useFakeTimers();

@@ -1,6 +1,6 @@
 /**
- * The task of a project (TSK-01, GOV-05): identifier, title, optional description, status, optional
- * assignee and optional due date, and the state machine that decides every change of status. Pure
- * Java; the database mirrors the rules with constraints and moves the version on every change.
+ * A tarefa de um projeto (TSK-01, GOV-05): identificador, título, descrição opcional, situação,
+ * responsável opcional e prazo opcional, e a máquina de estados que decide toda mudança de
+ * situação. Java puro; o banco repete as regras em constraints e avança a versão em toda mudança.
  */
 package com.guilhermedosantoss.nexus.projects.domain.task;

@@ -6,13 +6,13 @@ import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint
 import java.util.Objects;
 
 /**
- * The canonical form of a provisioning request: the normalized slug and the normalized name.
+ * A forma canônica de uma requisição de criação: o slug normalizado e o nome normalizado.
  *
- * <p>Normalization happens in {@link OrganizationName} and {@link OrganizationSlug} first, so two
- * requests that create the same organization (extra spaces, upper-case slug) have the same
- * fingerprint, and two that would create different ones never do. Changing the form, the order or
- * the version changes the hash of every request already stored: a client that repeats one of them
- * would be told that it reused its key.
+ * <p>A normalização acontece antes, em {@link OrganizationName} e {@link OrganizationSlug}, então
+ * duas requisições que criam a mesma organização (espaços a mais, slug em maiúsculas) têm a mesma
+ * impressão digital, e duas que criariam organizações diferentes nunca têm. Mudar a forma, a ordem
+ * ou a versão muda o hash de toda requisição já gravada: um cliente que repetisse uma delas ouviria
+ * que reutilizou a chave.
  */
 public final class ProvisioningFingerprint {
 
@@ -20,7 +20,7 @@ public final class ProvisioningFingerprint {
 
   private ProvisioningFingerprint() {}
 
-  /** The fingerprint of creating an organization with this name and slug. */
+  /** A impressão digital da criação de uma organização com este nome e slug. */
   public static RequestFingerprint of(OrganizationName name, OrganizationSlug slug) {
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(slug, "slug");

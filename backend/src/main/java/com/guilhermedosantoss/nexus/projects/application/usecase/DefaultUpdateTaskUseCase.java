@@ -38,39 +38,42 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Default {@link UpdateTaskUseCase} (TSK-03).
+ * O {@link UpdateTaskUseCase} padrão (TSK-03).
  *
- * <p><b>Who may change what.</b> Each part of the request needs its own permission: the title,
- * description and due date {@code TASK_UPDATE}; the assignee {@code TASK_ASSIGN}; the status, which
- * is the task's progress (GOV-05), {@code TASK_UPDATE_PROGRESS}. A responsible MEMBER therefore
- * moves the status of its own task and nothing else; a request with no field needs the weakest of
- * them, {@code TASK_UPDATE_PROGRESS}.
+ * <p><b>Quem pode mudar o quê.</b> Cada parte da requisição precisa da própria permissão: o título,
+ * a descrição e o prazo, {@code TASK_UPDATE}; o responsável, {@code TASK_ASSIGN}; a situação, que é
+ * o progresso da tarefa (GOV-05), {@code TASK_UPDATE_PROGRESS}. Um MEMBER responsável, portanto,
+ * muda a situação da própria tarefa e mais nada; uma requisição sem campo nenhum precisa da mais
+ * fraca delas, {@code TASK_UPDATE_PROGRESS}.
  *
- * <p><b>Order, and why.</b>
+ * <p><b>A ordem, e o motivo dela.</b>
  *
  * <ol>
- *   <li>Before any connection: each requested permission with the most favourable facts, so a
- *       VIEWER, or a MEMBER sending a title, is refused with {@code 403} without touching the
- *       database; the title and description are validated by the domain ({@code 400}).
- *   <li>In one read-write tenant transaction, in the lock order of ADR-006 ({@code projects →
- *       memberships → tasks}): the project {@code FOR SHARE} (no archive, no change of its
- *       participants until commit, while other tasks of it are still written); the task is read;
- *       then the caller's membership and the assignee's that this request must judge, together,
- *       {@code FOR SHARE}: a new assignee, or the kept one of a task being reopened.
- *   <li>The matrix again with the locked role: {@code 404 project.not_found} for a project the
- *       caller does not read, {@code 404 task.not_found} for a task not in it, {@code 403} for a
- *       part the caller may not change (whether the caller is the responsible person is read from
- *       the task as stored), {@code 404 tenant.not_found} for a membership that ended.
- *   <li>An archived project refuses ({@code 409 project.archived}): its tasks are read-only.
- *   <li>The domain applies the change: a move the state machine does not allow answers {@code 409
- *       task.invalid_transition}.
- *   <li>The assignee is judged ({@link TaskAssigneeEligibility}) when it changes to someone, and
- *       when a finished task is reopened with the assignee it had: reopening must not put a VIEWER
- *       back in charge of open work ({@code 422}).
- *   <li>The {@code If-Match} precondition against the version read ({@code 428}, {@code 412}).
- *   <li>A request that changes nothing answers the task as stored: no version, no event. Otherwise
- *       the update compares the version again ({@code 412} if another writer got there first) and
- *       one event is recorded per kind of change, last; any failure rolls everything back.
+ *   <li>Antes de qualquer conexão: cada permissão pedida, com os fatos mais favoráveis, então um
+ *       VIEWER, ou um MEMBER que envia um título, é recusado com {@code 403} sem chegar ao banco; o
+ *       título e a descrição são validados pelo domínio ({@code 400}).
+ *   <li>Numa transação de tenant de escrita, na ordem de locks da ADR-006 ({@code projects →
+ *       memberships → tasks}): o projeto {@code FOR SHARE} (nenhum arquivamento e nenhuma mudança
+ *       de participantes até a confirmação, enquanto outras tarefas dele continuam sendo gravadas);
+ *       a tarefa é lida; depois a membership de quem chama e a do responsável que esta requisição
+ *       tem de julgar, juntas, {@code FOR SHARE}: um responsável novo, ou o mantido numa tarefa que
+ *       está sendo reaberta.
+ *   <li>A matriz de novo, com o papel travado: {@code 404 project.not_found} para um projeto que
+ *       quem chama não lê; {@code 404 task.not_found} para uma tarefa que não é dele; {@code 403}
+ *       para uma parte que quem chama não pode mudar (se ele é o responsável se lê na tarefa como
+ *       gravada); {@code 404 tenant.not_found} para uma membership que terminou.
+ *   <li>Um projeto arquivado recusa ({@code 409 project.archived}): as tarefas dele são só de
+ *       leitura.
+ *   <li>O domínio aplica a mudança: um passo que a máquina de estados não permite responde {@code
+ *       409 task.invalid_transition}.
+ *   <li>O responsável é julgado ({@link TaskAssigneeEligibility}) quando muda para alguém e quando
+ *       uma tarefa concluída é reaberta com o responsável que tinha: a reabertura não pode pôr um
+ *       VIEWER de volta como responsável por trabalho aberto ({@code 422}).
+ *   <li>A precondição {@code If-Match} contra a versão lida ({@code 428}, {@code 412}).
+ *   <li>Uma requisição que não muda nada responde com a tarefa como gravada: sem versão e sem
+ *       evento. Senão, a atualização compara a versão de novo ({@code 412} se outra pessoa gravou
+ *       antes), e um evento é registrado por tipo de mudança, por último; qualquer falha desfaz
+ *       tudo.
  * </ol>
  */
 public final class DefaultUpdateTaskUseCase implements UpdateTaskUseCase {
@@ -173,7 +176,8 @@ public final class DefaultUpdateTaskUseCase implements UpdateTaskUseCase {
         });
   }
 
-  // The permissions the parts of the request need; an empty request needs the weakest write.
+  // As permissões de que as partes da requisição precisam; uma requisição vazia precisa da escrita
+  // mais fraca.
   private static Set<Permission> permissionsFor(UpdateTaskCommand command) {
     Set<Permission> needed = EnumSet.noneOf(Permission.class);
     if (command.changesDetails()) {
@@ -188,9 +192,10 @@ public final class DefaultUpdateTaskUseCase implements UpdateTaskUseCase {
     return needed;
   }
 
-  // The membership this request must lock besides the caller's: the new assignee, or the kept
-  // assignee of a finished task being reopened. Read before the lock from the task as stored; a
-  // concurrent change of the task moves its version and fails the update (412).
+  // A membership que esta requisição tem de travar além da de quem chama: a do responsável novo, ou
+  // a do mantido numa tarefa concluída que está sendo reaberta. É lida antes do lock, da tarefa
+  // como gravada; uma mudança simultânea da tarefa avança a versão dela e faz a atualização falhar
+  // (412).
   private static Optional<IdentityId> assigneeToJudge(
       UpdateTaskCommand command, Optional<Task> current) {
     if (command.assignee().requested()) {
@@ -234,13 +239,13 @@ public final class DefaultUpdateTaskUseCase implements UpdateTaskUseCase {
   }
 
   /**
-   * The task before and after the request. What changed decides everything that follows: whether to
-   * write, which events to record, whether to judge the assignee. A request that changes nothing
-   * records nothing.
+   * A tarefa antes e depois da requisição. O que mudou decide tudo o que vem depois: se é preciso
+   * gravar, quais eventos registrar, se o responsável é julgado. Uma requisição que não muda nada
+   * não registra nada.
    */
   private record Change(Task before, Task result) {
 
-    /** The assignee to judge: a new one, or the kept one of a task being reopened. */
+    /** O responsável a julgar: um novo, ou o mantido numa tarefa que está sendo reaberta. */
     Optional<IdentityId> assigneeToJudge() {
       boolean reopened = isReopening(before.status(), Optional.of(result.status()));
       return assigneeChanged() || reopened ? result.assignee() : Optional.empty();
@@ -250,7 +255,9 @@ public final class DefaultUpdateTaskUseCase implements UpdateTaskUseCase {
       return actions().isEmpty();
     }
 
-    /** One audit action per kind of change, in a fixed order: details, status, assignee. */
+    /**
+     * Uma ação de auditoria por tipo de mudança, numa ordem fixa: detalhes, situação, responsável.
+     */
     List<AuditAction> actions() {
       List<AuditAction> actions = new ArrayList<>();
       if (!result.title().equals(before.title())

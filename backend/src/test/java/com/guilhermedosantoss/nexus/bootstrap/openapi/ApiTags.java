@@ -4,10 +4,10 @@ import io.swagger.v3.oas.models.tags.Tag;
 import java.util.List;
 
 /**
- * The groups of the contract (API-03), in reading order: who the person is, then the organization,
- * its people, its work, its plan and what it pays, and last the integration API for partner systems
- * ({@code API-07}). Each {@code *API} method names one of these with {@code @Tag}; the contract
- * test fails on an operation without a tag or with a tag not listed here.
+ * Os grupos do contrato (API-03), em ordem de leitura: quem a pessoa é, depois a organização, as
+ * pessoas dela, o trabalho, o plano e o que ela paga, e por último a API de integração para
+ * sistemas parceiros ({@code API-07}). Cada método {@code *API} nomeia um deles com {@code @Tag}; o
+ * teste do contrato falha com uma operação sem grupo ou com um que não está listado aqui.
  */
 final class ApiTags {
 

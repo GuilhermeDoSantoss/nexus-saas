@@ -10,12 +10,12 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Default {@link TenantProvisioning}: the only way a tenant context comes into existence without a
- * membership.
+ * O {@link TenantProvisioning} padrão: o único jeito de um contexto de tenant passar a existir para
+ * uma organização que ainda não existe.
  *
- * <p>The identifier is a fresh random UUID v4 from {@link UUID#randomUUID()}, generated here and
- * never received. Nested use is refused by the transaction runner: joining a transaction bound to
- * another organization fails, and a fresh identifier is always another organization.
+ * <p>O identificador é um UUID v4 aleatório novo, de {@link UUID#randomUUID()}, gerado aqui e nunca
+ * recebido. O uso aninhado é recusado por quem roda a transação: participar de uma transação ligada
+ * a outra organização falha, e um identificador novo é sempre outra organização.
  */
 public final class DefaultTenantProvisioning implements TenantProvisioning {
 

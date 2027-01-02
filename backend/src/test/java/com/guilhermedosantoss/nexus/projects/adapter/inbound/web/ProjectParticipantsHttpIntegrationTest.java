@@ -32,8 +32,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Project participants over real HTTP (PRJ-05): session, CSRF token, the three routes, the cursor,
- * and what an assignment changes in what a member sees.
+ * Os participantes do projeto por HTTP real (PRJ-05): sessão, token de CSRF, as três rotas, o
+ * cursor e o que uma participação muda no que um membro vê.
  */
 @IntegrationTest
 class ProjectParticipantsHttpIntegrationTest {
@@ -74,8 +74,8 @@ class ProjectParticipantsHttpIntegrationTest {
   }
 
   /**
-   * The OWNER assigns the MEMBER ({@code 204}); the MEMBER now reads the project and sees itself in
-   * the member list; assigning again is {@code 204}; removing makes the project vanish for it.
+   * O OWNER inclui o MEMBER ({@code 204}); o MEMBER agora lê o projeto e se vê na lista de
+   * participantes; incluir de novo é {@code 204}; remover faz o projeto sumir para ele.
    */
   @Test
   void anAssignmentOpensTheProjectAndItsRemovalClosesIt() {
@@ -103,9 +103,9 @@ class ProjectParticipantsHttpIntegrationTest {
   }
 
   /**
-   * Refusals: MEMBER and VIEWER {@code 403}; unassigned MANAGER {@code 404}; no CSRF token {@code
-   * 403}; a member of another organization, an unknown or a malformed identity {@code 404
-   * project.member_not_found}; an archived project {@code 409}. Nothing is assigned.
+   * Recusas: MEMBER e VIEWER, {@code 403}; um MANAGER que não participa, {@code 404}; sem token de
+   * CSRF, {@code 403}; um membro de outra organização, uma identidade desconhecida ou malformada,
+   * {@code 404 project.member_not_found}; um projeto arquivado, {@code 409}. Ninguém é incluído.
    */
   @Test
   void refusalsAssignNobody() throws SQLException {
@@ -139,8 +139,9 @@ class ProjectParticipantsHttpIntegrationTest {
   }
 
   /**
-   * The member list pages with a cursor bound to its project: the next page continues it, and the
-   * cursor of one project's list is refused on another's ({@code 400 project.invalid_cursor}).
+   * A lista de participantes é paginada com um cursor amarrado ao projeto dela: a próxima página a
+   * continua, e o cursor da lista de um projeto é recusado na de outro ({@code 400
+   * project.invalid_cursor}).
    */
   @Test
   void theMemberListPagesWithACursorBoundToItsProject() throws SQLException {

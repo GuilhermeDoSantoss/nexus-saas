@@ -21,8 +21,8 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
- * The principal of a browser session exists only after the identity was registered, and only the
- * validated token's issuer and subject reach the registration ({@code IAM-02}).
+ * O principal de uma sessão do navegador só existe depois de a identidade ser registrada, e só o
+ * emissor e o subject do token validado chegam ao registro ({@code IAM-02}).
  */
 class IdentityRegisteringOidcUserServiceTest {
 
@@ -52,9 +52,9 @@ class IdentityRegisteringOidcUserServiceTest {
   }
 
   /**
-   * The name the session shows is the one the use case recorded, cleaned, and never the claim as
-   * the provider sent it: what the person reads as their own name is what colleagues read in the
-   * member lists ({@code GOV-27}).
+   * O nome que a sessão mostra é o que o caso de uso registrou, limpo, e nunca a claim como o
+   * provedor a enviou: o que a pessoa lê como o próprio nome é o que os colegas leem nas listas de
+   * membros ({@code GOV-27}).
    */
   @Test
   void thePrincipalCarriesTheRecordedNameAndNotTheRawClaim() {
@@ -69,7 +69,7 @@ class IdentityRegisteringOidcUserServiceTest {
             user -> assertThat(user.displayName()).contains("Ana Maria"));
   }
 
-  /** Two sessions of the same identity are told apart by the name they were opened with. */
+  /** Duas sessões da mesma identidade se distinguem pelo nome com que foram abertas. */
   @Test
   void theNameIsPartOfThePrincipalsEquality() {
     OidcUser named =
@@ -109,7 +109,10 @@ class IdentityRegisteringOidcUserServiceTest {
         .isInstanceOf(OAuth2AuthenticationException.class);
   }
 
-  /** An outage or a defect is not a refused login: it keeps its own type and its own response. */
+  /**
+   * Uma indisponibilidade ou um defeito não é um login recusado: mantém o próprio tipo e a própria
+   * resposta.
+   */
   @Test
   void anyOtherFailurePropagatesUnchangedAndNoPrincipalIsBuilt() {
     IllegalStateException outage = new IllegalStateException("database unavailable");

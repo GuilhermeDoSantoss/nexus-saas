@@ -12,8 +12,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The lookup by token hash asks the database only with a SHA-256 ({@code ACC-04}); the verified
- * address is the address only when the provider marked it verified.
+ * A consulta pelo hash do token só pergunta ao banco com um SHA-256 ({@code ACC-04}); o endereço
+ * verificado só é o endereço quando o provedor o marcou como verificado.
  */
 class DefaultFindInvitationByTokenHashUseCaseTest {
 

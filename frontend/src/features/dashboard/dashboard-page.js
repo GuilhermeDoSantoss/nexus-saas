@@ -1,36 +1,37 @@
 /**
- * The overview of one organization (`/overview?organization=<id>`): where a person lands, and what
- * they need to decide what to do next.
+ * A visão geral de uma organização (`/overview?organization=<id>`): onde a pessoa chega, e o que
+ * ela precisa para decidir o que fazer em seguida.
  *
- *   the numbers        projects, tasks and people, and how far the work has gone, or the first
- *                      steps of an organization that has no work yet (work-summary.js);
- *   recent activity    the latest events, for a proprietário or an administrador
- *                      (recent-activity.js);
- *   usage of the plan  the card shared with the projects page (plan-usage.js);
- *   the person         their role, with what it allows, and the data of the organization;
- *   shortcuts          the way to the main actions of their role.
+ *   os números           projetos, tarefas e pessoas, e quanto do trabalho já andou, ou os
+ *                        primeiros passos de uma organização que ainda não tem trabalho
+ *                        (work-summary.js);
+ *   atividades recentes  os últimos eventos, para um proprietário ou um administrador
+ *                        (recent-activity.js);
+ *   uso do plano         o cartão compartilhado com a página de projetos (plan-usage.js);
+ *   a pessoa             o papel dela, com o que ele permite, e os dados da organização;
+ *   atalhos              o caminho para as ações principais do papel dela.
  *
- * Depends on `GET /app/api/v1/session` and `GET /app/api/v1/organizations` (app-page.js) and,
- * through the parts, on `GET /summary`, `/audit` and `/usage` of the organization. States:
+ * Depende de `GET /app/api/v1/session` e de `GET /app/api/v1/organizations` (app-page.js) e, pelas
+ * partes, de `GET /summary`, `/audit` e `/usage` da organização. Estados:
  *
- *   loading    the skeleton already in the document;
- *   content    the page at once, from the list of organizations, and each part as it arrives. A
- *              part that fails says so in its place and is tried again alone;
- *   suspended  the organization is named (it is in the person's list), the suspension is
- *              explained, and nothing else is shown;
- *   not found  the address names no organization, or one that is not of this person. The two are
- *              told apart nowhere: an identifier typed by hand learns nothing, not even whether
- *              the organization exists.
+ *   carregando      o esqueleto que já está no documento;
+ *   conteúdo        a página de uma vez, a partir da lista de organizações, e cada parte conforme
+ *                   chega. Uma parte que falha diz isso no lugar dela e é tentada de novo sozinha;
+ *   suspensa        a organização é nomeada (ela está na lista da pessoa), a suspensão é explicada,
+ *                   e nada mais é mostrado;
+ *   não encontrada  o endereço não nomeia nenhuma organização, ou nomeia uma que não é desta
+ *                   pessoa. Os dois casos não se distinguem em lugar nenhum: um identificador
+ *                   digitado à mão não descobre nada, nem mesmo se a organização existe.
  *
- * Rules that matter when changing this:
+ * Regras que importam ao mudar isto:
  *
- * - Nothing on this page is made up: every number comes from an answer of the backend, and what
- *   the person's role may not read is not asked for.
- * - The organization comes from the address and from nowhere else (app-routes.js), is bound to an
- *   organization scope, and every request goes through that scope: a page opened on one
- *   organization cannot ask for another, whatever happens in another tab.
- * - The page only reads. A shortcut leads to the page that owns the action, which decides again
- *   what the role may do; none of them is disabled from a number on this screen.
+ * - Nada nesta página é inventado: todo número vem de uma resposta do backend, e o que o papel da
+ *   pessoa não pode ler não é pedido.
+ * - A organização vem do endereço e de nenhum outro lugar (app-routes.js), fica presa a um escopo
+ *   de organização, e toda requisição passa por esse escopo: uma página aberta em uma organização
+ *   não pode perguntar por outra, aconteça o que acontecer em outra aba.
+ * - A página só lê. Um atalho leva à página dona da ação, que decide de novo o que o papel pode
+ *   fazer; nenhum deles é desabilitado a partir de um número desta tela.
  */
 import { FolderPlus, UserPlus } from 'lucide';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
@@ -69,17 +70,19 @@ const content = /** @type {HTMLElement} */ (document.getElementById('overview-co
 const header = /** @type {HTMLElement} */ (document.getElementById('app-header'));
 const navigation = /** @type {HTMLElement} */ (document.getElementById('section-nav'));
 
-/** The title the document has while it names no organization, as overview.html declares it. */
+/**
+ * O título que o documento tem enquanto não nomeia uma organização, como overview.html o declara.
+ */
 const PAGE_TITLE = document.title;
 
 /**
- * Marks left in the address by the page the person came from, and what to say about each. Read
- * once and removed from the address, so a reload does not repeat a confirmation.
+ * Marcas deixadas no endereço pela página de onde a pessoa veio, e o que dizer sobre cada uma.
+ * Lidas uma vez e retiradas do endereço, para uma recarga não repetir a confirmação.
  *
- * A mark is a hint typed into an address, and anybody can type one. What the confirmation states
- * is therefore taken from the answer of the backend, and a mark the answer contradicts confirms
- * nothing: whoever creates an organization is its owner, so `created` on the page of somebody who
- * is not the owner was not left by a creation.
+ * Uma marca é uma dica escrita em um endereço, e qualquer pessoa pode escrever uma. Por isso o que
+ * a confirmação afirma é tirado da resposta do backend, e uma marca que a resposta contradiz não
+ * confirma nada: quem cria uma organização é o proprietário dela, então `created` na página de quem
+ * não é proprietário não foi deixada por uma criação.
  *
  * @type {Record<string, {
  *   holds: (organization: MyOrganization) => boolean,
@@ -95,8 +98,8 @@ const ARRIVALS = {
     }),
   },
   joined: {
-    // What this notice states about the person is the participation and the role, and both are
-    // read from the answer: whoever is shown this page participates with the role it names.
+    // O que este aviso afirma sobre a pessoa é a participação e o papel, e os dois são lidos da
+    // resposta: quem vê esta página participa, com o papel que ela diz.
     holds: () => true,
     notice: (name, role) => ({
       title: 'Convite aceito',
@@ -106,16 +109,16 @@ const ARRIVALS = {
 };
 
 /**
- * Confirms what the person just did, when the address says they arrived from doing it.
+ * Confirma o que a pessoa acabou de fazer, quando o endereço diz que ela chegou daí.
  *
- * @param {MyOrganization} organization the organization on screen, as the backend listed it
+ * @param {MyOrganization} organization a organização na tela, como o backend a listou
  * @returns {void}
  */
 function confirmArrival(organization) {
   for (const [mark, arrival] of Object.entries(ARRIVALS)) {
-    // Taken out of the address even when it is not confirmed: a mark is read once.
+    // Retirada do endereço mesmo quando não é confirmada: uma marca é lida uma vez.
     if (takeAddressMark(mark) && arrival.holds(organization)) {
-      // The name is data; the toast writes its texts as text.
+      // O nome é um dado; o aviso escreve os textos dele como texto.
       showToast({
         variant: 'success',
         ...arrival.notice(organization.name, describeRole(organization.role).label),
@@ -125,11 +128,11 @@ function confirmArrival(organization) {
 }
 
 /**
- * The way to the main actions of the person's role.
+ * O caminho para as ações principais do papel da pessoa.
  *
- * Links, because each action lives in another page: that page opens its form (`NEW_MARK`). They
- * are the same whatever the usage of the plan says: only the backend knows whether there is a
- * slot at the moment of the creation, and its refusal explains what frees one.
+ * São links, porque cada ação mora em outra página: é ela que abre o formulário (`NEW_MARK`). São
+ * os mesmos qualquer que seja o uso do plano: só o backend sabe se há vaga no momento da criação, e
+ * a recusa dele explica o que libera uma.
  *
  * @param {MyOrganization} organization
  * @returns {HTMLElement}
@@ -155,7 +158,7 @@ function shortcuts({ id, role }) {
   ]);
 }
 
-/** The person's role in the organization and what it allows. */
+/** O papel da pessoa na organização e o que ele permite. */
 function roleCard(role) {
   return el('section', { className: 'card', attrs: { 'aria-labelledby': 'role-title' } }, [
     el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
@@ -168,7 +171,7 @@ function roleCard(role) {
   ]);
 }
 
-/** The data that identify the organization. */
+/** Os dados que identificam a organização. */
 function organizationCard({ name, slug, status }) {
   return el('section', { className: 'card', attrs: { 'aria-labelledby': 'organization-title' } }, [
     el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
@@ -187,38 +190,39 @@ function organizationCard({ name, slug, status }) {
 }
 
 /**
- * Draws the page for an organization that can be shown.
+ * Desenha a página de uma organização que pode ser mostrada.
  *
  * @param {object} context
- * @param {import('../../shared/api/session-api.js').Session} context.session the signed-in session
- * @param {MyOrganization} context.organization the organization on screen, as the backend listed
- *   it for this person
- * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope the
- *   scope every request of the page goes through
+ * @param {import('../../shared/api/session-api.js').Session} context.session a sessão da pessoa
+ *   conectada
+ * @param {MyOrganization} context.organization a organização na tela, como o backend a listou para
+ *   esta pessoa
+ * @param {import('../../shared/api/organization-scope.js').OrganizationScope} context.scope o
+ *   escopo por onde passa toda requisição da página
  * @returns {void}
  */
 function showOverview({ session, organization, scope }) {
-  // What the parts ask of the page. Declared before them and using them: the functions only run
-  // after they exist.
+  // O que as partes pedem à página. Declarado antes delas, embora as use: as funções só rodam
+  // depois que elas existem.
   const page = createOrganizationPageHost({
     content,
     navigation,
     section: 'overview',
     organization,
     pageTitle: PAGE_TITLE,
-    // Nothing on this page changes data, so nothing asks for this yet: it is what a change made
-    // here will need, and the page host does not exist without it.
+    // Nada nesta página altera dados, então ninguém pede isto ainda: é o que uma alteração feita
+    // aqui vai precisar, e o anfitrião da página não existe sem ele.
     refresh: () => parts.forEach((part) => part.refresh()),
     cancel: () => parts.forEach((part) => part.cancel()),
   });
   const context = { session, organization, scope, page };
   const summary = createWorkSummary(context);
   const usage = createPlanUsage(context);
-  // A role that is not answered the trail does not ask for it: the card is not even created.
+  // Um papel que não recebe a trilha não a pede: o cartão nem é criado.
   const activity = canReadAudit(organization.role) ? createRecentActivity(context) : null;
   const parts = [summary, usage, activity].filter((part) => part !== null);
 
-  // The name was typed by whoever created the organization: written as text everywhere.
+  // O nome foi digitado por quem criou a organização: é escrito como texto em todo lugar.
   document.title = `${organization.name} · Nexus`;
   showContent(
     content,
@@ -235,8 +239,8 @@ function showOverview({ session, organization, scope }) {
       ]),
       shortcuts(organization),
     ]),
-    // The numbers come first in the document too, unlike the split of a list: on a narrow screen
-    // they are what the person came for.
+    // Os números vêm primeiro também no documento, ao contrário da divisão de uma lista: em uma
+    // tela estreita, é por eles que a pessoa veio.
     el('div', { className: 'nx-split' }, [
       el('div', { className: 'nx-stack' }, [summary.element, activity?.element]),
       el('div', { className: 'nx-stack' }, [
@@ -251,15 +255,14 @@ function showOverview({ session, organization, scope }) {
 }
 
 /**
- * Decides which state the page starts in and draws it.
+ * Decide em que estado a página começa e o desenha.
  *
- * The organization and the person's role in it come from the list read when the page opened, so
- * nothing is requested for an address that names no organization of this person or for a
- * suspended one.
+ * A organização e o papel da pessoa nela vêm da lista lida quando a página abriu. Por isso nada é
+ * pedido para um endereço que não nomeia uma organização desta pessoa, nem para uma suspensa.
  *
- * @param {import('../../shared/components/app-page.js').AppPage} page the session and the person's
- *   organizations
- * @param {string | null} organizationId the identifier in the address, already checked for form
+ * @param {import('../../shared/components/app-page.js').AppPage} page a sessão e as organizações da
+ *   pessoa
+ * @param {string | null} organizationId o identificador do endereço, com a forma já conferida
  * @returns {void}
  */
 function start(page, organizationId) {
@@ -273,7 +276,7 @@ function start(page, organizationId) {
     return;
   }
   const scope = createOrganizationScope(organization.id);
-  // Leaving the page closes the scope: nothing in flight is delivered to a page on its way out.
+  // Sair da página fecha o escopo: nada em andamento é entregue a uma página que está indo embora.
   window.addEventListener('pagehide', () => scope.close(), { once: true });
   showOverview({ session: page.session, organization, scope });
 }

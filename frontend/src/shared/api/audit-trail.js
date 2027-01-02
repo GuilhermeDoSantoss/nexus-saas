@@ -1,38 +1,38 @@
 /**
- * The audit trail of an organization: who did what, to which item, and when.
+ * A trilha de auditoria de uma organização: quem fez o quê, em que item e quando.
  *
  *   GET /app/api/v1/organizations/{tenantId}/audit
  *         ?action=&resourceType=&resourceId=&from=&to=&limit=&cursor=
  *
- * Newest first. The filters are exact and are combined ("and"). `from` is included and `to` is not,
- * and both are instants. A cursor only continues the filters it was issued for: with others it is
- * refused, and the pager goes back to the first page (cursor-pager.js).
+ * Os eventos mais novos primeiro. Os filtros são exatos e se somam ("e"). `from` é incluído e `to`
+ * não, e os dois são instantes. Um cursor só continua os filtros para os quais foi emitido: com
+ * outros ele é recusado, e o paginador volta à primeira página (cursor-pager.js).
  *
- * Answered to proprietário and administrador only. The trail is append-only and keeps
- * identifiers, never the name of a project, of a task or of an invited person
- * (docs/architecture/AUDIT.md). The one name in it is the current name of whoever acted.
+ * Respondida só a proprietário e administrador. A trilha só recebe acréscimos e guarda
+ * identificadores, nunca o nome de um projeto, de uma tarefa ou de uma pessoa convidada
+ * (docs/architecture/AUDIT.md). O único nome nela é o nome atual de quem agiu.
  *
- * There is no filter by person: the contract has none.
+ * Não há filtro por pessoa: o contrato não tem nenhum.
  */
 import { withQuery } from './http-client.js';
 
 /** @typedef {import('../utils/audit-events.js').AuditEvent} AuditEvent */
 
 /**
- * Reads one page of the trail.
+ * Lê uma página da trilha.
  *
- * @param {import('./organization-scope.js').OrganizationScope} scope the organization on screen
+ * @param {import('./organization-scope.js').OrganizationScope} scope a organização na tela
  * @param {object} options
- * @param {string | null} [options.action] only this action, as the catalog names it
- * @param {string | null} [options.resourceType] only events of this type of item
- * @param {string | null} [options.resourceId] only events of this item
- * @param {string | null} [options.from] only from this instant on, itself included
- * @param {string | null} [options.to] only before this instant
- * @param {string | null} [options.cursor] position of the page; null for the first
- * @param {number} options.limit events per page
- * @param {AbortSignal} [options.signal] cancels the request when aborted
+ * @param {string | null} [options.action] só esta ação, como o catálogo a nomeia
+ * @param {string | null} [options.resourceType] só eventos deste tipo de item
+ * @param {string | null} [options.resourceId] só eventos deste item
+ * @param {string | null} [options.from] só a partir deste instante, ele incluído
+ * @param {string | null} [options.to] só antes deste instante
+ * @param {string | null} [options.cursor] a posição da página; null para a primeira
+ * @param {number} options.limit eventos por página
+ * @param {AbortSignal} [options.signal] cancela a requisição quando abortado
  * @returns {Promise<{ items: AuditEvent[], nextCursor: string | null }>}
- * @throws {import('./problem.js').ApiError} `403` for a role that does not read the trail
+ * @throws {import('./problem.js').ApiError} `403` para um papel que não lê a trilha
  */
 export async function listAuditEvents(
   scope,

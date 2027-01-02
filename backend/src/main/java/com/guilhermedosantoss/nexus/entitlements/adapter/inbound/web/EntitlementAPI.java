@@ -12,22 +12,23 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * Plan and usage of an organization, browser API (ENT-05, FR-ENT-05, Blueprint BP-API-06): the two
- * reads the blueprint names, both answered by {@code GetEntitlementSummaryUseCase} (UC-ENT-01), so
- * they always agree. Session required; the organization comes from the route through the tenant
- * resolver. Every role reads both (decision D3); neither carries financial data.
+ * Plano e consumo de uma organização, na API do navegador (ENT-05, FR-ENT-05, BP-API-06): as duas
+ * leituras que o blueprint nomeia, ambas respondidas por {@code GetEntitlementSummaryUseCase}
+ * (UC-ENT-01), então elas sempre concordam. Exige sessão; a organização vem da rota, pelo
+ * resolvedor de acesso. Todo papel lê as duas (decisão D3); nenhuma leva dados financeiros.
  *
  * <ul>
- *   <li>{@code GET …/{tenantId}/usage}: quota and usage. The plan whose limit applies, the active
- *       project limit, the active projects, the slots left and whether the organization is over its
- *       plan (a PRO period that ended with more active projects than FREE allows; ADR-012).
- *   <li>{@code GET …/{tenantId}/subscription}: the plan in force and, for a PRO period, when it
- *       started and when it ends. {@code period} is {@code null} on the FREE baseline.
+ *   <li>{@code GET …/{tenantId}/usage}: quota e consumo. O plano cujo limite vale, o limite de
+ *       projetos ativos, os projetos ativos, as vagas que restam e se a organização está acima do
+ *       plano (um período PRO que terminou com mais projetos ativos do que o FREE permite;
+ *       ADR-012).
+ *   <li>{@code GET …/{tenantId}/subscription}: o plano em vigor e, num período PRO, quando ele
+ *       começou e quando termina. {@code period} é {@code null} no FREE.
  * </ul>
  *
- * <p>Common answers: {@code 401} without a session; {@code 404 tenant.not_found} without an active
- * membership; {@code 403 tenant.suspended}. Never cached ({@code no-store}): usage changes with
- * every creation and archive. Not exposed on the integration API.
+ * <p>Respostas comuns: {@code 401} sem sessão; {@code 404 tenant.not_found} sem uma membership
+ * ativa; {@code 403 tenant.suspended}. Nunca fica em cache ({@code no-store}): o consumo muda a
+ * cada criação e arquivamento. Não é exposta na API de integração.
  */
 public interface EntitlementAPI {
 

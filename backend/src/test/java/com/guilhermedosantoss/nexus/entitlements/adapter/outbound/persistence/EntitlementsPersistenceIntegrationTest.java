@@ -30,11 +30,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Subscriptions and usage on the real database, with the runtime role ({@code ENT-01}): the FREE
- * baseline and the zero counter exist exactly once per organization, are written only for the
- * organization of the transaction, and cannot be read, changed or removed by the runtime role yet.
- * Every assertion about stored rows reads them as the container superuser, outside Row-Level
- * Security.
+ * Planos contratados e uso no banco real, com a role de runtime ({@code ENT-01}): o FREE de base e
+ * o contador em zero existem exatamente uma vez por organização, só são gravados para a organização
+ * da transação, e a role de runtime só os muda até onde os privilégios dela deixam. Toda afirmação
+ * sobre linhas gravadas as lê como o superusuário do contêiner, fora do Row-Level Security.
  */
 @IntegrationTest
 class EntitlementsPersistenceIntegrationTest {
@@ -71,7 +70,7 @@ class EntitlementsPersistenceIntegrationTest {
     assertThat(counters(organizationB)).isEmpty();
   }
 
-  /** The unique index, not a prior check, is what refuses a second baseline. */
+  /** É o índice único, e não uma conferência prévia, que recusa um segundo FREE de base. */
   @Test
   void anOrganizationNeverGetsASecondBaseline() throws SQLException {
     startFreePlan.execute(context(organizationA));
@@ -113,7 +112,7 @@ class EntitlementsPersistenceIntegrationTest {
     assertThat(counters(organizationB)).isEmpty();
   }
 
-  /** The repositories refuse before the database when the transaction is not the organization's. */
+  /** Os repositórios recusam antes do banco quando a transação não é a da organização. */
   @Test
   void theRepositoriesRequireTheTransactionOfTheSameOrganization() throws SQLException {
     assertThatThrownBy(
@@ -127,11 +126,11 @@ class EntitlementsPersistenceIntegrationTest {
   }
 
   /**
-   * Provisioning inserts; quota reservation (ENT-02) reads the plan periods and advances the
-   * counter of its own organization. Changing, ending or suspending a period, deleting, and moving
-   * a counter to another organization stay out of the runtime role's reach. A paid period can only
-   * be inserted with its payment, which {@code PaidPeriodPersistenceIntegrationTest} proves, and
-   * all that is written in it afterwards is that its end was recorded ({@code
+   * A criação da organização insere; a reserva de quota (ENT-02) lê os períodos do plano e avança o
+   * contador da própria organização. Mudar, encerrar ou suspender um período, apagar, e levar um
+   * contador para outra organização ficam fora do alcance da role de runtime. Um período pago só
+   * pode ser inserido com o pagamento dele, o que {@code PaidPeriodPersistenceIntegrationTest}
+   * prova, e a única coisa gravada nele depois é que o fim foi registrado ({@code
    * PlanExpirationIntegrationTest}).
    */
   @Test

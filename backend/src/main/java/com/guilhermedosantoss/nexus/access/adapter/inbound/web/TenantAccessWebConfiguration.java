@@ -8,15 +8,15 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Registers {@link TenantAccessArgumentResolver}, so that any controller method may declare a
- * {@code TenantAccess} parameter ({@code ISO-06}), and {@link IntegrationAccessArgumentResolver},
- * for an {@code IntegrationAccess} parameter on integration routes ({@code IAM-05}), {@link
- * AuthenticatedIdentityArgumentResolver}, for the {@code AuthenticatedIdentity} of the session
- * before any organization is chosen ({@code ORG-02}), and {@link ProviderEmailArgumentResolver},
- * for the verified address of the signed-in person ({@code ACC-04}).
+ * Registra {@link TenantAccessArgumentResolver}, para qualquer método de controller poder declarar
+ * um parâmetro {@code TenantAccess} ({@code ISO-06}); {@link IntegrationAccessArgumentResolver},
+ * para um parâmetro {@code IntegrationAccess} nas rotas de integração ({@code IAM-05}); {@link
+ * AuthenticatedIdentityArgumentResolver}, para a {@code AuthenticatedIdentity} da sessão antes de
+ * uma organização ser escolhida ({@code ORG-02}); e {@link ProviderEmailArgumentResolver}, para o
+ * endereço verificado da pessoa que entrou ({@code ACC-04}).
  *
- * <p>Lives next to the argument resolver, which stays package-private: nothing else in the
- * application can build it or call it around the resolver.
+ * <p>Fica ao lado do resolvedor de argumento, que é privado do pacote: nada mais na aplicação pode
+ * construí-lo nem chamá-lo por fora.
  */
 @Configuration(proxyBeanMethods = false)
 class TenantAccessWebConfiguration implements WebMvcConfigurer {

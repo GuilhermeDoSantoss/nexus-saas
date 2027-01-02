@@ -1,12 +1,12 @@
-/** Cursor pagination as the interface uses it (docs/api/PAGINATION.md). */
+/** A paginação por cursor como a interface a usa (docs/api/PAGINATION.md). */
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PAGE_SIZE, createCursorPager } from '../../src/shared/api/cursor-pager.js';
 import { ApiError, UNEXPECTED_RESPONSE_CODE } from '../../src/shared/api/problem.js';
 import { isCancellation } from '../../src/shared/utils/cancellation.js';
 
 /**
- * A list of the API over `items`, paginated like the backend does: the cursor is opaque for the
- * client, and here simply names the index of the first item of the page.
+ * Uma lista da API sobre `items`, paginada como o backend faz: o cursor é opaco para o cliente, e
+ * aqui simplesmente nomeia o índice do primeiro item da página.
  */
 function listOf(items) {
   return vi.fn(async ({ cursor, limit }) => {
@@ -269,7 +269,7 @@ describe('reload', () => {
     const pager = createCursorPager({ loadPage, limit: 2 });
     await pager.first();
     await pager.next();
-    // The only item of the last page is removed, and the screen reloads the list.
+    // O único item da última página é removido, e a tela recarrega a lista.
     items.pop();
 
     const page = await pager.reload();

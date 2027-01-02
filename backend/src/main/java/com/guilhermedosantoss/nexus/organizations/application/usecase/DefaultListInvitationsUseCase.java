@@ -15,12 +15,13 @@ import java.time.Clock;
 import java.util.Objects;
 
 /**
- * Lists the invitations of an organization, newest first ({@code ACC-03}, {@code GOV-29}).
+ * Lista os convites de uma organização, do mais recente ao mais antigo ({@code ACC-03}, {@code
+ * GOV-29}).
  *
- * <p>OWNER and ADMIN only, and both see every invitation, OWNER ones included. Read-only: the
- * status shown is the effective one at the instant of the read, computed from the application
- * clock, and nothing is written (an expired invitation is recorded as such only by an operation on
- * it). The token hash is never selected.
+ * <p>Só OWNER e ADMIN, e os dois veem todos os convites, inclusive os de OWNER. É só leitura: a
+ * situação mostrada é a efetiva no instante da leitura, calculada com o relógio da aplicação, e
+ * nada é gravado (um convite vencido só é registrado como tal por uma operação sobre ele). O hash
+ * do token nunca é selecionado.
  */
 public final class DefaultListInvitationsUseCase implements ListInvitationsUseCase {
 

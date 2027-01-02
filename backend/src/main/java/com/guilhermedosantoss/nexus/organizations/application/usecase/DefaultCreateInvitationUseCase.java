@@ -19,24 +19,25 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Invites a person to an organization with a role ({@code ACC-03}).
+ * Convida uma pessoa para uma organização com um papel ({@code ACC-03}).
  *
- * <p>Order, and why:
+ * <p>A ordem, e o motivo dela:
  *
  * <ol>
- *   <li>The matrix decides with the invited role as the fact, before any database access: an ADMIN
- *       never invites an OWNER, a MANAGER, MEMBER or VIEWER never invites.
- *   <li>The token is generated and hashed outside the transaction (no CPU work under locks).
- *   <li>In one transaction of the organization: the inviter's membership is locked and re-read by
- *       the member administration statement ({@code ACC-02}), so an inviter demoted or removed
- *       after the resolution is refused; an expired pending invitation to the same address is
- *       marked {@code EXPIRED}, which frees the one-pending-per-address index; the invitation is
- *       inserted (the index refuses a second pending one, also under concurrency); the audit event
- *       is inserted. Any failure undoes all of it.
+ *   <li>A matriz decide com o papel do convite como fato, antes de qualquer acesso ao banco: um
+ *       ADMIN nunca convida um OWNER; MANAGER, MEMBER e VIEWER nunca convidam.
+ *   <li>O token é gerado, e o hash dele calculado, fora da transação (nenhum trabalho de CPU sob
+ *       locks).
+ *   <li>Numa transação da organização: a membership de quem convida é travada e lida de novo pelo
+ *       comando da administração de membros ({@code ACC-02}), então quem foi rebaixado ou removido
+ *       depois da resolução é recusado; um convite pendente e vencido para o mesmo endereço é
+ *       marcado {@code EXPIRED}, o que libera o índice de um pendente por endereço; o convite é
+ *       inserido (o índice recusa um segundo pendente, também sob concorrência); o evento de
+ *       auditoria é inserido. Qualquer falha desfaz tudo.
  * </ol>
  *
- * <p>Lock order, shared with every invitation operation: memberships, then invitations. Nothing
- * creates a membership: only acceptance ({@code ACC-04}) does.
+ * <p>A ordem de locks, comum a toda operação de convites: memberships, depois convites. Nada aqui
+ * cria uma membership: só a aceitação ({@code ACC-04}) cria.
  */
 public final class DefaultCreateInvitationUseCase implements CreateInvitationUseCase {
 

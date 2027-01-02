@@ -1,11 +1,11 @@
 /**
- * Tasks contract of the interface: the paths, the queries, the bodies and the version header each
- * request is sent with.
+ * O contrato de tarefas da interface: os caminhos, as consultas, os corpos e o cabeçalho de versão
+ * com que cada requisição é enviada.
  *
- * Every request goes through the scope of an organization, so the address is checked whole. A
- * change to a task names the version it was made on, which is what keeps one person from silently
- * overwriting another, and an absent field is told from an emptied one: the API keeps the first
- * and removes the second.
+ * Toda requisição passa pelo escopo de uma organização, então o endereço é conferido inteiro. Uma
+ * mudança em uma tarefa nomeia a versão sobre a qual foi feita, que é o que impede uma pessoa de
+ * sobrescrever outra em silêncio, e um campo ausente se distingue de um esvaziado: a API mantém o
+ * primeiro e remove o segundo.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganizationScope } from '../../src/shared/api/organization-scope.js';
@@ -28,11 +28,11 @@ const json = (body, init = {}) =>
     headers: { 'Content-Type': 'application/json', ...init.headers },
   });
 
-/** A refusal as the backend sends it: Problem Details, with the code the interface reads. */
+/** Uma recusa como o backend a envia: Problem Details, com o código que a interface lê. */
 const problem = (status, code) =>
   json({ status, code }, { status, headers: { 'Content-Type': 'application/problem+json' } });
 
-/** What the last request was sent with. */
+/** Com o que a última requisição foi enviada. */
 const sent = () => {
   const [address, options] = fetch.mock.calls.at(-1);
   const headers = new Headers(options.headers);
@@ -164,7 +164,10 @@ describe('createTask', () => {
     expect(sent().body).toEqual({ title: 'Revisar o contrato' });
   });
 
-  /** The API has no idempotency key for a task: a second request would be a second task. */
+  /**
+   * A API não tem chave de idempotência para uma tarefa: uma segunda requisição seria uma segunda
+   * tarefa.
+   */
   it('is sent once, whatever becomes of it', async () => {
     fetch.mockRejectedValue(new TypeError('connection reset'));
 

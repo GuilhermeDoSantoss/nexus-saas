@@ -16,8 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
- * Which format each problem leaves in, and which page stands for it. What a browser receives over
- * HTTP, headers included, is proved by {@code ErrorPageNegotiationIntegrationTest}.
+ * Em que formato cada problema sai e qual página o representa. O que um navegador recebe por HTTP,
+ * cabeçalhos incluídos, é provado por {@code ErrorPageNegotiationIntegrationTest}.
  */
 class ProblemRepresentationTest {
 
@@ -25,7 +25,8 @@ class ProblemRepresentationTest {
   private static final String SIGN_IN_RETURN = "/login/oauth2/code/keycloak";
 
   private final ProblemDetailFactory problems = new ProblemDetailFactory();
-  // Each document is its own file name plus the mark, so the assertions see which one was chosen.
+  // Cada documento é o nome do próprio arquivo mais a marca, para as conferências verem qual foi
+  // escolhido.
   private final ProblemRepresentation representation =
       new ProblemRepresentation(
           new ErrorPages(file -> (file + " {{supportCode}}").getBytes(StandardCharsets.UTF_8)));
@@ -37,10 +38,10 @@ class ProblemRepresentationTest {
     "REQUEST_REJECTED,/refused,not-found.html",
     "ACCESS_DENIED,/any-address,not-found.html",
     "LOGIN_FAILED," + SIGN_IN_RETURN + ",sign-in-failed.html",
-    // The provider could not be reached: the pending sign-in is spent, so it starts again.
+    // O provedor não pôde ser alcançado: a entrada pendente foi gasta, então começa de novo.
     "DEPENDENCY_UNAVAILABLE," + SIGN_IN_RETURN + ",sign-in-failed.html",
     "INTERNAL_ERROR," + SIGN_IN_RETURN + ",sign-in-failed.html",
-    // Refused before it was processed: opening the same address again works.
+    // Recusada antes de ser processada: abrir o mesmo endereço de novo funciona.
     "RATE_LIMITED," + SIGN_IN_RETURN + ",unavailable.html",
     "SESSION_EXPIRED,/oauth2/authorization/keycloak,sign-in-failed.html",
     "RATE_LIMITED,/oauth2/authorization/keycloak,unavailable.html",
@@ -59,7 +60,7 @@ class ProblemRepresentationTest {
     assertThat(answer.getStatusCode().value()).isEqualTo(error.type().status().value());
   }
 
-  /** A status without a registered name is still a client error, and must not break the answer. */
+  /** Um status sem nome registrado continua um erro do cliente e não pode quebrar a resposta. */
   @Test
   void anUnregisteredStatusKeepsItsNumber() {
     MockHttpServletRequest request = browserAt("/refused");
@@ -72,7 +73,7 @@ class ProblemRepresentationTest {
     assertThat(documentOf(answer)).startsWith("not-found.html");
   }
 
-  /** The APIs publish one error format, and keep it even for a browser. */
+  /** As APIs publicam um formato de erro só, e o mantêm mesmo para um navegador. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -81,7 +82,7 @@ class ProblemRepresentationTest {
         "/api/v1/organizations/1/projects",
         "/api/v2/anything",
         "/actuator/env",
-        // The root of each, which its own security chain answers like the rest.
+        // A raiz de cada uma, que a própria cadeia de segurança responde como o resto.
         "/app",
         "/api",
         "/actuator"
@@ -96,7 +97,7 @@ class ProblemRepresentationTest {
     assertThat(answer.getHeaders().isEmpty()).isTrue();
   }
 
-  /** An address that merely begins with the same letters is not one of an API. */
+  /** Um endereço que só começa com as mesmas letras não é de uma API. */
   @ParameterizedTest
   @ValueSource(strings = {"/application", "/app-other", "/apiary", "/actuators"})
   void anAddressThatOnlyLooksLikeAnApiIsNotOne(String path) {
@@ -111,7 +112,7 @@ class ProblemRepresentationTest {
     assertThat(documentOf(answer)).startsWith("not-found.html");
   }
 
-  /** Every problem of the platform, unchanged, for a client that did not ask for a page. */
+  /** Todo problema da plataforma, sem mudança, para um cliente que não pediu uma página. */
   @ParameterizedTest
   @EnumSource(PlatformError.class)
   void aProgramReceivesTheProblemItself(PlatformError error) {
@@ -126,7 +127,7 @@ class ProblemRepresentationTest {
     assertThat(answer.getHeaders().isEmpty()).isTrue();
   }
 
-  /** What the failure adds to the answer reaches both formats. */
+  /** O que a falha acrescenta à resposta chega aos dois formatos. */
   @ParameterizedTest
   @ValueSource(strings = {BROWSER, "application/json"})
   void theHeadersOfTheFailureAreKeptInBothFormats(String accept) {
@@ -141,7 +142,7 @@ class ProblemRepresentationTest {
     assertThat(answer.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("7");
   }
 
-  /** A problem without a path or without an id is still answered: this is the last step. */
+  /** Um problema sem caminho ou sem identificador ainda é respondido: este é o último passo. */
   @Test
   void aProblemWithoutAPathOrAnIdentifierIsStillAnswered() {
     ProblemDetail bare = ProblemDetail.forStatus(503);

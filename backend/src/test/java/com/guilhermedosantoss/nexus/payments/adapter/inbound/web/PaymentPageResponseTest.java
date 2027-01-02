@@ -22,10 +22,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * What the payment history says to the browser ({@code PAY-10}), value by value. The conformance of
- * the contract checks only the shape: a refund told as a chargeback, or an untreated divergence
- * told as solved, would still be a valid document. Every field here has a value of its own, so none
- * can stand in for another.
+ * O que o histórico de pagamentos diz ao navegador ({@code PAY-10}), valor por valor. A
+ * conformidade do contrato só confere a forma: um estorno contado como chargeback, ou uma
+ * divergência não tratada contada como resolvida, ainda seriam um documento válido. Cada campo
+ * daqui tem um valor próprio, então nenhum pode se passar por outro.
  */
 class PaymentPageResponseTest {
 
@@ -98,7 +98,7 @@ class PaymentPageResponseTest {
                         "CHARGEBACK", "2026-12-05T10:00:00Z"))));
   }
 
-  /** A card has no deadline, and one that was refused has no confirmation either. */
+  /** Um cartão não tem prazo, e um que foi recusado também não tem confirmação. */
   @Test
   void aDeclinedCardSaysNothingItDoesNotHave() {
     PaymentHistoryEntryResponse response = PaymentHistoryEntryResponse.of(declined(CREATED));
@@ -111,7 +111,9 @@ class PaymentPageResponseTest {
     assertThat(response.reversals()).isEmpty();
   }
 
-  /** The cursor goes on from the last payment shown, not from the one that proved a next page. */
+  /**
+   * O cursor segue do último pagamento mostrado, e não daquele que provou haver uma próxima página.
+   */
   @Test
   void theCursorPointsAtTheLastPaymentOfThePage() {
     PaymentHistoryEntry newest = declined(CREATED.plusSeconds(2));

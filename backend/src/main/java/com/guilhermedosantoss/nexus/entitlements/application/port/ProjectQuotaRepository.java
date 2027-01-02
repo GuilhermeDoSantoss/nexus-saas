@@ -7,55 +7,57 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * What a project quota reservation or release reads and writes (ENT-02, PRJ-04, ADR-006): the
- * organization's usage counter, under a row lock, and its plan periods with their catalog limits.
+ * O que a reserva ou a devolução de uma vaga de projeto lê e grava (ENT-02, PRJ-04, ADR-006): o
+ * contador de consumo da organização, sob lock de linha, e os períodos de plano com os limites do
+ * catálogo.
  *
- * <p>Every method runs inside the read-write tenant transaction of {@code tenantId}; called outside
- * it, it fails before touching the database. A lock taken outside that transaction would end with
- * its statement and protect nothing.
+ * <p>Todo método roda dentro da transação de tenant de leitura e escrita de {@code tenantId};
+ * chamado fora dela, falha antes de tocar no banco. Um lock obtido fora dessa transação terminaria
+ * com o comando e não protegeria nada.
  */
 public interface ProjectQuotaRepository {
 
   /**
-   * Locks the usage counter of the organization until the end of the current transaction and reads
-   * it. Concurrent reservations of the same organization wait here, one after the other; another
-   * organization locks its own row and never waits for this one. The wait is bounded; past the
-   * bound the call fails as a transient error.
+   * Trava o contador de consumo da organização até o fim da transação atual e o lê. Reservas
+   * simultâneas da mesma organização esperam aqui, uma depois da outra; outra organização trava a
+   * própria linha e nunca espera por esta. A espera é limitada; passado o limite, a chamada falha
+   * como erro passageiro.
    *
-   * @return the counter and the database clock read right after the lock was acquired (never the
-   *     transaction's start time, which a long wait would leave behind), or empty if the
-   *     organization has no counter (a broken provisioning, which the caller fails closed on)
+   * @return o contador e o relógio do banco lido logo depois de obtido o lock (nunca o começo da
+   *     transação, que uma espera longa deixaria para trás), ou vazio se a organização não tem
+   *     contador (uma criação defeituosa, que quem chama recusa por segurança)
    */
   Optional<LockedUsage> lockUsage(TenantId tenantId);
 
   /**
-   * Every plan period of the organization, each with the active project limit the catalog gives its
-   * plan. Read without a lock: plan periods only change after the usage counter is locked
-   * (ADR-006), so a reservation holding that lock reads periods no one is changing.
+   * Todos os períodos de plano da organização, cada um com o limite de projetos ativos que o
+   * catálogo dá ao plano dele. São lidos sem lock: os períodos só mudam depois de o contador ser
+   * travado (ADR-006), então uma reserva que está com ele lê períodos que ninguém está alterando.
    */
   List<PlanPeriod> planPeriods(TenantId tenantId);
 
   /**
-   * Advances the locked counter by one active project. Called only after {@link #lockUsage} in the
-   * same transaction.
+   * Avança em um projeto ativo o contador travado. Só é chamado depois de {@link #lockUsage}, na
+   * mesma transação.
    *
-   * @throws IllegalStateException if no counter was updated
+   * @throws IllegalStateException se nenhum contador foi atualizado
    */
   void addActiveProject(TenantId tenantId);
 
   /**
-   * Takes one active project off the locked counter, never below zero: the floor is part of the
-   * same statement. Called only after {@link #lockUsage} in the same transaction.
+   * Tira um projeto ativo do contador travado, nunca abaixo de zero: o piso faz parte do mesmo
+   * comando. Só é chamado depois de {@link #lockUsage}, na mesma transação.
    *
-   * @return {@code true} if the counter went down by one; {@code false} if it was missing or zero
+   * @return {@code true} se o contador desceu um; {@code false} se ele não existia ou estava em
+   *     zero
    */
   boolean removeActiveProject(TenantId tenantId);
 
   /**
-   * The locked counter and the instant the plan in force is decided at.
+   * O contador travado e o instante em que o plano em vigor é decidido.
    *
-   * @param activeProjects active projects as committed by the previous holder of the lock
-   * @param lockedAt the database's wall clock read after the lock was acquired (ENT-04, D1)
+   * @param activeProjects projetos ativos, como confirmados por quem tinha o lock antes
+   * @param lockedAt o relógio do banco, lido depois de obtido o lock (ENT-04, D1)
    */
   record LockedUsage(int activeProjects, Instant lockedAt) {}
 }

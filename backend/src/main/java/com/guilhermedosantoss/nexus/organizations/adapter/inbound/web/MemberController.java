@@ -17,11 +17,11 @@ import java.util.Optional;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Thin controller of {@link MemberAPI}: converts, delegates, translates.
+ * Controller fino de {@link MemberAPI}: converte, delega e traduz.
  *
- * <p>The organization and the caller's role come only from the resolved {@link TenantAccess}; the
- * request names the member acted upon and, for a role change, the role requested, and nothing else
- * is read from it. Who may do what, and the last-OWNER rule, are decided by the use cases.
+ * <p>A organização e o papel de quem chama só vêm do {@link TenantAccess} resolvido; a requisição
+ * nomeia o membro sobre quem se age e, numa mudança de papel, o papel pedido, e nada mais é lido
+ * dela. Quem pode fazer o quê, e a regra do último OWNER, são decididos pelos casos de uso.
  */
 @RestController
 class MemberController implements MemberAPI {

@@ -7,14 +7,14 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A project as stored by its creation: what the domain decided and what the database assigned.
+ * Um projeto como a criação o gravou: o que o domínio decidiu e o que o banco atribuiu.
  *
- * @param id the server-generated identifier
- * @param name the normalized name
- * @param description the normalized description, if any
- * @param status the status the database stored (always active at creation)
- * @param version the version the database assigned (0 at creation)
- * @param createdAt the database's time of the creating transaction
+ * @param id o identificador gerado pelo servidor
+ * @param name o nome normalizado
+ * @param description a descrição normalizada, se houver
+ * @param status a situação que o banco gravou (sempre ativo na criação)
+ * @param version a versão que o banco atribuiu (0 na criação)
+ * @param createdAt a hora do banco na transação da criação
  */
 public record CreatedProject(
     ProjectId id,

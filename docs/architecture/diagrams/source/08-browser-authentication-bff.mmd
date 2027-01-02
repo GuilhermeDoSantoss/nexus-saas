@@ -1,6 +1,6 @@
-%% Nexus SaaS - browser login through the backend-for-frontend: OIDC Authorization Code with PKCE,
-%% identity registration before the session exists, CSRF on state-changing requests, local logout.
-%% Backed by: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
+%% Nexus SaaS - login do navegador pelo backend-for-frontend: OIDC Authorization Code com PKCE,
+%% registro da identidade antes de a sessão existir, CSRF nas requisições que mudam estado, logout local.
+%% Sustentado por: backend/src/main/java/com/guilhermedosantoss/nexus/bootstrap/security/HttpSecurityConfiguration.java,
 %% bootstrap/security/BrowserLoginFailureHandler.java, bootstrap/security/IdentityProviderKeyConfiguration.java,
 %% bootstrap/error/ProblemRepresentation.java,
 %% access/adapter/config/BrowserLoginConfiguration.java,
@@ -8,8 +8,8 @@
 %% access/adapter/inbound/web/SessionController.java,
 %% organizations/application/usecase/RegisterIdentityUseCase.java,
 %% backend/src/test/java/com/guilhermedosantoss/nexus/bootstrap/security/BrowserLoginIntegrationTest.java,
-%% scripts/smoke-test.sh (browser login against the real Keycloak).
-%% Sequence diagrams take their colours from theme/<theme>.json; status is stated in the notes.
+%% scripts/smoke-test.sh (login do navegador contra o Keycloak real).
+%% Diagramas de sequência tiram as cores de theme/<tema>.json; a situação é dita nas notas.
 sequenceDiagram
   accTitle: Login do navegador pelo BFF com OIDC, PKCE e sessão
   accDescr {

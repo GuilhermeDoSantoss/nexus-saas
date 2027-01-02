@@ -17,15 +17,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The {@code identities} table as the runtime role meets it ({@code IAM-04}, {@code ISO-04}).
+ * A tabela {@code identities} como a role de runtime a encontra ({@code IAM-04}, {@code ISO-04}).
  *
- * <p>What it proves, each next to a positive control: the runtime role can register an identity and
- * resolve exactly that one through the restricted lookup, and can do nothing else with the table
- * (no read, no change, no removal, no way around the constraints). The table holds only what the
- * blueprint requires, so personal data cannot creep in without a visible change to this test.
+ * <p>O que prova, cada coisa ao lado de um controle positivo: a role de runtime pode registrar uma
+ * identidade e resolver exatamente essa pela consulta restrita, e não pode fazer mais nada com a
+ * tabela (nem ler, nem mudar, nem apagar, nem contornar as constraints). A tabela guarda só o que o
+ * blueprint exige e o nome de exibição decidido depois, então um dado pessoal não entra sem uma
+ * mudança visível neste teste.
  *
- * <p>Every statement runs as {@code nexus_app}, the role of the application, never as the owner or
- * the superuser: only that proves what the application can do.
+ * <p>Todo comando roda como {@code nexus_app}, a role da aplicação, nunca como a dona ou o
+ * superusuário: só isso prova o que a aplicação pode fazer.
  */
 @IntegrationTest
 class GlobalIdentityTableIntegrationTest {
@@ -35,7 +36,10 @@ class GlobalIdentityTableIntegrationTest {
   private static final String CHECK_VIOLATION = "23514";
   private static final String UNIQUE_VIOLATION = "23505";
 
-  /** Positive control for everything below: register, then resolve the same identifier. */
+  /**
+   * O controle positivo de tudo o que vem abaixo: registrar e depois resolver o mesmo
+   * identificador.
+   */
   @Test
   void theRuntimeRoleRegistersAnIdentityAndResolvesExactlyThatOne() throws SQLException {
     String subject = newSubject();
@@ -51,7 +55,7 @@ class GlobalIdentityTableIntegrationTest {
     }
   }
 
-  /** No listing, search, change or removal: the table is register-only for the application. */
+  /** Nenhuma listagem, busca, mudança ou remoção: para a aplicação, a tabela é só de registro. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -69,7 +73,7 @@ class GlobalIdentityTableIntegrationTest {
     }
   }
 
-  /** The invariant of the table holds even for a writer that skips ON CONFLICT. */
+  /** O invariante da tabela vale mesmo para quem grava sem ON CONFLICT. */
   @Test
   void theSamePrincipalCannotBeRegisteredTwice() throws SQLException {
     String subject = newSubject();
@@ -82,7 +86,7 @@ class GlobalIdentityTableIntegrationTest {
     }
   }
 
-  /** The database refuses what the domain refuses, for a writer that bypassed the domain. */
+  /** O banco recusa o que o domínio recusa, para quem grava contornando o domínio. */
   @Test
   void theDatabaseRefusesValuesNoProviderSends() throws SQLException {
     try (Connection runtime = runtime()) {
@@ -102,9 +106,9 @@ class GlobalIdentityTableIntegrationTest {
   }
 
   /**
-   * Data minimization: the table holds the blueprint's columns and, since GOV-27, the display name,
-   * and nothing else. E-mail is not stored; any further personal data needs its own decision and a
-   * visible change here.
+   * Minimização de dados: a tabela tem as colunas do blueprint e, desde a GOV-27, o nome de
+   * exibição, e mais nada. O e-mail não é guardado; qualquer outro dado pessoal precisa de uma
+   * decisão própria e de uma mudança visível aqui.
    */
   @Test
   void theTableHoldsOnlyTheColumnsTheBlueprintRequires() throws SQLException {
@@ -154,7 +158,7 @@ class GlobalIdentityTableIntegrationTest {
     }
   }
 
-  /** Statements are constants of this class; nothing comes from input. */
+  /** Os comandos são constantes desta classe; nada vem da entrada. */
   private static String execute(Connection connection, String sql) {
     try (PreparedStatement statement = connection.prepareStatement(sql)) {
       statement.execute();

@@ -6,8 +6,8 @@ import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 import java.io.Serial;
 
 /**
- * The same person sent the same idempotency key with a different name or slug. The first request
- * stands; the second is refused without revealing what the first one created.
+ * A mesma pessoa enviou a mesma chave de idempotência com outro nome ou slug. A primeira requisição
+ * vale; a segunda é recusada sem revelar o que a primeira criou.
  */
 public final class IdempotencyKeyReusedException extends NexusException {
 

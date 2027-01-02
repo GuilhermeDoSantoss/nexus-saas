@@ -33,15 +33,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 
 /**
- * What the database itself guarantees about invitations ({@code ACC-03}), proved as the runtime
- * role through the production transaction runner, with no application code in between (scenario 18
- * of the isolation map).
+ * O que o próprio banco garante sobre os convites ({@code ACC-03}), provado como a role de runtime
+ * pelo executor de transações de produção, sem código da aplicação no meio (cenário 18 do mapa de
+ * isolamento).
  *
- * <p>Isolation: A neither reads, attaches to, changes nor removes B's invitations, and nothing is
- * visible without a context. Secrecy: the runtime role cannot read the token hash. Integrity: one
- * pending invitation per address, decided by the index even for two concurrent connections; only a
- * pending invitation changes, only to a terminal state; the validity is exactly 168 hours; the
- * address, role and hash have their shape. Each refusal has a positive control.
+ * <p>Isolamento: A não lê, não vincula nada a eles, não muda nem remove os convites de B, e nada é
+ * visível sem um contexto. Sigilo: a role de runtime não consegue ler o hash do token. Integridade:
+ * um convite pendente por endereço, decidido pelo índice até para duas conexões concorrentes; só um
+ * convite pendente muda, e só para uma situação final; a validade é de exatamente 168 horas; o
+ * endereço, o papel e o hash têm a forma deles. Cada recusa tem um controle positivo.
  */
 @IntegrationTest
 class InvitationsTableIntegrationTest {
@@ -100,7 +100,10 @@ class InvitationsTableIntegrationTest {
     assertThat(sqlState(failure)).isEqualTo(INSUFFICIENT_PRIVILEGE);
   }
 
-  /** A's transaction may change invitation status, but B's rows are invisible to it: 0 rows. */
+  /**
+   * A transação de A pode mudar a situação de convites, mas as linhas de B são invisíveis para ela:
+   * 0 linhas.
+   */
   @Test
   void aCannotRevokeOrRemoveBsInvitations() {
     UUID ofB = invite(b, address());
@@ -184,7 +187,7 @@ class InvitationsTableIntegrationTest {
         .isEqualTo(INSUFFICIENT_PRIVILEGE);
   }
 
-  /** One pending per address; the same address may be pending in another organization. */
+  /** Um pendente por endereço; o mesmo endereço pode estar pendente em outra organização. */
   @Test
   void oneAddressHasAtMostOnePendingInvitationPerOrganization() {
     String address = address();
@@ -198,8 +201,8 @@ class InvitationsTableIntegrationTest {
   }
 
   /**
-   * Two connections invite the same address at the same time: the second insert waits for the first
-   * transaction and then fails on the index. Neither checks first; the index decides.
+   * Duas conexões convidam o mesmo endereço ao mesmo tempo: a segunda inserção espera pela primeira
+   * transação e depois falha no índice. Nenhuma das duas confere antes; quem decide é o índice.
    */
   @Test
   void theIndexDecidesBetweenTwoConcurrentInsertsOfTheSameAddress() throws Exception {
@@ -234,7 +237,7 @@ class InvitationsTableIntegrationTest {
         .isEqualTo(1);
   }
 
-  /** PENDING goes to one terminal state, once; nobody, not even the superuser, reopens it. */
+  /** PENDING passa para uma situação final, uma vez; ninguém, nem o superusuário, o reabre. */
   @Test
   void onlyAPendingInvitationChangesAndOnlyToATerminalState() throws SQLException {
     UUID revoked = invite(a, address());
@@ -278,7 +281,7 @@ class InvitationsTableIntegrationTest {
     runner.run(a, () -> runtime.sql(good).update());
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private static UUID invite(TenantContext context, String address) {
     return runner.execute(
@@ -286,7 +289,9 @@ class InvitationsTableIntegrationTest {
         () -> runtime.sql(insert(context, address) + " returning id").query(UUID.class).single());
   }
 
-  /** An insert with every column the runtime role may write, as the application writes it. */
+  /**
+   * Uma inserção com todas as colunas que a role de runtime pode gravar, como a aplicação a grava.
+   */
   private static String insert(TenantContext context, String address) {
     return insert(context, address, randomHash());
   }
@@ -305,7 +310,10 @@ class InvitationsTableIntegrationTest {
         + "')";
   }
 
-  /** A random 32-byte value: every row gets its own, so the unique hash constraint never trips. */
+  /**
+   * Um valor aleatório de 32 bytes: cada linha tem o seu, então a constraint de hash único nunca
+   * interfere.
+   */
   private static String randomHash() {
     return hex(UUID.randomUUID().toString() + UUID.randomUUID(), 64);
   }
@@ -341,7 +349,10 @@ class InvitationsTableIntegrationTest {
     }
   }
 
-  /** A count read by the superuser; values are always bound as parameters, never concatenated. */
+  /**
+   * Uma contagem lida pelo superusuário; os valores são sempre parâmetros ligados, nunca
+   * concatenados.
+   */
   private static long superuserCount(String sql, Object... parameters) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement = bound(superuser, sql, parameters);
@@ -351,7 +362,10 @@ class InvitationsTableIntegrationTest {
     }
   }
 
-  /** A change made by the superuser, to prove what even it cannot do; values are bound. */
+  /**
+   * Uma mudança feita pelo superusuário, para provar o que nem ele consegue fazer; os valores são
+   * ligados.
+   */
   private static void superuser(String sql, Object... parameters) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();
         PreparedStatement statement = bound(superuser, sql, parameters)) {

@@ -56,18 +56,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Changing tasks under concurrency (TSK-03). A separate connection holds the row every contender
- * needs first; the test waits until PostgreSQL shows them all waiting, then releases it. Racy
- * scenarios accept exactly the outcomes the lock order allows and always check the invariant at the
- * end; queued scenarios fix the order and prove the lock that decides it.
+ * Mudar tarefas sob concorrência (TSK-03). Uma conexão à parte segura a linha de que todos os
+ * concorrentes precisam primeiro; o teste espera até o PostgreSQL mostrá-los todos esperando, e
+ * então a solta. Os cenários de disputa aceitam exatamente os resultados que a ordem de locks
+ * permite e sempre conferem o invariante no fim; os de fila fixam a ordem e provam o lock que a
+ * decide.
  *
  * <ul>
- *   <li>Five changes from the same version: exactly one is stored.
- *   <li>Assigning a member and demoting it to VIEWER: never a VIEWER left responsible for open
- *       work; with the demotion queued first, the assignment is refused.
- *   <li>Reopening a finished task and demoting its assignee: never an open task held by a VIEWER.
- *   <li>Changing a task and archiving its project: with the archive queued first, refused.
- *   <li>Assigning a participant and removing it from the project: never a dangling assignee.
+ *   <li>Cinco mudanças a partir da mesma versão: exatamente uma é gravada.
+ *   <li>Tornar um membro responsável e rebaixá-lo para VIEWER: nunca sobra um VIEWER responsável
+ *       por trabalho aberto; com o rebaixamento na frente da fila, a atribuição é recusada.
+ *   <li>Reabrir uma tarefa encerrada e rebaixar o responsável dela: nunca uma tarefa aberta com um
+ *       VIEWER.
+ *   <li>Mudar uma tarefa e arquivar o projeto dela: com o arquivamento na frente da fila, recusada.
+ *   <li>Tornar um participante responsável e removê-lo do projeto: nunca um responsável solto.
  * </ul>
  */
 @IntegrationTest
@@ -114,7 +116,8 @@ class TaskUpdateConcurrencyIntegrationTest {
   }
 
   /**
-   * Five changes sent from version 0 at once: one is stored, four answer 412, one version moves.
+   * Cinco mudanças enviadas da versão 0 de uma vez: uma é gravada, quatro respondem 412, uma versão
+   * avança.
    */
   @RepeatedTest(3)
   void onlyOneOfFiveChangesFromTheSameVersionIsStored() throws Exception {
@@ -135,9 +138,9 @@ class TaskUpdateConcurrencyIntegrationTest {
   }
 
   /**
-   * Assigning the MEMBER and demoting it to VIEWER, both waiting on its membership: the demotion
-   * first refuses the assignment (422); the assignment first is undone by the demotion, audited.
-   * Never a VIEWER responsible for open work.
+   * Tornar o MEMBER responsável e rebaixá-lo para VIEWER, os dois esperando pela membership dele: o
+   * rebaixamento primeiro recusa a atribuição (422); a atribuição primeiro é desfeita pelo
+   * rebaixamento, com evento de auditoria. Nunca um VIEWER responsável por trabalho aberto.
    */
   @RepeatedTest(3)
   void aDemotedMemberIsNeverLeftResponsible() throws Exception {
@@ -163,9 +166,9 @@ class TaskUpdateConcurrencyIntegrationTest {
   }
 
   /**
-   * The demotion queued on the membership before the assignment: PostgreSQL grants it first, so the
-   * assignment, waiting with its share lock, reads the VIEWER role and is refused. Without that
-   * lock the assignment would read the old role and land after the demotion's cleanup.
+   * O rebaixamento na fila da membership antes da atribuição: o PostgreSQL o atende primeiro, então
+   * a atribuição, esperando com o lock compartilhado dela, lê o papel VIEWER e é recusada. Sem esse
+   * lock, ela leria o papel antigo e chegaria depois da limpeza do rebaixamento.
    */
   @RepeatedTest(3)
   void anAssignmentQueuedBehindADemotionIsRefused() throws Exception {
@@ -184,9 +187,10 @@ class TaskUpdateConcurrencyIntegrationTest {
   }
 
   /**
-   * Reopening a finished task held by the MEMBER while it is demoted: the demotion first keeps the
-   * finished task's history and refuses the reopening (422); the reopening first makes the task
-   * open again, and the demotion then unassigns it. Never an open task held by a VIEWER.
+   * Reabrir uma tarefa encerrada do MEMBER enquanto ele é rebaixado: o rebaixamento primeiro mantém
+   * o histórico da tarefa encerrada e recusa a reabertura (422); a reabertura primeiro torna a
+   * tarefa aberta de novo, e o rebaixamento a deixa sem responsável. Nunca uma tarefa aberta com um
+   * VIEWER.
    */
   @RepeatedTest(3)
   void aReopenedTaskIsNeverHeldByAViewer() throws Exception {
@@ -213,8 +217,8 @@ class TaskUpdateConcurrencyIntegrationTest {
   }
 
   /**
-   * The archive queued on the project before a change of one of its tasks: the change, waiting with
-   * its share lock, reads the project archived and is refused (409).
+   * O arquivamento na fila do projeto antes de uma mudança de uma das tarefas dele: a mudança,
+   * esperando com o lock compartilhado dela, lê o projeto arquivado e é recusada (409).
    */
   @RepeatedTest(3)
   void aChangeQueuedBehindTheArchiveIsRefused() throws Exception {
@@ -239,9 +243,9 @@ class TaskUpdateConcurrencyIntegrationTest {
   }
 
   /**
-   * Assigning the MEMBER while it is removed from the project, both waiting on the project: the
-   * removal first refuses the assignee (422); the assignment first is undone by the removal. No
-   * task is left pointing at a participation that no longer exists.
+   * Tornar o MEMBER responsável enquanto ele é removido do projeto, os dois esperando pelo projeto:
+   * a remoção primeiro recusa o responsável (422); a atribuição primeiro é desfeita pela remoção.
+   * Nenhuma tarefa fica apontando para uma participação que não existe mais.
    */
   @RepeatedTest(3)
   void aRemovedParticipantIsNeverLeftResponsible() throws Exception {
@@ -266,7 +270,7 @@ class TaskUpdateConcurrencyIntegrationTest {
         .isSubsetOf(Set.of(DONE, TaskAssigneeNotParticipantException.class.getSimpleName()));
   }
 
-  // ------------------------------------------------------------------------------ the race
+  // ------------------------------------------------------------------------------------- a disputa
 
   private TaskId task(Optional<IdentityId> assignee) {
     return create
@@ -347,7 +351,8 @@ class TaskUpdateConcurrencyIntegrationTest {
     }
   }
 
-  // The first contender is queued on the row before the second starts; returns both outcomes.
+  // O primeiro concorrente entra na fila da linha antes de o segundo partir; devolve os dois
+  // resultados.
   private List<String> queued(
       ContestedRow lock, Callable<String> first, Callable<String> second, String waiting)
       throws Exception {
@@ -404,8 +409,9 @@ class TaskUpdateConcurrencyIntegrationTest {
   }
 
   /**
-   * The row every contender needs first, held {@code FOR UPDATE} by a separate connection until the
-   * test releases it. The statement is constant and the identifiers are bound parameters.
+   * A linha de que todos os concorrentes precisam primeiro, segura com {@code FOR UPDATE} por uma
+   * conexão à parte até o teste a soltar. O comando é constante, e os identificadores são
+   * parâmetros ligados.
    */
   private record ContestedRow(String sql, Object... parameters) {
 
@@ -417,7 +423,7 @@ class TaskUpdateConcurrencyIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ reading back
+  // ------------------------------------------------------------------------------ leitura de volta
 
   private void setStatus(TaskId task, TaskStatus status) throws SQLException {
     try (Connection connection = PostgresTestDatabase.shared().connectAsSuperuser();

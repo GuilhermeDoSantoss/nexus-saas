@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.violating.payments.applicatio
 
 import java.util.List;
 
-/** Stand-in for the use case that finds payments of any organization. */
+/** Faz as vezes do caso de uso que encontra pagamentos de qualquer organização. */
 public interface FindDuePaymentsUseCase {
 
   List<String> execute();

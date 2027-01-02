@@ -1,19 +1,19 @@
 /**
- * One entry of a detail list: what the fact is, and its value.
+ * Um item de uma lista de detalhes: o que o fato é, e o valor dele.
  *
- * Goes inside a `<dl class="nx-detail-list">`, whose layout is in layout.css. The pair is written in
- * one place because the wrapping `<div>` matters twice: it is what the layout aligns, and it keeps
- * each term with its own value for a screen reader.
+ * Vai dentro de um `<dl class="nx-detail-list">`, cujo layout está em layout.css. O par é escrito
+ * em um lugar só porque o `<div>` que o envolve importa duas vezes: é o que o layout alinha, e
+ * mantém cada termo com o próprio valor para um leitor de tela.
  */
 import { el } from '../utils/dom.js';
 
 /**
- * Creates one entry.
+ * Cria um item.
  *
- * @param {string} term what the fact is
- * @param {Node | string | Array<Node | string | null | false>} value the value; text is written as
- *   text, because it may be something another person typed
- * @param {{ className?: string }} [options] classes the value needs besides the shared one
+ * @param {string} term o que o fato é
+ * @param {Node | string | Array<Node | string | null | false>} value o valor; um texto é escrito
+ *   como texto, porque pode ser algo que outra pessoa digitou
+ * @param {{ className?: string }} [options] as classes de que o valor precisa além da comum
  * @returns {HTMLElement}
  */
 export function detailItem(term, value, { className = '' } = {}) {

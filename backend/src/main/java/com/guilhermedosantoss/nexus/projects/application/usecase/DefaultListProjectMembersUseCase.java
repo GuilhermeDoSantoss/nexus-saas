@@ -15,10 +15,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Default {@link ListProjectMembersUseCase}: in one read-only tenant transaction, the project with
- * the caller's assignment, the matrix ({@code PROJECT_READ}; refused answers {@code 404}, as for
- * reading the project), then one keyset page read with {@code limit + 1} rows. Archived projects
- * keep their members and list them.
+ * O {@link ListProjectMembersUseCase} padrão: numa transação de tenant só de leitura, o projeto com
+ * a participação de quem chama, a matriz ({@code PROJECT_READ}; a recusa responde {@code 404}, como
+ * na leitura do projeto) e depois uma página por cursor, lida com {@code limit + 1} linhas.
+ * Projetos arquivados mantêm os participantes e os listam.
  */
 public final class DefaultListProjectMembersUseCase implements ListProjectMembersUseCase {
 

@@ -4,15 +4,16 @@ import java.io.Serial;
 import org.springframework.security.core.AuthenticationException;
 
 /**
- * A browser login that did not establish a session ({@code IAM-02}).
+ * Uma entrada pelo navegador que não estabeleceu sessão ({@code IAM-02}).
  *
- * <p>Raised by the login failure handler in place of the framework's exception, for two reasons.
- * The framework reports a refused login and a refused bearer token with the same exception type,
- * and the two must not share a response: a refused login says nothing about any token. And the
- * framework's message may quote what the browser sent in the callback (an {@code error_description}
- * of the attacker's choosing), so it must never be published; this exception has a fixed message.
+ * <p>É lançada pelo tratador de falha da entrada no lugar da exceção do framework, por duas razões.
+ * O framework comunica uma entrada recusada e um bearer token recusado com o mesmo tipo de exceção,
+ * e os dois não podem ter a mesma resposta: uma entrada recusada não diz nada sobre token nenhum. E
+ * a mensagem do framework pode citar o que o navegador enviou no callback (uma {@code
+ * error_description} escolhida por um atacante), então nunca pode ser publicada; esta exceção tem
+ * mensagem fixa.
  *
- * <p>The original failure is kept as the cause for server-side diagnosis only.
+ * <p>A falha original é mantida como causa só para o diagnóstico no servidor.
  */
 public final class BrowserLoginFailedException extends AuthenticationException {
 
@@ -25,12 +26,15 @@ public final class BrowserLoginFailedException extends AuthenticationException {
     this.identityProviderUnavailable = identityProviderUnavailable;
   }
 
-  /** The login was refused: invalid state, nonce, code, verifier, ID token or identity. */
+  /** A entrada foi recusada: state, nonce, code, verifier, ID token ou identidade inválidos. */
   public static BrowserLoginFailedException refused(Throwable cause) {
     return new BrowserLoginFailedException(false, cause);
   }
 
-  /** The identity provider could not be reached to complete the login; retrying may succeed. */
+  /**
+   * O provedor de identidade não pôde ser alcançado para concluir a entrada; tentar de novo pode
+   * dar certo.
+   */
   public static BrowserLoginFailedException identityProviderUnavailable(Throwable cause) {
     return new BrowserLoginFailedException(true, cause);
   }

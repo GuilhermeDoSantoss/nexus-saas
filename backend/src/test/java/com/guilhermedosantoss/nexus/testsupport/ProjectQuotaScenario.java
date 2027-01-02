@@ -15,13 +15,14 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Organizations prepared for project quota tests (ENT-02, ENT-03, PRJ-01), and oracles that read
- * the stored result back as the container superuser, independently of the code under test.
+ * Organizações preparadas para os testes da quota de projetos (ENT-02, ENT-03, PRJ-01), e leituras
+ * de conferência que trazem o resultado gravado de volta como o superusuário do contêiner, sem
+ * depender do código testado.
  *
- * <p>An organization on FREE is opened through the real {@link StartFreePlanUseCase}, as
- * provisioning does. What would take a whole flow of another module to reach, such as a PRO period
- * with the dates that a test needs, or projects that already exist, is written as the superuser
- * here, in tests only: at runtime only a confirmed payment starts a PRO period (PAY-04).
+ * <p>Uma organização no FREE é aberta pelo {@link StartFreePlanUseCase} real, como faz a criação da
+ * organização. O que exigiria um fluxo inteiro de outro módulo, como um período do PRO com as datas
+ * de que um teste precisa, ou projetos que já existem, é gravado aqui como o superusuário, só em
+ * testes: em runtime, só um pagamento confirmado inicia um período do PRO (PAY-04).
  */
 public final class ProjectQuotaScenario {
 
@@ -34,7 +35,7 @@ public final class ProjectQuotaScenario {
     this.startFreePlan = startFreePlan;
   }
 
-  /** A new active organization with its FREE baseline and its usage counter at zero. */
+  /** Uma nova organização ativa com o FREE de base e o contador de uso em zero. */
   public TenantId organizationOnFree(String label) {
     TenantId tenant = organizations.organization(label);
     startFreePlan.execute(new TenantContext(tenant, new IdentityId(UUID.randomUUID())));
@@ -42,8 +43,8 @@ public final class ProjectQuotaScenario {
   }
 
   /**
-   * {@code count} active projects created by {@code creator} (a member of the organization) and the
-   * counter advanced to match, as if they had been created one by one.
+   * {@code count} projetos ativos criados por {@code creator} (um membro da organização), com o
+   * contador avançado na mesma medida, como se tivessem sido criados um a um.
    */
   public static void occupy(TenantId tenant, IdentityId creator, int count) throws SQLException {
     update(
@@ -61,10 +62,10 @@ public final class ProjectQuotaScenario {
   }
 
   /**
-   * A PRO period of the organization with the payment that bought it, which some member of the
-   * organization made: the database accepts no period without one. Tests only.
+   * Um período do PRO da organização com o pagamento que o comprou, feito por algum membro dela: o
+   * banco não aceita período sem um. Só em testes.
    *
-   * @return the identifier of the period
+   * @return o identificador do período
    */
   public static UUID paidPeriod(TenantId tenant, String status, Instant startsAt, Instant endsAt)
       throws SQLException {
@@ -84,12 +85,12 @@ public final class ProjectQuotaScenario {
     return period;
   }
 
-  /** Removes the usage counter: a broken provisioning the reservation must fail closed on. */
+  /** Apaga o contador de uso: uma criação quebrada, que a reserva tem de recusar por segurança. */
   public static void dropCounter(TenantId tenant) throws SQLException {
     update("delete from public.usage where tenant_id = ?", 1, tenant.value());
   }
 
-  /** Removes the FREE baseline: a broken provisioning the reservation must fail closed on. */
+  /** Apaga o FREE de base: uma criação quebrada, que a reserva tem de recusar por segurança. */
   public static void dropBaseline(TenantId tenant) throws SQLException {
     update(
         "delete from public.subscriptions where tenant_id = ? and plan_code = 'FREE'",
@@ -97,25 +98,25 @@ public final class ProjectQuotaScenario {
         tenant.value());
   }
 
-  /** The usage counter as stored. */
+  /** O contador de uso como gravado. */
   public static int counter(TenantId tenant) throws SQLException {
     return number("select active_projects from public.usage where tenant_id = ?", tenant.value());
   }
 
-  /** Active projects as stored, counted independently of the counter. */
+  /** Os projetos ativos como gravados, contados sem depender do contador. */
   public static int activeProjects(TenantId tenant) throws SQLException {
     return number(
         "select count(*) from public.projects where tenant_id = ? and status = 'ACTIVE'",
         tenant.value());
   }
 
-  /** Creator assignments as stored. */
+  /** As participações de quem criou, como gravadas. */
   public static int assignments(TenantId tenant) throws SQLException {
     return number(
         "select count(*) from public.project_members where tenant_id = ?", tenant.value());
   }
 
-  /** Audit events of {@code action} in the organization. */
+  /** Os eventos de auditoria de {@code action} na organização. */
   public static int audited(TenantId tenant, String action) throws SQLException {
     return number(
         "select count(*) from public.audit_events where tenant_id = ? and action = ?",

@@ -5,31 +5,31 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Which paid periods ended, and whether that is already in the audit trail ({@code PAY-06},
+ * Quais períodos pagos terminaram, e se isso já está na trilha de auditoria ({@code PAY-06},
  * ADR-012).
  *
- * <p>It answers nothing about the plan in force: that is computed from the dates of the periods
- * ({@link ProjectQuotaRepository#planPeriods}) and changes at the exact instant, recorded or not.
+ * <p>Não responde nada sobre o plano em vigor: ele é calculado das datas dos períodos ({@link
+ * ProjectQuotaRepository#planPeriods}) e muda no instante exato, registrado ou não.
  */
 public interface PlanExpirationRecords {
 
   /**
-   * The organizations, of the whole platform, of the {@code limit} periods that ended first and
-   * were not recorded. One that has two such periods may be named twice.
+   * As organizações, de toda a plataforma, dos {@code limit} períodos que terminaram primeiro e não
+   * foram registrados. Uma com dois períodos assim pode aparecer duas vezes.
    *
-   * <p>Outside of any tenant transaction, and only a finding: another instance of the application
-   * may record the same end before the caller does.
+   * <p>Roda fora de qualquer transação de tenant e é só um achado: outra instância da aplicação
+   * pode registrar o mesmo fim antes de quem chamou.
    */
   List<TenantId> organizationsToRecord(int limit);
 
   /**
-   * Marks as recorded every paid period of the organization that ended and was not, and says which
-   * ones they are. Must run inside the tenant transaction of {@code tenantId}, the same that writes
-   * their audit events.
+   * Marca como registrado todo período pago da organização que terminou e ainda não estava, e diz
+   * quais são. Tem de rodar dentro da transação de tenant de {@code tenantId}, a mesma que grava os
+   * eventos de auditoria deles.
    *
-   * <p>Each period is answered once in its life, to one caller: a second one waits for the first
-   * and finds nothing. An interrupted period is never answered, because its end was recorded when
-   * it was interrupted.
+   * <p>Cada período é respondido uma vez na vida, a um só: um segundo espera pelo primeiro e não
+   * encontra nada. Um período interrompido nunca é respondido, porque o fim dele foi registrado
+   * quando foi interrompido.
    */
   List<UUID> record(TenantId tenantId);
 }

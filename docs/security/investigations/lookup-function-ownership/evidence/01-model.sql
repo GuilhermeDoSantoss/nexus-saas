@@ -5,14 +5,14 @@ select current_user, session_user;
 
 begin;
 
--- Organization registry. Its primary key IS the tenant id.
+-- Cadastro de organizações. A chave primária dele É o identificador da organização.
 create table public.tenants (
   id     uuid primary key,
   slug   text not null unique check (slug <> ''),
   status text not null check (status in ('ACTIVE', 'SUSPENDED'))
 );
 
--- Global identity (no tenant_id): one row per (issuer, subject) of the identity provider.
+-- Identidade global (sem tenant_id): uma linha por (issuer, subject) do provedor de identidade.
 create table public.identities (
   id      uuid primary key,
   issuer  text not null check (issuer <> ''),
@@ -27,10 +27,10 @@ create table public.memberships (
   status      text not null check (status in ('ACTIVE', 'SUSPENDED')),
   primary key (tenant_id, identity_id)
 );
--- Serves "memberships of one identity" and the foreign key to identities.
+-- Atende a pergunta "as memberships de uma identidade" e a foreign key para identities.
 create index memberships_identity_id_idx on public.memberships (identity_id);
 
--- memberships: tenant-scoped, ENABLE + FORCE, the normative tenant policy.
+-- memberships: restrita à organização, ENABLE + FORCE, a política normativa da organização.
 alter table public.memberships enable row level security;
 alter table public.memberships force row level security;
 create policy memberships_tenant_isolation on public.memberships
@@ -39,8 +39,8 @@ create policy memberships_tenant_isolation on public.memberships
   using      (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
--- tenants: ENABLE + FORCE as well. Without it a runtime with SELECT on the table could list every
--- customer organization (slug and status) with no tenant context.
+-- tenants: também ENABLE + FORCE. Sem isso, uma role de runtime com SELECT na tabela listaria toda
+-- organização cliente (slug e situação) sem contexto de organização.
 alter table public.tenants enable row level security;
 alter table public.tenants force row level security;
 create policy tenants_tenant_isolation on public.tenants
@@ -49,13 +49,14 @@ create policy tenants_tenant_isolation on public.tenants
   using      (id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   with check (id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
--- identities: global table, ENABLE + FORCE and NO policy and NO grant for nexus_app in this model.
--- It holds the (issuer, subject) pairs, which are exactly the arguments of the lookup: a runtime that
--- could list them could enumerate every membership through the lookup (shown in 14).
+-- identities: tabela global, ENABLE + FORCE e NENHUMA política e NENHUMA concessão para nexus_app
+-- neste modelo. Ela guarda os pares (issuer, subject), que são exatamente os argumentos da
+-- consulta: uma role de runtime que os listasse enumeraria toda membership pela consulta
+-- (demonstrado em 14).
 alter table public.identities enable row level security;
 alter table public.identities force row level security;
 
--- Minimal runtime grants.
+-- Concessões mínimas de runtime.
 grant select, insert, update, delete on public.memberships to nexus_app;
 grant select on public.tenants to nexus_app;
 
@@ -125,7 +126,8 @@ select count(*) = 2 and bool_and(tenant_id = :'tenant_b'::uuid) as ok from publi
 \echo CHECK [:ok] with app.tenant_id = tenant B only the two memberships of tenant B are visible
 commit;
 
--- After a transaction-local set_config the session keeps an empty string, not NULL: still zero rows.
+-- Depois de um set_config local da transação, a sessão mantém um texto vazio, não NULL: ainda zero
+-- linhas.
 select current_setting('app.tenant_id', true) = '' as setting_is_empty_string_after_commit;
 select count(*) = 0 as ok from public.memberships \gset
 \echo CHECK [:ok] the connection sees nothing again after the tenant-scoped transaction ended

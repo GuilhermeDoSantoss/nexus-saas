@@ -28,10 +28,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * The plan and usage answer (ENT-05) against the real matrix and plan rules, with a recording
- * reader: every role reads it, in a read-only transaction; the plan in force, its period, the
- * limit, the slots left and the over-limit state follow the same rules as the reservation; a
- * missing counter or baseline fails closed.
+ * A resposta de plano e uso (ENT-05) contra a matriz e as regras de plano reais, com um leitor que
+ * registra o que recebe: todo papel a lê, numa transação só de leitura; o plano em vigor, o
+ * período, o limite, as vagas que restam e o excesso seguem as mesmas regras da reserva; a falta do
+ * contador ou do FREE de base é recusada por segurança.
  */
 class DefaultGetEntitlementSummaryUseCaseTest {
 
@@ -64,7 +64,7 @@ class DefaultGetEntitlementSummaryUseCaseTest {
                 return reading;
               });
 
-  /** Decision D3: every role reads the plan and usage. */
+  /** Decisão D3: todo papel lê o plano e o uso. */
   @ParameterizedTest
   @EnumSource(TenantRole.class)
   void everyRoleReadsThePlanInOneReading(TenantRole role) {
@@ -82,7 +82,7 @@ class DefaultGetEntitlementSummaryUseCaseTest {
     assertThat(usage.asOf()).isEqualTo(AT);
   }
 
-  /** A PRO period in force shows PRO, its dates and its limit. */
+  /** Um período PRO em vigor mostra PRO, as datas e o limite dele. */
   @Test
   void aPaidPeriodInForceShowsItsDatesAndLimit() {
     Instant starts = AT.minus(Duration.ofDays(3));
@@ -101,7 +101,10 @@ class DefaultGetEntitlementSummaryUseCaseTest {
     assertThat(usage.slotsLeft()).isEqualTo(43);
   }
 
-  /** After a PRO period ends, eight active projects are over FREE: zero slots, over the limit. */
+  /**
+   * Depois do fim de um período PRO, oito projetos ativos ficam acima do FREE: zero vagas, acima do
+   * limite.
+   */
   @Test
   void anEndedPaidPeriodLeavesTheOrganizationOverTheFreeLimit() {
     PlanPeriod ended =
@@ -121,7 +124,7 @@ class DefaultGetEntitlementSummaryUseCaseTest {
     assertThat(usage.overLimit()).isTrue();
   }
 
-  /** No counter, or no FREE baseline: an internal error, never an answer without limits. */
+  /** Sem contador, ou sem FREE de base: um erro interno, nunca uma resposta sem limites. */
   @Test
   void aBrokenProvisioningFailsClosed() {
     assertThatThrownBy(() -> get.execute(access(TenantRole.OWNER)))

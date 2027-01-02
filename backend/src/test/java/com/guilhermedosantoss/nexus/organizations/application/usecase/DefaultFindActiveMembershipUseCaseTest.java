@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** The published membership lookup of {@code organizations} ({@code ISO-06}). */
+/** A consulta de membership publicada por {@code organizations} ({@code ISO-06}). */
 class DefaultFindActiveMembershipUseCaseTest {
 
   private static final TenantId ORGANIZATION = new TenantId(UUID.randomUUID());
@@ -34,7 +34,7 @@ class DefaultFindActiveMembershipUseCaseTest {
         .isEmpty();
   }
 
-  /** A lookup that lost its organization filter must fail, not hand over another tenant. */
+  /** Uma consulta que perdeu o filtro de organização tem de falhar, e não entregar outro tenant. */
   @Test
   void anAnswerAboutAnotherOrganizationIsRefused() {
     ActiveMembership elsewhere = membershipIn(new TenantId(UUID.randomUUID()));
@@ -65,7 +65,7 @@ class DefaultFindActiveMembershipUseCaseTest {
     assertThatNullPointerException().isThrownBy(() -> new DefaultFindActiveMembershipUseCase(null));
   }
 
-  /** The query never prints the subject, which identifies a person. */
+  /** A consulta nunca imprime o subject, que identifica uma pessoa. */
   @Test
   void theQueryDoesNotPrintTheSubject() {
     assertThat(QUERY.toString()).doesNotContain("subject=").contains(ORGANIZATION.toString());

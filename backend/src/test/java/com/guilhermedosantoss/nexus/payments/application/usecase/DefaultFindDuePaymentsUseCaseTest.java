@@ -12,9 +12,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The size of a round of the reconciliation (PAY-06). It is a rule, and not a detail: payments are
- * asked about one after the other, so it bounds how long a round lasts with a slow provider, and
- * the alert of a stopped reconciliation counts on a round ending within ten minutes.
+ * O tamanho de uma rodada da reconciliação (PAY-06). É uma regra, e não um detalhe: os pagamentos
+ * são consultados um depois do outro, então ele limita quanto uma rodada dura com um provedor
+ * lento, e o alerta de reconciliação parada conta com uma rodada terminar em até dez minutos.
  */
 class DefaultFindDuePaymentsUseCaseTest {
 

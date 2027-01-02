@@ -43,14 +43,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The shared cursor pagination ({@code API-02}) as clients see it, over HTTP, on the three
- * paginated lists that use it: members, collaborators and invitations.
+ * A paginação compartilhada por cursor ({@code API-02}) como os clientes a veem, por HTTP, em três
+ * listas paginadas que a usam: membros, colaboradores e convites.
  *
- * <p>What it proves: pages follow the list's total order with the identifier as tie-breaker, the
- * last page has no cursor, the bounds are the published ones, an invalid cursor is a problem
- * document that echoes nothing, and a cursor neither carries authorization nor crosses lists,
- * filters or organizations. It also states, as tests, what keyset pagination does and does not
- * promise when the list changes between two requests.
+ * <p>O que prova: as páginas seguem a ordem total da lista, com o identificador como desempate; a
+ * última página não tem cursor; os limites são os publicados; um cursor inválido é um documento de
+ * problema que não repete nada; e um cursor nem carrega autorização nem atravessa listas, filtros
+ * ou organizações. Também declara, em forma de testes, o que a paginação por chave promete e o que
+ * não promete quando a lista muda entre duas requisições.
  */
 @IntegrationTest
 class CursorPaginationHttpIntegrationTest {
@@ -78,7 +78,7 @@ class CursorPaginationHttpIntegrationTest {
     this.port = port;
   }
 
-  /** Organization A with Ana (OWNER) and six more members; organization B with Ana and two. */
+  /** A organização A com Ana (OWNER) e mais seis membros; a organização B com Ana e mais dois. */
   @BeforeEach
   void twoOrganizations() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
@@ -105,11 +105,11 @@ class CursorPaginationHttpIntegrationTest {
     membersOfA.sort(Comparator.comparing(IdentityId::toString));
   }
 
-  // ------------------------------------------------------------------------------ the page walk
+  // ------------------------------------------------------------------------ o percurso das páginas
 
   /**
-   * Scenarios 1 to 3, 7 and 18: limit 3 over seven members gives 3, 3 and 1, in identifier order,
-   * each member exactly once, and the last page carries no cursor.
+   * Cenários 1 a 3, 7 e 18: limite 3 sobre sete membros dá 3, 3 e 1, na ordem dos identificadores,
+   * cada membro exatamente uma vez, e a última página não leva cursor.
    */
   @Test
   void pagesFollowTheTotalOrderAndTheLastHasNoCursor() {
@@ -120,7 +120,7 @@ class CursorPaginationHttpIntegrationTest {
     assertThat(identities(pages)).containsExactlyElementsOf(ids(membersOfA));
   }
 
-  /** Scenarios 6 and 8: exactly a page is one page; without a limit the default of 50 applies. */
+  /** Cenários 6 e 8: exatamente uma página é uma página só; sem um limite vale o padrão de 50. */
   @Test
   void exactlyAPageAndTheDefaultLimitGiveOneLastPage() {
     JsonNode exact = page("/members?status=ACTIVE&limit=7", a);
@@ -132,7 +132,7 @@ class CursorPaginationHttpIntegrationTest {
     assertThat(byDefault.get("nextCursor").isNull()).isTrue();
   }
 
-  /** Scenarios 4, 5 and 9: an empty list, a single item, and the maximum limit. */
+  /** Cenários 4, 5 e 9: uma lista vazia, um item só e o limite máximo. */
   @Test
   void anEmptyListASingleItemAndTheMaximumLimit() {
     JsonNode empty = page("/invitations?limit=100", a);
@@ -145,7 +145,7 @@ class CursorPaginationHttpIntegrationTest {
     assertThat(single.get("nextCursor").isNull()).isTrue();
   }
 
-  /** Scenarios 10 to 12 and 28: limits outside 1 to 100 are a validation problem document. */
+  /** Cenários 10 a 12 e 28: limites fora de 1 a 100 são um documento de problema de validação. */
   @ParameterizedTest
   @ValueSource(strings = {"0", "-1", "101"})
   void aLimitOutsideTheBoundsIsAValidationProblem(String limit) {
@@ -154,8 +154,8 @@ class CursorPaginationHttpIntegrationTest {
   }
 
   /**
-   * Scenario 17: invitations created in the same instant are ordered by identifier, so a walk with
-   * limit 2 visits each once and in a deterministic order.
+   * Cenário 17: convites criados no mesmo instante são ordenados pelo identificador, então um
+   * percurso com limite 2 visita cada um uma vez e numa ordem determinística.
    */
   @Test
   void itemsWithTheSameSortValueAreOrderedByIdentifier() throws SQLException {
@@ -170,10 +170,11 @@ class CursorPaginationHttpIntegrationTest {
     assertThat(field(pages, "id")).containsExactlyElementsOf(expected);
   }
 
-  // --------------------------------------------------------------------- what a cursor cannot do
+  // ---------------------------------------------------------------- o que um cursor não pode fazer
 
   /**
-   * Scenarios 13 to 16 and 28: invalid cursors are refused with the list's code, echoing nothing.
+   * Cenários 13 a 16 e 28: cursores inválidos são recusados com o código da lista, sem repetir
+   * nada.
    */
   @ParameterizedTest
   @ValueSource(
@@ -192,9 +193,9 @@ class CursorPaginationHttpIntegrationTest {
   }
 
   /**
-   * Scenarios 21 and 22: a cursor continues only its own list and filter. An invitation cursor on
-   * the member list, a member cursor on the collaboration view or under another status, and a
-   * collaborator cursor on invitations are all refused.
+   * Cenários 21 e 22: um cursor só continua a própria lista e o próprio filtro. Um cursor de
+   * convites na lista de membros, um de membros na visão de colaboração ou sob outra situação, e um
+   * de colaboradores nos convites são todos recusados.
    */
   @Test
   void aCursorDoesNotCrossListsOrFilters() {
@@ -223,8 +224,9 @@ class CursorPaginationHttpIntegrationTest {
   }
 
   /**
-   * Scenarios 19 and 25: a cursor taken in organization A and sent to organization B continues B's
-   * own list from that position. It is a position, not an authorization: nothing of A appears.
+   * Cenários 19 e 25: um cursor obtido na organização A e enviado à organização B continua a lista
+   * da própria B a partir daquela posição. Ele é uma posição, e não uma autorização: nada de A
+   * aparece.
    */
   @Test
   void aCursorFromAnotherOrganizationOnlyPositionsThisOne() {
@@ -238,8 +240,9 @@ class CursorPaginationHttpIntegrationTest {
   }
 
   /**
-   * Scenario 20: the next page is a new request, resolved and authorized again. A member removed
-   * after reading the first page is refused on the second, whatever cursor they hold.
+   * Cenário 20: a próxima página é uma requisição nova, resolvida e autorizada de novo. Um membro
+   * removido depois de ler a primeira página é recusado na segunda, seja qual for o cursor que
+   * tenha.
    */
   @Test
   void aMemberRemovedBetweenPagesCannotReadTheNext() throws SQLException {
@@ -266,23 +269,23 @@ class CursorPaginationHttpIntegrationTest {
         "tenant.not_found");
   }
 
-  // -------------------------------------------------------- changes between two requests
+  // --------------------------------------------------------------- mudanças entre duas requisições
 
   /**
-   * Scenarios 23 and 24, the guarantee keyset pagination gives: while the list changes, an item is
-   * never shown twice, an item removed before its page is not shown, and an item added after the
-   * current position appears in a later page. An item added before the position is not seen in this
-   * walk; it is in the next one. There is no snapshot across requests.
+   * Cenários 23 e 24, a garantia que a paginação por chave dá: enquanto a lista muda, um item nunca
+   * é mostrado duas vezes, um item removido antes da página dele não é mostrado, e um acrescentado
+   * depois da posição atual aparece numa página seguinte. Um item acrescentado antes da posição não
+   * é visto neste percurso; é visto no próximo. Não há retrato único entre requisições.
    */
   @Test
   void changesBetweenPagesNeverRepeatAnItem() throws SQLException {
     JsonNode first = page("/members?status=ACTIVE&limit=3", a);
     String position = first.get("items").get(2).get("identityId").asString();
     String requester = anaIdentity.identityId().toString();
-    // The member revoked is one not yet seen, and never Ana, who walks the list: identifiers are
-    // random, and revoking her would end the walk with 404 (every page is authorized again), which
-    // aMemberRemovedBetweenPagesCannotReadTheNext proves on its own. This scenario is about the
-    // list changing under a reader who keeps her access.
+    // O membro revogado é um que ainda não foi visto, e nunca Ana, que percorre a lista: os
+    // identificadores são aleatórios, e revogá-la encerraria o percurso com 404 (cada página é
+    // autorizada de novo), o que aMemberRemovedBetweenPagesCannotReadTheNext prova por si. Este
+    // cenário é sobre a lista mudar debaixo de quem lê e mantém o acesso.
     List<String> unseen =
         ids(membersOfA).stream()
             .filter(id -> id.compareTo(position) > 0)
@@ -300,7 +303,7 @@ class CursorPaginationHttpIntegrationTest {
     assertThat(seen.contains(added.toString())).isEqualTo(added.toString().compareTo(position) > 0);
   }
 
-  /** Scenario 27: the response shape of the three lists is unchanged: items and nextCursor. */
+  /** Cenário 27: a forma da resposta das três listas não mudou: items e nextCursor. */
   @Test
   void theResponseShapeIsUnchanged() {
     for (String list :
@@ -311,7 +314,7 @@ class CursorPaginationHttpIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private List<JsonNode> walk(String first, TenantId tenant) {
     List<JsonNode> pages = new ArrayList<>();
@@ -385,9 +388,9 @@ class CursorPaginationHttpIntegrationTest {
   }
 
   /**
-   * Gives every invitation of the organization the same creation instant, keeping the seven-day
-   * validity the table requires. The transition trigger refuses any change of a pending invitation,
-   * so the fixture writes with triggers off, as the superuser, in its own session.
+   * Dá a todos os convites da organização o mesmo instante de criação, mantendo a validade de sete
+   * dias que a tabela exige. O trigger de transição recusa qualquer mudança de um convite pendente,
+   * então a preparação grava com os triggers desligados, como o superusuário, numa sessão própria.
    */
   private static void sameCreationInstant(TenantId tenant) throws SQLException {
     try (Connection superuser = PostgresTestDatabase.shared().connectAsSuperuser();

@@ -25,37 +25,39 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Default {@link CreateProjectUseCase}.
+ * O {@link CreateProjectUseCase} padrão.
  *
- * <p><b>Order, and why.</b>
+ * <p><b>A ordem, e o motivo dela.</b>
  *
  * <ol>
- *   <li>Before any connection: the permission matrix for the role the request was resolved with,
- *       and the name and description rules. A MEMBER, a VIEWER or invalid input never touches the
- *       database.
- *   <li>In one read-write tenant transaction:
+ *   <li>Antes de qualquer conexão: a matriz de permissões para o papel com que a requisição foi
+ *       resolvida e as regras do nome e da descrição. Um MEMBER, um VIEWER ou uma entrada inválida
+ *       nunca chegam ao banco.
+ *   <li>Numa transação de tenant de escrita:
  *       <ol>
- *         <li>Take a quota slot ({@code entitlements}): the usage counter is locked for update, the
- *             plan in force decides the limit, and the counter advances, or the creation is refused
- *             with {@code 409}.
- *         <li>Lock the caller's membership against change ({@code organizations}) and decide again
- *             with the role it holds now: a member revoked or demoted while the request was in
- *             flight creates nothing ({@code 404} or {@code 403}), and cannot be changed until this
- *             transaction ends, so the decision holds at commit.
- *         <li>Insert the project and assign its creator to it (FR-PRJ-02: a MANAGER keeps access to
- *             the project they created, PRJ-02 reads it).
- *         <li>Record {@code project.created}, last. It names the project, never its name or text.
+ *         <li>Pega uma vaga da quota ({@code entitlements}): o contador de uso é travado para
+ *             atualização, o plano em vigor decide o limite, e o contador avança, ou a criação é
+ *             recusada com {@code 409}.
+ *         <li>Trava a membership de quem chama contra mudança ({@code organizations}) e decide de
+ *             novo com o papel que ele tem agora: um membro revogado ou rebaixado com a requisição
+ *             em andamento não cria nada ({@code 404} ou {@code 403}) e não pode ser mudado até
+ *             esta transação terminar, então a decisão vale na confirmação.
+ *         <li>Insere o projeto e coloca nele quem o criou (FR-PRJ-02: um MANAGER mantém o acesso ao
+ *             projeto que criou; é o que PRJ-02 lê).
+ *         <li>Registra {@code project.created}, por último. O evento nomeia o projeto, nunca o nome
+ *             ou o texto dele.
  *       </ol>
  * </ol>
  *
- * <p><b>Locks.</b> On existing rows: the organization's usage counter, then the caller's
- * membership, the order of ADR-006 ({@code usage} before {@code memberships}). The project and
- * assignment rows are new, so no other transaction can be waiting for them. Member administration
- * locks memberships and never the usage counter, so the two cannot wait for each other in a cycle.
+ * <p><b>Locks.</b> Em linhas que já existem: o contador de uso da organização e depois a membership
+ * de quem chama, a ordem da ADR-006 ({@code usage} antes de {@code memberships}). As linhas do
+ * projeto e da participação são novas, então nenhuma outra transação pode estar esperando por elas.
+ * A administração de membros trava memberships e nunca o contador de uso, então as duas não podem
+ * esperar uma pela outra em ciclo.
  *
- * <p><b>Atomicity.</b> Any failure after the slot was taken (role re-check, insert, assignment,
- * audit) rolls the whole transaction back, the counter included: there is no reservation to
- * release, and none can be left behind.
+ * <p><b>Atomicidade.</b> Qualquer falha depois de a vaga ser ocupada (a nova conferência do papel,
+ * a inserção, a participação, a auditoria) desfaz a transação inteira, o contador incluído: não há
+ * reserva a devolver, e nenhuma pode ficar para trás.
  */
 public final class DefaultCreateProjectUseCase implements CreateProjectUseCase {
 
@@ -115,7 +117,8 @@ public final class DefaultCreateProjectUseCase implements CreateProjectUseCase {
         });
   }
 
-  // The role the caller holds now, under a lock held until commit, asked to the matrix again.
+  // O papel que quem chama tem agora, sob um lock que dura até a confirmação, perguntado de novo à
+  // matriz.
   private void requireStillAllowed(TenantContext context) {
     TenantRole role = membershipRole.execute(context).orElseThrow(TenantNotFoundException::new);
     if (!guard.decideForRole(role, Permission.PROJECT_CREATE, ResourceFacts.none()).allowed()) {

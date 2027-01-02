@@ -14,39 +14,42 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
- * Translates an exception thrown by a servlet filter into the application's error document, while
- * the request is still being processed.
+ * Traduz uma exceção lançada por um filtro de servlet no documento de erro da aplicação, enquanto a
+ * requisição ainda está sendo processada.
  *
- * <p>Why it exists: the MVC exception handler only sees what happens inside the dispatcher servlet.
- * An exception thrown earlier (by the security filter chain when the identity provider's keys
- * cannot be fetched, or by any other filter) would travel up to the servlet container, which logs
- * it with its own logger and stack trace, outside the logging context of the request, and only then
- * dispatches to the error page, where it would be logged a second time. During an identity provider
- * outage that is two stack traces per request, one of them without a correlation id.
+ * <p>Por que existe: o tratador de exceções do MVC só vê o que acontece dentro do dispatcher
+ * servlet. Uma exceção lançada antes (pela cadeia de segurança, quando as chaves do provedor de
+ * identidade não podem ser buscadas, ou por qualquer outro filtro) subiria até o contêiner de
+ * servlets, que a registra com o logger e a pilha de chamadas dele, fora do contexto de log da
+ * requisição, e só então despacha para a página de erro, onde ela seria registrada pela segunda
+ * vez. Numa queda do provedor de identidade, são duas pilhas de chamadas por requisição, uma delas
+ * sem identificador de correlação.
  *
- * <p>This filter catches the exception first and hands it to the same resolver the controllers use,
- * so the failure is classified by one set of rules, answered once and logged once with the
- * correlation id.
+ * <p>Este filtro pega a exceção antes e a entrega ao mesmo resolvedor que os controllers usam,
+ * então a falha é classificada por um só conjunto de regras, respondida uma vez e registrada uma
+ * vez, com o identificador de correlação.
  *
- * <p>Ordering is part of the contract:
+ * <p>A ordem faz parte do contrato:
  *
  * <ul>
- *   <li>it runs after {@code CorrelationIdFilter}, so the logging context still holds the id when
- *       the problem is logged;
- *   <li>it runs before the security filter chain and every other filter that can fail, so their
- *       exceptions pass through it.
+ *   <li>ele roda depois de {@code CorrelationIdFilter}, então o contexto de log ainda tem o
+ *       identificador quando o problema é registrado;
+ *   <li>ele roda antes da cadeia de segurança e de todo outro filtro que pode falhar, então as
+ *       exceções deles passam por aqui.
  * </ul>
  *
- * <p>What is deliberately left to the container, and therefore to {@link ContainerErrorController}:
+ * <p>O que é deixado de propósito para o contêiner e, portanto, para {@link
+ * ContainerErrorController}:
  *
  * <ul>
- *   <li>{@code java.lang.Error}: never caught here;
- *   <li>{@code IOException}: in a filter chain it almost always means the client went away, and
- *       there is nobody left to answer;
- *   <li>a response that is already committed: nothing can be rewritten, so the exception is thrown
- *       again unchanged;
- *   <li>an exception the resolver could not render (it returns {@code null}): thrown again;
- *   <li>statuses set with {@code sendError}, which are not exceptions.
+ *   <li>{@code java.lang.Error}: nunca é capturado aqui;
+ *   <li>{@code IOException}: numa cadeia de filtros, quase sempre quer dizer que o cliente foi
+ *       embora, e não há a quem responder;
+ *   <li>uma resposta já enviada: nada pode ser reescrito, então a exceção é lançada de novo, sem
+ *       mudança;
+ *   <li>uma exceção que o resolvedor não conseguiu responder (ele devolve {@code null}): é lançada
+ *       de novo;
+ *   <li>status postos por {@code sendError}, que não são exceções.
  * </ul>
  */
 @Component
@@ -54,19 +57,19 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 class ProblemTranslationFilter extends OncePerRequestFilter {
 
   /**
-   * Two positions after the correlation id filter. The position in between is used by the HTTP
-   * observation filter of Spring Boot, which has to stay outside this filter: it reads the final
-   * status of the response, and here an exception has already become that status.
+   * Duas posições depois do filtro do identificador de correlação. A posição entre os dois é do
+   * filtro de observação HTTP do Spring Boot, que tem de ficar por fora deste: ele lê o status
+   * final da resposta, e aqui uma exceção já virou esse status.
    */
   static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 2;
 
   private final HandlerExceptionResolver exceptionResolver;
 
   /**
-   * Creates the filter.
+   * Cria o filtro.
    *
-   * @param exceptionResolver the composite MVC resolver. The qualifier is required: several beans
-   *     implement the interface and only this one reaches the global exception handler
+   * @param exceptionResolver o resolvedor composto do MVC. O qualificador é obrigatório: vários
+   *     beans implementam a interface, e só este alcança o tratador global de exceções
    */
   ProblemTranslationFilter(
       @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
@@ -87,25 +90,26 @@ class ProblemTranslationFilter extends OncePerRequestFilter {
   }
 
   /**
-   * Asks the MVC resolver to write the error document.
+   * Pede ao resolvedor do MVC que escreva o documento de erro.
    *
-   * @return {@code false} when no handler took the exception, so the caller lets it propagate
+   * @return {@code false} quando nenhum tratador aceitou a exceção, para quem chama a deixar seguir
    */
   private boolean render(
       Exception failure, HttpServletRequest request, HttpServletResponse response) {
     Throwable cause = failure;
     while (cause instanceof ServletException wrapper && wrapper.getCause() != null) {
-      // The dispatcher servlet wraps what it could not handle; the cause is what is classified.
+      // O dispatcher servlet embrulha o que não conseguiu tratar; o que é classificado é a causa.
       cause = wrapper.getCause();
     }
     if (!(cause instanceof Exception exception)) {
       return false;
     }
-    // Discards anything buffered before the failure, so the error document is the whole body.
-    // The resolver then sets the status and the content type.
+    // Descarta o que estava no buffer antes da falha, para o documento de erro ser o corpo inteiro.
+    // O resolvedor escreve então o status e o tipo do conteúdo.
     response.resetBuffer();
-    // The filters between this one and the security chains refuse before a chain wrote anything. An
-    // exception that crossed a chain finds the headers written: the chain does it on the way out.
+    // Os filtros entre este e as cadeias de segurança recusam antes de uma cadeia escrever qualquer
+    // coisa. Uma exceção que atravessou uma cadeia encontra os cabeçalhos escritos: a cadeia faz
+    // isso na saída.
     ApiResponseHeaders.addMissingTo(response);
     return exceptionResolver.resolveException(request, response, null, exception) != null;
   }

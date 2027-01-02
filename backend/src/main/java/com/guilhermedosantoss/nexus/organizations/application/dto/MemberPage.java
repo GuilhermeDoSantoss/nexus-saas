@@ -7,28 +7,29 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * One page of the administrative member list ({@code ACC-02}).
+ * Uma página da lista administrativa de membros ({@code ACC-02}).
  *
- * <p>Display names ({@code GOV-27}) come for active members that have one; a removed member has
- * none here, because the restricted read answers only for active members of the organization.
+ * <p>Os nomes de exibição ({@code GOV-27}) vêm para os membros ativos que têm um; um membro
+ * removido não tem nome aqui, porque a leitura restrita só responde sobre membros ativos da
+ * organização.
  *
- * @param members the members of this page, in identity order
- * @param displayNames the display names of those of them that are active and have one
- * @param continueAfter where the next page starts, or empty when this is the last page
+ * @param members os membros desta página, na ordem da identidade
+ * @param displayNames os nomes de exibição dos que estão ativos e têm um
+ * @param continueAfter onde a próxima página começa, ou vazio quando esta é a última
  */
 public record MemberPage(
     List<MemberSummary> members,
     Map<IdentityId, String> displayNames,
     Optional<IdentityId> continueAfter) {
 
-  /** Freezes the list and the names. */
+  /** Congela a lista e os nomes. */
   public MemberPage {
     members = List.copyOf(Objects.requireNonNull(members, "members"));
     displayNames = Map.copyOf(Objects.requireNonNull(displayNames, "displayNames"));
     Objects.requireNonNull(continueAfter, "continueAfter");
   }
 
-  /** The display name of {@code member}, if it has one. */
+  /** O nome de exibição de {@code member}, se houver. */
   public Optional<String> displayNameOf(IdentityId member) {
     return Optional.ofNullable(displayNames.get(member));
   }

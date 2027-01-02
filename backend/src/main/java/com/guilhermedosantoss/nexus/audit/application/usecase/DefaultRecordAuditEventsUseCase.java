@@ -9,8 +9,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Builds one {@link AuditEvent} per resource, which validates each exactly as a single record is
- * validated, and hands them to the trail as one batch.
+ * Monta um {@link AuditEvent} por recurso, o que valida cada um exatamente como um registro isolado
+ * é validado, e os entrega à trilha num lote só.
  */
 public final class DefaultRecordAuditEventsUseCase implements RecordAuditEventsUseCase {
 

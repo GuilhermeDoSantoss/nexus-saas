@@ -1,5 +1,5 @@
 /**
- * HTTP edge of {@code audit} on the browser surface (AUD-03): the read of the organization's trail.
- * Validates and converts the filters, delegates, translates; the rules are the use case's.
+ * Borda HTTP de {@code audit} na superfície do navegador (AUD-03): a leitura da trilha da
+ * organização. Valida e converte os filtros, delega e traduz; as regras são do caso de uso.
  */
 package com.guilhermedosantoss.nexus.audit.adapter.inbound.web;

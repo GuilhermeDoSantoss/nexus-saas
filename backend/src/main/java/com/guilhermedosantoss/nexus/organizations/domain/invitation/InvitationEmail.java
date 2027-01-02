@@ -3,33 +3,37 @@ package com.guilhermedosantoss.nexus.organizations.domain.invitation;
 import java.util.Locale;
 
 /**
- * The intended recipient of an invitation ({@code ACC-03}), normalized once so that creation, the
- * duplicate check, the listing and the acceptance ({@code ACC-04}, {@code GOV-30}) all compare the
- * same value.
+ * O destinatário de um convite ({@code ACC-03}), normalizado uma vez, para a criação, a conferência
+ * de duplicata, a listagem e a aceitação ({@code ACC-04}, {@code GOV-30}) compararem todas o mesmo
+ * valor.
  *
- * <p>Normalization: surrounding whitespace trimmed, the whole address in lower case (the identity
- * provider stores addresses in lower case, so the comparison at acceptance stays exact). No
- * provider-specific rewriting (dots or plus aliases are kept): two such addresses may belong to two
- * people. Validation is deliberately structural (one {@code @}, a dotted domain, no whitespace or
- * control characters, at most 254 characters with a local part of at most 64); whether the address
- * exists is never checked, and nothing reveals whether it belongs to someone on the platform.
+ * <p>Normalização: os espaços das pontas são aparados e o endereço inteiro vai para minúsculas (o
+ * provedor de identidade guarda os endereços em minúsculas, então a comparação na aceitação
+ * continua exata). Nenhuma reescrita própria de um provedor (pontos e sufixos com "+" são
+ * mantidos): dois endereços assim podem ser de duas pessoas. A validação é só estrutural, de
+ * propósito (um {@code @}, um domínio com ponto, sem espaços nem caracteres de controle, no máximo
+ * 254 caracteres, com uma parte local de no máximo 64); nunca se confere se o endereço existe, e
+ * nada revela se ele é de alguém da plataforma.
  *
- * <p>The {@code invitations_email_valid} constraint mirrors these rules.
+ * <p>A constraint {@code invitations_email_valid} repete estas regras.
  */
 public record InvitationEmail(String value) {
 
-  /** Shortest address accepted ({@code a@b.co}). Public: the API contract publishes it. */
+  /** O menor endereço aceito ({@code a@b.co}). É público: o contrato da API o publica. */
   public static final int MINIMUM_LENGTH = 6;
 
-  /** Longest address accepted (RFC 5321 path limit). Public: the API contract publishes it. */
+  /**
+   * O maior endereço aceito (limite de caminho da RFC 5321). É público: o contrato da API o
+   * publica.
+   */
   public static final int MAXIMUM_LENGTH = 254;
 
   private static final int MAXIMUM_LOCAL_PART = 64;
 
   /**
-   * Accepts only an already normalized, valid address; use {@link #of(String)} for input.
+   * Só aceita um endereço válido e já normalizado; para entrada, use {@link #of(String)}.
    *
-   * @throws InvalidInvitationEmailException if the value is not normalized or not valid
+   * @throws InvalidInvitationEmailException se o valor não está normalizado ou não é válido
    */
   public InvitationEmail {
     if (value == null
@@ -42,13 +46,13 @@ public record InvitationEmail(String value) {
   }
 
   /**
-   * One {@code @} after a local part of 1 to 64 characters, no whitespace or control character
-   * anywhere, and a domain with a dot that is neither its first nor its last character. The same
-   * rule as the former expression {@code [^@\s\p{Cntrl}]{1,64}@[^@\s\p{Cntrl}]+\.[^@\s\p{Cntrl}]+}
-   * and as the {@code invitations_email_valid} constraint, checked in one linear pass: that
-   * expression could split the domain at any of its dots and backtrack polynomially on input such
-   * as {@code !@!.!.!.…}, and the address now also comes from the identity provider ({@code
-   * ACC-04}).
+   * Um {@code @} depois de uma parte local de 1 a 64 caracteres, nenhum espaço ou caractere de
+   * controle em lugar nenhum e um domínio com um ponto que não é nem o primeiro nem o último
+   * caractere dele. É a mesma regra da expressão anterior {@code
+   * [^@\s\p{Cntrl}]{1,64}@[^@\s\p{Cntrl}]+\.[^@\s\p{Cntrl}]+} e da constraint {@code
+   * invitations_email_valid}, conferida numa passada linear: aquela expressão podia dividir o
+   * domínio em qualquer um dos pontos dele e retroceder em tempo polinomial com uma entrada como
+   * {@code !@!.!.!.…}, e agora o endereço também vem do provedor de identidade ({@code ACC-04}).
    */
   private static boolean hasAddressShape(String value) {
     int at = value.indexOf('@');
@@ -57,7 +61,7 @@ public record InvitationEmail(String value) {
     }
     for (int index = 0; index < value.length(); index++) {
       char character = value.charAt(index);
-      // \s and \p{Cntrl} together are exactly U+0000 to U+0020 and U+007F.
+      // \s e \p{Cntrl} juntos são exatamente U+0000 a U+0020 e U+007F.
       if (character <= ' ' || character == '\u007f') {
         return false;
       }
@@ -67,7 +71,7 @@ public record InvitationEmail(String value) {
     return firstInnerDot > 0 && firstInnerDot < domain.length() - 1;
   }
 
-  /** Normalizes and validates an address supplied by the inviter. */
+  /** Normaliza e valida um endereço informado por quem convida. */
   public static InvitationEmail of(String text) {
     if (text == null) {
       throw new InvalidInvitationEmailException();
@@ -75,7 +79,7 @@ public record InvitationEmail(String value) {
     return new InvitationEmail(text.strip().toLowerCase(Locale.ROOT));
   }
 
-  /** An address is personal data: it never goes to logs or exception messages through this type. */
+  /** Um endereço é dado pessoal: por este tipo, ele nunca vai para logs ou mensagens de exceção. */
   @Override
   public String toString() {
     return "InvitationEmail[<redacted>]";

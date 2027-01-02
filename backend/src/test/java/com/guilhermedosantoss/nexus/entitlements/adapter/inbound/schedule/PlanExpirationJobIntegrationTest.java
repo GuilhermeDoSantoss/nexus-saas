@@ -26,12 +26,12 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * The application records by itself that a plan ended (PAY-06): with the routine on, the event
- * appears without anybody asking, and every round is measured. That it is packaged on is proven in
+ * A aplicação registra sozinha que um plano terminou (PAY-06): com a rotina ligada, o evento
+ * aparece sem ninguém pedir, e toda rodada é medida. Que ela vem ligada no pacote está provado em
  * {@code PlanExpirationJobTest}.
  *
- * <p>This context is closed at the end, for the same reason as the one of the reconciliation: its
- * routine would go on recording the periods that the next tests leave unrecorded on purpose.
+ * <p>Este contexto é fechado no fim, pelo mesmo motivo do da reconciliação: a rotina dele
+ * continuaria registrando os períodos que os próximos testes deixam sem registro de propósito.
  */
 @IntegrationTest
 @TestPropertySource(
@@ -67,14 +67,15 @@ class PlanExpirationJobIntegrationTest {
         MembershipRole.OWNER);
     Instant now = Instant.now();
 
-    // Ended before any other that an earlier test left behind, so the first round takes it.
+    // Terminou antes de qualquer outro que um teste anterior tenha deixado, então a primeira rodada
+    // o pega.
     ProjectQuotaScenario.paidPeriod(
         tenant, "ACTIVE", now.minus(Duration.ofDays(900)), now.minus(Duration.ofDays(870)));
 
     waitFor(() -> ProjectQuotaScenario.audited(tenant, "subscription.expired") == 1);
   }
 
-  /** With the same names and labels as the reconciliation, so the same panels can show it. */
+  /** Com os mesmos nomes e rótulos da reconciliação, para os mesmos painéis poderem mostrá-la. */
   @Test
   void everyRoundIsMeasuredWithItsOutcome() throws SQLException {
     waitFor(() ->

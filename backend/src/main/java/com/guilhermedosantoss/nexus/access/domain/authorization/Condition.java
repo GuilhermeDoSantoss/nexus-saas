@@ -4,14 +4,14 @@ import com.guilhermedosantoss.nexus.shared.domain.authorization.ResourceFacts;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 
 /**
- * A condition on the resource that some cells of the matrix attach to a permission.
+ * Uma condição do recurso que algumas células da matriz associam a uma permissão.
  *
- * <p>Each condition reads one fact the use case verified. A fact that was not stated does not
- * satisfy the condition: an incomplete question is a denial, never a grant.
+ * <p>Cada condição lê um fato que o caso de uso conferiu. Um fato não informado não atende à
+ * condição: uma pergunta incompleta é uma recusa, nunca uma concessão.
  */
 enum Condition {
 
-  /** The member is assigned to the project (note N4 of the access matrix). */
+  /** O membro participa do projeto (nota N4 da matriz de acesso). */
   ASSIGNED_TO_PROJECT {
     @Override
     boolean isSatisfiedBy(ResourceFacts facts) {
@@ -19,7 +19,7 @@ enum Condition {
     }
   },
 
-  /** The member is the person responsible for the task (note N5). */
+  /** O membro é o responsável pela tarefa (nota N5). */
   RESPONSIBLE_FOR_TASK {
     @Override
     boolean isSatisfiedBy(ResourceFacts facts) {
@@ -27,7 +27,7 @@ enum Condition {
     }
   },
 
-  /** The member acted upon is not an OWNER (note N2, decision GOV-16). */
+  /** O membro sobre quem se age não é OWNER (nota N2, decisão GOV-16). */
   TARGET_IS_NOT_OWNER {
     @Override
     boolean isSatisfiedBy(ResourceFacts facts) {
@@ -36,8 +36,8 @@ enum Condition {
   },
 
   /**
-   * The role being granted is not OWNER: the limit of an ADMIN (notes N1 and N2, decision GOV-16).
-   * An OWNER grants any role, OWNER included (GOV-25, decision C).
+   * O papel concedido não é OWNER: o limite de um ADMIN (notas N1 e N2, decisão GOV-16). Um OWNER
+   * concede qualquer papel, inclusive OWNER (GOV-25, decisão C).
    */
   GRANTED_ROLE_IS_NOT_OWNER {
     @Override

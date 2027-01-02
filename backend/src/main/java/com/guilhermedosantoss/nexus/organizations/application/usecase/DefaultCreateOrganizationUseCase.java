@@ -23,27 +23,29 @@ import com.guilhermedosantoss.nexus.shared.domain.idempotency.RequestFingerprint
 import java.util.Objects;
 
 /**
- * Default {@link CreateOrganizationUseCase}.
+ * O {@link CreateOrganizationUseCase} padrão.
  *
- * <p><b>Order, and why.</b> Input is validated and normalized before any connection is taken. Then,
- * in the one transaction {@link TenantProvisioning} opens for a new organization identifier:
+ * <p><b>A ordem, e o motivo dela.</b> A entrada é validada e normalizada antes de qualquer conexão
+ * ser usada. Depois, na única transação que {@link TenantProvisioning} abre para um identificador
+ * de organização novo:
  *
  * <ol>
- *   <li>Register the attempt. It is the first write so that concurrent requests with the same key
- *       serialize on its primary key before anything else happens: the second one waits, then
- *       either replays (the first committed) or proceeds (the first rolled back).
- *   <li>If the attempt was already registered: compare fingerprints and answer the original result
- *       or a conflict. Nothing else is written, and the existing organization is not opened.
- *   <li>Otherwise create the organization (a taken slug fails on its unique index and rolls back
- *       everything, the registration included), the creator's OWNER membership, the FREE plan and
- *       usage counter, and last the audit event, so the event exists only if all the rest does.
+ *   <li>Registra a tentativa. É a primeira escrita, para requisições simultâneas com a mesma chave
+ *       entrarem em fila na chave primária dela antes de qualquer outra coisa: a segunda espera e
+ *       então repete a resposta (a primeira foi confirmada) ou segue (a primeira foi desfeita).
+ *   <li>Se a tentativa já estava registrada: compara as impressões digitais e responde com o
+ *       resultado original ou com um conflito. Nada mais é gravado, e a organização existente não é
+ *       aberta.
+ *   <li>Senão, cria a organização (um slug em uso falha no índice único e desfaz tudo, o registro
+ *       incluído), a membership de OWNER de quem cria, o plano FREE e o contador de uso e, por
+ *       último, o evento de auditoria, para o evento só existir se todo o resto existir.
  * </ol>
  *
- * <p><b>What it never does.</b> It never takes an organization identifier from the caller, never
- * checks "exists?" before inserting (constraints are the barrier, under concurrency too), never
- * reads another module's tables (entitlements and audit are reached through their published use
- * cases, which join this transaction) and never calls anything outside the database while the
- * transaction is open.
+ * <p><b>O que ele nunca faz.</b> Nunca recebe de quem chama um identificador de organização, nunca
+ * confere "existe?" antes de inserir (as constraints são a barreira, também sob concorrência),
+ * nunca lê tabelas de outro módulo (entitlements e audit são alcançados pelos casos de uso
+ * publicados deles, que participam desta transação) e nunca chama nada fora do banco enquanto a
+ * transação está aberta.
  */
 public final class DefaultCreateOrganizationUseCase implements CreateOrganizationUseCase {
 
@@ -104,8 +106,8 @@ public final class DefaultCreateOrganizationUseCase implements CreateOrganizatio
         requests
             .previous(context, key)
             .orElseThrow(() ->
-                // register() said the key is taken and the lookup does not find it: the two
-                // disagree about one committed row, which only a defect can cause.
+                // register() disse que a chave está em uso, e a consulta não a encontra: os dois
+                // discordam sobre uma linha confirmada, o que só um defeito pode causar.
                 new IllegalStateException("A registered provisioning request was not found"));
     if (!previous.fingerprint().equals(fingerprint)) {
       throw new IdempotencyKeyReusedException();

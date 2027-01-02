@@ -10,13 +10,13 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 import java.util.Objects;
 
 /**
- * The permission guard ({@code ACC-01}): the role of a resolved tenant access, checked against the
- * permission matrix.
+ * A guarda de permissões ({@code ACC-01}): o papel de um acesso resolvido, conferido na matriz de
+ * permissões.
  *
- * <p>The role comes only from the {@link TenantAccess}, which only the tenant access resolver can
- * produce for this request from the stored membership. A role of another organization cannot be
- * used: each access carries the role of its own tenant, and the tenant transaction refuses work on
- * any other tenant. No database access, no cache, no state between calls.
+ * <p>O papel só vem do {@link TenantAccess}, que só o resolvedor de acesso à organização pode
+ * produzir para esta requisição, a partir da membership gravada. O papel de outra organização não
+ * pode ser usado: cada acesso leva o papel da própria, e a transação de tenant recusa trabalho em
+ * qualquer outra. Sem acesso ao banco, sem cache e sem estado entre chamadas.
  */
 public final class DefaultPermissionGuard implements PermissionGuard {
 

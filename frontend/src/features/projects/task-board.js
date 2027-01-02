@@ -1,18 +1,17 @@
 /**
- * The board: the tasks of a project in one column for each state.
+ * O quadro: as tarefas de um projeto em uma coluna para cada situação.
  *
- * Every column is a list of its own, read with the filter by state of the API and paged
- * separately. The alternative, reading every task and splitting them here, would show the first
- * page of the project as if it were the whole of it: a project with many finished tasks would
- * have an empty "A fazer".
+ * Cada coluna é uma lista própria, lida com o filtro por situação da API e paginada em separado. A
+ * alternativa, ler todas as tarefas e dividi-las aqui, mostraria a primeira página do projeto como
+ * se fosse ele inteiro: um projeto com muitas tarefas concluídas teria um "A fazer" vazio.
  *
- * - The number beside the name of a column is how many tasks its first page has, followed by "+"
- *   when there are more. The API gives no total, so none is shown. A column that could not be
- *   read shows no number.
- * - After a change of state only the columns involved are read again.
- * - Where the columns do not fit side by side the board scrolls sideways inside itself, and the
- *   page does not. It can be scrolled with the keyboard, which is why the board takes the focus.
- * - Cards may also be dragged (task-drag.js).
+ * - O número ao lado do nome de uma coluna é quantas tarefas a primeira página dela tem, seguido de
+ *   "+" quando há mais. A API não dá total, então nenhum é mostrado. Uma coluna que não pôde ser
+ *   lida não mostra número.
+ * - Depois de uma mudança de situação, só as colunas envolvidas são lidas de novo.
+ * - Onde as colunas não cabem lado a lado, o quadro rola de lado dentro de si, e a página não. Ele
+ *   pode ser rolado pelo teclado, e é por isso que recebe o foco.
+ * - Os cartões também podem ser arrastados (task-drag.js).
  */
 import { pagedList } from '../../shared/components/paged-list.js';
 import { el, render } from '../../shared/utils/dom.js';
@@ -24,12 +23,12 @@ import { TASK_STATUS_CODES, taskStatusPlural } from './task-view.js';
 /** @typedef {import('./tasks-api.js').TaskStatus} TaskStatus */
 
 /**
- * Tasks per page of a column. Five columns share the height of the page, so each shows less than
- * a list does.
+ * Tarefas por página de uma coluna. Cinco colunas dividem a altura da página, então cada uma mostra
+ * menos do que uma lista.
  */
 const COLUMN_PAGE_SIZE = 10;
 
-/** What each column says when nothing is in it. */
+/** O que cada coluna diz quando não há nada nela. */
 const EMPTY = {
   TODO: 'Nada a fazer por aqui.',
   IN_PROGRESS: 'Nenhuma tarefa em andamento.',
@@ -39,11 +38,11 @@ const EMPTY = {
 };
 
 /**
- * Writes how many tasks a column has.
+ * Escreve quantas tarefas uma coluna tem.
  *
- * @param {HTMLElement} target where it is written
- * @param {number} shown how many are in the first page
- * @param {boolean} more whether there are others after them
+ * @param {HTMLElement} target onde é escrito
+ * @param {number} shown quantas há na primeira página
+ * @param {boolean} more se há outras depois delas
  */
 function writeCount(target, shown, more) {
   const words = shown === 1 ? '1 tarefa' : `${shown} tarefas`;
@@ -55,21 +54,22 @@ function writeCount(target, shown, more) {
 }
 
 /**
- * Creates the board.
+ * Cria o quadro.
  *
  * @param {object} options
- * @param {(page: { status: TaskStatus, cursor: string | null, limit: number, signal: AbortSignal }) => Promise<unknown>} options.loadPage
- *   reads one page of the tasks in a state, with the other filters in use
- * @param {import('./task-card.js').TaskActions} options.actions what a card asks of the screen
- * @param {(error: unknown) => boolean} options.onFailure asked first about a read that failed
- *   (paged-list.js)
+ * @param {(page: { status: TaskStatus, cursor: string | null, limit: number, signal: AbortSignal })
+ *   => Promise<unknown>} options.loadPage lê uma página das tarefas em uma situação, com os outros
+ *   filtros em uso
+ * @param {import('./task-card.js').TaskActions} options.actions o que um cartão pede à tela
+ * @param {(error: unknown) => boolean} options.onFailure perguntada primeiro sobre uma leitura que
+ *   falhou (paged-list.js)
  * @returns {{
  *   element: HTMLElement,
  *   open: () => void,
  *   refresh: (statuses?: TaskStatus[]) => Promise<void>,
  *   cancel: () => void,
- * }} `refresh` reads the columns of these states again, or all of them, and settles when they are
- *   drawn
+ * }} `refresh` lê de novo as colunas destas situações, ou todas, e termina quando elas estão
+ * desenhadas
  */
 export function createTaskBoard({ loadPage, actions, onFailure }) {
   const drag = createTaskDrag({ onDrop: actions.move });
@@ -93,7 +93,7 @@ export function createTaskBoard({ loadPage, actions, onFailure }) {
         return page;
       },
       onFailure(error) {
-        // The number of before would stand next to an error, as if it were current.
+        // O número de antes ficaria ao lado de um erro, como se fosse atual.
         count.replaceChildren();
         return onFailure(error);
       },

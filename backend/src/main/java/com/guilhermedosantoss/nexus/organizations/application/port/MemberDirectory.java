@@ -8,52 +8,53 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Read-only listing of the members of one organization ({@code ACC-02}), separate from {@link
- * MembershipRepository} because it serves pages to read, never memberships to change.
+ * A lista, só de leitura, dos membros de uma organização ({@code ACC-02}), separada de {@link
+ * MembershipRepository} porque entrega páginas para ler, nunca memberships para mudar.
  *
- * <p>Tenant-scoped like the repository: every method runs inside a tenant transaction of the
- * organization it names, and Row-Level Security keeps every other organization's members out of
- * reach. Pages are in identity order, which the primary key {@code (tenant_id, identity_id)} serves
- * without sorting; a page starts strictly after the identity given, so pages never overlap.
+ * <p>É restrita à organização, como o repositório: todo método roda dentro de uma transação de
+ * tenant da organização que nomeia, e o Row-Level Security mantém fora de alcance os membros de
+ * qualquer outra. As páginas vêm na ordem da identidade, que a chave primária {@code (tenant_id,
+ * identity_id)} entrega sem ordenar; uma página começa estritamente depois da identidade recebida,
+ * então as páginas nunca se sobrepõem.
  */
 public interface MemberDirectory {
 
   /**
-   * One page of the memberships of the organization with the given status, with the facts the
-   * administrative view shows.
+   * Uma página das memberships da organização com a situação pedida, com os fatos que a visão
+   * administrativa mostra.
    *
-   * @param tenantId the organization; the transaction must be bound to it
-   * @param status which memberships
-   * @param after list only identities after this one; empty for the first page
-   * @param size the most rows to return, at least 1
+   * @param tenantId a organização; a transação tem de estar ligada a ela
+   * @param status quais memberships
+   * @param after só as identidades depois desta; vazio na primeira página
+   * @param size o máximo de linhas a devolver, ao menos 1
    * @throws
-   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
-   *     no tenant transaction for {@code tenantId} is active
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException se
+   *     não há uma transação de tenant ativa para {@code tenantId}
    */
   List<MemberSummary> members(
       TenantId tenantId, MembershipStatus status, Optional<IdentityId> after, int size);
 
   /**
-   * One page of the identities with an active membership in the organization: the only fact the
-   * collaboration view may show.
+   * Uma página das identidades com membership ativa na organização: o único fato que a visão de
+   * colaboração pode mostrar.
    *
-   * @param tenantId the organization; the transaction must be bound to it
-   * @param after list only identities after this one; empty for the first page
-   * @param size the most rows to return, at least 1
+   * @param tenantId a organização; a transação tem de estar ligada a ela
+   * @param after só as identidades depois desta; vazio na primeira página
+   * @param size o máximo de linhas a devolver, ao menos 1
    * @throws
-   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
-   *     no tenant transaction for {@code tenantId} is active
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException se
+   *     não há uma transação de tenant ativa para {@code tenantId}
    */
   List<IdentityId> activeMembers(TenantId tenantId, Optional<IdentityId> after, int size);
 
   /**
-   * How many identities have an active membership in the organization, counted by the database: the
-   * size of the list {@link #activeMembers} walks, without reading its pages ({@code WEB-05}).
+   * Quantas identidades têm membership ativa na organização, contadas pelo banco: o tamanho da
+   * lista que {@link #activeMembers} percorre, sem ler as páginas dela ({@code WEB-05}).
    *
-   * @param tenantId the organization; the transaction must be bound to it
+   * @param tenantId a organização; a transação tem de estar ligada a ela
    * @throws
-   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException if
-   *     no tenant transaction for {@code tenantId} is active
+   *     com.guilhermedosantoss.nexus.shared.application.port.TenantTransactionViolationException se
+   *     não há uma transação de tenant ativa para {@code tenantId}
    */
   long countActiveMembers(TenantId tenantId);
 }

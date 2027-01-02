@@ -1,15 +1,15 @@
 /**
- * Demonstrations, on the design system page, of the components that work with the API: a form
- * that is submitted, the error state, a paginated list and the dialog of an ended session.
+ * Demonstrações, na página do design system, dos componentes que trabalham com a API: um formulário
+ * enviado, o estado de erro, uma lista paginada e o diálogo de uma sessão que terminou.
  *
- * No request is sent. Each demonstration stands in for the backend with data kept in memory and
- * with errors built in the shape the HTTP client produces (ApiError), so the components run
- * exactly the code a screen runs and can be reviewed and tested without a server. The one
- * exception is deliberate: once the ended session was simulated, coming back to the tab reads the
- * real session, because that reading is the behaviour under review.
+ * Nenhuma requisição é enviada. Cada demonstração faz o papel do backend com dados guardados na
+ * memória e com erros na forma que o cliente HTTP produz (ApiError). Assim os componentes rodam
+ * exatamente o código que uma tela roda, e podem ser revisados e testados sem um servidor. A única
+ * exceção é de propósito: depois que a sessão encerrada foi simulada, voltar à aba lê a sessão de
+ * verdade, porque essa leitura é o comportamento em revisão.
  *
- * The wiring here is also the reference for a screen: how a pager, a list and its control are put
- * together, and what a form is told about the errors of its operation.
+ * A ligação feita aqui também é a referência para uma tela: como um paginador, uma lista e o
+ * controle dela se juntam, e o que um formulário fica sabendo sobre os erros da operação dele.
  */
 import Offcanvas from 'bootstrap/js/src/offcanvas.js';
 import { createCursorPager } from '../../shared/api/cursor-pager.js';
@@ -22,10 +22,10 @@ import { showToast } from '../../shared/components/toast.js';
 import { isCancellation } from '../../shared/utils/cancellation.js';
 import { el, render } from '../../shared/utils/dom.js';
 
-/** How long a simulated request takes: enough for the busy state to be seen. */
+/** Quanto dura uma requisição simulada: o bastante para o estado de ocupado ser visto. */
 const SIMULATED_LATENCY_MS = 600;
 
-/** Synthetic identity the session dialog is shown for. */
+/** A identidade sintética para a qual o diálogo da sessão é mostrado. */
 const DEMO_IDENTITY = '2b6e9f14-8c3a-4d71-b5e2-9a0c1d2e3f4a';
 
 const PROJECTS = [
@@ -40,9 +40,9 @@ const PROJECTS = [
 ];
 
 /**
- * Waits like a request does, and ends like one when it is cancelled.
+ * Espera como uma requisição, e termina como uma quando é cancelada.
  *
- * @param {AbortSignal} [signal] cancels the wait
+ * @param {AbortSignal} [signal] cancela a espera
  * @returns {Promise<void>}
  */
 function simulatedLatency(signal) {
@@ -60,8 +60,8 @@ function simulatedLatency(signal) {
 }
 
 /**
- * The answers the simulated backend can give to the form, as the HTTP client would report them.
- * The codes are the real ones of the API (docs/api/ERROR_CATALOG.md).
+ * As respostas que o backend simulado pode dar ao formulário, como o cliente HTTP as relataria. Os
+ * códigos são os reais da API (docs/api/ERROR_CATALOG.md).
  *
  * @type {Record<string, () => unknown>}
  */
@@ -77,10 +77,11 @@ const SIMULATED_REFUSALS = {
 };
 
 /**
- * A form that is submitted: busy state, field errors, form errors and the unknown outcome.
+ * Um formulário enviado: estado de ocupado, erros dos campos, erros do formulário e o resultado
+ * desconhecido.
  *
- * The number of submissions that reached the simulated backend is kept on the form
- * (`data-submissions`): it is how a browser test sees that a second Enter sent nothing.
+ * O número de envios que chegaram ao backend simulado fica no formulário (`data-submissions`): é
+ * assim que um teste de navegador vê que um segundo Enter não enviou nada.
  */
 function wireForm() {
   const form = /** @type {HTMLFormElement | null} */ (document.getElementById('sg-form'));
@@ -116,7 +117,7 @@ function wireForm() {
   });
 }
 
-/** The error state for the three kinds of failure a screen meets. */
+/** O estado de erro para os três tipos de falha que uma tela encontra. */
 function renderErrorStates() {
   const examples = [
     [
@@ -148,10 +149,10 @@ function renderErrorStates() {
 }
 
 /**
- * A list paginated by cursor over data in memory.
+ * Uma lista paginada por cursor sobre dados na memória.
  *
- * The cursor is opaque for the pager, as it is with the API; here it names the position of the
- * first item of the next page.
+ * O cursor é opaco para o paginador, como é com a API; aqui ele nomeia a posição do primeiro item
+ * da página seguinte.
  */
 function wirePagedList() {
   const list = document.getElementById('sg-paged-list');
@@ -172,7 +173,7 @@ function wirePagedList() {
     },
   });
 
-  /** Draws the page a move leads to; a move that fails leaves the list as it was. */
+  /** Desenha a página a que um movimento leva; um que falha deixa a lista como estava. */
   async function show(move) {
     list.setAttribute('aria-busy', 'true');
     try {
@@ -187,7 +188,7 @@ function wirePagedList() {
         return;
       }
       control.setBusy(false);
-      // A session that ended is announced by the page; the list says nothing on top of it.
+      // Uma sessão que terminou é anunciada pela página; a lista não diz nada por cima disso.
       if (!isAnnouncedSessionLoss(error)) {
         showToast({ variant: 'danger', title: 'Não foi possível carregar a lista' });
       }
@@ -206,12 +207,11 @@ function wirePagedList() {
 }
 
 /**
- * The notice of a session that ended, shown on request: as a dialog from the page, inside the
- * example dialog from the button that dialog has, and inside the example drawer while it is
- * still opening.
+ * O aviso de uma sessão que terminou, mostrado a pedido: como diálogo a partir da página, dentro do
+ * diálogo de exemplo pelo botão que ele tem, e dentro da gaveta de exemplo enquanto ela ainda abre.
  *
- * The watcher only starts with the first simulation. A page that watches reads the session on
- * every return to the tab, and this page must send no request until asked to.
+ * O acompanhamento só começa com a primeira simulação. Uma página que acompanha lê a sessão a cada
+ * volta à aba, e esta não pode enviar nenhuma requisição até que peçam.
  */
 function wireSessionNotice() {
   const result = document.getElementById('sg-session-result');
@@ -220,12 +220,12 @@ function wireSessionNotice() {
   }
   /** @type {ReturnType<typeof watchSession> | null} */
   let watcher = null;
-  /** Starts watching on the first simulation and clears what the previous one reported. */
+  /** Começa a acompanhar na primeira simulação e limpa o que a anterior relatou. */
   function watching() {
     result.textContent = '';
     watcher ??= watchSession({
       identityId: DEMO_IDENTITY,
-      // The reference page stays where it is and says where a screen would have gone.
+      // A página de referência fica onde está e diz aonde uma tela teria ido.
       navigate: (path) => {
         result.textContent = `A página iria para ${path}.`;
       },
@@ -243,8 +243,8 @@ function wireSessionNotice() {
       continue;
     }
     trigger.addEventListener('click', () => {
-      // In this order, as on a product page: the page is watching when the drawer starts to
-      // open, and the answer of what the drawer loads arrives before its transition ends.
+      // Nesta ordem, como em uma página do produto: a página já acompanha quando a gaveta começa a
+      // abrir, e a resposta do que ela carrega chega antes do fim da transição.
       const page = watching();
       Offcanvas.getOrCreateInstance(drawer).show();
       page.announce();
@@ -252,7 +252,7 @@ function wireSessionNotice() {
   }
 }
 
-/** Wires every demonstration present in the document. */
+/** Liga todas as demonstrações presentes no documento. */
 export function wireDataDemos() {
   wireForm();
   renderErrorStates();

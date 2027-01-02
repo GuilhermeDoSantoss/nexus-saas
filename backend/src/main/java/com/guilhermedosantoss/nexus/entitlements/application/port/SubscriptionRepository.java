@@ -6,31 +6,31 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Persistence of an organization's plan periods.
+ * Persistência dos períodos de plano de uma organização.
  *
- * <p>Tenant-scoped: every call must run inside the tenant transaction of {@code tenantId}, and the
- * implementation refuses otherwise before touching the database.
+ * <p>Restrita à organização: toda chamada tem de rodar dentro da transação de tenant de {@code
+ * tenantId}, e a implementação recusa as demais antes de tocar no banco.
  */
 public interface SubscriptionRepository {
 
   /**
-   * Starts the permanent, open-ended baseline period of {@code plan} for the organization.
+   * Começa para a organização o período de base de {@code plan}, permanente e sem fim.
    *
-   * <p>A second baseline for the same organization is refused by the database's unique index, not
-   * by a prior check: two concurrent calls cannot both pass a check, but only one can pass the
-   * index.
+   * <p>Uma segunda base para a mesma organização é recusada pelo índice único do banco, e não por
+   * uma conferência prévia: numa conferência, duas chamadas simultâneas poderiam passar; no índice,
+   * só uma passa.
    */
   void startBaseline(TenantId tenantId, UUID subscriptionId, PlanCode plan);
 
   /**
-   * Starts the period of a paid plan that a payment bought. Called only with the plan state of the
-   * organization locked in the same transaction ({@link ProjectQuotaRepository#lockUsage}).
+   * Começa o período de um plano pago que um pagamento comprou. Só é chamado com o estado do plano
+   * da organização travado na mesma transação ({@link ProjectQuotaRepository#lockUsage}).
    *
-   * <p>A second period for the same payment, a payment of another organization or of none, are
-   * refused by the constraints of the table, and the transaction can only be rolled back.
+   * <p>Um segundo período para o mesmo pagamento, ou para um pagamento de outra organização ou que
+   * não existe, é recusado pelas constraints da tabela, e a transação só pode então ser desfeita.
    *
-   * @param startsAt first instant of the period
-   * @param endsAt first instant after it
+   * @param startsAt primeiro instante do período
+   * @param endsAt primeiro instante depois dele
    */
   void startPaidPeriod(
       TenantId tenantId,

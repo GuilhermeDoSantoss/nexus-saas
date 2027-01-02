@@ -1,10 +1,11 @@
 /**
- * Organization: the customer company that owns its data on the platform, and the unit of data
- * isolation (the tenant).
+ * Organização: a empresa cliente que é dona dos próprios dados na plataforma, e a unidade de
+ * isolamento dos dados (o tenant).
  *
- * <p>"Organization" is the product term; "tenant" is the data term. They are the same thing, so the
- * aggregate is identified by {@code TenantId} and stored in the {@code tenants} table: a second
- * identifier with the same meaning would let two values drift apart. An organization grants nothing
- * by itself: people reach it through memberships, which are a separate concept.
+ * <p>"Organização" é o termo do produto; "tenant" é o termo dos dados. São a mesma coisa, então o
+ * aggregate é identificado por {@code TenantId} e gravado na tabela {@code tenants}: um segundo
+ * identificador com o mesmo significado deixaria dois valores se afastarem. Sozinha, uma
+ * organização não concede nada: as pessoas chegam a ela por memberships, que são um conceito à
+ * parte.
  */
 package com.guilhermedosantoss.nexus.organizations.domain.organization;

@@ -13,11 +13,11 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
- * What the error page does with each thing the servlet container can report to it.
+ * O que a página de erro faz com cada coisa que o contêiner de servlets pode lhe relatar.
  *
- * <p>Filter failures normally never get here, because {@code ProblemTranslationFilter} renders them
- * first. The exception branch is the fallback for what that filter lets through, and is pinned here
- * because no HTTP test reaches it any more.
+ * <p>As falhas de filtros normalmente nunca chegam aqui, porque {@code ProblemTranslationFilter} as
+ * responde antes. O ramo da exceção é a alternativa para o que esse filtro deixa passar, e é fixado
+ * aqui porque nenhum teste HTTP chega mais a ele.
  */
 class ContainerErrorControllerTest {
 
@@ -29,8 +29,8 @@ class ContainerErrorControllerTest {
   private final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
 
   /**
-   * The exception is thrown again, unwrapped, so that the global handler classifies it by the same
-   * rules it applies to controllers.
+   * A exceção é lançada de novo, sem o invólucro, para o tratador global classificá-la pelas mesmas
+   * regras que aplica aos controllers.
    */
   @Test
   void exceptionReportedByTheContainerIsRethrownUnwrapped() {
@@ -55,8 +55,9 @@ class ContainerErrorControllerTest {
   }
 
   /**
-   * A {@code java.lang.Error} is not thrown again: a failure raised during the ERROR dispatch would
-   * leave the caller with an empty response. Whatever status the container proposed, it is a 500.
+   * Um {@code java.lang.Error} não é lançado de novo: uma falha levantada durante o despacho ERROR
+   * deixaria quem chama com uma resposta vazia. Seja qual for o status que o contêiner propôs, é um
+   * 500.
    */
   @Test
   void errorIsRenderedAsAnInternalErrorWithoutBeingRethrown() throws Exception {
@@ -71,7 +72,7 @@ class ContainerErrorControllerTest {
         .containsEntry("code", "platform.internal_error");
   }
 
-  /** A status outside the error range is a container inconsistency, not something to echo. */
+  /** Um status fora da faixa de erro é uma incoerência do contêiner, e não algo a repetir. */
   @Test
   void implausibleStatusIsAnInternalError() throws Exception {
     request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 200);

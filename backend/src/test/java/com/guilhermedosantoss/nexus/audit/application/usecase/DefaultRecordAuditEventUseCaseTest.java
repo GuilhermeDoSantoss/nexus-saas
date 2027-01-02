@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** The actor and the organization of an event always come from the tenant context. */
+/** O autor e a organização de um evento vêm sempre do contexto de tenant. */
 class DefaultRecordAuditEventUseCaseTest {
 
   private final List<AuditEvent> appended = new ArrayList<>();
@@ -50,7 +50,7 @@ class DefaultRecordAuditEventUseCaseTest {
     assertThat(event.resourceId()).isEqualTo(resource);
   }
 
-  /** The person in the context did not do it, so the event does not name them. */
+  /** A pessoa do contexto não o fez, então o evento não a nomeia. */
   @Test
   void anActionOfThePlatformHasNoActor() {
     TenantContext context =

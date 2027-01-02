@@ -1,27 +1,27 @@
 /**
- * Confirmation dialog: the pause before an action that cannot simply be undone (archive a project,
- * remove a member, revoke an invitation).
+ * Diálogo de confirmação: a pausa antes de uma ação que não se desfaz com facilidade (arquivar um
+ * projeto, remover um membro, revogar um convite).
  *
- * - Modal: focus moves into the dialog, stays inside it while it is open (Bootstrap's focus trap)
- *   and returns to the control that opened it when it closes, so keyboard users never lose their
- *   place.
- * - Escape, the close button and a click outside all mean "cancel". The destructive action is
- *   never the default: focus starts on the cancel button.
- * - The control that opened it loses the focus at once, before the dialog is even on screen. The
- *   backdrop keeps a second click away from the page, and nothing does the same for the keyboard:
- *   a second Enter on a button that still had the focus would ask the same question a second
- *   time, over the first, and two dialogs at once break the focus trap of both. For the same
- *   reason Tab is held until the dialog is on screen (modal-opening.js): it would give the focus
- *   to another control of the page behind.
- * - The answer is "confirmed" only when the confirm button is what closed the dialog. A click on
- *   it while the dialog is still opening is ignored, as Bootstrap ignores it, and is never
- *   remembered: a person who then cancels has cancelled.
- * - Announced as a dialog named by its question and described by its consequence
- *   (`aria-labelledby`, `aria-describedby`). The role and `aria-modal` are not set here: Bootstrap
- *   writes `role="dialog"` and `aria-modal="true"` on every modal it shows, replacing whatever
- *   the markup had.
- * - The dialog only asks. It does not perform the action and knows nothing about permissions; the
- *   caller sends the request and handles a refusal from the backend.
+ * - Modal: o foco entra no diálogo, fica dentro dele enquanto está aberto (a retenção de foco do
+ *   Bootstrap) e volta ao controle que o abriu quando ele fecha, e assim quem usa o teclado nunca
+ *   perde o lugar.
+ * - Escape, o botão de fechar e um clique fora querem todos dizer "cancelar". A ação destrutiva
+ *   nunca é a padrão: o foco começa no botão de cancelar.
+ * - O controle que o abriu perde o foco na hora, antes mesmo de o diálogo estar na tela. O fundo
+ *   escurecido mantém um segundo clique longe da página, e nada faz o mesmo pelo teclado: um
+ *   segundo Enter em um botão que ainda tivesse o foco faria a mesma pergunta de novo, por cima da
+ *   primeira, e dois diálogos ao mesmo tempo quebram a retenção de foco dos dois. Pelo mesmo motivo
+ *   o Tab é retido até o diálogo estar na tela (modal-opening.js): ele daria o foco a outro
+ *   controle da página que está atrás.
+ * - A resposta só é "confirmado" quando foi o botão de confirmar que fechou o diálogo. Um clique
+ *   nele enquanto o diálogo ainda abre é ignorado, como o Bootstrap o ignora, e nunca é lembrado:
+ *   quem depois cancela, cancelou.
+ * - Anunciado como um diálogo nomeado pela pergunta e descrito pela consequência
+ *   (`aria-labelledby`, `aria-describedby`). O papel e o `aria-modal` não são definidos aqui: o
+ *   Bootstrap escreve `role="dialog"` e `aria-modal="true"` em todo modal que mostra, no lugar do
+ *   que a marcação tivesse.
+ * - O diálogo só pergunta. Ele não executa a ação e não sabe nada de permissões; quem chama envia a
+ *   requisição e trata uma recusa do backend.
  */
 import Modal from 'bootstrap/js/src/modal.js';
 import { el } from '../utils/dom.js';
@@ -31,15 +31,15 @@ import { holdTabWhileOpening } from './modal-opening.js';
 let sequence = 0;
 
 /**
- * Asks the person to confirm an action.
+ * Pede à pessoa que confirme uma ação.
  *
  * @param {object} options
- * @param {string} options.title the question, naming the object ("Arquivar o projeto Atlas?")
- * @param {string} options.message consequence of confirming; inserted as text
- * @param {string} options.confirmLabel verb of the action ("Arquivar projeto"), never a bare "OK"
- * @param {string} [options.cancelLabel] label of the cancel button
- * @param {boolean} [options.destructive] true styles the confirmation as a destructive action
- * @returns {Promise<boolean>} resolves once the dialog is closed: true only when confirmed
+ * @param {string} options.title a pergunta, com o nome do objeto ("Arquivar o projeto Atlas?")
+ * @param {string} options.message a consequência de confirmar; inserida como texto
+ * @param {string} options.confirmLabel o verbo da ação ("Arquivar projeto"), nunca um "OK" solto
+ * @param {string} [options.cancelLabel] o texto do botão de cancelar
+ * @param {boolean} [options.destructive] true dá à confirmação a aparência de uma ação destrutiva
+ * @returns {Promise<boolean>} termina quando o diálogo é fechado: true só quando confirmado
  */
 export function confirmAction({
   title,
@@ -52,8 +52,8 @@ export function confirmAction({
   const titleId = `nx-confirm-title-${sequence}`;
   const messageId = `nx-confirm-message-${sequence}`;
   const opener = document.activeElement;
-  // Until the dialog takes the focus, no control of the page may hold it: a key pressed again
-  // would activate the opener again.
+  // Até o diálogo receber o foco, nenhum controle da página pode tê-lo: uma tecla apertada de novo
+  // acionaria outra vez quem o abriu.
   if (opener instanceof HTMLElement) {
     opener.blur();
   }
@@ -98,10 +98,11 @@ export function confirmAction({
     let confirming = false;
     let confirmed = false;
     const modal = new Modal(dialog);
-    // `hide()` does nothing while the opening transition runs, so the click alone proves nothing.
-    // The choice is recorded by the closing itself: `hide.bs.modal` fires inside `hide()` when the
-    // dialog really starts to close, and only then is a pending confirm click turned into the
-    // answer. Every other way of closing finds `confirming` false and answers "cancelled".
+    // `hide()` não faz nada enquanto a transição de abertura roda, então o clique sozinho não prova
+    // nada. A escolha é registrada pelo próprio fechamento: `hide.bs.modal` dispara dentro de
+    // `hide()` quando o diálogo começa a fechar de verdade, e só então um clique pendente em
+    // confirmar vira a resposta. Qualquer outro jeito de fechar encontra `confirming` falso e
+    // responde "cancelado".
     dialog.addEventListener('hide.bs.modal', () => {
       confirmed = confirming;
     });
@@ -110,7 +111,8 @@ export function confirmAction({
       modal.hide();
       confirming = false;
     });
-    // The safe choice receives focus, so Enter right after opening cancels instead of destroying.
+    // A escolha segura recebe o foco, e assim um Enter logo depois de abrir cancela, em vez de
+    // destruir.
     dialog.addEventListener('shown.bs.modal', () => cancel.focus(), { once: true });
     dialog.addEventListener(
       'hidden.bs.modal',

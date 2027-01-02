@@ -5,10 +5,10 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantAccess;
 import java.util.Objects;
 
 /**
- * A request to read one project of the caller's organization (PRJ-02).
+ * Pedido para ler um projeto da organização de quem chama (PRJ-02).
  *
- * @param access the caller's resolved access; never built from client input
- * @param projectId the project named by the route
+ * @param access o acesso já resolvido de quem chama; nunca montado com entrada do cliente
+ * @param projectId o projeto que a rota nomeia
  */
 public record GetProjectQuery(TenantAccess access, ProjectId projectId) {
 

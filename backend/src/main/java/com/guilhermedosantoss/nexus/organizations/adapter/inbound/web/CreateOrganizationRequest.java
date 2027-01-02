@@ -5,16 +5,16 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Body of {@code POST /app/api/v1/organizations}.
+ * Corpo de {@code POST /app/api/v1/organizations}.
  *
- * <p>Bean Validation checks presence and an upper bound on size, so an oversized body is refused
- * before any normalization runs. The content rules (characters, slug format, normalization) are the
- * domain's ({@code OrganizationName}, {@code OrganizationSlug}) and are not duplicated here. No
- * other field is accepted: the owner, the plan and the identifier are never the client's to choose,
- * and unknown properties are ignored rather than trusted.
+ * <p>O Bean Validation confere a presença e um limite superior de tamanho, para um corpo grande
+ * demais ser recusado antes de qualquer normalização. As regras de conteúdo (caracteres, formato do
+ * slug, normalização) são do domínio ({@code OrganizationName}, {@code OrganizationSlug}) e não se
+ * repetem aqui. Nenhum outro campo é aceito: o dono, o plano e o identificador nunca são escolha do
+ * cliente, e propriedades desconhecidas são ignoradas, em vez de ganharem confiança.
  *
- * @param name display name, 1 to 150 characters after normalization
- * @param slug unique address, 3 to 63 lower-case letters, digits and single hyphens
+ * @param name nome de exibição, de 1 a 150 caracteres depois da normalização
+ * @param slug endereço único, de 3 a 63 letras minúsculas, algarismos e hífens isolados
  */
 public record CreateOrganizationRequest(
     @Schema(example = "Estúdio Aurora") @NotNull @Size(max = 600) String name,

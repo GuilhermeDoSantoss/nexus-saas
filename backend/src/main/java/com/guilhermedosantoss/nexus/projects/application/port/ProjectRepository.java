@@ -8,33 +8,34 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 import java.time.Instant;
 
 /**
- * Storage of projects and of their member assignments ({@code projects}, {@code project_members}).
+ * O armazenamento dos projetos e de quem participa deles ({@code projects}, {@code
+ * project_members}).
  *
- * <p>Every method runs inside the read-write tenant transaction of the project's organization;
- * Row-Level Security and the composite foreign keys keep each row in that organization.
+ * <p>Todo método roda dentro da transação de tenant de escrita da organização do projeto; o
+ * Row-Level Security e as chaves estrangeiras compostas mantêm cada linha nessa organização.
  */
 public interface ProjectRepository {
 
   /**
-   * Inserts a new project. Status, version and timestamps are the database's defaults: the caller
-   * cannot choose them.
+   * Insere um projeto novo. Situação, versão e datas são os valores padrão do banco: quem chama não
+   * pode escolhê-los.
    *
-   * @return what the database assigned
+   * @return o que o banco atribuiu
    */
   Stored add(Project project);
 
   /**
-   * Records that {@code member} takes part in the project. The member must hold a membership in the
-   * same organization (foreign key); assigning twice fails on the primary key.
+   * Grava que {@code member} participa do projeto. O membro tem de ter uma membership na mesma
+   * organização (chave estrangeira); gravar duas vezes falha na chave primária.
    */
   void assignMember(TenantId tenantId, ProjectId projectId, IdentityId member);
 
   /**
-   * What the database assigned to a new project.
+   * O que o banco atribuiu a um projeto novo.
    *
-   * @param status the stored status
-   * @param version the stored version
-   * @param createdAt the database's time of the transaction
+   * @param status a situação gravada
+   * @param version a versão gravada
+   * @param createdAt a hora do banco na transação
    */
   record Stored(ProjectStatus status, long version, Instant createdAt) {}
 }

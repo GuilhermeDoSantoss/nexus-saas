@@ -1,19 +1,22 @@
 package com.guilhermedosantoss.nexus.organizations.domain.invitation;
 
 /**
- * Stored state of an invitation ({@code ACC-03}, domain rules section 5). Only {@link #PENDING}
- * changes, and only to one of the three terminal states; the database trigger {@code
- * invitations_guard_transition} enforces the same rule.
+ * A situação gravada de um convite ({@code ACC-03}, regras de domínio, seção 5). Só {@link
+ * #PENDING} muda, e só para um dos três estados finais; o trigger {@code
+ * invitations_guard_transition} do banco impõe a mesma regra.
  */
 public enum InvitationStatus {
   /**
-   * Created, not yet used, revoked or marked expired. Past its expiry it is effectively expired.
+   * Criado, ainda não usado, revogado ou marcado como vencido. Depois da validade, está vencido de
+   * fato.
    */
   PENDING,
-  /** Used once by the intended recipient ({@code ACC-04}). */
+  /** Usado uma vez pelo destinatário ({@code ACC-04}). */
   ACCEPTED,
-  /** Cancelled by an OWNER or ADMIN. */
+  /**
+   * Cancelado por um OWNER ou ADMIN, ou pela perda da autoridade de quem o emitiu ({@code GOV-33}).
+   */
   REVOKED,
-  /** Recorded as expired by an operation that found it past its expiry. */
+  /** Registrado como vencido por uma operação que o encontrou depois da validade. */
   EXPIRED
 }

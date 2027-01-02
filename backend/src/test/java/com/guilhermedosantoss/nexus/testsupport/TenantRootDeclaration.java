@@ -3,30 +3,32 @@ package com.guilhermedosantoss.nexus.testsupport;
 import java.util.Set;
 
 /**
- * The one table of the application schema whose Row-Level Security key is its own {@code id}: the
- * table of organizations, which are the tenants ({@code ORG-01}).
+ * A única tabela do schema da aplicação cuja chave na Row-Level Security é o próprio {@code id}: a
+ * tabela de organizações, que são os tenants ({@code ORG-01}).
  *
- * <p>Why a nominal declaration: the tenant root cannot have a {@code tenant_id} column (a row would
- * then carry its own identifier twice, and the two could differ), so the general rule of {@link
- * TenantIsolationCatalog} would call it an undeclared global table. Declaring it global would be
- * wrong and dangerous: global tables are checked against their own declaration, and the canonical
- * tenant policy would never be required. Instead, exactly one table, named here, is held to the
- * tenant root rule: the canonical policy applied to {@code id}, a primary key that is exactly
- * {@code (id uuid)}, and precisely the runtime privileges listed. Any other table shaped like it is
- * still reported as an undeclared global table, so the exception cannot be reused by accident.
+ * <p>Por que uma declaração nominal: a raiz das organizações não pode ter uma coluna {@code
+ * tenant_id} (uma linha levaria o próprio identificador duas vezes, e os dois poderiam divergir),
+ * então a regra geral de {@link TenantIsolationCatalog} a chamaria de tabela global não declarada.
+ * Declará-la global seria errado e perigoso: tabelas globais são conferidas com a própria
+ * declaração, e a política canônica da organização nunca seria exigida. Em vez disso, exatamente
+ * uma tabela, citada aqui, responde à regra da raiz: a política canônica aplicada a {@code id}, uma
+ * chave primária que é exatamente {@code (id uuid)} e precisamente os privilégios de runtime
+ * listados. Qualquer outra tabela com a mesma forma continua relatada como global não declarada,
+ * então a exceção não pode ser reaproveitada por acidente.
  *
- * @param table name of the tenant root table
- * @param runtimeGrants every privilege the runtime role may hold, as {@code PRIVILEGE} for a
- *     table-level grant or {@code PRIVILEGE(column)} for a column-level one; anything else is
- *     reported
+ * @param table nome da tabela raiz das organizações
+ * @param runtimeGrants todo privilégio que a role de runtime pode ter, como {@code PRIVILEGE} numa
+ *     concessão na tabela inteira ou {@code PRIVILEGE(column)} numa por coluna; qualquer outra
+ *     coisa é relatada
  */
 public record TenantRootDeclaration(String table, Set<String> runtimeGrants) {
 
   /**
-   * The application's tenant root. Widening the runtime grants is a security decision reviewed with
-   * the change that needs it. The organization settings change ({@code ORG-03}) added {@code
-   * UPDATE(name)} and {@code UPDATE(version)}: the name is the only setting and the version moves
-   * with every change; slug, status and creation time stay unwritable.
+   * A raiz das organizações da aplicação. Ampliar as concessões de runtime é uma decisão de
+   * segurança, revisada com a mudança que precisa dela. A configuração da organização ({@code
+   * ORG-03}) acrescentou {@code UPDATE(name)} e {@code UPDATE(version)}: o nome é a única
+   * configuração, e a versão anda a cada mudança; slug, situação e instante da criação continuam
+   * sem escrita.
    */
   public static final TenantRootDeclaration APPLICATION =
       new TenantRootDeclaration(
@@ -39,7 +41,7 @@ public record TenantRootDeclaration(String table, Set<String> runtimeGrants) {
               "UPDATE(name)",
               "UPDATE(version)"));
 
-  /** For schemas that have no tenant root, such as most fixtures. */
+  /** Para schemas que não têm raiz das organizações, como a maioria dos exemplos. */
   public static final TenantRootDeclaration NONE = new TenantRootDeclaration("", Set.of());
 
   public TenantRootDeclaration {

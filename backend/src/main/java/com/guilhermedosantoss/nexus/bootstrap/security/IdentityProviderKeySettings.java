@@ -6,26 +6,28 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
 
 /**
- * Limits on how the application obtains the identity provider's signing keys.
+ * Limites de como a aplicação obtém as chaves de assinatura do provedor de identidade.
  *
- * <p>Every value bounds a cost an anonymous client could otherwise impose: how long a request
- * thread may wait for the provider, how often the provider may be asked, how much data is read and
- * for how long keys are trusted without being confirmed. The defaults live in {@code
- * application.yaml}, next to the other security settings, so a deployment reads them in one place.
+ * <p>Cada valor limita um custo que um cliente anônimo poderia impor: quanto uma thread de
+ * requisição pode esperar o provedor, com que frequência ele pode ser consultado, quantos dados são
+ * lidos e por quanto tempo se confia nas chaves sem confirmá-las. Os padrões ficam em {@code
+ * application.yaml}, ao lado das outras configurações de segurança, para uma implantação os ler num
+ * lugar só.
  *
- * <p>The constructor refuses inconsistent combinations at startup instead of running with a bound
- * that silently does not hold. In particular a single attempt (connection plus read) must fit
- * inside the minimum refresh interval; otherwise the interval would not limit anything.
+ * <p>O construtor recusa combinações incoerentes na subida, em vez de rodar com um limite que, em
+ * silêncio, não vale. Em particular, uma tentativa (conexão mais leitura) tem de caber no intervalo
+ * mínimo de renovação; do contrário, o intervalo não limitaria nada.
  *
- * @param connectTimeout maximum time to open the connection to the key-set endpoint
- * @param readTimeout maximum time to wait for data once connected
- * @param sizeLimit largest key-set document accepted
- * @param timeToLive age after which held keys are refreshed before being used again
- * @param minimumRefreshInterval minimum time between two attempts to fetch the key set, whatever
- *     triggered them (expiry, unknown key id, previous failure)
- * @param maximumStaleness how long held keys may still be used while every refresh fails; after
- *     that, tokens are refused as "provider unavailable" instead of being checked against keys the
- *     provider may have withdrawn
+ * @param connectTimeout tempo máximo para abrir a conexão com o endereço das chaves
+ * @param readTimeout tempo máximo de espera por dados depois de conectado
+ * @param sizeLimit maior documento de chaves aceito
+ * @param timeToLive idade a partir da qual as chaves guardadas são renovadas antes de serem usadas
+ *     de novo
+ * @param minimumRefreshInterval tempo mínimo entre duas tentativas de buscar as chaves, seja o que
+ *     for que as tenha provocado (vencimento, identificador desconhecido, falha anterior)
+ * @param maximumStaleness por quanto tempo as chaves guardadas ainda podem ser usadas enquanto toda
+ *     renovação falha; depois disso, tokens são recusados como "provedor indisponível", em vez de
+ *     conferidos com chaves que o provedor pode ter retirado
  */
 @ConfigurationProperties("nexus.security.identity-provider-keys")
 record IdentityProviderKeySettings(
@@ -56,11 +58,11 @@ record IdentityProviderKeySettings(
   }
 
   /**
-   * Connect timeout plus read timeout: the expected length of one fetch, and the base of how long a
-   * caller waits for someone else's refresh. Not a hard cap on the fetch itself: the read timeout
-   * applies to each read rather than to the whole response, and DNS resolution is not covered.
-   * Waiters stay bounded anyway: they wait for the attempt lock only this long (plus a margin) and
-   * then fail as unavailable.
+   * Limite de conexão mais limite de leitura: a duração prevista de uma busca, e a base de quanto
+   * alguém espera pela renovação de outro. Não é um teto rígido da busca em si: o limite de leitura
+   * vale para cada leitura, e não para a resposta inteira, e a resolução de DNS não está coberta.
+   * Quem espera continua limitado mesmo assim: aguarda a trava da tentativa só por esse tempo (com
+   * uma folga) e depois falha como indisponível.
    */
   Duration attemptBudget() {
     return attemptBudget(connectTimeout, readTimeout);

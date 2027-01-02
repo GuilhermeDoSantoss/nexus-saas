@@ -9,30 +9,31 @@ import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 
 /**
- * Tells a person opening an address in a browser from a program calling the application.
+ * Distingue uma pessoa que abre um endereço no navegador de um programa que chama a aplicação.
  *
- * <p>The sign is what the request itself says it wants. A browser asks for {@code text/html} first
- * when it opens an address; the scripts of the interface ask for {@code application/json}, and
- * tools such as curl, health probes and most HTTP libraries ask for anything ({@code *}{@code /*}).
- * Only an explicit preference counts, so every client that never mentioned HTML keeps getting the
- * JSON problem it was written against. The known exception is a library that asks for HTML without
- * being told to, as the HTTP client of old Java runtimes does: outside the APIs it receives a page
- * too, with the same status. The APIs answer it in JSON ({@link ProblemRepresentation}).
+ * <p>O sinal é o que a própria requisição diz querer. Um navegador pede {@code text/html} em
+ * primeiro lugar quando abre um endereço; os scripts da interface pedem {@code application/json}, e
+ * ferramentas como o curl, as sondas de saúde e a maioria das bibliotecas HTTP pedem qualquer coisa
+ * ({@code *}{@code /*}). Só uma preferência explícita conta, então todo cliente que nunca citou
+ * HTML continua recebendo o problema em JSON para o qual foi escrito. A exceção conhecida é a
+ * biblioteca que pede HTML sem ninguém mandar, como faz o cliente HTTP de versões antigas do Java:
+ * fora das APIs, ela também recebe uma página, com o mesmo status. As APIs lhe respondem em JSON
+ * ({@link ProblemRepresentation}).
  *
- * <p>Neither the {@code User-Agent} nor the session is read: the first is a guess, and the second
- * says who is asking, not what they can read. The answer decides only the format of a refusal,
- * never whether the request is refused, so a request that lies about it gains nothing.
+ * <p>Nem o {@code User-Agent} nem a sessão são lidos: o primeiro é um palpite, e a segunda diz quem
+ * pergunta, não o que consegue ler. A resposta decide só o formato de uma recusa, nunca se a
+ * requisição é recusada, então quem mente sobre isso não ganha nada.
  */
 final class BrowserNavigation {
 
   private BrowserNavigation() {}
 
   /**
-   * True when the request asks for an HTML document before any other named type.
+   * Verdadeiro quando a requisição pede um documento HTML antes de qualquer outro tipo nomeado.
    *
-   * @param request the request being answered, on any dispatch
-   * @return false for any method other than {@code GET} and {@code HEAD}, for a request that names
-   *     no type or prefers another one, and for an {@code Accept} header that cannot be read
+   * @param request a requisição que está sendo respondida, em qualquer dispatch
+   * @return falso em qualquer método que não seja {@code GET} ou {@code HEAD}, numa requisição que
+   *     não nomeia tipo ou prefere outro, e num cabeçalho {@code Accept} que não pode ser lido
    */
   static boolean asksForADocument(HttpServletRequest request) {
     String method = OriginalRequest.methodOf(request);
@@ -41,16 +42,17 @@ final class BrowserNavigation {
     }
     MediaType preferred = null;
     for (MediaType accepted : acceptedBy(request)) {
-      // "Anything" names no type: it is what a client sends when it did not think about it.
+      // "Qualquer coisa" não nomeia tipo nenhum: é o que um cliente envia quando não pensou no
+      // assunto.
       if (accepted.isWildcardType() || accepted.isWildcardSubtype()) {
         continue;
       }
-      // The first of the types with the highest quality wins, the order the client wrote them in.
+      // Vence o primeiro dos tipos de maior qualidade, na ordem em que o cliente os escreveu.
       if (preferred == null || accepted.getQualityValue() > preferred.getQualityValue()) {
         preferred = accepted;
       }
     }
-    // A quality of zero is a refusal of the type (RFC 9110, section 12.4.2), not a preference.
+    // Qualidade zero é uma recusa do tipo (RFC 9110, seção 12.4.2), não uma preferência.
     return preferred != null
         && preferred.getQualityValue() > 0
         && preferred.equalsTypeAndSubtype(MediaType.TEXT_HTML);

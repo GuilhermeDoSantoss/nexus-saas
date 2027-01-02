@@ -14,11 +14,11 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * Sends real HTTP requests to the application started by the test context.
+ * Envia requisições HTTP reais à aplicação iniciada pelo contexto de teste.
  *
- * <p>Controllers and security rules are verified through the network stack (status, headers, body),
- * never by invoking Java methods directly, so servlet filters and the embedded server participate
- * in every assertion.
+ * <p>Controllers e regras de segurança são conferidos pela pilha de rede (status, cabeçalhos,
+ * corpo), nunca chamando métodos Java diretamente, então os filtros do servlet e o servidor
+ * embutido participam de toda asserção.
  */
 public final class HttpProbe {
 
@@ -27,8 +27,9 @@ public final class HttpProbe {
   private final HttpClient client =
       HttpClient.newBuilder()
           .connectTimeout(TIMEOUT)
-          // Never follow redirects: a redirect to a login page must reach the assertion as a 3xx
-          // instead of being hidden behind the status of the page it leads to.
+          // Nunca segue redirecionamentos: um redirecionamento para uma página de login tem de
+          // chegar à asserção como 3xx, em vez de ficar escondido atrás do status da página a que
+          // leva.
           .followRedirects(HttpClient.Redirect.NEVER)
           .build();
   private final String baseUri;
@@ -56,10 +57,11 @@ public final class HttpProbe {
   }
 
   /**
-   * Sends a request with arbitrary method, headers and body, for the cases the shortcuts above do
-   * not cover (content negotiation, correlation header, unsupported methods and media types).
+   * Envia uma requisição com método, cabeçalhos e corpo quaisquer, para os casos que os atalhos
+   * acima não cobrem (negociação de conteúdo, cabeçalho de correlação, métodos e tipos de mídia não
+   * aceitos).
    *
-   * @param body request body, or {@code null} for none
+   * @param body corpo da requisição, ou {@code null} para nenhum
    */
   public HttpResponse<String> exchange(
       String method, String path, Map<String, String> headers, String body) {
@@ -73,10 +75,10 @@ public final class HttpProbe {
   }
 
   /**
-   * Writes the given bytes to a socket and returns everything the server answers, status line and
-   * headers included. For requests an HTTP client refuses to build, such as an invalid
-   * percent-encoding in the target. The request must ask for {@code Connection: close}, otherwise
-   * the read only ends at the socket timeout.
+   * Escreve os bytes informados num socket e devolve tudo o que o servidor responde, com a linha de
+   * status e os cabeçalhos. Serve para requisições que um cliente HTTP se recusa a montar, como um
+   * percent-encoding inválido no alvo. A requisição tem de pedir {@code Connection: close}; sem
+   * isso, a leitura só termina no tempo limite do socket.
    */
   public String sendRaw(String rawRequest) {
     try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {

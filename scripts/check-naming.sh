@@ -1,15 +1,15 @@
 #!/bin/sh
-# Naming gate (see .junie/guidelines_git.md, section 1): work is organised by business capability,
-# never by numbered chronological labels. Fails when tracked or untracked (non-ignored) files
-# contain such a label.
+# Gate de nomenclatura (ver .junie/guidelines_git.md, seção 1): o trabalho é organizado por
+# capacidade de negócio, nunca por rótulos cronológicos numerados. Falha quando um arquivo
+# versionado, ou um novo que não esteja ignorado, contém um rótulo desses.
 set -eu
 
 cd "$(dirname "$0")/.."
 
 pattern='\b(fase|phase|etapa|stage)\s*[0-9]+'
 
-# No exclusion list: the rule has no exceptions (.junie/guidelines_git.md).
-# git grep exits 1 when nothing matches; any higher status is a real failure and must not pass.
+# Sem lista de exclusões: a regra não tem exceções (.junie/guidelines_git.md). O git grep sai com 1
+# quando nada é encontrado; qualquer status maior é uma falha de verdade e não pode passar.
 status=0
 matches=$(git grep -n -i -E --untracked "$pattern" -- .) || status=$?
 if [ "$status" -gt 1 ]; then

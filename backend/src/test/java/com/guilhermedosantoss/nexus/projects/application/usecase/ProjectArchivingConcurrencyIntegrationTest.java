@@ -55,17 +55,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Archiving under concurrency (PRJ-04): the same project archived several times at once, an archive
- * racing a change of the same project, and an archive racing a creation at the plan's limit.
+ * O arquivamento sob concorrência (PRJ-04): o mesmo projeto arquivado várias vezes ao mesmo tempo,
+ * um arquivamento disputando com uma mudança do mesmo projeto, e um disputando com uma criação no
+ * limite do plano.
  *
- * <p><b>How each race is made deterministic.</b> A separate connection holds the row every
- * contender needs first (the usage counter, or the project), the contenders start, and the test
- * waits until PostgreSQL itself shows them all waiting on that lock before releasing it. No sleep
- * decides the interleaving; each assertion accepts exactly the outcomes the lock order allows and
- * checks that the counter always equals the active projects.
+ * <p><b>Como cada disputa é tornada determinística.</b> Uma conexão à parte segura a linha de que
+ * todos os concorrentes precisam primeiro (o contador de uso ou o projeto), os concorrentes partem,
+ * e o teste espera até o próprio PostgreSQL mostrá-los todos esperando por esse lock antes de
+ * soltá-lo. Nenhum sleep decide o entrelaçamento; cada conferência aceita exatamente os resultados
+ * que a ordem de locks permite e verifica que o contador é sempre igual ao número de projetos
+ * ativos.
  *
- * <p>The pool is widened to 24 connections, the same property as the other races, so they share one
- * application context.
+ * <p>O pool é ampliado para 24 conexões, a mesma propriedade das outras disputas, então elas
+ * compartilham um contexto de aplicação só.
  */
 @IntegrationTest
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=24")
@@ -107,8 +109,9 @@ class ProjectArchivingConcurrencyIntegrationTest {
   }
 
   /**
-   * Five archives of the same project from the same version: one archives it, four find the version
-   * moved ({@code 412}). The counter goes down exactly once and one event is recorded.
+   * Cinco arquivamentos do mesmo projeto a partir da mesma versão: um o arquiva, quatro encontram a
+   * versão já avançada ({@code 412}). O contador diminui exatamente uma vez, e um evento é
+   * registrado.
    */
   @RepeatedTest(3)
   void fiveArchivesOfOneProjectFreeOneSlot() throws Exception {
@@ -127,10 +130,10 @@ class ProjectArchivingConcurrencyIntegrationTest {
   }
 
   /**
-   * An archive and a change of the same project, from the same version, both waiting on the
-   * project: exactly one applies. If the archive went first the change finds the project archived
-   * ({@code 409}); if the change went first the archive finds the version moved ({@code 412}).
-   * Either way the counter equals the active projects.
+   * Um arquivamento e uma mudança do mesmo projeto, a partir da mesma versão, os dois esperando
+   * pelo projeto: exatamente um se aplica. Se o arquivamento foi primeiro, a mudança encontra o
+   * projeto arquivado ({@code 409}); se a mudança foi primeiro, o arquivamento encontra a versão já
+   * avançada ({@code 412}). Nos dois casos o contador é igual ao número de projetos ativos.
    */
   @RepeatedTest(3)
   void anArchiveAndAChangeOfOneProjectApplyOnce() throws Exception {
@@ -156,9 +159,9 @@ class ProjectArchivingConcurrencyIntegrationTest {
   }
 
   /**
-   * FREE at its limit of five: an archive and a sixth creation wait on the usage counter. The
-   * archive always succeeds; the creation succeeds only if it came after the archive. The counter
-   * ends at four or five, always equal to the active projects, never above the limit.
+   * FREE no limite de cinco: um arquivamento e uma sexta criação esperam pelo contador de uso. O
+   * arquivamento sempre dá certo; a criação só dá certo se veio depois dele. O contador termina em
+   * quatro ou cinco, sempre igual ao número de projetos ativos, nunca acima do limite.
    */
   @RepeatedTest(3)
   void anArchiveAndACreationAtTheLimitKeepTheCounterExact() throws Exception {
@@ -179,7 +182,7 @@ class ProjectArchivingConcurrencyIntegrationTest {
     assertThat(ProjectFixture.stored(a, five.getFirst())).endsWith("|ARCHIVED");
   }
 
-  // ------------------------------------------------------------------------------ contenders
+  // ---------------------------------------------------------------------------------- concorrentes
 
   private String archiveFrom(ProjectId project, long version) {
     try {
@@ -223,7 +226,7 @@ class ProjectArchivingConcurrencyIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ the race
+  // ------------------------------------------------------------------------------------- a disputa
 
   private String usageLock() {
     return "select 1 from public.usage where tenant_id = '" + a.value() + "' for update";
@@ -234,8 +237,9 @@ class ProjectArchivingConcurrencyIntegrationTest {
   }
 
   /**
-   * Holds a row with {@code lock}, starts the contenders, waits until PostgreSQL shows all of them
-   * waiting on a lock with a statement matching {@code waiting}, releases, and counts the outcomes.
+   * Segura uma linha com {@code lock}, inicia os concorrentes, espera até o PostgreSQL mostrar
+   * todos esperando por um lock com um comando que corresponda a {@code waiting}, solta e conta os
+   * resultados.
    */
   private Map<String, Long> race(String lock, List<Callable<String>> contenders, String waiting)
       throws Exception {
@@ -262,8 +266,8 @@ class ProjectArchivingConcurrencyIntegrationTest {
     }
   }
 
-  // Polls PostgreSQL until it shows the contenders waiting on a lock: the wait itself is the
-  // database's, the poll only observes it.
+  // Consulta o PostgreSQL até ele mostrar os concorrentes esperando por um lock: a espera em si é
+  // do banco, a consulta só a observa.
   private static void awaitLockWaiters(int expected, String waiting) throws SQLException {
     long deadline = System.nanoTime() + WAIT_LIMIT.toNanos();
     while (waiters(waiting) < expected) {

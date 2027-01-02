@@ -4,7 +4,7 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.OrganizationDe
 import com.guilhermedosantoss.nexus.organizations.domain.organization.Organization;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantRole;
 
-/** Builds the read model of an organization from the aggregate, in one place. */
+/** Monta o modelo de leitura de uma organização a partir do aggregate, num lugar só. */
 final class OrganizationViews {
 
   private OrganizationViews() {}

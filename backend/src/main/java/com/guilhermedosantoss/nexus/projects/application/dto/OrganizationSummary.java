@@ -4,14 +4,14 @@ import java.util.Objects;
 import java.util.OptionalLong;
 
 /**
- * The summary of an organization as one member may see it ({@code WEB-05}).
+ * O resumo de uma organização como um membro pode vê-lo ({@code WEB-05}).
  *
- * @param scope which projects the numbers cover: all of the organization's, or only the ones the
- *     member takes part in. Whoever shows the numbers must say it, or a member would read "2 active
- *     projects" as the size of the organization
- * @param work the projects and tasks inside that scope
- * @param activeMembers how many active members the organization has; empty when the caller's role
- *     may not see the collaborators, which is not the same as zero
+ * @param scope quais projetos os números cobrem: todos os da organização, ou só aqueles de que o
+ *     membro participa. Quem mostra os números tem de dizer isso, ou um membro leria "2 projetos
+ *     ativos" como o tamanho da organização
+ * @param work os projetos e as tarefas dentro desse alcance
+ * @param activeMembers quantos membros ativos a organização tem; vazio quando o papel de quem chama
+ *     não pode ver os colaboradores, o que não é o mesmo que zero
  */
 public record OrganizationSummary(
     ProjectReadScope scope, WorkIndicators work, OptionalLong activeMembers) {

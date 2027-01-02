@@ -48,22 +48,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * The archive of a project and the demotion of its task's assignee to VIEWER, in every order
- * ({@code TSK-03}, {@code TSK-04}). Each scenario fixes the interleaving with a row held by a
- * separate connection and checks in {@code pg_stat_activity} that a contender really waits before
- * the next step, so the outcome is the same on every run.
+ * O arquivamento de um projeto e o rebaixamento para VIEWER do responsável por uma tarefa dele, em
+ * todas as ordens ({@code TSK-03}, {@code TSK-04}). Cada cenário fixa o entrelaçamento com uma
+ * linha segura por uma conexão à parte e confere em {@code pg_stat_activity} que um concorrente de
+ * fato espera antes do passo seguinte, então o resultado é o mesmo em toda execução.
  *
- * <p><b>Why these two never deadlock (ADR-006).</b> The archive takes {@code usage → projects →}
- * the archiver's membership {@code FOR SHARE}; the demotion takes the memberships {@code FOR
- * UPDATE} (actor, target and every OWNER) and then writes tasks, reading projects without locking
- * them. The demotion never waits for anything the archive holds, so the only possible wait is the
- * archive's, behind the demotion, and no cycle can form.
+ * <p><b>Por que estes dois nunca travam em deadlock (ADR-006).</b> O arquivamento obtém {@code
+ * usage → projects →} a membership de quem arquiva com {@code FOR SHARE}; o rebaixamento obtém as
+ * memberships com {@code FOR UPDATE} (autor, alvo e todo OWNER) e depois grava as tarefas, lendo os
+ * projetos sem travá-los. O rebaixamento nunca espera por algo que o arquivamento segure, então a
+ * única espera possível é a do arquivamento, atrás do rebaixamento, e nenhum ciclo pode se formar.
  *
- * <p><b>What the outcomes must show.</b> Both operations always succeed. A task of a project
- * archived before the demotion keeps its assignee (archived projects are read-only); a task of a
- * project still active when the demotion runs loses it, audited as {@code task.unassigned}, even if
- * the archive commits right after. No open task of a project that is active at the end is held by a
- * VIEWER.
+ * <p><b>O que os resultados têm de mostrar.</b> As duas operações sempre dão certo. Uma tarefa de
+ * um projeto arquivado antes do rebaixamento mantém o responsável (projetos arquivados são só de
+ * leitura); uma de um projeto ainda ativo quando o rebaixamento roda o perde, com o evento {@code
+ * task.unassigned}, mesmo que o arquivamento confirme logo depois. Nenhuma tarefa aberta de um
+ * projeto que termina ativo fica com um VIEWER.
  */
 @IntegrationTest
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=12")
@@ -92,7 +92,7 @@ class TaskDemotionArchiveOrderIntegrationTest {
   private ProjectId project;
   private TaskId task;
 
-  /** A project with a MANAGER and a MEMBER, and an open task held by the MEMBER. */
+  /** Um projeto com um MANAGER e um MEMBER, e uma tarefa aberta do MEMBER. */
   @BeforeEach
   void anOpenTaskHeldByAMember() {
     scenario = new TenantAccessScenario(organizations, memberships, transactions);
@@ -122,7 +122,10 @@ class TaskDemotionArchiveOrderIntegrationTest {
             .id();
   }
 
-  /** Archive committed first: the demotion leaves the archived project's task with its assignee. */
+  /**
+   * Arquivamento confirmado primeiro: o rebaixamento deixa a tarefa do projeto arquivado com o
+   * responsável dela.
+   */
   @RepeatedTest(3)
   void anArchiveCommittedBeforeTheDemotionKeepsTheTask() throws SQLException {
     archiveAs(manager);
@@ -131,7 +134,10 @@ class TaskDemotionArchiveOrderIntegrationTest {
     assertThat(outcome()).isEqualTo("ARCHIVED|" + member.identityId() + "|unassigned events: 0");
   }
 
-  /** Demotion committed first: the task loses its assignee, audited, and the archive succeeds. */
+  /**
+   * Rebaixamento confirmado primeiro: a tarefa perde o responsável, com evento de auditoria, e o
+   * arquivamento dá certo.
+   */
   @RepeatedTest(3)
   void aDemotionCommittedBeforeTheArchiveReleasesTheTask() throws SQLException {
     demote();
@@ -141,13 +147,14 @@ class TaskDemotionArchiveOrderIntegrationTest {
   }
 
   /**
-   * The demotion is stopped on the task row (it already holds the memberships); the archive, by a
-   * MANAGER whose membership the demotion does not lock, runs from start to commit meanwhile:
-   * nothing it needs is held. Released, the demotion completes. PostgreSQL re-reads the task row
-   * the demotion waited for, but not the project it joined from its snapshot, which still showed it
-   * ACTIVE: the task is released, audited, in a project archived a moment before. Consistent with
-   * the rule (no VIEWER holds open work of an active project) and with read-only archived projects
-   * in effect from the archive's commit on.
+   * O rebaixamento é parado na linha da tarefa (já segura as memberships); o arquivamento, feito
+   * por um MANAGER cuja membership o rebaixamento não trava, roda do começo à confirmação nesse
+   * meio-tempo: nada de que ele precisa está seguro. Solto, o rebaixamento termina. O PostgreSQL
+   * relê a linha da tarefa pela qual o rebaixamento esperou, mas não o projeto que ele juntou a
+   * partir do retrato dele, que ainda o mostrava ACTIVE: a tarefa é liberada, com evento de
+   * auditoria, num projeto arquivado um instante antes. É coerente com a regra (nenhum VIEWER fica
+   * com trabalho aberto de um projeto ativo) e com os projetos arquivados só de leitura a partir da
+   * confirmação do arquivamento.
    */
   @RepeatedTest(3)
   void anArchiveCommittingWhileTheDemotionWaitsDoesNotBlockIt() throws Exception {
@@ -173,10 +180,11 @@ class TaskDemotionArchiveOrderIntegrationTest {
   }
 
   /**
-   * The demotion is stopped on the task row holding the memberships, every OWNER's included; an
-   * archive by the OWNER then waits for the OWNER's membership, behind the demotion. Released, the
-   * demotion commits first (the project still ACTIVE: the task is released), then the archive. The
-   * only wait is the archive's, which is the order ADR-006 allows; no deadlock.
+   * O rebaixamento é parado na linha da tarefa segurando as memberships, inclusive a de todo OWNER;
+   * um arquivamento feito pelo OWNER então espera pela membership dele, atrás do rebaixamento.
+   * Solto, o rebaixamento confirma primeiro (o projeto ainda ACTIVE: a tarefa é liberada), e depois
+   * o arquivamento. A única espera é a do arquivamento, que é a ordem que a ADR-006 permite; sem
+   * deadlock.
    */
   @RepeatedTest(3)
   void anArchiveByAnOwnerWaitsBehindTheDemotion() throws Exception {
@@ -206,7 +214,7 @@ class TaskDemotionArchiveOrderIntegrationTest {
         .containsExactly("1");
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
   private void demote() {
     changeRole.execute(
@@ -220,7 +228,8 @@ class TaskDemotionArchiveOrderIntegrationTest {
             resolver.resolve(archiver, a), project, VersionCondition.anyOf(Set.of(0L))));
   }
 
-  // The project's status, the task's assignee and how many unassignments were audited for it.
+  // A situação do projeto, o responsável pela tarefa e quantas vezes ela ficou sem responsável na
+  // auditoria.
   private String outcome() throws SQLException {
     return projectStatus()
         + "|"

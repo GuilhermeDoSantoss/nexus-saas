@@ -13,12 +13,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Value;
 
 /**
- * Verifies the deny-by-default HTTP baseline through real requests.
+ * Confere a base HTTP, negada por padrão, com requisições reais.
  *
- * <p>No business endpoint exists yet, so an authenticated request to the integration API is
- * expected to reach the dispatcher and be answered with 404. What matters here is the difference
- * between 401 (the caller was not accepted) and 404 (the caller was accepted, the route does not
- * exist): it proves that token validation, not the absence of a handler, is what rejects a caller.
+ * <p>O que importa aqui é a diferença entre 401 (quem chama não foi aceito) e 403 (foi aceito, e a
+ * operação não está declarada para ele): ela prova que é a validação do token, e não a falta de um
+ * método que atenda a rota, que recusa quem chama.
  */
 @IntegrationTest
 class HttpSecurityIntegrationTest {
@@ -33,14 +32,15 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Deny-by-default proof. The list mixes routes that will exist later (payment notifications, API
-   * documentation, an operator console) with the container error path and with a file name of the
-   * built interface, which is not an address of the page catalog. None has a filter chain of its
-   * own, so every one must end in the catch-all chain. The browser routes ({@code /app/**}) have
-   * their own chain and their own proofs in {@code BrowserLoginIntegrationTest}; the pages of the
-   * interface, the only public addresses besides the probes, have theirs in {@code
-   * StaticPageDeliveryIntegrationTest}. A 404 here would mean the request reached the dispatcher,
-   * i.e. that routes can be probed without authentication.
+   * A prova de que se nega por padrão. A lista mistura endereços que não existem (a documentação da
+   * API, um console do operador) com uma leitura do endereço das notificações de pagamento, de que
+   * só o envio tem uma cadeia própria, com o caminho de erro do contêiner e com um nome de arquivo
+   * do build da interface, que não é um endereço do catálogo de páginas. Nenhum tem uma cadeia de
+   * filtros para este pedido, então todos têm de terminar na última. As rotas do navegador ({@code
+   * /app/**}) têm a própria cadeia e as próprias provas em {@code BrowserLoginIntegrationTest}; as
+   * páginas da interface têm as delas em {@code StaticPageDeliveryIntegrationTest}. Um 404 aqui
+   * significaria que a requisição chegou ao despacho, ou seja, que dá para sondar rotas sem
+   * autenticação.
    */
   @ParameterizedTest
   @ValueSource(
@@ -60,9 +60,9 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * The management chain denies everything except the three probes, so the answer does not depend
-   * on which actuator endpoints happen to be exposed: {@code /actuator/health/db} belongs to the
-   * exposed health endpoint and is still refused.
+   * A cadeia de gerência nega tudo, menos as três sondas, então a resposta não depende de quais
+   * endpoints do actuator estão expostos: {@code /actuator/health/db} é do endpoint de saúde
+   * exposto e mesmo assim é recusado.
    */
   @ParameterizedTest
   @ValueSource(
@@ -84,10 +84,11 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Guards the reason CSRF protection is off on the stateless chains (see {@code
-   * HttpSecurityConfiguration}): with the CSRF filter enabled, each anonymous state-changing
-   * request allocated an HTTP session. The request must be refused and leave no state behind.
-   * {@code /} is the entry page for {@code GET}; any other method on it is an unknown route.
+   * Protege o motivo de a proteção de CSRF estar desligada nas cadeias sem estado (ver {@code
+   * HttpSecurityConfiguration}): com o filtro de CSRF ligado, cada requisição anônima que muda
+   * estado criava uma sessão HTTP. A requisição tem de ser recusada e não deixar estado nenhum.
+   * {@code /} é a página de entrada para {@code GET}; qualquer outro método nele é uma rota
+   * desconhecida.
    */
   @ParameterizedTest
   @ValueSource(
@@ -97,7 +98,8 @@ class HttpSecurityIntegrationTest {
 
     assertThat(response.statusCode()).isEqualTo(401);
     assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
-    // A session created for an anonymous request would let anyone exhaust server memory.
+    // Uma sessão criada para uma requisição anônima deixaria qualquer um esgotar a memória do
+    // servidor.
     assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
   }
 
@@ -122,9 +124,9 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Positive control of every rejection test below: once the token is accepted, the same route
-   * answers 403 (authenticated, but no declared operation), so a 401 elsewhere is caused by token
-   * validation and not by authorization.
+   * O controle positivo de todo teste de recusa abaixo: aceito o token, a mesma rota responde 403
+   * (autenticado, mas sem operação declarada), então um 401 em outro lugar é causado pela validação
+   * do token, e não pela autorização.
    */
   @Test
   void integrationApiAcceptsTokenWithValidSignatureIssuerAudienceAndExpiry() {
@@ -139,9 +141,10 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Only the declared operations exist ({@code API-07}: four reads under {@code
-   * /organizations/{tenantId}/projects}); any other path stays denied, even for a token holding
-   * every capability, whatever organization or resource the path names.
+   * Só existem as operações declaradas ({@code API-07}: quatro leituras sob {@code
+   * /organizations/{tenantId}/projects}); qualquer outro caminho continua negado, mesmo para um
+   * token que tem todas as capacidades, seja qual for a organização ou o recurso que o caminho
+   * nomeie.
    */
   @ParameterizedTest
   @ValueSource(
@@ -160,8 +163,8 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * A declared read with every capability still reaches no organization the client is not linked to
-   * ({@code IAM-05}): the scope says what, the link says where.
+   * Uma leitura declarada, com todas as capacidades, ainda não chega a nenhuma organização a que o
+   * cliente não está vinculado ({@code IAM-05}): o scope diz o quê, o vínculo diz onde.
    */
   @Test
   void aFullyScopedTokenReachesNoOrganizationItIsNotLinkedTo() {
@@ -205,10 +208,11 @@ class HttpSecurityIntegrationTest {
   }
 
   /**
-   * Every surface that answers JSON carries the security headers of a JSON API (SEC-02), success
-   * and refusal alike: one route per filter chain (health probe, integration API, browser API,
-   * catch-all). The fifth chain, of the pages, has the policy of documents instead ({@code
-   * StaticPageDeliveryIntegrationTest}).
+   * Toda superfície que responde JSON leva os cabeçalhos de segurança de uma API JSON (SEC-02), no
+   * sucesso e na recusa: uma rota de cada uma de quatro cadeias de filtros (sonda de saúde, API de
+   * integração, API do navegador e a última). A cadeia das páginas tem a política dos documentos
+   * ({@code StaticPageDeliveryIntegrationTest}), e a das notificações de pagamento tem as próprias
+   * provas.
    */
   @ParameterizedTest
   @ValueSource(
@@ -226,13 +230,13 @@ class HttpSecurityIntegrationTest {
     assertThat(response.headers().firstValue("Referrer-Policy")).hasValue("no-referrer");
     assertThat(response.headers().firstValue("Cross-Origin-Resource-Policy"))
         .hasValue("same-origin");
-    // HSTS is written only on a request that arrived over HTTPS; TLS ends before the application.
+    // O HSTS só é escrito numa requisição que chegou por HTTPS; o TLS termina antes da aplicação.
     assertThat(response.headers().firstValue("Strict-Transport-Security")).isEmpty();
   }
 
   /**
-   * A refused token gets the standard bearer challenge and one fixed error document. The body is
-   * the same for every reason of refusal, so it cannot be used to learn which check failed.
+   * Um token recusado recebe o desafio bearer padrão e um documento de erro fixo. O corpo é o mesmo
+   * para todo motivo de recusa, então não serve para descobrir qual conferência falhou.
    */
   private void assertRejected(String token) {
     HttpResponse<String> response = http.getWithBearerToken(INTEGRATION_API_ROUTE, token);

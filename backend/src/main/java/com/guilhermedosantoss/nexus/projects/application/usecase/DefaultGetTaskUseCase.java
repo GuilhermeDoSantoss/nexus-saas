@@ -9,9 +9,9 @@ import com.guilhermedosantoss.nexus.shared.application.usecase.PermissionGuard;
 import java.util.Objects;
 
 /**
- * Default {@link GetTaskUseCase}: in one read-only tenant transaction, the project and the matrix
- * ({@link TaskReading}), then the task only if it belongs to that project ({@code 404
- * task.not_found} otherwise, including a task of another project of the same organization).
+ * O {@link GetTaskUseCase} padrão: numa transação de tenant só de leitura, o projeto e a matriz
+ * ({@link TaskReading}) e depois a tarefa, só se ela é desse projeto (senão, {@code 404
+ * task.not_found}, inclusive para uma tarefa de outro projeto da mesma organização).
  */
 public final class DefaultGetTaskUseCase implements GetTaskUseCase {
 

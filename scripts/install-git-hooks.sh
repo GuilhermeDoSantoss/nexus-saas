@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Points this clone's git hooks at the versioned scripts/git-hooks directory (INC-02), so the
-# pre-push gate runs on every push from this clone. Idempotent; run once per clone.
+# Aponta os hooks de Git deste clone para o diretório versionado scripts/git-hooks (INC-02), para o
+# gate de pré-push rodar em todo push que sai daqui. Pode ser repetido sem efeito; basta uma vez por
+# clone.
 #
-# Why core.hooksPath and not a copy into .git/hooks: the hook then changes with the repository and
-# is reviewed like code; a copy would go stale silently.
+# Por que core.hooksPath, e não uma cópia em .git/hooks: assim o hook muda junto com o repositório e
+# passa por revisão como o código. Uma cópia ficaria desatualizada em silêncio.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 chmod +x "$root/scripts/git-hooks/pre-push"

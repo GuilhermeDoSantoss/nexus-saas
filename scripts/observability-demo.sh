@@ -44,7 +44,7 @@ jars=$(mktemp -d)
 trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -56,13 +56,13 @@ check() { # check <label> <expected> <actual>
 get() { curl -sS --noproxy '*' --max-time 15 "$@"; }
 prom() { get -G "$PROM/api/v1/query" --data-urlencode "query=$1"; }
 series() { prom "$1" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["data"]["result"]))'; }
-browser() { # browser <person> <curl args...>: one cookie jar per person
+browser() { # browser <pessoa> <args do curl...>: um pote de cookies por pessoa
   local person=$1
   shift
   get -c "$jars/$person" -b "$jars/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization action callback
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   action=$(browser "$1" "$authorization" | tr -d '\n' \
@@ -109,7 +109,7 @@ echo "== HTTP  payments that carry what no signal may keep"
 # adulterada com um cartão, e um aviso do provedor com os dados de quem pagou. O documento chega
 # pelos dois caminhos, porque a compra o exige (PAY-07). Tudo sintético.
 payments="$APP/app/api/v1/organizations/$(sed 's/.*"id":"\([^"]*\)".*/\1/' "$jars/organization")/payments"
-buy() { # buy <file of the answer> <body>
+buy() { # buy <arquivo da resposta> <corpo>
   browser ana -o "$1" -w '%{http_code}' -X POST "$payments" -H "X-XSRF-TOKEN: $(csrf_of ana)" \
     -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
     --data "$2"

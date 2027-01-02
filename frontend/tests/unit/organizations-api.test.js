@@ -1,5 +1,5 @@
 /**
- * Organization contract of the interface: the person's list and the creation of one.
+ * O contrato de organizações da interface: a lista da pessoa e a criação de uma.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrganization, listMyOrganizations } from '../../src/shared/api/organizations-api.js';
@@ -26,7 +26,7 @@ const json = (body, init = {}) =>
     headers: { 'Content-Type': 'application/json', ...init.headers },
   });
 
-/** A refusal as the backend sends it: Problem Details, with the code the interface reads. */
+/** Uma recusa como o backend a envia: Problem Details, com o código que a interface lê. */
 const problem = (status, code) =>
   json({ status, code }, { status, headers: { 'Content-Type': 'application/problem+json' } });
 
@@ -55,7 +55,7 @@ describe('listMyOrganizations', () => {
     ['a list that is not one', { items: 'none' }],
     ['a body that is not an object', null],
     ['an entry without identifier', { items: [{ ...AURORA, id: undefined }] }],
-    // An identifier that is not one would be written into the address of a page.
+    // Um identificador que não é um seria escrito no endereço de uma página.
     ['an entry whose identifier is a path', { items: [{ ...AURORA, id: '../../logout' }] }],
     ['an entry without name', { items: [AURORA, { ...BOREAL, name: null }] }],
     ['an entry without short name', { items: [{ ...AURORA, slug: 7 }] }],
@@ -98,7 +98,7 @@ describe('createOrganization', () => {
     expect(options.method).toBe('POST');
     expect(options.headers['Idempotency-Key']).toBe(key);
     expect(options.headers['X-XSRF-TOKEN']).toBe('token-1');
-    // Only the two fields of the contract travel, whatever else the caller's object carries.
+    // Só os dois campos do contrato viajam, seja o que for que o objeto de quem chama leve a mais.
     expect(JSON.parse(options.body)).toEqual({ name: AURORA.name, slug: AURORA.slug });
   });
 

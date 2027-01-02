@@ -1,6 +1,6 @@
 /**
- * The proportion bar: the widths add up to the whole, a part that exists is always visible, and
- * the list under the bar says everything the bar draws.
+ * A barra de proporção: as larguras somam o todo, uma parte que existe é sempre visível, e a lista
+ * sob a barra diz tudo o que ela desenha.
  */
 import { describe, expect, it } from 'vitest';
 import { shareBar, shareWidths } from '../../src/shared/components/share-bar.js';
@@ -26,7 +26,7 @@ describe('shareWidths', () => {
     expect(widths[0]).toBe(1.5);
     expect(widths[2]).toBe(1.5);
     expect(sum(widths)).toBeCloseTo(100, 10);
-    // The parts that gave up the space keep their proportion to each other.
+    // As partes que cederam o espaço mantêm a proporção entre si.
     expect(widths[1] / widths[3]).toBeCloseTo(5 / 3, 10);
   });
 });

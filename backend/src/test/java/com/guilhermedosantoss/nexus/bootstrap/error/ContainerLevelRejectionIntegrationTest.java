@@ -18,16 +18,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 /**
- * Requests refused before a security chain is involved: by the servlet container itself, and by the
- * HTTP firewall.
+ * Requisições recusadas antes de uma cadeia de segurança entrar em cena: pelo próprio contêiner de
+ * servlets e pelo firewall HTTP.
  *
- * <p>For the first ones no filter and no controller runs, so the application cannot answer. The
- * container's own error report ({@link ContainerProblemReportValve}) does, in the application's
- * error format and with the API security headers: before it, these answers were Tomcat's HTML page
- * without any security header (found by the adversarial campaign, {@code SEC-03}). Whatever the
- * format, the response reveals nothing (no server version, no stack trace, no exception class).
+ * <p>Nas primeiras, nenhum filtro e nenhum controller rodam, então a aplicação não tem como
+ * responder. Quem responde é o relatório de erro do contêiner ({@link
+ * ContainerProblemReportValve}), no formato de erro da aplicação e com os cabeçalhos de segurança
+ * da API: antes dele, estas respostas eram a página HTML do Tomcat, sem nenhum cabeçalho de
+ * segurança (encontrado pela campanha adversarial, {@code SEC-03}). Seja qual for o formato, a
+ * resposta não revela nada (nem versão do servidor, nem pilha de chamadas, nem classe da exceção).
  *
- * <p>A raw socket is used where an HTTP client would refuse to send the request.
+ * <p>Um socket direto é usado onde um cliente HTTP se recusaria a enviar a requisição.
  */
 @IntegrationTest
 class ContainerLevelRejectionIntegrationTest {
@@ -44,10 +45,10 @@ class ContainerLevelRejectionIntegrationTest {
   }
 
   /**
-   * A header block above the container's limit (8 KB) and an encoded slash in the path are refused
-   * while Tomcat reads the request: the answer is the application's problem document, with a
-   * correlation id in the body and in the header, every API security header, and one count in the
-   * problems metric.
+   * Um bloco de cabeçalhos acima do limite do contêiner (8 KB) e uma barra codificada no caminho
+   * são recusados enquanto o Tomcat lê a requisição: a resposta é o Problem Details da aplicação,
+   * com um identificador de correlação no corpo e no cabeçalho, todos os cabeçalhos de segurança da
+   * API e uma contagem na métrica de problemas.
    */
   @Test
   void requestsRefusedWhileBeingReadGetTheErrorContractAndTheSecurityHeaders() {
@@ -70,9 +71,9 @@ class ContainerLevelRejectionIntegrationTest {
   }
 
   /**
-   * Drift guard: the headers the container report writes are the ones the security chains write on
-   * their own answers, compared on a real refusal of a chain (an anonymous call to the integration
-   * API).
+   * Proteção contra afastamento: os cabeçalhos que o relatório do contêiner escreve são os que as
+   * cadeias de segurança escrevem nas respostas delas, comparados numa recusa real de uma cadeia
+   * (uma chamada anônima à API de integração).
    */
   @Test
   void theContainerReportWritesTheSameSecurityHeadersAsTheChains() {
@@ -83,8 +84,8 @@ class ContainerLevelRejectionIntegrationTest {
   }
 
   /**
-   * The HTTP firewall refuses a request before a security chain is chosen, so none writes its
-   * headers. The refusal used to leave without any of them.
+   * O firewall HTTP recusa uma requisição antes de uma cadeia de segurança ser escolhida, então
+   * nenhuma escreve os cabeçalhos dela. A recusa já saiu sem nenhum deles.
    */
   @Test
   void aRefusalOfTheFirewallCarriesTheSecurityHeadersToo() {
@@ -110,11 +111,11 @@ class ContainerLevelRejectionIntegrationTest {
   @ParameterizedTest
   @ValueSource(
       strings = {
-        // Invalid percent-encoding in the request target.
+        // Codificação percentual inválida no alvo da requisição.
         "GET /api/v1/%zz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
-        // Character that is not allowed in a request target.
+        // Caractere que não é permitido num alvo de requisição.
         "GET /api/v1/a|b HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
-        // Not an HTTP request line at all.
+        // Nem chega a ser uma linha de requisição HTTP.
         "NOT-HTTP\r\n\r\n"
       })
   void malformedRequestIsRefusedWithoutRevealingTheServer(String rawRequest) {

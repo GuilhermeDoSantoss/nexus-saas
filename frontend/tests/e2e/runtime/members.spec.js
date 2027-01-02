@@ -1,27 +1,27 @@
 /**
- * The members and invitations of an organization, end to end, on the built interface served by
- * the real application with the real identity provider: an owner invites a person on the members
- * page and receives the link once, the person accepts it with her own account, the owner changes
- * her role and removes her, and a pending invitation is revoked. Nothing is simulated.
+ * Os membros e os convites de uma organização, de ponta a ponta, na interface construída e servida
+ * pela aplicação real com o provedor de identidade real: uma proprietária convida uma pessoa na
+ * página de membros e recebe o link uma vez, a pessoa o aceita com a própria conta, a proprietária
+ * muda o papel dela e a remove, e um convite pendente é revogado. Nada é simulado.
  *
- * The other projects prove what the page does with each answer; these scenarios prove that the
- * page and the application agree: the invitation the form sends is the one the application
- * issues, the link the page builds is the one the invitation page accepts, each role is offered
- * what the application then allows, and what the page says a change brings is what happens to the
- * other person's access.
+ * Os outros projetos provam o que a página faz com cada resposta; estes cenários provam que a
+ * página e a aplicação concordam: o convite que o formulário envia é o que a aplicação emite, o
+ * link que a página monta é o que a página do convite aceita, a cada papel se oferece o que a
+ * aplicação depois permite, e o que a página diz que uma mudança traz é o que acontece com o acesso
+ * da outra pessoa.
  *
- * Preconditions: the environment is up and NEXUS_SYNTHETIC_USER_PASSWORD is set (../support/
- * sign-in.js).
+ * Pré-condições: o ambiente está no ar e NEXUS_SYNTHETIC_USER_PASSWORD está definida
+ * (../support/sign-in.js).
  *
- * Data: one organization owned by Ana, created by the first run on an environment and found again
- * by its identifier prefix on later runs, so a run does not spend the limit of creations the
- * application allows a person. Every run leaves it as it should find it: Carla removed, Bruno
- * never a member and no invitation pending. A run that was interrupted is put right by the next
- * one, through the contract, before the first scenario. That limit is a production value this file
- * does not relax: a first run that finds it spent reports every scenario as skipped, never as
- * passed.
+ * Dados: uma organização da Ana, criada pela primeira execução em um ambiente e reencontrada pelo
+ * prefixo do identificador nas seguintes, e assim uma execução não gasta o limite de criações que a
+ * aplicação permite a uma pessoa. Toda execução a deixa como deve encontrá-la: a Carla removida, o
+ * Bruno nunca membro e nenhum convite pendente. Uma execução interrompida é consertada pela
+ * seguinte, pelo contrato, antes do primeiro cenário. Aquele limite é um valor de produção que este
+ * arquivo não afrouxa: uma primeira execução que o encontra gasto informa todos os cenários como
+ * pulados, nunca como aprovados.
  *
- * The scenarios run in order and share what the first ones produce, as the story does.
+ * Os cenários rodam em ordem e compartilham o que os primeiros produzem, como faz a história.
  */
 import { DOCUMENT_CONTENT_SECURITY_POLICY } from '../../../content-security-policy.js';
 import { expectAccessible } from '../support/accessibility.js';
@@ -40,16 +40,16 @@ import { expect, test } from '../support/test.js';
 
 test.describe.configure({ mode: 'serial' });
 
-/** What distinguishes the data of this run from the data of every other. */
+/** O que distingue os dados desta execução dos dados de todas as outras. */
 const RUN = Date.now().toString(36);
 
-/** The identifier prefix of the organization these scenarios use, on every run. */
+/** O prefixo do identificador da organização que estes cenários usam, em toda execução. */
 const LABORATORY_SLUG = 'laboratorio-de-membros-';
 
-/** @type {{ id: string, name: string } | undefined} the organization of these scenarios */
+/** @type {{ id: string, name: string } | undefined} a organização destes cenários */
 let organization;
 
-/** @type {string | undefined} the link of the invitation issued to Carla in this run */
+/** @type {string | undefined} o link do convite emitido para a Carla nesta execução */
 let link;
 
 const NEEDS_ORGANIZATION = 'Needs the organization prepared by the first scenario of this run.';
@@ -63,19 +63,19 @@ const invitationList = (page) => page.getByRole('list', { name: 'Convites' });
 const entry = (list, text) => list.getByRole('listitem').filter({ hasText: text });
 
 /**
- * The invitation of this run for an address. The invitations of earlier runs stay in the list,
- * which is ordered newest first, so the one of this run is the first for its address.
+ * O convite desta execução para um endereço. Os convites de execuções anteriores ficam na lista,
+ * que vem com os mais novos primeiro, então o desta execução é o primeiro do endereço dele.
  */
 const newestInvitation = (page, email) => entry(invitationList(page), email).first();
 const dialog = (page) => page.getByRole('dialog');
 const toast = (page, title) => page.locator('.toast').filter({ hasText: title });
 
 /**
- * The organization of these scenarios: the one a previous run created, or a new one.
+ * A organização destes cenários: a que uma execução anterior criou, ou uma nova.
  *
- * @param {import('@playwright/test').Page} page a page signed in as Ana
- * @returns {Promise<{ id: string, name: string } | null>} null when there is none and the
- *   application does not let this person create one now
+ * @param {import('@playwright/test').Page} page uma página conectada como a Ana
+ * @returns {Promise<{ id: string, name: string } | null>} null quando não há nenhuma e a aplicação
+ *   não deixa esta pessoa criar uma agora
  */
 async function laboratory(page) {
   const existing = (await listOrganizations(page)).find(
@@ -92,10 +92,10 @@ async function laboratory(page) {
 }
 
 /**
- * Puts the organization as a run should find it: Ana alone, and no invitation pending.
+ * Deixa a organização como uma execução deve encontrá-la: a Ana sozinha, e nenhum convite pendente.
  *
- * @param {import('@playwright/test').Page} page a page signed in as Ana
- * @param {string} tenantId the organization
+ * @param {import('@playwright/test').Page} page uma página conectada como a Ana
+ * @param {string} tenantId a organização
  * @returns {Promise<void>}
  */
 async function leaveAsFound(page, tenantId) {
@@ -112,11 +112,11 @@ async function leaveAsFound(page, tenantId) {
 }
 
 /**
- * Creates an invitation on the page and returns the link the page shows for it.
+ * Cria um convite na página e devolve o link que ela mostra para ele.
  *
- * @param {import('@playwright/test').Page} page the members page, as somebody who may invite
- * @param {{ email: string, role: string }} invitation whom, and the label of the role
- * @returns {Promise<string>} the link, read from the only place it is ever shown
+ * @param {import('@playwright/test').Page} page a página de membros, como alguém que pode convidar
+ * @param {{ email: string, role: string }} invitation quem, e o rótulo do papel
+ * @returns {Promise<string>} o link, lido do único lugar em que ele é mostrado
  */
 async function inviteOnThePage(page, { email, role }) {
   await page.getByRole('button', { name: 'Convidar pessoa' }).first().click();
@@ -136,7 +136,7 @@ test('an owner invites a person on the members page and receives the link once',
   test.skip(!organization, LIMIT_SPENT);
   await leaveAsFound(page, organization.id);
   const console = watchConsole(page);
-  /** @type {string[]} the address of everything this page asks for */
+  /** @type {string[]} o endereço de tudo o que esta página pede */
   const asked = [];
   page.on('request', (request) => asked.push(request.url()));
   /** @type {import('@playwright/test').Request[]} */
@@ -147,14 +147,14 @@ test('an owner invites a person on the members page and receives the link once',
     }
   });
 
-  // The page is delivered by the application, under the policy of every other page.
+  // A página é entregue pela aplicação, sob a política das demais páginas.
   const answer = await page.goto(members(organization.id));
   expect(answer?.status()).toBe(200);
   expect(answer?.headers()['content-security-policy']).toBe(DOCUMENT_CONTENT_SECURITY_POLICY);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Membros');
   await expect(page).toHaveTitle(`Membros · ${organization.name} · Nexus`);
 
-  // Ana is alone in it, as its owner, and nobody was invited.
+  // A Ana está sozinha nela, como proprietária, e ninguém foi convidado.
   await expect(activeMembers(page).getByRole('listitem')).toHaveCount(1);
   const own = entry(activeMembers(page), ANA.name);
   await expect(own).toContainText('Você');
@@ -164,8 +164,8 @@ test('an owner invites a person on the members page and receives the link once',
 
   link = await inviteOnThePage(page, { email: CARLA.email, role: 'Gestor' });
 
-  // The link is the address of the invitation page of this application, with a token in the
-  // fragment, and what the form sent is what was typed and chosen.
+  // O link é o endereço da página do convite desta aplicação, com um token no fragmento, e o que o
+  // formulário enviou é o que foi digitado e escolhido.
   const origin = new URL(baseURL ?? '').origin;
   expect(link.startsWith(`${origin}/invitation#token=`)).toBe(true);
   const token = link.slice(link.indexOf('#token=') + '#token='.length);
@@ -178,8 +178,8 @@ test('an owner invites a person on the members page and receives the link once',
   await dialog(page).getByRole('button', { name: 'Já copiei o link' }).click();
   await expect(page.locator('.modal')).toHaveCount(0);
 
-  // Listed as pending, issued by her, and the token is kept nowhere: not in the page, not in
-  // the browser's storage, and in no address the page asked for.
+  // Listado como pendente, emitido por ela, e o token não fica em lugar nenhum: nem na página, nem
+  // no armazenamento do navegador, nem em nenhum endereço que a página pediu.
   const pending = newestInvitation(page, CARLA.email);
   await expect(pending).toContainText('Gestor');
   await expect(pending).toContainText('Pendente');
@@ -191,13 +191,12 @@ test('an owner invites a person on the members page and receives the link once',
   expect(asked.filter((url) => url.includes(token))).toEqual([]);
   console.expectClean();
 
-  // Loaded again, the invitation is there and its link is not.
+  // Carregada de novo, o convite está lá e o link dele não.
   await page.reload();
   await expect(newestInvitation(page, CARLA.email)).toContainText('Pendente');
   expect(await page.content()).not.toContain(token);
 
-  // A second invitation to the same address is refused by the application, and the page points
-  // at the field.
+  // Um segundo convite para o mesmo endereço é recusado pela aplicação, e a página aponta o campo.
   await page.getByRole('button', { name: 'Convidar pessoa' }).first().click();
   await dialog(page).getByLabel('E-mail da pessoa').fill(CARLA.email);
   await dialog(page).getByRole('button', { name: 'Criar convite' }).click();
@@ -215,8 +214,8 @@ test('the only owner can neither give up the role nor leave the organization', a
   await page.goto(members(organization.id));
   const own = entry(activeMembers(page), ANA.name);
 
-  // The page offers both, because only the application knows who else owns the organization at
-  // the moment of the change; the application refuses, and the page says why.
+  // A página oferece os dois, porque só a aplicação sabe quem mais é dono da organização no momento
+  // da mudança; a aplicação recusa, e a página diz por quê.
   await own.getByRole('button', { name: 'Alterar papel' }).click();
   await dialog(page).getByRole('radio', { name: 'Administrador' }).check();
   await dialog(page).getByRole('button', { name: 'Salvar papel' }).click();
@@ -232,7 +231,7 @@ test('the only owner can neither give up the role nor leave the organization', a
   await pressToClose(dialog(page), 'Sair da organização');
   await expect(toast(page, 'A organização precisa de uma pessoa proprietária')).toBeVisible();
 
-  // Nothing changed: she is still there, as its owner.
+  // Nada mudou: ela continua lá, como proprietária.
   await page.reload();
   await expect(entry(activeMembers(page), ANA.name)).toContainText('Proprietário');
   expect((await listOrganizations(page)).find(({ id }) => id === organization.id)?.role).toBe(
@@ -249,14 +248,14 @@ test('the invited person accepts with her account and reads the members with the
   try {
     const carla = await carlas.newPage();
     await signIn(carla, CARLA);
-    // The link, exactly as the members page showed it to Ana.
+    // O link, exatamente como a página de membros o mostrou à Ana.
     await carla.goto(link);
     await expect(carla.getByText(`Você entrou como ${CARLA.name}`)).toBeVisible();
     await carla.getByRole('button', { name: 'Aceitar convite' }).click();
     await expect(carla).toHaveURL(`/overview?organization=${organization.id}`);
     await expect(carla.getByRole('region', { name: 'Seu papel' })).toContainText('Gestor');
 
-    // The navigation of the organization leads her to the members, which a gestor only reads.
+    // A navegação da organização a leva aos membros, que um gestor só lê.
     const console = watchConsole(carla);
     const asked = [];
     carla.on('request', (request) => asked.push(new URL(request.url()).pathname));
@@ -273,7 +272,7 @@ test('the invited person accepts with her account and reads the members with the
     await expect(carla.getByRole('region', { name: 'Convites' })).toContainText(
       'Com o seu papel, você consulta a lista de membros.',
     );
-    // The list she may not read was not asked for; had it been, the application would refuse.
+    // A lista que ela não pode ler não foi pedida; se fosse, a aplicação recusaria.
     expect(asked.filter((path) => path.endsWith('/invitations'))).toEqual([]);
     await expectAccessible(carla);
     console.expectClean();
@@ -285,7 +284,7 @@ test('the invited person accepts with her account and reads the members with the
     await carlas.close();
   }
 
-  // Ana sees her among the members, and the invitation as accepted.
+  // A Ana a vê entre os membros, e o convite como aceito.
   await signIn(page);
   await page.goto(members(organization.id));
   await expect(entry(activeMembers(page), CARLA.name)).toContainText('Gestor');
@@ -321,8 +320,8 @@ test('the owner changes the role of a member, whose page follows what the new ro
   await expect(entry(activeMembers(page), CARLA.name)).toContainText('Leitor');
   console.expectClean();
 
-  // The role is in force at once: a leitor does not read the members, and the page says so
-  // without asking the application for them.
+  // O papel vale na hora: um leitor não lê os membros, e a página diz isso sem pedi-los à
+  // aplicação.
   const carlas = await browser.newContext();
   try {
     const carla = await carlas.newPage();
@@ -367,8 +366,8 @@ test('the owner removes a member, who loses the organization at once', async ({
   await expect(activeMembers(page).getByRole('listitem')).toHaveCount(1);
   await expect(entry(activeMembers(page), CARLA.name)).toHaveCount(0);
   await page.getByText('Removidos', { exact: true }).click();
-  // Among the removed ones she is listed without her name, which the application answers only
-  // for whoever participates in the organization, and the view says so.
+  // Entre os removidos ela é listada sem o nome, que a aplicação só responde de quem participa da
+  // organização, e a tela diz isso.
   const removed = page.getByRole('list', { name: 'Membros removidos' });
   await expect(removed.getByRole('listitem')).toHaveCount(1);
   await expect(entry(removed, 'Pessoa removida (final ')).toContainText('Saiu em');
@@ -380,8 +379,8 @@ test('the owner removes a member, who loses the organization at once', async ({
   await expect(removed.getByRole('button')).toHaveCount(0);
   console.expectClean();
 
-  // For her the organization is gone: it is not on her list, and its address looks like one
-  // that names no organization.
+  // Para ela a organização acabou: não está na lista dela, e o endereço parece um que não nomeia
+  // organização nenhuma.
   const carlas = await browser.newContext();
   try {
     const carla = await carlas.newPage();
@@ -407,10 +406,10 @@ test('a pending invitation is revoked on the page and its link stops working', a
   await page.goto(members(organization.id));
   const console = watchConsole(page);
 
-  // Issued to somebody who can sign in, with the address the invitation names. The application
-  // checks who is accepting before it checks the state of the invitation, so a link opened by
-  // anybody else is refused as "not yours" whether it was revoked or not, and would prove
-  // nothing about the revocation.
+  // Emitido para alguém que pode entrar, com o endereço que o convite nomeia. A aplicação confere
+  // quem está aceitando antes de conferir a situação do convite, então um link aberto por qualquer
+  // outra pessoa é recusado como "não é seu", revogado ou não, e não provaria nada sobre a
+  // revogação.
   const revokedLink = await inviteOnThePage(page, { email: BRUNO.email, role: 'Membro' });
   await dialog(page).getByRole('button', { name: 'Já copiei o link' }).click();
   await expect(page.locator('.modal')).toHaveCount(0);
@@ -424,8 +423,8 @@ test('a pending invitation is revoked on the page and its link stops working', a
   await expect(revoked.getByRole('button')).toHaveCount(0);
   console.expectClean();
 
-  // The person it was issued to opens the link: the application answers that the invitation is
-  // no longer pending, the page says so, and he joins nothing.
+  // A pessoa para quem ele foi emitido abre o link: a aplicação responde que o convite não está
+  // mais pendente, a página diz isso, e ele não entra em nada.
   const brunos = await browser.newContext();
   try {
     const bruno = await brunos.newPage();

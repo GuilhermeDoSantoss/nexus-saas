@@ -18,15 +18,15 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Tests the architecture rules themselves against two fixture trees.
+ * Testa as próprias regras de arquitetura contra duas árvores de exemplo.
  *
- * <p>{@code violating} contains one deliberate violation per rule and each rule must report it;
- * {@code compliant} is a miniature of the intended module layout and must pass every rule. This is
- * the evidence that the rules are neither blind nor over-eager while the production modules are
- * still empty.
+ * <p>{@code violating} tem uma violação proposital por regra, e cada regra tem de apontar a dela;
+ * {@code compliant} é uma miniatura da organização pretendida dos módulos e tem de passar em todas.
+ * É a prova de que as regras não são cegas nem exageradas, seja qual for o tamanho dos módulos de
+ * produção.
  *
- * <p>The only rule without a violating fixture is the ban on JPA and Hibernate: compiling such a
- * fixture would require adding the banned API to the classpath.
+ * <p>A única regra sem exemplo de violação é a proibição de JPA e Hibernate: compilar um exigiria
+ * pôr a API proibida no classpath.
  */
 class ArchitectureRulesDetectionTest {
 

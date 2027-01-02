@@ -14,13 +14,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@link PlanCatalog} over the {@code plans} table.
+ * O {@link PlanCatalog} sobre a tabela {@code plans}.
  *
- * <p>Selects exactly the catalog columns the runtime role was granted (ADR-014); selecting any
- * other column would fail with a permission error, which is the point of the column grant. No
- * tenant transaction is required: the catalog is the same for every organization and holds no
- * customer data, so reading it inside or outside a tenant transaction reveals nothing about any
- * tenant.
+ * <p>Seleciona exatamente as colunas do catálogo que a role de runtime recebeu (ADR-014);
+ * selecionar qualquer outra falharia com erro de permissão, que é a razão da concessão por coluna.
+ * Não exige transação de tenant: o catálogo é o mesmo para todas as organizações e não tem dados de
+ * clientes, então lê-lo dentro ou fora de uma não revela nada sobre nenhuma.
  */
 @Component
 final class JdbcPlanCatalog implements PlanCatalog {
@@ -52,10 +51,10 @@ final class JdbcPlanCatalog implements PlanCatalog {
   }
 
   /**
-   * The terms of a plan that requires a payment. The database refuses such a plan without a price
-   * (constraint {@code plans_paid_terms_complete}); if one ever got here, building the terms would
-   * fail, because no missing value makes a valid {@link Money} or period, so a paid plan is never
-   * offered for nothing.
+   * As condições de um plano que exige pagamento. O banco recusa um plano desses sem preço
+   * (constraint {@code plans_paid_terms_complete}); se um chegasse aqui, montar as condições
+   * falharia, porque nenhum valor ausente forma um {@link Money} ou um período válido. Assim, um
+   * plano pago nunca é oferecido de graça.
    */
   private static Optional<PaidTerms> paidTerms(ResultSet row) throws SQLException {
     if (!row.getBoolean("requires_payment")) {

@@ -5,33 +5,33 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.RegisteredIden
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Registers the global identity of an authenticated principal on its first access, and resolves it
- * on every later one ({@code IAM-04}).
+ * Registra a identidade global de um principal autenticado no primeiro acesso dele e a resolve em
+ * todos os seguintes ({@code IAM-04}).
  *
- * <p>The problem it solves: a person who works for an agency and for a consultancy must be one
- * identity with two memberships, not two accounts. The identity is keyed by the issuer and subject
- * of the identity provider, never by e-mail, so it survives a change of address and is never merged
- * with another provider's account.
+ * <p>O problema que resolve: uma pessoa que trabalha para uma agência e para uma consultoria tem de
+ * ser uma identidade com duas memberships, e não duas contas. A chave da identidade é o emissor e o
+ * subject do provedor de identidade, nunca o e-mail, então ela sobrevive a uma troca de endereço e
+ * nunca se junta com a conta de outro provedor.
  *
- * <p>What it does not do: it grants nothing. A registered identity has no organization, role or
- * permission; those come from memberships ({@code ORG-02}, {@code ACC-02}) and are checked on every
- * tenant-scoped request ({@code ISO-06}). It does not authenticate either: the input must come from
- * a token Spring Security already validated (see {@link RegisterIdentityInput}).
+ * <p>O que não faz: não concede nada. Uma identidade registrada não tem organização, papel nem
+ * permissão; isso vem das memberships ({@code ORG-02}, {@code ACC-02}) e é conferido em toda
+ * requisição restrita à organização ({@code ISO-06}). Também não autentica: a entrada tem de vir de
+ * um token que o Spring Security já validou (ver {@link RegisterIdentityInput}).
  *
- * <p>Idempotent and safe under concurrency: see {@code IdentityRegistry}. The caller is the BFF
- * login of {@code IAM-02}: {@code IdentityRegisteringOidcUserService} in {@code access} calls it
- * when a browser session is established.
+ * <p>É idempotente e seguro sob concorrência: ver {@code IdentityRegistry}. Quem chama é a entrada
+ * do BFF de {@code IAM-02}: {@code IdentityRegisteringOidcUserService}, de {@code access}, o chama
+ * quando uma sessão do navegador é estabelecida.
  */
 public interface RegisterIdentityUseCase
     extends UseCase<RegisterIdentityInput, RegisteredIdentity> {
 
   /**
-   * Returns the identity of the principal, creating it on its first access.
+   * Devolve a identidade do principal, criando-a no primeiro acesso.
    *
-   * @throws UntrustedIdentityIssuerException if the issuer is not a configured identity provider;
-   *     nothing is registered
-   * @throws IllegalArgumentException if the values cannot come from a compliant provider; nothing
-   *     is registered
+   * @throws UntrustedIdentityIssuerException se o emissor não é um provedor de identidade
+   *     configurado; nada é registrado
+   * @throws IllegalArgumentException se os valores não podem vir de um provedor que cumpre o
+   *     padrão; nada é registrado
    */
   @Override
   RegisteredIdentity execute(RegisterIdentityInput input);

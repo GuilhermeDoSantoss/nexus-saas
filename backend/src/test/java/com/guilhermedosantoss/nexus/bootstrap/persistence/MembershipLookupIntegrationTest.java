@@ -26,24 +26,25 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The production membership lookup, {@code lookup.memberships_of_principal}, on the real tables
- * ({@code ORG-06}, completes {@code ISO-03}).
+ * A consulta de memberships de produção, {@code lookup.memberships_of_principal}, nas tabelas reais
+ * ({@code ORG-06}, completa {@code ISO-03}).
  *
- * <p>Setting, all synthetic: organizations A and B active, C suspended.
+ * <p>O cenário, todo sintético: organizações A e B ativas, C suspensa.
  *
  * <ul>
- *   <li>Person 1: OWNER of A, MEMBER of B.
- *   <li>Person 2: ADMIN of A, MANAGER of C (suspended organization); nothing in B.
- *   <li>Person 3: VIEWER of B; revoked membership in C.
- *   <li>Person 4: registered, no membership at all.
+ *   <li>Pessoa 1: OWNER de A, MEMBER de B.
+ *   <li>Pessoa 2: ADMIN de A, MANAGER de C (organização suspensa); nada em B.
+ *   <li>Pessoa 3: VIEWER de B; membership revogada em C.
+ *   <li>Pessoa 4: registrada, sem membership nenhuma.
  * </ul>
  *
- * <p>The rows are prepared by the superuser (setup, not under test). Every call to the function is
- * made as the runtime role, {@code nexus_app}, the only role allowed to execute it. What it proves:
- * each person discovers exactly their active memberships, with role and organization status and
- * nothing else; revoked and missing memberships grant nothing; an unknown principal learns nothing;
- * a suspended organization is reported as such, for the tenant resolver to refuse ({@code ISO-06},
- * GOV-15); and the runtime role still cannot read the tables directly.
+ * <p>As linhas são preparadas pelo superusuário (preparação, e não o que se testa). Toda chamada da
+ * função é feita como a role de runtime, {@code nexus_app}, a única que pode executá-la. O que
+ * prova: cada pessoa descobre exatamente as memberships ativas dela, com o papel e a situação da
+ * organização e mais nada; memberships revogadas e inexistentes não concedem nada; um principal
+ * desconhecido não fica sabendo de nada; uma organização suspensa é relatada como tal, para o
+ * resolvedor de acesso recusar ({@code ISO-06}, GOV-15); e a role de runtime continua sem poder ler
+ * as tabelas diretamente.
  */
 @IntegrationTest
 class MembershipLookupIntegrationTest {
@@ -56,7 +57,7 @@ class MembershipLookupIntegrationTest {
   private static UUID organizationC;
   private static String[] subjects;
 
-  /** The parameter starts the application context first, so the tables and function exist. */
+  /** O parâmetro inicia antes o contexto da aplicação, para as tabelas e a função existirem. */
   @BeforeAll
   static void prepareOrganizationsPeopleAndMemberships(
       @Autowired DataSource migratedApplicationDatabase) throws SQLException {
@@ -110,7 +111,7 @@ class MembershipLookupIntegrationTest {
             organizationA + "|OWNER|ACTIVE", organizationB + "|MEMBER|ACTIVE");
   }
 
-  /** A role in one organization says nothing about another: person 2 is nothing in B. */
+  /** Um papel numa organização não diz nada sobre outra: a pessoa 2 não é nada em B. */
   @Test
   void aRoleNeverReachesAnotherOrganization() throws SQLException {
     assertThat(lookup(subjects[2]))
@@ -120,8 +121,8 @@ class MembershipLookupIntegrationTest {
   }
 
   /**
-   * The organization's status is reported, not filtered: the resolver must answer "organization
-   * suspended" differently from "not a member" (GOV-15), and only it may decide.
+   * A situação da organização é relatada, e não filtrada: o resolvedor tem de responder
+   * "organização suspensa" de um jeito diferente de "não é membro" (GOV-15), e só ele pode decidir.
    */
   @Test
   void aSuspendedOrganizationIsReportedWithItsStatus() throws SQLException {
@@ -138,7 +139,7 @@ class MembershipLookupIntegrationTest {
     assertThat(lookup(subjects[4])).isEmpty();
   }
 
-  /** Exact match only: no pattern, no case folding, no other issuer, no NULL. */
+  /** Só correspondência exata: sem padrão, sem ignorar maiúsculas, sem outro emissor, sem NULL. */
   @Test
   void anUnknownOrApproximatePrincipalLearnsNothing() throws SQLException {
     assertThat(lookup("nobody-" + UUID.randomUUID())).isEmpty();
@@ -148,7 +149,7 @@ class MembershipLookupIntegrationTest {
     assertThat(lookup(ISSUER, null)).isEmpty();
   }
 
-  /** Three columns and nothing else: no name, slug, time, other identity or permission. */
+  /** Três colunas e mais nada: nem nome, slug, data, outra identidade ou permissão. */
   @Test
   void theResultCarriesOnlyOrganizationRoleAndOrganizationStatus() throws SQLException {
     try (Connection runtime = runtime();
@@ -167,8 +168,8 @@ class MembershipLookupIntegrationTest {
   }
 
   /**
-   * The function is the only way across organizations: the runtime role still sees no membership
-   * without a tenant context, and cannot read the identities behind them at all.
+   * A função é o único caminho entre organizações: a role de runtime continua sem ver membership
+   * nenhuma sem um contexto de tenant e não pode ler de jeito nenhum as identidades por trás delas.
    */
   @Test
   void theRuntimeRoleCannotReadTheTablesDirectly() throws SQLException {
@@ -180,8 +181,8 @@ class MembershipLookupIntegrationTest {
   }
 
   /**
-   * The migrated schema is accepted only because the function and the reads are declared: with the
-   * declaration of the identity lookup alone, the same catalog is reported by both checks.
+   * O schema migrado só é aceito porque a função e as leituras estão declaradas: só com a
+   * declaração da consulta de identidade, o mesmo catálogo é apontado pelas duas conferências.
    */
   @Test
   void theLookupIsAcceptedOnlyThroughItsDeclaration() throws SQLException {

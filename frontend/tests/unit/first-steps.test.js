@@ -1,6 +1,6 @@
 /**
- * The first access to an organization: when the steps replace the numbers, which ones each role is
- * shown, and that a step is marked by what the backend counted.
+ * O primeiro acesso a uma organização: quando os passos tomam o lugar dos números, quais cada papel
+ * vê, e que um passo é marcado pelo que o backend contou.
  */
 import { describe, expect, it } from 'vitest';
 import { firstSteps, firstStepsCard } from '../../src/features/dashboard/first-steps.js';
@@ -32,7 +32,7 @@ describe('firstSteps', () => {
       'Escreva as primeiras tarefas',
     ]);
     expect(marks(steps)).toEqual([false, false, false]);
-    // A task lives in a project: without one there is nowhere to send the person yet.
+    // Uma tarefa vive em um projeto: sem um, ainda não há para onde mandar a pessoa.
     expect(links(steps)).toEqual([
       `/projects?organization=${ID}&new=1`,
       `/members?organization=${ID}&new=1`,

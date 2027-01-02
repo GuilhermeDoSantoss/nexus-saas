@@ -1,6 +1,6 @@
 /**
- * Project quota of an organization (ENT-02): which plan is in force at an instant and whether one
- * more active project fits in it. Pure Java: the numbers come from the plan catalog through the
- * adapters, never from constants here.
+ * A quota de projetos de uma organização (ENT-02): qual plano está em vigor num instante e se mais
+ * um projeto ativo cabe nele. Java puro: os números vêm do catálogo de planos, pelos adaptadores,
+ * nunca de constantes daqui.
  */
 package com.guilhermedosantoss.nexus.entitlements.domain.quota;

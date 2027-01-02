@@ -5,14 +5,14 @@ import com.guilhermedosantoss.nexus.projects.application.dto.OrganizationSummary
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * The numbers the dashboard of an organization opens with ({@code WEB-05}, {@code GOV-41}): active
- * projects, tasks by status, overdue tasks and active members, each limited to what the caller may
- * read.
+ * Os números com que o painel de uma organização abre ({@code WEB-05}, {@code GOV-41}): projetos
+ * ativos, tarefas por situação, tarefas atrasadas e membros ativos, cada um limitado ao que quem
+ * chama pode ler.
  *
- * <p>Every role may ask. OWNER and ADMIN get the whole organization; MANAGER, MEMBER and VIEWER get
- * the projects they take part in, and the answer says which of the two it is. The usage of the plan
- * and the recent activity are not here: they have their own readings and their own permissions
- * ({@code ENT-05}, {@code AUD-03}).
+ * <p>Todo papel pode perguntar. OWNER e ADMIN recebem a organização inteira; MANAGER, MEMBER e
+ * VIEWER recebem os projetos de que participam, e a resposta diz qual dos dois é. O uso do plano e
+ * a atividade recente não estão aqui: têm leituras e permissões próprias ({@code ENT-05}, {@code
+ * AUD-03}).
  */
 public interface GetOrganizationSummaryUseCase
     extends UseCase<GetOrganizationSummaryQuery, OrganizationSummary> {}

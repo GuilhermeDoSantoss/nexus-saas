@@ -1,14 +1,14 @@
 /**
- * Where the focus goes when a dialog closes (src/shared/components/focus-return.js).
+ * Para onde vai o foco quando um diálogo fecha (src/shared/components/focus-return.js).
  *
- * jsdom refuses focus to a disabled control and to nothing else a browser refuses, so the hidden
- * control is proven in a real browser (tests/e2e/pages/project.spec.js, "leaves the focus on the
- * page when the button that asked is gone").
+ * O jsdom recusa o foco a um controle desabilitado e a mais nada que um navegador recuse, então o
+ * controle escondido é provado em um navegador real (tests/e2e/pages/project.spec.js, "leaves the
+ * focus on the page when the button that asked is gone").
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { returnFocus } from '../../src/shared/components/focus-return.js';
 
-/** A page with its main content and one button in it. */
+/** Uma página com o conteúdo principal e um botão nele. */
 function pageWithButton() {
   const main = document.createElement('main');
   main.tabIndex = -1;

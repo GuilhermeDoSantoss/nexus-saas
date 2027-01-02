@@ -1,14 +1,13 @@
 <!doctype html>
 <!--
-  The settings of one organization: the data that identify it and the change of its name. Which
-  organization is named in the address (`?organization=<id>`), which the server ignores when
-  serving this document: the script reads it and asks the browser API, and the API accepts the
-  change only from a proprietário (src/features/organizations/settings-page.js).
+  As configurações de uma organização: os dados que a identificam e a mudança do nome dela. A
+  organização é nomeada no endereço (`?organization=<id>`), que o servidor ignora ao servir este
+  documento: o script o lê e pergunta à API do navegador, e a API só aceita a mudança de um
+  proprietário (src/features/organizations/settings-page.js).
 
-  The document itself holds no data: it is the same for everyone and is served without a session.
-  What the person sees comes from the browser API, which requires the session cookie; with no
-  session the script sends the browser to the entry page. The skeleton below is what is on screen
-  until the answers arrive.
+  O documento em si não traz dados: é o mesmo para todos e é servido sem sessão. O que a pessoa vê
+  vem da API do navegador, que exige o cookie de sessão; sem sessão, o script manda o navegador para
+  a página de entrada. O esqueleto abaixo é o que fica na tela até as respostas chegarem.
 -->
 <html lang="pt-BR">
   <head>

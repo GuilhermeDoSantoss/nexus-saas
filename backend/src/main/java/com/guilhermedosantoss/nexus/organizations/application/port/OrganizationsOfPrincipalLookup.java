@@ -4,22 +4,23 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.MyOrganization
 import java.util.List;
 
 /**
- * The organizations where one authenticated principal holds an active membership ({@code ORG-03},
- * UC-ORG-02), read before any tenant context exists.
+ * As organizações em que um principal autenticado tem membership ativa ({@code ORG-03}, UC-ORG-02),
+ * lidas antes de existir um contexto de tenant.
  *
- * <p>Crossing organizations is only allowed through the restricted lookup function {@code
- * lookup.organizations_of_principal} (ADR-013): the runtime role cannot read {@code tenants} or
- * {@code memberships} outside the tenant of a transaction. One statement answers for all the
- * organizations at once, so the cost does not grow with a query per organization.
+ * <p>Atravessar organizações só é permitido pela função de consulta restrita {@code
+ * lookup.organizations_of_principal} (ADR-013): a role de runtime não pode ler {@code tenants} nem
+ * {@code memberships} fora da organização de uma transação. Um comando responde por todas as
+ * organizações de uma vez, então o custo não cresce com uma consulta por organização.
  */
 public interface OrganizationsOfPrincipalLookup {
 
   /**
-   * The active memberships of exactly this principal, with organization name, slug and status, in
-   * slug order; empty for a principal without memberships. Revoked memberships are never returned.
+   * As memberships ativas de exatamente este principal, com nome, slug e situação da organização,
+   * na ordem do slug; vazio para um principal sem memberships. Memberships revogadas nunca são
+   * devolvidas.
    *
-   * @param issuer issuer of the authenticated principal, as validated at login
-   * @param subject subject of the authenticated principal, as validated at login
+   * @param issuer o emissor do principal autenticado, como validado na entrada
+   * @param subject o subject do principal autenticado, como validado na entrada
    */
   List<MyOrganization> organizationsOf(String issuer, String subject);
 }

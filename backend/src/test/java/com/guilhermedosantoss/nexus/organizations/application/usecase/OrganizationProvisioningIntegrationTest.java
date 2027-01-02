@@ -51,15 +51,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Organization provisioning on the real database, with the runtime role ({@code ORG-02}).
+ * A criação de organizações no banco real, com a role de runtime ({@code ORG-02}).
  *
- * <p>Every scenario checks the stored state, read as the container superuser outside Row-Level
- * Security, row by row in each of the six tables a provisioning writes: the organization, the
- * memberships, the plan periods, the usage counter, the audit events and the idempotency records.
- * The HTTP status is checked separately; here the database is the evidence.
+ * <p>Todo cenário confere o estado gravado, lido como o superusuário do contêiner por fora do
+ * Row-Level Security, linha por linha em cada uma das seis tabelas que uma criação grava: a
+ * organização, as memberships, os períodos de plano, o contador de uso, os eventos de auditoria e
+ * os registros de idempotência. O status HTTP é conferido à parte; aqui a evidência é o banco.
  *
- * <p>Failure injection wraps the real adapters and use cases (they still write) and throws at a
- * chosen step, to prove that a failure at that point leaves nothing behind.
+ * <p>A injeção de falhas envolve os adaptadores e casos de uso reais (eles ainda gravam) e lança
+ * num passo escolhido, para provar que uma falha naquele ponto não deixa nada para trás.
  */
 @IntegrationTest
 class OrganizationProvisioningIntegrationTest {
@@ -78,7 +78,7 @@ class OrganizationProvisioningIntegrationTest {
   @Autowired private IdentityRegistry identities;
   @Autowired private JdbcClient runtime;
 
-  /** The step after which an injected failure is thrown. */
+  /** O passo depois do qual uma falha injetada é lançada. */
   enum FailurePoint {
     AFTER_ORGANIZATION,
     AFTER_OWNER_MEMBERSHIP,
@@ -110,7 +110,10 @@ class OrganizationProvisioningIntegrationTest {
             Map.entry("provisioning_requests", List.of(alice.identityId().value() + " " + key)));
   }
 
-  /** After the commit, the organization is reached like any other: through the tenant resolver. */
+  /**
+   * Depois da confirmação, a organização é alcançada como qualquer outra: pelo resolvedor de
+   * acesso.
+   */
   @Test
   void theCreatorThenResolvesTheOrganizationAsOwnerAndNobodyElseDoes() {
     AuthenticatedIdentity alice = register("alice");
@@ -133,7 +136,8 @@ class OrganizationProvisioningIntegrationTest {
     CreatedOrganization first = createOrganization.execute(input(alice, key, "Empresa A"));
     Map<String, List<String>> before = stored(first.id());
 
-    // The response of the first call was lost: the client sends exactly the same request again.
+    // A resposta da primeira chamada se perdeu: o cliente envia exatamente a mesma requisição de
+    // novo.
     CreatedOrganization again = createOrganization.execute(input(alice, key, "Empresa A"));
 
     assertThat(again.id()).isEqualTo(first.id());
@@ -158,7 +162,10 @@ class OrganizationProvisioningIntegrationTest {
     assertThat(organizationsCreatedBy(alice)).isEqualTo(1);
   }
 
-  /** A key identifies an attempt of one person; another person's identical key is unrelated. */
+  /**
+   * Uma chave identifica a tentativa de uma pessoa; a chave idêntica de outra pessoa não tem
+   * relação.
+   */
   @Test
   void twoPeopleWithTheSameKeyCreateTwoIndependentOrganizations() {
     AuthenticatedIdentity alice = register("alice");
@@ -189,7 +196,7 @@ class OrganizationProvisioningIntegrationTest {
     assertThat(resolver.resolve(alice, second.id()).role()).isEqualTo(TenantRole.OWNER);
   }
 
-  /** Double click, retries and two tabs at once: one organization, one answer for everybody. */
+  /** Clique duplo, repetições e duas abas de uma vez: uma organização, uma resposta para todos. */
   @Test
   void concurrentRequestsWithTheSameKeyCreateExactlyOneOrganization() throws Exception {
     AuthenticatedIdentity alice = register("alice");
@@ -212,7 +219,7 @@ class OrganizationProvisioningIntegrationTest {
     assertThat(stored(ids.iterator().next()).get("memberships")).hasSize(1);
   }
 
-  /** The unique slug is the barrier under concurrency, not a check before inserting. */
+  /** Sob concorrência, a barreira é o slug único, e não uma conferência antes de inserir. */
   @Test
   void concurrentRequestsForTheSameSlugCreateOneOrganizationAndLeaveNoResidue() throws Exception {
     String slug = "slug-" + UUID.randomUUID().toString().substring(0, 8);
@@ -243,8 +250,8 @@ class OrganizationProvisioningIntegrationTest {
   }
 
   /**
-   * A failure at any step leaves no row in any of the six tables, the idempotency record included,
-   * so the same key can be sent again and succeeds.
+   * Uma falha em qualquer passo não deixa linha em nenhuma das seis tabelas, inclusive o registro
+   * de idempotência, então a mesma chave pode ser enviada de novo e dá certo.
    */
   @ParameterizedTest
   @EnumSource(FailurePoint.class)
@@ -279,7 +286,7 @@ class OrganizationProvisioningIntegrationTest {
     assertThat(stored(retried.id()).values()).allSatisfy(rows -> assertThat(rows).hasSize(1));
   }
 
-  /** The provisioning context is for a new organization only; it never runs inside another one. */
+  /** O contexto de criação serve só para uma organização nova; nunca roda dentro de outra. */
   @Test
   void provisioningInsideAnotherOrganizationsTransactionIsRefused() {
     AuthenticatedIdentity alice = register("alice");
@@ -298,8 +305,8 @@ class OrganizationProvisioningIntegrationTest {
   }
 
   /**
-   * ADR-014: the runtime role cannot read the idempotency table, cannot register a request for an
-   * organization other than the one of its transaction, and the lookup answers one identity only.
+   * ADR-014: a role de runtime não pode ler a tabela de idempotência nem registrar um pedido para
+   * uma organização que não seja a da transação dela, e a consulta só responde por uma identidade.
    */
   @Test
   void theIdempotencyRecordsArePrivateToTheirIdentity() throws Exception {
@@ -463,7 +470,9 @@ class OrganizationProvisioningIntegrationTest {
     return new AuthenticatedIdentity(identity, TestIdentityProvider.ISSUER, subject);
   }
 
-  /** Rows of the organization in each of the six tables a provisioning writes, in a fixed order. */
+  /**
+   * As linhas da organização em cada uma das seis tabelas que uma criação grava, numa ordem fixa.
+   */
   private static Map<String, List<String>> stored(TenantId organization) throws SQLException {
     UUID id = organization.value();
     Map<String, List<String>> rows = new LinkedHashMap<>();
@@ -508,7 +517,7 @@ class OrganizationProvisioningIntegrationTest {
     }
   }
 
-  /** Plan periods or counters without an organization: what a partial provisioning would leave. */
+  /** Períodos de plano ou contadores sem organização: o que uma criação parcial deixaria. */
   private static long orphanEntitlements() throws SQLException {
     return count(
             "select count(*) from public.subscriptions s"
@@ -549,7 +558,7 @@ class OrganizationProvisioningIntegrationTest {
     return concurrently(threads, index -> work.call());
   }
 
-  /** Starts {@code threads} calls at the same instant; each outcome is a result or the failure. */
+  /** Inicia {@code threads} chamadas no mesmo instante; cada desfecho é um resultado ou a falha. */
   private static List<Object> concurrently(int threads, IndexedWork work) throws Exception {
     CyclicBarrier start = new CyclicBarrier(threads);
     ExecutorService pool = Executors.newFixedThreadPool(threads);

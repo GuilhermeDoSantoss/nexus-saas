@@ -11,8 +11,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The body of a project change as the real mapper and validator read it (PRJ-03): a field left out,
- * a field sent as {@code null} and a field sent with text are three different requests.
+ * O corpo de uma mudança de projeto como o conversor e o validador reais o leem (PRJ-03): um campo
+ * deixado de fora, um enviado como {@code null} e um enviado com texto são três pedidos diferentes.
  */
 class UpdateProjectRequestTest {
 

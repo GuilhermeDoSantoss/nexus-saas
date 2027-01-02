@@ -6,57 +6,56 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Who acts on which tenant: the immutable pair that accompanies the input of every tenant-scoped
- * use case and names the tenant of every tenant-scoped transaction.
+ * Quem age em qual organização: o par imutável que acompanha a entrada de todo caso de uso restrito
+ * a uma organização e nomeia a organização de toda transação desse tipo.
  *
- * <p>It travels as an explicit value. Nothing reads the tenant from the thread, from a request
- * attribute or from a static holder, so asynchronous work cannot inherit a tenant by accident: it
- * must be handed one.
+ * <p>Ele viaja como valor explícito. Nada lê a organização da thread, de um atributo da requisição
+ * ou de um campo estático, então trabalho assíncrono não herda uma organização por acidente: ela
+ * tem de lhe ser entregue.
  *
- * <p><strong>Who may create it.</strong> Production code builds a context only in the {@code
- * access} module, normally in the tenant access resolver, after it has checked the route tenant
- * against the active membership of the authenticated principal and the state of the organization.
- * The exceptions are contracts of their own, each with its reason. An architecture rule rejects any
- * other construction site. A tenant identifier sent by a client is only a request until that check
- * has passed.
+ * <p><strong>Quem pode criá-lo.</strong> O código de produção só constrói um contexto no módulo
+ * {@code access}, normalmente no resolvedor de acesso à organização, depois de conferir a
+ * organização da rota contra a membership ativa do principal autenticado e o estado da organização.
+ * As exceções são contratos próprios, cada um com a sua razão. Uma regra de arquitetura recusa
+ * qualquer outro lugar de construção. Um identificador de organização enviado por um cliente é só
+ * um pedido até essa conferência passar.
  *
- * <p><strong>What it does not prove.</strong> Holding the context of a person means the membership
- * check happened; it does not mean the action is allowed. Each use case still authorizes the
- * specific operation against the permission matrix before opening its transaction. The role of the
- * member is not part of this record: the resolver returns it next to the context, in {@link
- * TenantAccess}, so that persistence code, which only needs the tenant, never sees an authorization
- * input.
+ * <p><strong>O que ele não prova.</strong> Ter o contexto de uma pessoa quer dizer que a membership
+ * foi conferida; não quer dizer que a ação é permitida. Cada caso de uso ainda autoriza a operação
+ * específica na matriz de permissões antes de abrir a transação. O papel do membro não faz parte
+ * deste record: o resolvedor o devolve ao lado do contexto, em {@link TenantAccess}, para o código
+ * de persistência, que só precisa da organização, nunca ver um dado de autorização.
  *
- * <p><strong>Work of the platform itself.</strong> A context may have no identity: that of a
- * routine nobody asked for, obtained through {@link
- * com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess}. It is not a
- * wildcard: code that needs to know who is acting fails with it.
+ * <p><strong>Trabalho da própria plataforma.</strong> Um contexto pode não ter identidade: é o de
+ * uma rotina que ninguém pediu, obtido por {@link
+ * com.guilhermedosantoss.nexus.shared.application.usecase.SystemTenantAccess}. Ele não é um
+ * curinga: o código que precisa saber quem age falha com ele.
  *
- * @param tenantId tenant whose data the operation may read and write
- * @param identity identity on whose behalf the operation runs; empty when it is nobody's
+ * @param tenantId organização cujos dados a operação pode ler e escrever
+ * @param identity identidade em nome de quem a operação roda; vazia quando não é de ninguém
  */
 public record TenantContext(TenantId tenantId, Optional<IdentityId> identity) {
 
   /**
-   * Rejects an incomplete context.
+   * Recusa um contexto incompleto.
    *
-   * @throws NullPointerException if any component is null
+   * @throws NullPointerException se algum componente for nulo
    */
   public TenantContext {
     Objects.requireNonNull(tenantId, "tenantId");
     Objects.requireNonNull(identity, "identity");
   }
 
-  /** The context of somebody acting in an organization, which is the normal one. */
+  /** O contexto de alguém que age numa organização, que é o normal. */
   public TenantContext(TenantId tenantId, IdentityId identityId) {
     this(tenantId, Optional.of(Objects.requireNonNull(identityId, "identityId")));
   }
 
   /**
-   * Who is acting.
+   * Quem está agindo.
    *
-   * @throws IllegalStateException if nobody is. Any value answered instead would record the work as
-   *     somebody's
+   * @throws IllegalStateException se ninguém estiver. Qualquer valor devolvido no lugar registraria
+   *     o trabalho como sendo de alguém
    */
   public IdentityId identityId() {
     return identity.orElseThrow(

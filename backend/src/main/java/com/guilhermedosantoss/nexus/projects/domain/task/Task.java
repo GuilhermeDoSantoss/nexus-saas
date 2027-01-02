@@ -8,22 +8,22 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A task of a project (TSK-01, GOV-05, GOV-13). Immutable: every change returns a new task, or
- * nothing when the change would leave the task as it is, so a caller never writes, versions or
- * audits a change that changes nothing.
+ * Uma tarefa de um projeto (TSK-01, GOV-05, GOV-13). É imutável: toda mudança devolve uma tarefa
+ * nova, ou nada quando a mudança deixaria a tarefa como está, então quem chama nunca grava,
+ * versiona ou audita uma mudança que não muda nada.
  *
- * <p><b>Invariants kept here.</b> A task belongs to one organization and one project for life and
- * remembers who created it. It is born {@link TaskStatus#TODO}. Its status only moves along the
- * transitions of {@link TaskStatus}; any other move is refused with {@link
- * InvalidTaskTransitionException}, whatever the role. The due date is an optional calendar date
- * with no time, no time zone and no reminder (GOV-13).
+ * <p><b>Invariantes mantidos aqui.</b> Uma tarefa pertence a uma organização e a um projeto por
+ * toda a vida e lembra quem a criou. Nasce {@link TaskStatus#TODO}. A situação só anda pelas
+ * transições de {@link TaskStatus}; qualquer outro passo é recusado com {@link
+ * InvalidTaskTransitionException}, seja qual for o papel. O prazo é uma data do calendário,
+ * opcional, sem hora, sem fuso e sem lembrete (GOV-13).
  *
- * <p><b>Invariants kept elsewhere, on purpose.</b> Who may change what (the permission matrix,
- * including that a responsible MEMBER changes the status only), that an archived project's tasks
- * stay read-only, and that an assignee takes part in the project: the domain cannot see roles, the
- * project's status or assignments. The use cases decide the first two; the database refuses an
- * assignee who is not a participant of the project (constraint {@code tasks_assignee_fkey} on
- * {@code project_members}).
+ * <p><b>Invariantes mantidos em outro lugar, de propósito.</b> Quem pode mudar o quê (a matriz de
+ * permissões, inclusive que um MEMBER responsável só muda a situação), que as tarefas de um projeto
+ * arquivado são só de leitura, e que um responsável participa do projeto: o domínio não tem como
+ * ver papéis, a situação do projeto ou as participações. Os casos de uso decidem os dois primeiros;
+ * o banco recusa um responsável que não participa do projeto (constraint {@code
+ * tasks_assignee_fkey} sobre {@code project_members}).
  */
 public final class Task {
 
@@ -58,7 +58,7 @@ public final class Task {
     this.createdBy = Objects.requireNonNull(createdBy, "createdBy");
   }
 
-  /** A new task, {@link TaskStatus#TODO}, with a fresh identifier. */
+  /** Uma tarefa nova, {@link TaskStatus#TODO}, com um identificador novo. */
   public static Task create(
       TenantId tenantId,
       ProjectId projectId,
@@ -80,7 +80,7 @@ public final class Task {
   }
 
   /**
-   * A task as stored; the store already holds the invariants, the constructor checks them again.
+   * Uma tarefa como gravada; o banco já mantém os invariantes, e o construtor os confere de novo.
    */
   public static Task stored(
       TenantId tenantId,
@@ -105,9 +105,9 @@ public final class Task {
   }
 
   /**
-   * The task moved to {@code next}, or empty when it already is in that status (no transition).
+   * A tarefa levada a {@code next}, ou vazio quando ela já está nessa situação (nenhuma transição).
    *
-   * @throws InvalidTaskTransitionException if the state machine does not allow the move
+   * @throws InvalidTaskTransitionException se a máquina de estados não permite o passo
    */
   public Optional<Task> transitionTo(TaskStatus next) {
     Objects.requireNonNull(next, "next");
@@ -122,8 +122,8 @@ public final class Task {
   }
 
   /**
-   * The task with new details, or empty when they are the ones it has. The status and the assignee
-   * do not change here.
+   * A tarefa com detalhes novos, ou vazio quando são os que ela já tem. A situação e o responsável
+   * não mudam aqui.
    */
   public Optional<Task> revise(
       TaskTitle newTitle,
@@ -150,7 +150,7 @@ public final class Task {
             createdBy));
   }
 
-  /** The task assigned to {@code member}, or empty when it already is. */
+  /** A tarefa com {@code member} como responsável, ou vazio quando já é dele. */
   public Optional<Task> assignTo(IdentityId member) {
     Objects.requireNonNull(member, "member");
     if (member.equals(assignee)) {
@@ -160,7 +160,7 @@ public final class Task {
         new Task(tenantId, id, projectId, title, description, status, member, dueDate, createdBy));
   }
 
-  /** The task without an assignee, or empty when it has none. */
+  /** A tarefa sem responsável, ou vazio quando já não tem nenhum. */
   public Optional<Task> unassign() {
     if (assignee == null) {
       return Optional.empty();

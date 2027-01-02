@@ -13,17 +13,19 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Reads the PostgreSQL catalog of one schema and reports every relation that breaks the tenant
- * isolation baseline ({@code ISO-02}).
+ * Lê o catálogo do PostgreSQL de um schema e relata toda relação que quebra as regras de base do
+ * isolamento entre organizações ({@code ISO-02}).
  *
- * <p>Why a catalog check: Row-Level Security protects only the tables it is applied to, and it is
- * applied table by table, in changesets written by people. A table created without {@code FORCE}, a
- * policy written without {@code WITH CHECK}, a {@code TRUNCATE} grant or a view that runs with its
- * owner's privileges each silently re-open cross-tenant access while every functional test keeps
- * passing. The integration test that runs this check against the migrated schema turns each of
- * those mistakes into a build failure, for tables that do not exist yet.
+ * <p>Por que conferir o catálogo: a Row-Level Security só protege as tabelas a que é aplicada, e é
+ * aplicada tabela a tabela, em changesets escritos por pessoas. Uma tabela criada sem {@code
+ * FORCE}, uma política escrita sem {@code WITH CHECK}, uma concessão de {@code TRUNCATE} ou uma
+ * view que roda com os privilégios da dona reabrem, cada uma em silêncio, o acesso entre
+ * organizações, enquanto todo teste funcional continua passando. O teste de integração que roda
+ * esta conferência no schema migrado transforma cada um desses erros numa falha do build, inclusive
+ * para tabelas que ainda vão ser criadas.
  *
- * <p>The rules, one per {@link Rule}, are the shape every tenant-scoped table must have:
+ * <p>As regras, uma por {@link Rule}, são a forma que toda tabela restrita à organização tem de
+ * ter:
  *
  * <pre>{@code
  * create table <name> (tenant_id uuid not null, id uuid not null, ..., primary key (tenant_id, id));
@@ -35,18 +37,20 @@ import java.util.function.Predicate;
  * grant select, insert, update, delete on <name> to nexus_app;
  * }</pre>
  *
- * <p>A relation without a {@code tenant_id} column is global and must be declared as such by the
- * caller; global tables are the subject of {@code ISO-04}. The single exception is the tenant root
- * ({@link TenantRootDeclaration}, {@code ORG-01}): the table of organizations, isolated by the same
- * canonical policy applied to its own {@code id}, and checked by a rule of its own. The only other
- * role that may hold a privilege or a policy on a tenant-scoped table is the lookup role, and only
- * for what the caller declares in {@link ApprovedLookupAccess} ({@code ISO-03}): a column-level
- * {@code SELECT} on a declared column and a read-only policy on a declared table. Anything else for
- * another role is still reported. The lookup functions themselves, and lookup access to global
- * tables, are checked by {@link RestrictedLookupCatalog}.
+ * <p>Uma relação sem a coluna {@code tenant_id} é global e tem de ser declarada assim por quem
+ * chama; as tabelas globais são assunto de {@link GlobalTableCatalog} ({@code ISO-04}). A única
+ * exceção é a raiz das organizações ({@link TenantRootDeclaration}, {@code ORG-01}): a tabela de
+ * organizações, isolada pela mesma política canônica aplicada ao próprio {@code id} e conferida por
+ * uma regra só dela. Fora a role de runtime, só duas espécies de role podem ter um privilégio ou
+ * uma política numa tabela restrita à organização. A de consulta, para o que quem chama declara em
+ * {@link ApprovedLookupAccess} ({@code ISO-03}): um {@code SELECT} por coluna numa coluna declarada
+ * e uma política só de leitura numa tabela declarada. E as donas das funções do operador, para o
+ * que está em {@link ApprovedOperatorAccess} ({@code GOV-35}, {@code GOV-39}). Qualquer outra coisa
+ * para outra role é relatada. As próprias funções de consulta, e o acesso da role de consulta às
+ * tabelas globais, são conferidos por {@link RestrictedLookupCatalog}.
  *
- * <p>Test support only; never used by production code. Catalog tables are readable by any role, so
- * the connection may be the migration role's.
+ * <p>Só apoio de teste; nunca é usado por código de produção. As tabelas do catálogo podem ser
+ * lidas por qualquer role, então a conexão pode ser a da role de migrations.
  */
 public final class TenantIsolationCatalog {
 
@@ -54,18 +58,20 @@ public final class TenantIsolationCatalog {
   public static final String MIGRATION_ROLE = PostgresTestDatabase.MIGRATION_ROLE;
 
   /**
-   * The policy expression as PostgreSQL 17 stores it for {@code tenant_id =
-   * nullif(current_setting('app.tenant_id', true), '')::uuid}. Comparing the stored form, not the
-   * source text, makes the check independent of how a changeset formats the expression.
+   * A expressão da política como o PostgreSQL 17 a guarda para {@code tenant_id =
+   * nullif(current_setting('app.tenant_id', true), '')::uuid}. Comparar a forma guardada, e não o
+   * texto de origem, torna a conferência independente de como um changeset formata a expressão.
    */
   public static final String CANONICAL_EXPRESSION =
       "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)";
 
-  /** The same expression on the tenant root, whose isolation key is its own {@code id}. */
+  /**
+   * A mesma expressão na raiz das organizações, cuja chave de isolamento é o próprio {@code id}.
+   */
   public static final String TENANT_ROOT_EXPRESSION =
       "(id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)";
 
-  /** The only privileges the runtime role may hold on a tenant-scoped table. */
+  /** Os únicos privilégios que a role de runtime pode ter numa tabela restrita à organização. */
   private static final Set<String> RUNTIME_PRIVILEGES =
       Set.of("SELECT", "INSERT", "UPDATE", "DELETE");
 
@@ -76,13 +82,13 @@ public final class TenantIsolationCatalog {
           "security_invoker=1",
           "security_invoker=yes");
 
-  /** Liquibase bookkeeping: global by nature, and never readable by the runtime role. */
+  /** Registros do Liquibase: globais por natureza, e nunca legíveis pela role de runtime. */
   public static final Set<String> MIGRATION_BOOKKEEPING =
       Set.of("databasechangelog", "databasechangeloglock");
 
   private TenantIsolationCatalog() {}
 
-  /** One broken rule on one relation. */
+  /** Uma regra quebrada numa relação. */
   public record Violation(String relation, Rule rule, String detail) {
 
     @Override
@@ -91,77 +97,87 @@ public final class TenantIsolationCatalog {
     }
   }
 
-  /** The baseline, rule by rule. Each constant names the leak it prevents. */
+  /** As regras de base, uma a uma. Cada constante nomeia o vazamento que evita. */
   public enum Rule {
-    /** Without it, policies are ignored and every row of every tenant is visible. */
+    /** Sem ela, as políticas são ignoradas, e toda linha de toda organização fica visível. */
     RLS_NOT_ENABLED,
-    /** Without it, the table owner is exempt from the policies. */
+    /** Sem ela, a role dona da tabela fica isenta das políticas. */
     RLS_NOT_FORCED,
-    /** The owner can drop or rewrite policies; only the migration role may be one. */
+    /** O dono consegue apagar ou reescrever políticas; só a role de migrations pode ser um. */
     OWNER_NOT_MIGRATION_ROLE,
-    /** A row without tenant is invisible to every tenant and owned by none. */
+    /** Uma linha sem organização é invisível para todas e não pertence a nenhuma. */
     TENANT_ID_NULLABLE,
-    /** The policy casts the setting to uuid; another type compares differently or fails. */
+    /** A política converte a configuração para uuid; outro tipo compara de outro jeito ou falha. */
     TENANT_ID_NOT_UUID,
-    /** Composite keys starting with the tenant make cross-tenant references impossible. */
+    /**
+     * Chaves compostas que começam pela organização tornam impossíveis as referências entre
+     * organizações.
+     */
     PRIMARY_KEY_WITHOUT_LEADING_TENANT_ID,
-    /** No policy for the runtime role means no access at all, or an unprotected table. */
+    /**
+     * Nenhuma política para a role de runtime quer dizer nenhum acesso, ou uma tabela desprotegida.
+     */
     MISSING_TENANT_POLICY,
     /**
-     * A permissive policy reaching the runtime role that is not exactly the canonical one.
-     * Permissive policies are combined with OR, so a single extra one widens what every tenant can
-     * see.
+     * Uma política permissiva que alcança a role de runtime e não é exatamente a canônica.
+     * Políticas permissivas são combinadas com OR, então uma só a mais amplia o que toda
+     * organização consegue ver.
      */
     NON_CANONICAL_TENANT_POLICY,
     /**
-     * A policy for a role other than the runtime role, unless it is a read policy of the lookup
-     * role declared in {@link ApprovedLookupAccess}.
+     * Uma política de uma role que não é a de runtime, a não ser uma de leitura da role de consulta
+     * declarada em {@link ApprovedLookupAccess}, ou uma das donas das funções do operador.
      */
     POLICY_FOR_UNEXPECTED_ROLE,
-    /** TRUNCATE, TRIGGER, REFERENCES and MAINTAIN are not limited by Row-Level Security. */
+    /** TRUNCATE, TRIGGER, REFERENCES e MAINTAIN não são limitados pela Row-Level Security. */
     RUNTIME_PRIVILEGE_NOT_ALLOWED,
-    /** Anything granted to PUBLIC is granted to every role of the cluster. */
+    /** O que é concedido a PUBLIC é concedido a toda role do cluster. */
     PRIVILEGE_GRANTED_TO_PUBLIC,
     /**
-     * A privilege for a role other than the runtime role, unless it is a column read of the lookup
-     * role declared in {@link ApprovedLookupAccess}.
+     * Um privilégio de uma role que não é a de runtime, a não ser uma leitura por coluna da role de
+     * consulta declarada em {@link ApprovedLookupAccess}, ou o das donas das funções do operador.
      */
     PRIVILEGE_FOR_UNEXPECTED_ROLE,
-    /** A child must reference its parent through (tenant_id, id), never through id alone. */
+    /** Uma filha tem de referenciar o pai por (tenant_id, id), nunca só por id. */
     FOREIGN_KEY_WITHOUT_TENANT_ID,
-    /** Tables without tenant_id must be declared global and protected on their own terms. */
+    /** Tabelas sem tenant_id têm de ser declaradas globais e protegidas nos próprios termos. */
     UNDECLARED_GLOBAL_TABLE,
-    /** Migration history and locks are not application data. */
+    /** O histórico e os locks das migrations não são dados da aplicação. */
     RUNTIME_ACCESS_TO_MIGRATION_BOOKKEEPING,
-    /** A view runs with its owner's privileges unless security_invoker is set: RLS is bypassed. */
+    /**
+     * Uma view roda com os privilégios da dona, a não ser com security_invoker: a RLS é contornada.
+     */
     VIEW_WITHOUT_SECURITY_INVOKER,
-    /** Materialized views and foreign tables cannot carry Row-Level Security. */
+    /** Views materializadas e tabelas externas não podem ter Row-Level Security. */
     UNPROTECTABLE_RELATION_READABLE_BY_RUNTIME,
-    /** A SECURITY DEFINER function runs as its owner and can read every tenant. */
+    /** Uma função SECURITY DEFINER roda como a dona dela e pode ler todas as organizações. */
     SECURITY_DEFINER_FUNCTION_EXECUTABLE_BY_RUNTIME,
-    /** The declared tenant root does not exist: the declaration no longer describes the schema. */
+    /** A raiz das organizações declarada não existe: a declaração não descreve mais o schema. */
     TENANT_ROOT_MISSING,
     /**
-     * The tenant root is also declared global: global tables are held to their own declaration and
-     * would never be required to carry the tenant policy.
+     * A raiz das organizações também está declarada global: as globais respondem à própria
+     * declaração, e dela nunca seria exigida a política da organização.
      */
     TENANT_ROOT_DECLARED_GLOBAL,
-    /** A tenant root with a tenant_id column carries its identifier twice; the two can differ. */
+    /**
+     * Uma raiz com uma coluna tenant_id leva o próprio identificador duas vezes; os dois podem
+     * divergir.
+     */
     TENANT_ROOT_WITH_TENANT_ID,
     /**
-     * The tenant root's key is not exactly a non-null uuid {@code id}: the policy compares that
-     * column, so anything else either fails or isolates by something that is not unique.
+     * A chave da raiz das organizações não é exatamente um {@code id} uuid não nulo: a política
+     * compara essa coluna, então qualquer outra coisa falha ou isola por algo que não é único.
      */
     TENANT_ROOT_KEY_NOT_ID
   }
 
-  /** Every violation in {@code schema}, with no lookup access approved. */
+  /** Toda violação em {@code schema}, sem nenhum acesso de consulta aprovado. */
   public static List<Violation> violations(
       Connection connection, String schema, Set<String> globalTables) throws SQLException {
     return violations(connection, schema, globalTables, ApprovedLookupAccess.NONE);
   }
 
-  /** Every violation in {@code schema}, for a schema without a tenant root. */
+  /** Toda violação em {@code schema}, para um schema sem raiz das organizações. */
   public static List<Violation> violations(
       Connection connection,
       String schema,
@@ -172,13 +188,13 @@ public final class TenantIsolationCatalog {
   }
 
   /**
-   * Every violation in {@code schema}.
+   * Toda violação em {@code schema}.
    *
-   * @param globalTables relations of the schema without {@code tenant_id} that are global on
-   *     purpose; the migration bookkeeping tables are always accepted as such
-   * @param lookupAccess the lookup role's column reads and read policies that are approved; nothing
-   *     else for that role is accepted
-   * @param tenantRoot the one table isolated by its own {@code id}, or {@link
+   * @param globalTables relações do schema sem {@code tenant_id} que são globais de propósito; as
+   *     tabelas de registro das migrations são sempre aceitas como tais
+   * @param lookupAccess as leituras por coluna e as políticas de leitura aprovadas da role de
+   *     consulta; nada mais é aceito para essa role
+   * @param tenantRoot a única tabela isolada pelo próprio {@code id}, ou {@link
    *     TenantRootDeclaration#NONE}
    */
   public static List<Violation> violations(
@@ -232,8 +248,9 @@ public final class TenantIsolationCatalog {
     List<Grant> grants = CatalogReader.grants(connection, table.oid());
     if (!hasColumn(connection, table.oid(), "tenant_id")) {
       if (MIGRATION_BOOKKEEPING.contains(table.name())) {
-        // The approved reads: the lookup role's columns behind lookup.missing_changesets (GOV-36)
-        // and lookup.migration_lock_held (OBS-07). Never the runtime role, never anything else.
+        // As leituras aprovadas: as colunas da role de consulta por trás de
+        // lookup.missing_changesets (GOV-36) e lookup.migration_lock_held (OBS-07). Nunca a role de
+        // runtime, nunca mais nada.
         grants.stream()
             .filter(grant -> !grant.grantee().equals(table.owner()))
             .filter(grant -> !isApprovedLookupRead(table, grant, lookupAccess))
@@ -267,9 +284,9 @@ public final class TenantIsolationCatalog {
   }
 
   /**
-   * The tenant root rule: every protection of a tenant-scoped table, with the canonical expression
-   * applied to {@code id}, a key that is exactly {@code (id uuid not null)}, no {@code tenant_id},
-   * and the declared runtime privileges, nothing more.
+   * A regra da raiz das organizações: toda proteção de uma tabela restrita à organização, com a
+   * expressão canônica aplicada a {@code id}, uma chave que é exatamente {@code (id uuid not
+   * null)}, nenhum {@code tenant_id} e os privilégios declarados da role de runtime, mais nada.
    */
   private static void checkTenantRoot(
       Connection connection,
@@ -307,7 +324,9 @@ public final class TenantIsolationCatalog {
         violations);
   }
 
-  /** Empty when the primary key is exactly {@code (id)}, a non-null uuid; otherwise the problem. */
+  /**
+   * Vazio quando a chave primária é exatamente {@code (id)}, um uuid não nulo; senão, o problema.
+   */
   private static String rootKeyProblem(Connection connection, Relation table) throws SQLException {
     try (PreparedStatement statement =
         connection.prepareStatement(
@@ -331,13 +350,13 @@ public final class TenantIsolationCatalog {
         if (!"id".equals(row.getString(1))) {
           return "primary key (" + row.getString(1) + ")";
         }
-        // A primary key column is NOT NULL by definition, so only the type is left to check.
+        // Uma coluna da chave primária é NOT NULL por definição, então só falta conferir o tipo.
         return "uuid".equals(row.getString(2)) ? "" : "id is " + row.getString(2);
       }
     }
   }
 
-  /** {@code PRIVILEGE} or {@code PRIVILEGE(column)}, the notation of the declarations. */
+  /** {@code PRIVILEGE} ou {@code PRIVILEGE(column)}, a notação das declarações. */
   private static String runtimeGrant(Grant grant) {
     return grant.privilege() + (grant.column().isEmpty() ? "" : "(" + grant.column() + ")");
   }
@@ -389,10 +408,11 @@ public final class TenantIsolationCatalog {
   }
 
   /**
-   * Every permissive policy reaching the runtime role must be the canonical one, for every command,
-   * and at least one must exist. Restrictive policies only narrow access and are accepted. A policy
-   * that reaches only other roles is reported unless it is a declared read policy of the lookup
-   * role; such a policy never reaches the runtime role, so it cannot widen what a tenant sees.
+   * Toda política permissiva que alcança a role de runtime tem de ser a canônica, para todo
+   * comando, e pelo menos uma tem de existir. Políticas restritivas só estreitam o acesso e são
+   * aceitas. Uma que só alcança outras roles é relatada, a não ser que seja uma política de leitura
+   * declarada da role de consulta ou uma declarada das donas das funções do operador; uma dessas
+   * nunca alcança a role de runtime, então não amplia o que uma organização vê.
    */
   private static void checkPolicies(
       Connection connection,
@@ -418,8 +438,8 @@ public final class TenantIsolationCatalog {
       if (approvedLookupRead) {
         continue;
       }
-      // The owners of the operator functions (GOV-35, GOV-39): only their declared policies, each
-      // bound to the organization of the transaction.
+      // As donas das funções do operador (GOV-35, GOV-39): só as políticas declaradas delas, cada
+      // uma amarrada à organização da transação.
       if (ApprovedOperatorAccess.allowsPolicy(
           table.name(),
           policy.command(),
@@ -448,7 +468,8 @@ public final class TenantIsolationCatalog {
         add(violations, table, Rule.NON_CANONICAL_TENANT_POLICY, describe(policy));
       }
     }
-    // Restrictive policies alone deny everything: safe, but not the baseline, so still reported.
+    // Só políticas restritivas negam tudo: é seguro, mas não são as regras de base, então ainda é
+    // relatado.
     if (!canonicalFound && !nonCanonicalFound) {
       add(violations, table, Rule.MISSING_TENANT_POLICY, "");
     }
@@ -478,7 +499,8 @@ public final class TenantIsolationCatalog {
   }
 
   /**
-   * Only a column-level SELECT on a declared column; a table-level grant is never a lookup read.
+   * Só um SELECT por coluna numa coluna declarada; uma concessão na tabela inteira nunca é uma
+   * leitura de consulta.
    */
   private static boolean isApprovedLookupRead(
       Relation table, Grant grant, ApprovedLookupAccess lookupAccess) {
@@ -489,9 +511,10 @@ public final class TenantIsolationCatalog {
   }
 
   /**
-   * A foreign key towards another tenant-scoped table must pair {@code tenant_id} with {@code
-   * tenant_id}. Referential checks run with the owner's rights and ignore Row-Level Security, so a
-   * key on {@code id} alone would let a child of tenant A point at a parent of tenant B.
+   * Uma foreign key para outra tabela restrita à organização tem de ligar {@code tenant_id} a
+   * {@code tenant_id}. As conferências referenciais rodam com os direitos da dona e ignoram a
+   * Row-Level Security, então uma chave só em {@code id} deixaria uma filha da organização A
+   * apontar para um pai da organização B.
    */
   private static void checkForeignKeys(
       Connection connection, Relation table, List<Violation> violations) throws SQLException {
@@ -532,7 +555,7 @@ public final class TenantIsolationCatalog {
     }
   }
 
-  /** PostgreSQL stores the option as written; every spelling of "true" it accepts counts. */
+  /** O PostgreSQL guarda a opção como foi escrita; toda grafia de "true" que ele aceita conta. */
   private static boolean runsAsInvoker(Relation view) {
     return view.options().stream()
         .map(option -> option.toLowerCase(Locale.ROOT))

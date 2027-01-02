@@ -1,28 +1,28 @@
 /**
- * Simulated backend answers for the overview of one organization: its numbers, the usage of its
- * plan and its latest events, with the shapes and the refusals of the contract
+ * Respostas simuladas do backend para a visão geral de uma organização: os números dela, o consumo
+ * do plano e os eventos mais recentes, com as formas e as recusas do contrato
  * (openapi/nexus-api.yaml).
  *
- * What the role changes in the answer of the backend is done here too: the numbers of a role that
- * reads only its own projects say so (`ASSIGNED`), a leitor is not told how many members there
- * are, and the trail refuses everybody but a proprietário and an administrador. A page that asked
- * for what the role may not read would therefore fail its test instead of being served.
+ * O que o papel muda na resposta do backend também é feito aqui: os números de um papel que só lê
+ * os próprios projetos dizem isso (`ASSIGNED`), um leitor não é informado de quantos membros há, e
+ * a trilha recusa todos, menos um proprietário e um administrador. Por isso uma página que pedisse
+ * o que o papel não pode ler reprovaria no teste em vez de ser atendida.
  */
 import { SESSION, problem } from './backend.js';
 import { ANA, UNNAMED } from './people.js';
 import { ARCHIVE_ID, PORTAL_ID } from './workspace.js';
 
-/** A fixed "now" for the events, so no assertion depends on the day of the run. */
+/** Um "agora" fixo para os eventos, para nenhuma asserção depender do dia da execução. */
 const NOW = Date.parse('2027-01-20T12:00:00Z');
 const hoursAgo = (hours) => new Date(NOW - hours * 60 * 60 * 1000).toISOString();
 
 const ORGANIZATION_WIDE = ['OWNER', 'ADMIN'];
 
 /**
- * The numbers of an organization at work, all different from one another, so that two of them
- * exchanged on the screen cannot pass.
+ * Os números de uma organização em atividade, todos diferentes entre si, para que dois deles
+ * trocados na tela não possam passar.
  *
- * @param {string} role the role of the person reading
+ * @param {string} role o papel de quem lê
  * @returns {object}
  */
 export function summaryOf(role) {
@@ -34,7 +34,7 @@ export function summaryOf(role) {
   };
 }
 
-/** The numbers of an organization in which nothing was done yet. */
+/** Os números de uma organização em que ainda não se fez nada. */
 export function emptySummaryOf(role) {
   return {
     ...summaryOf(role),
@@ -44,7 +44,7 @@ export function emptySummaryOf(role) {
   };
 }
 
-/** The usage of the FREE plan with slots left, the same number of projects as the summary. */
+/** O consumo do plano FREE com vagas sobrando, com o mesmo número de projetos do resumo. */
 export const USAGE = {
   plan: 'FREE',
   activeProjectLimit: 5,
@@ -55,8 +55,8 @@ export const USAGE = {
 };
 
 /**
- * The latest events, newest first: the person's own act, somebody else's on an archived project, a
- * change of role, somebody without a name, and the team that operates the platform.
+ * Os eventos mais recentes, os mais novos primeiro: um ato da própria pessoa, um de outra em um
+ * projeto arquivado, uma troca de papel, alguém sem nome, e a equipe que opera a plataforma.
  *
  * @returns {object[]}
  */
@@ -94,18 +94,18 @@ export function latestEvents() {
 }
 
 /**
- * Answers the three readings of the overview of an organization.
+ * Responde as três leituras da visão geral de uma organização.
  *
  * @param {import('@playwright/test').Page} page
- * @param {{ id: string, role: string }} organization the organization, with the person's role
- * @param {object} [answers] what replaces the default answer of each reading: a body, or what
- *   `route.fulfill` receives for a refusal (`problem`)
+ * @param {{ id: string, role: string }} organization a organização, com o papel da pessoa
+ * @param {object} [answers] o que substitui a resposta padrão de cada leitura: um corpo, ou o que
+ *   `route.fulfill` recebe para uma recusa (`problem`)
  * @param {object} [answers.summary]
  * @param {object} [answers.usage]
  * @param {object} [answers.audit]
- * @returns {Promise<{ summary: object, usage: object, audit: object, requests: string[] }>} the
- *   answers, which a test may replace while the page is open, and the readings that arrived, as
- *   path and query inside the organization
+ * @returns {Promise<{ summary: object, usage: object, audit: object, requests: string[] }>} as
+ *   respostas, que um teste pode trocar enquanto a página está aberta, e as leituras que chegaram,
+ *   como caminho e consulta dentro da organização
  */
 export async function simulateOverview(page, { id, role }, answers = {}) {
   const overview = {

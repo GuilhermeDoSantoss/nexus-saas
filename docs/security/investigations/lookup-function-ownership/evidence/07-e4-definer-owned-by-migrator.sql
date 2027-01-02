@@ -19,7 +19,7 @@ as $$
      and i.subject = p_subject
 $$;
 grant execute on function public.c_memberships_of_principal(text, text) to nexus_app;
--- Reports the identity under which the body of a function owned by nexus_migrator runs.
+-- Relata a identidade com que roda o corpo de uma função que pertence a nexus_migrator.
 create function public.c_definer_identity() returns text
   language sql stable security definer set search_path = pg_catalog, pg_temp
 as $$ select current_user::text $$;

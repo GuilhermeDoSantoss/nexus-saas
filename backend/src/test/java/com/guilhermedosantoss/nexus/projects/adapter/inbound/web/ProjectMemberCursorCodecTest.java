@@ -12,8 +12,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The member list cursor (PRJ-05): it round-trips, and a cursor of another project, of another
- * organization, of the project list, or edited is refused with {@code project.invalid_cursor}.
+ * O cursor da lista de participantes (PRJ-05): vai e volta igual, e um de outro projeto, de outra
+ * organização, da lista de projetos ou editado é recusado com {@code project.invalid_cursor}.
  */
 class ProjectMemberCursorCodecTest {
 

@@ -24,13 +24,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * Decisions of the tenant access resolver, with the membership store replaced by an in-memory table
- * ({@code ISO-06}).
+ * As decisões do resolvedor de acesso à organização, com o armazenamento de memberships trocado por
+ * uma tabela em memória ({@code ISO-06}).
  *
- * <p>Every refusal is paired with a grant for the same person or organization, so that a resolver
- * that refused everything would fail here as surely as one that granted everything. The database
- * side of the same decisions (revocation, suspension, the identity read in the same statement) is
- * proven on PostgreSQL by {@code TenantAccessResolutionIntegrationTest}.
+ * <p>Toda recusa vem com uma concessão para a mesma pessoa ou organização, então um resolvedor que
+ * recusasse tudo falharia aqui tanto quanto um que concedesse tudo. O lado do banco nas mesmas
+ * decisões (revogação, suspensão, a identidade lida no mesmo comando) está provado no PostgreSQL
+ * por {@code TenantAccessResolutionIntegrationTest}.
  */
 class DefaultTenantAccessResolverTest {
 
@@ -57,7 +57,9 @@ class DefaultTenantAccessResolverTest {
     assertThat(access.role()).isEqualTo(TenantRole.OWNER);
   }
 
-  /** The store is asked about exactly this principal and this organization, nothing else. */
+  /**
+   * O armazenamento é perguntado exatamente sobre este principal e esta organização, e mais nada.
+   */
   @Test
   void theStoreIsAskedForTheAuthenticatedPrincipalAndTheRequestedOrganizationOnly() {
     memberships.add(alice, ORGANIZATION_A, TenantRole.OWNER, false);
@@ -68,7 +70,7 @@ class DefaultTenantAccessResolverTest {
         .containsExactly(new ActiveMembershipQuery(ISSUER, alice.subject(), ORGANIZATION_A));
   }
 
-  /** One person, several organizations: each resolution carries the role of its own membership. */
+  /** Uma pessoa, várias organizações: cada resolução leva o papel da própria membership. */
   @Test
   void eachOrganizationOfOnePersonResolvesWithItsOwnRole() {
     memberships.add(alice, ORGANIZATION_A, TenantRole.OWNER, false);
@@ -95,9 +97,7 @@ class DefaultTenantAccessResolverTest {
             });
   }
 
-  /**
-   * The OWNER of one organization gets nothing in an organization where another person is OWNER.
-   */
+  /** O OWNER de uma organização não recebe nada numa organização em que o OWNER é outra pessoa. */
   @Test
   void aRoleInOneOrganizationGrantsNothingInAnother() {
     memberships.add(alice, ORGANIZATION_A, TenantRole.OWNER, false);
@@ -111,7 +111,7 @@ class DefaultTenantAccessResolverTest {
         .isEqualTo(bruno.identityId());
   }
 
-  /** Nothing is remembered: a membership removed from the store is gone on the next call. */
+  /** Nada é lembrado: uma membership retirada do armazenamento some na chamada seguinte. */
   @Test
   void aMembershipThatDisappearsFromTheStoreIsRefusedOnTheNextCall() {
     memberships.add(alice, ORGANIZATION_A, TenantRole.ADMIN, false);
@@ -140,7 +140,7 @@ class DefaultTenantAccessResolverTest {
         .isEqualTo(TenantRole.VIEWER);
   }
 
-  /** A session whose identity differs from the stored one gets nothing, and the defect is loud. */
+  /** Uma sessão cuja identidade difere da gravada não recebe nada, e o defeito aparece. */
   @Test
   void aStoredIdentityDifferentFromTheSessionIdentityGrantsNothing() {
     AuthenticatedIdentity stale = new AuthenticatedIdentity(identity(), ISSUER, alice.subject());
@@ -151,7 +151,10 @@ class DefaultTenantAccessResolverTest {
         .isNotInstanceOf(TenantNotFoundException.class);
   }
 
-  /** An outage is neither a grant nor a "not found": the failure reaches the caller unchanged. */
+  /**
+   * Uma indisponibilidade não é uma concessão nem um "não encontrado": a falha chega a quem chama
+   * sem mudança.
+   */
   @Test
   void aFailureOfTheStorePropagatesUnchanged() {
     RuntimeException outage = new IllegalStateException("store unreachable");
@@ -187,7 +190,7 @@ class DefaultTenantAccessResolverTest {
     return new TenantId(UUID.randomUUID());
   }
 
-  /** Active memberships keyed by (subject, organization), plus the queries received. */
+  /** As memberships ativas por (subject, organização), mais as consultas recebidas. */
   private static final class MembershipTable implements FindActiveMembershipUseCase {
 
     private final Map<String, ActiveMembership> rows = new HashMap<>();

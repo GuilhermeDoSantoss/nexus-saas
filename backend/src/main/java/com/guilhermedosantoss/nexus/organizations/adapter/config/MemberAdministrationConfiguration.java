@@ -28,9 +28,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires member administration ({@code ACC-02}): the use cases of this module, the permission guard
- * of {@code access} through its shared contract, the tenant transaction and the published audit use
- * case, which joins the same transaction.
+ * Monta a administração de membros ({@code ACC-02}): os casos de uso deste módulo, a guarda de
+ * permissões de {@code access} pelo contrato compartilhado, a transação de tenant e o caso de uso
+ * publicado de auditoria, que participa da mesma transação.
  */
 @Configuration(proxyBeanMethods = false)
 class MemberAdministrationConfiguration {
@@ -53,16 +53,14 @@ class MemberAdministrationConfiguration {
     return new DefaultListCollaboratorsUseCase(guard, transactions, directory, displayNames);
   }
 
-  /** The size of the collaborators list, which the organization's summary shows (WEB-05). */
+  /** O tamanho da lista de colaboradores, que o resumo da organização mostra (WEB-05). */
   @Bean
   CountCollaboratorsUseCase countCollaboratorsUseCase(
       PermissionGuard guard, TenantTransactionRunner transactions, MemberDirectory directory) {
     return new DefaultCountCollaboratorsUseCase(guard, transactions, directory);
   }
 
-  /**
-   * The batch of current display names other modules show (AUD-03), through the shared contract.
-   */
+  /** O lote de nomes atuais que outros módulos mostram (AUD-03), pelo contrato compartilhado. */
   @Bean
   MemberDisplayNames memberDisplayNames(DisplayNameDirectory displayNames) {
     return new CurrentMemberDisplayNames(displayNames);
@@ -93,8 +91,8 @@ class MemberAdministrationConfiguration {
   }
 
   /**
-   * The revocation of invitations an issuer may no longer grant ({@code GOV-33}), shared by the two
-   * operations that can take authority away.
+   * A revogação dos convites que quem os emitiu não pode mais conceder ({@code GOV-33}), comum às
+   * duas operações que podem tirar autoridade.
    */
   @Bean
   IssuedInvitationRevocation issuedInvitationRevocation(

@@ -1,6 +1,6 @@
 /**
- * How the item of an event is written: by the name of the person when it is a person, by the end
- * of the identifier otherwise, and never by a code of the backend.
+ * Como o item de um evento é escrito: pelo nome da pessoa quando é uma pessoa, pelo fim do
+ * identificador nos demais casos, e nunca por um código do backend.
  */
 import { describe, expect, it } from 'vitest';
 import { describeItem, personOf } from '../../src/features/audit/audit-item.js';

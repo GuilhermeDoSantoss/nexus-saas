@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`552c732`, pull requests up to 125 merged) holds the whole backend planned before payments
+> (`0fc3072`, pull requests up to 126 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -68,13 +68,13 @@
 > request 124 (2027-01-02, pipeline green); its formal acceptance is not recorded. Neither has ever
 > called the provider: no sandbox account exists yet. The purchase screen (`WEB-09`) was merged in pull
 > request 125 (2027-01-02, pipeline green after one rerun); its formal acceptance is not recorded. The debit card
-> authenticated by the bank (`PAY-09`), switched off by default, is delivered for review. `main` is the
-> default branch
+> authenticated by the bank (`PAY-09`), switched off by default, was merged in pull request 126
+> (2027-01-02, pipeline green); its formal acceptance is not recorded. `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `552c732` (PRs até o 125
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-125)).
+**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `0fc3072` (PRs até o 126
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-126)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -148,8 +148,10 @@ conferidos contra o código ([auditoria de aderência](#auditoria-de-aderência-
 ([registro](#resultado-desconhecido-de-uma-gravação-r-19), [verificação da `main`](#verificação-da-main-depois-do-pr-120)).
 O histórico do projeto (`PRJ-06`), lacuna do P0 achada na auditoria, foi integrado no PR 121, também em 2026-12-31 UTC
 ([registro](#histórico-do-projeto-prj-06), [verificação da `main`](#verificação-da-main-depois-do-pr-121)); o aceite
-formal não foi registrado. A privacidade e a observabilidade financeira, autorizadas na mesma mensagem, estão entregues
-para revisão ([registro](#privacidade-e-observabilidade-financeira)).
+formal não foi registrado. A privacidade e a observabilidade financeira, autorizadas na mesma mensagem, foram integradas
+no PR 122, em 2026-12-31 UTC ([registro](#privacidade-e-observabilidade-financeira)). Em 2027-01-02 entraram o Pix (`PAY-07`, PR 123),
+o cartão de crédito (`PAY-08`, PR 124), a tela de contratação (`WEB-09`, PR 125) e o cartão de débito, desligado por padrão
+(`PAY-09`, PR 126). O aceite formal dessas entregas não foi registrado.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -221,7 +223,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | GOV-39 | Divergências financeiras no P0. **Pagamento tardio:** registrar a confirmação e a divergência sem perder histórico; não ativar automaticamente um período incompatível; alertar e encaminhar para tratamento operacional. **Pagamento duplicado:** nenhum segundo período; registrar a divergência; encaminhar para o procedimento de estorno. **Organização suspensa:** confirmar o pagamento válido e ativar o período contratado, preservando o bloqueio da organização. **Estorno e chargeback:** procedimento operacional auditado, sem movimentar dinheiro real. **Retenção:** nenhum registro financeiro é apagado durante a homologação | 2026-12-27 | `PAY-01`, `PAY-04` a `PAY-06`, `PAY-10`; fecha as pendências deixadas pelo `GOV-14` | A política definitiva de retenção continua aberta e precisa ser decidida antes de qualquer produção. "Tratamento operacional" no P0 é um runbook com registro auditável, não uma tela |
 | GOV-40 | Processamento assíncrono e cache. Agendador de reconciliação financeira **no P0**, mínimo, protegido contra execução concorrente e processamento duplicado, sem RabbitMQ. ADR-008 (Outbox e RabbitMQ) aceito como direção, com implementação só depois de o P0 ser validado e aceito. ADR-009 (Redis) só com necessidade demonstrada por medição, e nunca como autoridade de autorização, quota ou confirmação financeira | 2026-12-27 | `PAY-06`; [ADR-008](adr/ADR-008-transactional-outbox-and-rabbitmq.md), [ADR-009](adr/ADR-009-tenant-scoped-redis-cache.md); `MSG`, `WHK`, `IMP`, `FLG` | O agendador do P0 roda dentro da aplicação, em uma instância. A proteção contra concorrência precisa valer no banco, e não em memória, para continuar correta com uma segunda instância (mesma ressalva do ADR-019) |
 | GOV-41 | Endpoint agregado de resumo para o dashboard, com atualização do contrato OpenAPI: respeita tenant e permissões, sem N+1, sem carregar páginas inteiras para obter totais e sem revelar projeto que o chamador não pode ver | 2026-12-27 | `WEB-05`; `openapi/nexus-api.yaml` | Os totais de MEMBER e VIEWER dependem dos projetos de que participam: a consulta agregada precisa aplicar o mesmo recorte de visibilidade das listagens, e o custo disso seria medido com `EXPLAIN` antes de aceitar a entrega. **Atendido em 2026-12-28 (em revisão):** o recorte é o mesmo predicado SQL da lista de projetos, e a medição, com 1.053.500 tarefas, deu até 17,6 ms no maior caso ([resumo da organização](architecture/ORGANIZATION_SUMMARY.md), seção 6) |
-| GOV-42 | Comentários técnicos de autoria do projeto em **português brasileiro**, no lugar do inglês: Java, JavaScript, CSS, HTML, SQL, YAML, Dockerfile, Compose, shell, workflows, testes, configuração e fontes de diagrama. Identificadores, contratos, códigos de erro, diretivas, licenças e commits continuam como são. Changeset já aplicado não muda para traduzir comentário | 2026-12-30 | [`CLAUDE.md`](../CLAUDE.md) seção 4.1; [`guidelines_java.md`](../.junie/guidelines_java.md) seção 8 | Arquivo tocado por uma correção sai traduzido; o restante vai em lotes sem mudança de comportamento. Medido em 2026-12-30: cerca de 34,7 mil linhas de comentário, quase todas ainda em inglês |
+| GOV-42 | Comentários técnicos de autoria do projeto em **português brasileiro**, no lugar do inglês: Java, JavaScript, CSS, HTML, SQL, YAML, Dockerfile, Compose, shell, workflows, testes, configuração e fontes de diagrama. Identificadores, contratos, códigos de erro, diretivas, licenças e commits continuam como são. Changeset já aplicado não muda para traduzir comentário | 2026-12-30 | [`CLAUDE.md`](../CLAUDE.md) seção 4.1; [`guidelines_java.md`](../.junie/guidelines_java.md) seção 8 | **Concluída em 2027-01-02** ([registro](#comentários-em-português-gov-42)). Ficam em inglês as migrations aplicadas e o que não é do projeto |
 | GOV-43 | `R-20` aprovado com garantias. Antes de trocar o meio de um pagamento pendente (Pix ou boleto): consultar o provedor, conferir o estado real, preservar o identificador original e verificar se já há confirmação. Pagamento confirmado conclui a ativação. Resultado desconhecido bloqueia nova cobrança e vai para a reconciliação. Pendente: usar o cancelamento oficial, se existir; se não, só liberar com condição segura. **"Pendente" não garante que a cobrança nunca será paga** | 2026-12-30 | **Implementada**, integrada no PR 119 (merge `6ad266b`) ([registro](#troca-de-meio-de-pagamento-r-20-gov-43)); [ADR-007](adr/ADR-007-payment-integration-strategy.md), seção 5 | A documentação do PagBank não descreve o cancelamento de um Pix não pago, então vale a alternativa autorizada: esperar o vencimento confirmado. No boleto essa espera seria de dias: a política é decisão comercial a tomar antes do `PAY-12` |
 | GOV-44 | **Boleto acrescentado ao escopo**, como quarto meio de pagamento: linha digitável, vencimento, visualização protegida, consulta, confirmação, reconciliação, retomada, vencido, pago com atraso e histórico. Sem juros, multa ou desconto inventados; só o Proprietário; ver ou baixar o boleto nunca conta como pagamento | 2026-12-30 | `PAY-12`; completa a `GOV-38` | **Amplia o escopo original do blueprint, que prevê três meios.** Antes do código: conferir na documentação oficial a identificação do pagador, o endereço, o vencimento e o sandbox. O impacto no percentual é apresentado à parte |
 | GOV-45 | A API de integração (M2M) continua **só de leitura** para projetos e tarefas durante o P0. Nenhuma criação, alteração ou exclusão por ela | 2026-12-30 | Confirma a `GOV-34`. A criação esperada no discovery simulado (`VERT-FR-07`) segue marcada como não atendida em [`docs/fde/`](fde/REQUIREMENTS_TRACEABILITY.md) | Nenhum scope de escrita existe. Se um dia for aprovada, exige scopes novos, `Idempotency-Key` na criação, `If-Match` na alteração e a integração como autora na trilha de auditoria |
@@ -402,7 +404,7 @@ decidido, quando, e onde a decisão passou a valer no repositório.
 | PAY-06 | Reconciliação | Resultado desconhecido resolvido por consulta; sem cobrança duplicada | PAY-04 | `Entregue para revisão` | **Primeira parte integrada na `main` em 2026-12-29** pelo responsável (PR 113, merge `6f5acb0`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-113); [registro](#reconciliação-dos-pagamentos-sem-desfecho-pay-06-primeira-parte), [desenho](architecture/PAYMENTS.md), seção 4): uma rotina da aplicação pergunta ao provedor por todo pagamento sem desfecho, com a concorrência resolvida no banco; o Pix que ninguém pagou libera a organização; quem espera com a página aberta tem resposta em segundos; dois alertas e o [runbook](operations/runbooks/payment-without-outcome.md). **Tratamento operacional auditado integrado na `main` em 2026-12-30** (UTC) pelo responsável (PR 115, merge `6e93829`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-115); [registro](#tratamento-operacional-dos-pagamentos-pay-06), [runbook](operations/runbooks/payment-treatment.md)): divergência, devolução, chargeback e o cartão cuja resposta se perdeu, registrados por um operador com o próprio login, sem mover dinheiro, com dois alertas novos. **Fim do PRO na auditoria** (decisão D2) integrado na `main` em 2026-12-30 (UTC) pelo responsável (PR 116, merge `fb1aaa1`; conteúdo igual ao revisado e pipeline do merge verde: [verificação](#verificação-da-main-depois-do-pr-116); [registro](#fim-do-pro-na-auditoria-pay-06-decisão-d2)): não falta mais nada a implementar neste item. O `R-20` não está incluído: foi aprovado depois (`GOV-43`) e tem [registro próprio](#troca-de-meio-de-pagamento-r-20-gov-43). Os indicadores, o alerta do pagamento que o provedor passa a negar e a proteção dos dados de quem paga vieram depois (PR 122, merge `0d9adee`: [registro](#privacidade-e-observabilidade-financeira)) |
 | PAY-07 | Adapter PagBank — Pix | QR Code, copia e cola, validade, status | PAY-05, PAY-00 | `Entregue para revisão` | **Integrado na `main` em 2027-01-02** pelo responsável (PR 123, merge `bb68b79`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-123)); aceite formal pendente. Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#pix-pelo-pagbank-pay-07), [desenho](architecture/PAYMENTS.md), seção 2.7). **Não é homologação:** nenhuma chamada chegou ao PagBank, o que depende do `EXT-03`. A tela que mostra o QR Code veio com o `WEB-09`. Antes de ligar o provedor real num ambiente que usou o simulado, zero pagamentos em aberto do anterior ([pagamentos](architecture/PAYMENTS.md), seção 4.7, traz a consulta): o novo não conhece aquelas cobranças |
 | PAY-08 | Adapter PagBank — crédito | Aprovação, recusa, consulta após timeout | PAY-07 | `Entregue para revisão` | **Integrado na `main` em 2027-01-02** pelo responsável (PR 124, merge `60aa365`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-124)); aceite formal pendente. Adaptador pronto e provado contra um servidor local que responde como a documentação do PagBank ([registro](#cartão-de-crédito-pelo-pagbank-pay-08), [desenho](architecture/PAYMENTS.md), seção 2.8). **Não é homologação** (`EXT-03`). A cifragem do cartão na página veio com o `WEB-09` |
-| PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Entregue para revisão` | **Pronto, com a página, e desligado por padrão**, provado contra um servidor local e uma biblioteca substituta ([registro](#cartão-de-débito-pelo-pagbank-pay-09), [desenho](architecture/PAYMENTS.md), seção 2.9). O sandbox ainda precisa dizer o que o desafio abre (`EXT-03`, `GOV-22`) |
+| PAY-09 | Adapter PagBank — débito com 3DS | Desafio, recusa, alternativa de método | PAY-08 | `Entregue para revisão` | **Integrado na `main` em 2027-01-02** pelo responsável (PR 126, merge `0fc3072`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-126)); aceite formal pendente. Vem com a página e desligado por padrão, provado contra um servidor local e uma biblioteca substituta ([registro](#cartão-de-débito-pelo-pagbank-pay-09), [desenho](architecture/PAYMENTS.md), seção 2.9). O sandbox ainda precisa dizer o que o desafio abre (`EXT-03`, `GOV-22`) |
 | PAY-10 | Histórico de pagamentos | Consulta autorizada ao OWNER | PAY-04 | `Entregue para revisão` | **Integrado na `main` em 2026-12-30** pelo responsável (PR 117, merge `b6a46f5`; conteúdo igual ao revisado: [verificação](#verificação-da-main-depois-do-pr-117)). [Registro](#histórico-de-pagamentos-pay-10), [desenho](architecture/PAYMENTS.md), seção 2.6. O Proprietário lista tudo o que a organização contratou, em páginas, com situação, meio, valor, datas e o identificador. Cada pagamento traz também o dinheiro que chegou e não comprou nada e o que voltou, porque a situação sozinha engana. Nenhum código que paga, nenhuma referência do provedor e nada de quem tratou. A tela veio com o `WEB-09` |
 | PAY-11 | Homologação em sandbox | Três meios homologados; evidências; limitações reais. Com a `GOV-44`, também o boleto | PAY-09, PAY-12, EXT-03, EXT-04, autorização | `Pendente` | — |
 | PAY-12 | Boleto (extensão de escopo, `GOV-44`) | Linha digitável, vencimento, visualização protegida, confirmação só pelo provedor, retomada, vencido e pago com atraso | PAY-07, PAY-00 | `Pendente` | Acrescentado em 2026-12-30. Não conta nos percentuais do escopo original: o impacto é apresentado à parte |
@@ -1355,9 +1357,50 @@ histórico tem teste de módulo, mas não foi observada em navegador (no Chromiu
 não é restaurada desse cache); a revisão independente não cobriu o CSS nem a documentação. O que não foi executado está na tabela
 "Não executado".
 
+### Comentários em português (`GOV-42`)
+
+Branch `docs/technical-comments-in-portuguese`. Seção 15 da autorização de 2026-12-30.
+
+**O que muda:** quem abre o código no GitHub lê todos os comentários em português. Nada muda no comportamento.
+
+| Área | Arquivos | O que entrou |
+|---|---|---|
+| Backend | 861 | Javadoc e comentários de bloco e de linha, no código e nos testes |
+| Interface | 189 | JavaScript, CSS, HTML, o símbolo em SVG, testes e configuração |
+| Infraestrutura, scripts e pipeline | 46 | Shell, YAML, SQL de apoio, Dockerfile, análise do CodeQL e configuração do build |
+| Diagramas, marca e evidências | 57 | Cabeçalho de 25 fontes, os dois banners em SVG e os experimentos do [ADR-013](adr/ADR-013-lookup-function-ownership.md) |
+
+Ficam em inglês as migrations já aplicadas, porque o comentário entra no checksum, e o `gradlew`, que é do Gradle.
+
+| Verificação | Como | Resultado |
+|---|---|---|
+| Só comentário mudou | Cada arquivo comparado com a versão anterior depois de retirar os comentários dos dois lados | 1.153 arquivos comparados. Fora dos comentários, só as cinco correções listadas abaixo |
+| Referências do Javadoc | Compilação com o verificador do JDK (`-Xdoclint:reference,syntax,html`), antes e depois | Nenhuma referência quebrada. Ficam 13 `@throws` escritos em interface, forma que já existia e que o JDK não reconhece |
+| Nenhum comentário em inglês | Busca por palavras do inglês em todos os comentários do repositório, com leitura dos avisos | Nenhum, fora das exceções acima |
+| Gate completo do backend | `./gradlew clean check --no-build-cache` | 4.881 testes (2.718 de unidade e 2.163 de integração), nenhuma falha e nenhum pulado |
+| Módulos da interface | `npm run lint` e `npm test` | Lint sem avisos; 2.321 testes aprovados em 88 arquivos |
+| Navegador sobre o build, computador e celular | `npm run e2e` | 1.679 aprovados e nenhuma falha; 313 pulados em um dos dois projetos, de propósito |
+| Imagem em volume vazio, com o Keycloak real | Smoke e `npm run e2e:runtime` | Smoke 67 de 67 com o provedor simulado e 67 de 67 com o PagBank apontado para um servidor local; 56 testes de navegador aprovados |
+| Scripts | `bash -n` e ShellCheck em todos os alterados | Nenhum erro |
+| Diagramas | `scripts/render-diagrams.sh --check` | Completos e em dia |
+| Experimentos do ADR-013 | `run-all.sh`, em um PostgreSQL novo | 65 verificações de valor e 70 de código de erro, todas como esperado |
+
+**Correções que vieram junto:**
+
+| Severidade | Defeito | Correção |
+|---|---|---|
+| Média | O roteiro que repete os experimentos do ADR-013 já reprovava na `main`: exigia que a role de migrations só pudesse assumir uma role, e o projeto criou outras três depois | A afirmação passou a olhar só a role do experimento. As conclusões do ADR são as mesmas |
+| Baixa | Comentários descreviam um estado que já passou, como "a suspensão ainda não existe" e "nenhum endpoint valida entrada" | Reescritos conforme o código atual. A lista está na descrição do pull request |
+| Baixa | Um teste da entrega de arquivos procurava o texto de um comentário | Procura o fim de cada arquivo, o que também prova que o corpo chegou inteiro |
+| Baixa | Três Javadocs tinham marcação inválida ou parâmetro com o nome errado | Corrigidos |
+| Baixa | Duas demonstrações imprimiam que os convites ainda chegariam | O texto diz que eles têm um laboratório próprio |
+| Baixa | O documento das cadeias HTTP citava métodos pelo número da linha, já errado | Cita o nome do método |
+| Baixa | O README da investigação dizia que o schema do produto ainda não existe | Diz que não existia na data da investigação |
+
 ### Cartão de débito pelo PagBank (`PAY-09`)
 
-Branch `feat/pagbank-debit-card-3ds`. Seção 11.3 da autorização de 2026-12-30.
+Branch `feat/pagbank-debit-card-3ds`. Seção 11.3 da autorização de 2026-12-30. **Integrada em 2027-01-02** pelo responsável
+(PR 126, merge `0fc3072`); aceite formal pendente.
 
 **O que muda para quem compra:** nada enquanto o débito estiver desligado, que é como ele vem. Ligado, no ambiente de testes do
 PagBank, a página pede também contato e endereço de cobrança, conduz a confirmação do banco (3DS) e só então cobra.
@@ -3337,6 +3380,17 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 126
+
+Sobre `0fc3072`, merge do cartão de débito pelo PagBank (`feat/pagbank-debit-card-3ds`, `PAY-09`) feito pelo responsável em
+2027-01-02, às 15:45 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 0ffa4f2 0fc3072` | Vazio: a `main` é igual ao último commit revisado no PR 126 |
+| Pipeline de `0fc3072` | GitHub Actions, check runs do commit | 10 de 10 com sucesso na primeira execução, o último concluído às 16:02 UTC |
+| PRs abertos | `GET /pulls?state=open` | Nenhum às 16:03 UTC |
 
 ### Verificação da `main` depois do PR 125
 

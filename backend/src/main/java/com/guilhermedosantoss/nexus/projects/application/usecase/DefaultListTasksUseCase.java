@@ -12,10 +12,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Default {@link ListTasksUseCase}: in one read-only tenant transaction, the project with the
- * caller's assignment and the matrix ({@link TaskReading}), then one keyset page of tasks read with
- * {@code limit + 1} rows. Two statements per page, whatever its size: no per-task query. Archived
- * projects list their tasks.
+ * O {@link ListTasksUseCase} padrão: numa transação de tenant só de leitura, o projeto com a
+ * participação de quem chama e a matriz ({@link TaskReading}) e depois uma página de tarefas por
+ * cursor, lida com {@code limit + 1} linhas. São dois comandos por página, seja qual for o tamanho
+ * dela: nenhuma consulta por tarefa. Projetos arquivados listam as tarefas deles.
  */
 public final class DefaultListTasksUseCase implements ListTasksUseCase {
 

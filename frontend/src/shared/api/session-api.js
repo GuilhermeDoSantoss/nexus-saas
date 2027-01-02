@@ -1,63 +1,68 @@
 /**
- * Browser session: who is signed in, how to sign in and how to sign out.
+ * Sessão do navegador: quem está conectado, como entrar e como sair.
  *
- * Sign-in is a navigation, not a call: the browser goes to the backend, which redirects to the
- * identity provider (OpenID Connect, authorization code with PKCE) and establishes the session
- * when the person comes back. The interface never sees a password, a code or a token. That
- * navigation is a plain link in the entry page (index.html), so it works before any script runs;
- * the only script that needs its address is the one that offers a new sign-in to a person whose
- * session ended in the middle of the work (session-recovery.js).
+ * Entrar é uma navegação, e não uma chamada: o navegador vai ao backend, que redireciona ao
+ * provedor de identidade (OpenID Connect, authorization code com PKCE) e estabelece a sessão quando
+ * a pessoa volta. A interface nunca vê uma senha, um código ou um token. Essa navegação é um link
+ * simples na página de entrada (index.html), e por isso funciona antes de qualquer script rodar; o
+ * único script que precisa do endereço é o que oferece um novo login a uma pessoa cuja sessão
+ * terminou no meio do trabalho (session-recovery.js).
  *
- * Backend contract: `GET /app/api/v1/session`, `POST /app/logout` and the navigation
- * `GET /oauth2/authorization/keycloak` (openapi/nexus-api.yaml, docs/security/BROWSER_SESSION.md).
+ * Contrato do backend: `GET /app/api/v1/session`, `POST /app/logout` e a navegação `GET
+ * /oauth2/authorization/keycloak` (openapi/nexus-api.yaml, docs/security/BROWSER_SESSION.md).
  */
 import { request, send } from './http-client.js';
 import { ApiError } from './problem.js';
 
-/** Page a signed-in person lands on (the backend redirects here after a sign-in). */
+/** A página a que uma pessoa conectada chega (o backend redireciona para cá depois de um login). */
 export const HOME_PATH = '/home';
 
-/** Public entry page, shown to whoever has no session. */
+/** A página pública de entrada, mostrada a quem não tem sessão. */
 export const ENTRY_PATH = '/';
 
-/** Navigation that starts a sign-in at the backend; the same address the entry page links to. */
+/** A navegação que inicia um login no backend; o mesmo endereço do link da página de entrada. */
 export const SIGN_IN_PATH = '/oauth2/authorization/keycloak';
 
 const SIGN_OUT_PATH = '/app/logout';
 
 /**
  * @typedef {object} Session
- * @property {string} identityId platform identity of the signed-in person
- * @property {string | null} displayName the person's name as the platform recorded it at this
- *   sign-in, or null when the identity provider informed none; data, always written as text
- * @property {boolean} firstAccess true when this sign-in registered the identity
- * @property {string} identityProviderLogoutUrl address that also ends the provider's session
+ * @property {string} identityId a identidade na plataforma da pessoa conectada
+ * @property {string | null} displayName o nome da pessoa como a plataforma o registrou neste login,
+ *   ou null quando o provedor de identidade não informou nenhum; é um dado, sempre escrito como
+ *   texto
+ * @property {boolean} firstAccess true quando este login registrou a identidade
+ * @property {string} identityProviderLogoutUrl o endereço que também encerra a sessão do provedor
  */
 
 /**
  * @typedef {{ signedIn: true, session: Session } | { signedIn: false, expired: boolean }} SessionState
  */
 
-/** Code the backend answers when a session existed and reached its idle or absolute limit. */
+/**
+ * O código que o backend responde quando uma sessão existiu e atingiu o limite de inatividade ou o
+ * absoluto.
+ */
 const SESSION_EXPIRED_CODE = 'auth.session_expired';
 
 /**
- * Reads the current session.
+ * Lê a sessão atual.
  *
- * "Not signed in" is an expected state of this call, not a failure, so `401` is answered as a
- * state and the caller decides what a signed-out visitor sees. `expired` tells a session that
- * ended (the person was working and should be told why they must sign in again) from a visitor
- * who never signed in. Every other error is thrown.
+ * "Não conectado" é um estado esperado desta chamada, e não uma falha. Por isso o `401` é devolvido
+ * como estado, e quem chama decide o que um visitante sem sessão vê. `expired` distingue uma sessão
+ * que terminou (a pessoa estava trabalhando e precisa saber por que tem de entrar de novo) de um
+ * visitante que nunca entrou. Qualquer outro erro é lançado.
  *
  * @param {object} [options]
- * @param {AbortSignal} [options.signal] cancels the request when aborted
- * @returns {Promise<SessionState>} the session, or the reason there is none
- * @throws {ApiError} on any failure other than `401`
+ * @param {AbortSignal} [options.signal] cancela a requisição quando abortado
+ * @returns {Promise<SessionState>} a sessão, ou o motivo de não haver uma
+ * @throws {ApiError} em qualquer falha que não seja `401`
  */
 export async function readSession({ signal } = {}) {
   try {
     const session = /** @type {Session} */ (
-      // `401` is one of the two answers this call exists to give, not a session lost mid-work.
+      // O `401` é uma das duas respostas que esta chamada existe para dar, e não uma sessão perdida
+      // no meio do trabalho.
       await request('/session', { signal, announceSessionLoss: false })
     );
     return { signedIn: true, session };
@@ -70,17 +75,17 @@ export async function readSession({ signal } = {}) {
 }
 
 /**
- * Ends the local session.
+ * Encerra a sessão local.
  *
- * The backend invalidates the session and deletes its cookie. The identity provider keeps its own
- * session (single sign-on); ending that one is a navigation to {@link Session}'s
- * `identityProviderLogoutUrl`, which the caller performs after this resolves.
+ * O backend invalida a sessão e apaga o cookie dela. O provedor de identidade mantém a própria
+ * sessão (single sign-on); encerrar essa é uma navegação até o `identityProviderLogoutUrl` de
+ * {@link Session}, que quem chama faz depois que esta termina.
  *
- * A session that already expired counts as signed out: the goal of the call is reached, so `401`
- * is not reported as an error.
+ * Uma sessão que já expirou conta como encerrada: o objetivo da chamada foi atingido, então o `401`
+ * não é informado como erro.
  *
  * @returns {Promise<void>}
- * @throws {ApiError} when the backend refuses or cannot be reached
+ * @throws {ApiError} quando o backend recusa ou não pode ser alcançado
  */
 export async function signOut() {
   try {
@@ -94,14 +99,15 @@ export async function signOut() {
 }
 
 /**
- * The address the browser may be sent to in order to end the identity provider's session.
+ * O endereço a que o navegador pode ser mandado para encerrar a sessão do provedor de identidade.
  *
- * The value comes from the backend, but a navigation target is still checked before use: only an
- * `http(s)` address is accepted, so a response tampered with on the way cannot turn the sign-out
- * button into a `javascript:` or `data:` navigation. Anything else falls back to the entry page.
+ * O valor vem do backend, mas o destino de uma navegação ainda é conferido antes do uso: só um
+ * endereço `http(s)` é aceito, para uma resposta adulterada no caminho não poder transformar o
+ * botão de sair em uma navegação `javascript:` ou `data:`. Qualquer outra coisa volta à página de
+ * entrada.
  *
- * @param {Session | null} session the session read before signing out
- * @returns {string} an absolute `http(s)` address, or the path of the entry page
+ * @param {Session | null} session a sessão lida antes de sair
+ * @returns {string} um endereço `http(s)` absoluto, ou o caminho da página de entrada
  */
 export function providerSignOutTarget(session) {
   try {

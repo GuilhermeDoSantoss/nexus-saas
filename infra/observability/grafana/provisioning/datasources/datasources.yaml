@@ -1,5 +1,6 @@
-# Grafana data sources of the observability profile, provisioned as code (OBS-04): nothing is
-# configured by hand. Traces link to their logs and logs to their traces through the trace id.
+# As fontes de dados do Grafana no profile de observabilidade, preparadas como código (OBS-04): nada
+# é configurado à mão. Os traces levam aos logs deles, e os logs aos traces, pelo identificador do
+# trace.
 apiVersion: 1
 datasources:
   - name: Prometheus

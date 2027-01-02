@@ -5,21 +5,21 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * {@code 409 entitlements.quota_exceeded}: the organization has as many active projects as its plan
- * in force allows (FR-ENT-04). Nothing was created. A business refusal, never a technical failure:
- * a lock wait cut short or an unavailable database is answered {@code 503}, not this.
+ * {@code 409 entitlements.quota_exceeded}: a organização tem tantos projetos ativos quantos o plano
+ * em vigor permite (FR-ENT-04). Nada foi criado. É uma recusa de negócio, nunca uma falha técnica:
+ * uma espera de lock interrompida ou um banco indisponível respondem {@code 503}, não isto.
  *
- * <p>The detail names neither the plan nor any price: the stable code is what a client relies on to
- * explain the limit, and the plan and usage are read from their own endpoint (ENT-05).
+ * <p>O detalhe não nomeia o plano nem preço nenhum: é no código estável que um cliente se apoia
+ * para explicar o limite, e o plano e o consumo são lidos no endpoint próprio deles (ENT-05).
  */
 public final class ProjectQuotaExceededException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("entitlements.quota_exceeded");
 
-  /** Only {@link ProjectQuota} decides this. */
+  /** Só {@link ProjectQuota} decide isto. */
   ProjectQuotaExceededException() {
     super(
         CODE,

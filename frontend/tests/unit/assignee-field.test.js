@@ -1,6 +1,7 @@
 /**
- * The choice of who does a task: it opens before the people are known, keeps what is chosen when
- * they arrive, and never turns "could not be read" into a change of assignee.
+ * A escolha de quem faz uma tarefa: ela abre antes de as pessoas serem conhecidas, mantém o que
+ * está escolhido quando elas chegam, e nunca transforma "não pôde ser lido" em uma troca de
+ * responsável.
  */
 import { describe, expect, it } from 'vitest';
 import { assigneeField } from '../../src/features/projects/assignee-field.js';
@@ -58,7 +59,7 @@ describe('assigneeField', () => {
     expect(read()).toBe(CARLA);
   });
 
-  /** Taken out of the list, saving the title would silently change who does the task. */
+  /** Fora da lista, salvar o título mudaria em silêncio quem faz a tarefa. */
   it('keeps who does the task today even when they could no longer be chosen', async () => {
     const { fill, show, read, options } = create();
     show(CARLA);

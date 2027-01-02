@@ -1,12 +1,12 @@
 /**
- * The invitation token is read from the fragment of the address, the part a browser never sends
- * to a server, and from nowhere else; and the link that delivers an invitation is written with
- * the token in that same place.
+ * O token do convite é lido do fragmento do endereço, a parte que um navegador nunca envia a um
+ * servidor, e de nenhum outro lugar; e o link que entrega um convite é escrito com o token nesse
+ * mesmo lugar.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { invitationLink, invitationTokenIn } from '../../src/features/members/invitation-token.js';
 
-/** A token of the right form, built so that no literal in this file looks like a secret. */
+/** Um token da forma certa, montado para que nenhum literal deste arquivo pareça um segredo. */
 const TOKEN = 'Ab-_'.repeat(11).slice(0, 43);
 
 afterEach(() => {
@@ -41,7 +41,7 @@ describe('invitationTokenIn', () => {
     ['a token with a character outside the alphabet', `#token=${TOKEN.slice(0, 42)}.`],
     ['a token with a space', `#token=${TOKEN.slice(0, 42)}%20`],
     ['a token followed by a line break', `#token=${TOKEN}%0A`],
-    // Two tokens: which one a reader takes would be a guess, so neither is taken.
+    // Dois tokens: qual deles um leitor tomaria seria um palpite, então nenhum é tomado.
     ['two tokens', `#token=${TOKEN}&token=${TOKEN}`],
   ])('answers null for %s', (_, hash) => {
     expect(invitationTokenIn(hash)).toBeNull();
@@ -79,7 +79,7 @@ describe('invitationLink', () => {
     ['an empty text', ''],
     ['a token cut short', TOKEN.slice(0, 42)],
     ['a token with one character too many', `${TOKEN}A`],
-    // Whatever is not a token must never be dressed as a link somebody will open.
+    // O que não é um token nunca pode ser vestido de um link que alguém vai abrir.
     ['an address', 'https://example.com/invitation#token=x'],
     ['a token followed by another parameter', `${TOKEN}&next=//example.com`],
     ['an object that prints as a token', { toString: () => TOKEN }],

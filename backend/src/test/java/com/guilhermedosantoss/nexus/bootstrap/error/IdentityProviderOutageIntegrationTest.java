@@ -19,20 +19,23 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Behaviour of the integration API while the identity provider's signing keys cannot be fetched.
+ * O comportamento da API de integração enquanto as chaves de assinatura do provedor de identidade
+ * não podem ser buscadas.
  *
- * <p>The application is started with a key-set address where nothing listens, which is what a
- * Keycloak outage looks like from here. A token cannot be verified in that state, and that is not
- * the same as a bad token: answering 401 would make every correctly configured client discard a
- * valid credential. The outage must surface as a retryable 503, with no detail about the provider.
+ * <p>A aplicação é iniciada com um endereço de chaves em que nada atende, que é como uma
+ * indisponibilidade do Keycloak é vista daqui. Nesse estado um token não pode ser conferido, o que
+ * não é o mesmo que um token ruim: responder 401 faria todo cliente bem configurado descartar uma
+ * credencial válida. A indisponibilidade tem de aparecer como um 503 que pode ser repetido, sem
+ * detalhe nenhum sobre o provedor.
  *
- * <p>The failure is raised inside the security filter chain, before any controller. During an
- * outage it happens on every authenticated request, so how it is logged matters as much as how it
- * is answered: once, by the application, with the correlation id, and never by the servlet
- * container, whose entry would carry a second stack trace and no correlation.
+ * <p>A falha é levantada dentro da cadeia de filtros de segurança, antes de qualquer controller.
+ * Durante uma indisponibilidade ela acontece em toda requisição autenticada, então o jeito de
+ * registrá-la importa tanto quanto o de respondê-la: uma vez, pela aplicação, com o identificador
+ * de correlação, e nunca pelo contêiner de servlets, cuja entrada levaria uma segunda pilha de
+ * chamadas e nenhuma correlação.
  *
- * <p>The health probes do not depend on the identity provider, so the instance stays in rotation
- * and recovers by itself when the keys become reachable again.
+ * <p>As sondas de saúde não dependem do provedor de identidade, então a instância continua
+ * recebendo tráfego e se recupera sozinha quando as chaves voltam ao alcance.
  */
 @IntegrationTest
 @TestPropertySource(
@@ -74,7 +77,7 @@ class IdentityProviderOutageIntegrationTest {
     ProblemDocument problem = ProblemDocument.of(response);
     assertThat(problem.code()).isEqualTo("platform.dependency_unavailable");
     assertThat(problem.rawBody()).doesNotContain("127.0.0.1", "certs", "JWK", "Jwt");
-    // The token may be valid: the client must retry, not authenticate again.
+    // O token pode ser válido: o cliente tem de repetir, e não se autenticar de novo.
     assertThat(response.headers().allValues("WWW-Authenticate")).isEmpty();
   }
 
@@ -96,7 +99,7 @@ class IdentityProviderOutageIntegrationTest {
         .isEmpty();
   }
 
-  /** Requests without a credential never needed the keys and are refused as usual. */
+  /** Requisições sem credencial nunca precisaram das chaves e são recusadas como sempre. */
   @Test
   void anonymousRequestIsStillAskedToAuthenticate() {
     HttpResponse<String> response = http.get("/api/v1/anything");
@@ -112,7 +115,9 @@ class IdentityProviderOutageIntegrationTest {
     assertThat(response.statusCode()).isEqualTo(200);
   }
 
-  /** Parent of every logger the embedded servlet container uses for request processing. */
+  /**
+   * O pai de todo logger que o contêiner de servlets embutido usa no processamento de requisições.
+   */
   private static final String SERVLET_CONTAINER = "org.apache.catalina";
 
   private static Logger logger(String name) {

@@ -30,19 +30,21 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Browser login of the backend-for-frontend, end to end over HTTP ({@code IAM-02}, {@code IAM-04}).
+ * O login do navegador no backend-for-frontend, de ponta a ponta por HTTP ({@code IAM-02}, {@code
+ * IAM-04}).
  *
- * <p>The application runs unchanged: real filter chain, real token exchange over HTTP, real ID
- * token validation, real identity registration in PostgreSQL. Only the person at the identity
- * provider's sign-in page is played by the test ({@link
- * TestIdentityProvider#issueAuthorizationCode}), and the provider's token endpoint enforces client
- * authentication, single-use codes, the redirect URI and PKCE like a real one.
+ * <p>A aplicação roda sem mudança: cadeia de filtros real, troca de token real por HTTP, validação
+ * real do ID token, registro real da identidade no PostgreSQL. Só a pessoa na página de entrada do
+ * provedor de identidade é representada pelo teste ({@link
+ * TestIdentityProvider#issueAuthorizationCode}), e o endpoint de token do provedor impõe a
+ * autenticação do cliente, códigos de uso único, o endereço de retorno e o PKCE como um de verdade.
  *
- * <p>What is proven, by group: the login request (PKCE, state, nonce, nothing secret in the URL);
- * the established session (identity registered, session id changed, cookie attributes, no token in
- * any response); every refusal leaves no signed-in session and registers nothing; logout ends the
- * local session only and requires the CSRF token; the session and the integration API do not accept
- * each other's credentials. The real Keycloak journey is in {@code scripts/smoke-test.sh}.
+ * <p>O que se prova, por grupo: a requisição de login (PKCE, state, nonce, nada secreto na URL); a
+ * sessão estabelecida (identidade registrada, identificador da sessão trocado, atributos do cookie,
+ * nenhum token em resposta nenhuma); toda recusa não deixa sessão autenticada nem registra nada; a
+ * saída encerra só a sessão local e exige o token de CSRF; a sessão e a API de integração não
+ * aceitam a credencial uma da outra. A jornada com o Keycloak real está em {@code
+ * scripts/smoke-test.sh}.
  */
 @IntegrationTest
 class BrowserLoginIntegrationTest {
@@ -56,7 +58,7 @@ class BrowserLoginIntegrationTest {
     this.port = port;
   }
 
-  // ---------------------------------------------------------------- the login request
+  // ------------------------------------------------------------------------- a requisição de login
 
   @Test
   void aLoginRedirectsToTheProviderWithPkceStateAndNonceAndNothingSecretInTheUrl() {
@@ -75,7 +77,7 @@ class BrowserLoginIntegrationTest {
         .containsEntry("code_challenge_method", "S256")
         .containsEntry(
             "redirect_uri", BrowserSession.PUBLIC_BASE_URL + BrowserSession.CALLBACK_PATH);
-    // S256 challenge: 32 bytes, base64url without padding. State and nonce are unguessable.
+    // Desafio S256: 32 bytes, base64url sem preenchimento. State e nonce não podem ser adivinhados.
     assertThat(parameters.get("code_challenge")).matches("[A-Za-z0-9_-]{43}");
     assertThat(parameters.get("state")).hasSizeGreaterThanOrEqualTo(32);
     assertThat(parameters.get("nonce")).hasSizeGreaterThanOrEqualTo(32);
@@ -83,7 +85,7 @@ class BrowserLoginIntegrationTest {
     assertThat(location.toString()).doesNotContain(TestIdentityProvider.BFF_CLIENT_SECRET);
   }
 
-  /** The pending login lives in a session whose cookie has every protective attribute. */
+  /** O login pendente fica numa sessão cujo cookie tem todos os atributos de proteção. */
   @Test
   void theSessionCookieIsHttpOnlySecureAndSameSiteLax() {
     BrowserSession browser = new BrowserSession(port);
@@ -98,7 +100,7 @@ class BrowserLoginIntegrationTest {
         .containsEntry("path", "/");
   }
 
-  // ---------------------------------------------------------------- the established session
+  // ------------------------------------------------------------------------- a sessão estabelecida
 
   @Test
   void aSuccessfulLoginRegistersTheIdentityAndChangesTheSessionId() throws SQLException {
@@ -130,9 +132,9 @@ class BrowserLoginIntegrationTest {
   }
 
   /**
-   * The landing after login is fixed: a destination named in the callback (a common open-redirect
-   * parameter) or in the {@code Referer} header is ignored, so a link built by a third party cannot
-   * send the person anywhere else once signed in.
+   * O destino depois do login é fixo: um destino nomeado no retorno (um parâmetro comum de
+   * redirecionamento aberto) ou no cabeçalho {@code Referer} é ignorado, então um link montado por
+   * terceiros não pode levar a pessoa a nenhum outro lugar depois de ela entrar.
    */
   @Test
   void theLandingAfterLoginIsFixedWhateverTheRequestNames() {
@@ -160,9 +162,9 @@ class BrowserLoginIntegrationTest {
   }
 
   /**
-   * The session response describes the identity and nothing else: no token, no raw claim, no
-   * subject, no e-mail, and a provider logout address without {@code id_token_hint}. The only value
-   * that originates in a claim is the display name, as the platform recorded it.
+   * A resposta da sessão descreve a identidade e mais nada: nenhum token, nenhuma claim crua,
+   * nenhum subject, nenhum e-mail, e um endereço de saída do provedor sem {@code id_token_hint}. O
+   * único valor que se origina numa claim é o nome de exibição, como a plataforma o registrou.
    */
   @Test
   void theSessionResponseCarriesNoTokenNoRawClaimAndNoSubject() {
@@ -177,10 +179,10 @@ class BrowserLoginIntegrationTest {
     assertThat(body.propertyNames())
         .containsExactlyInAnyOrder(
             "identityId", "displayName", "firstAccess", "identityProviderLogoutUrl");
-    // This person's token carried no name: the field is present and null, never left out.
+    // O token desta pessoa não levava nome: o campo está presente e é null, nunca omitido.
     assertThat(body.get("displayName").isNull()).isTrue();
-    // No JWT (every serialized token starts with "eyJ"), no subject and no e-mail anywhere in the
-    // body.
+    // Nenhum JWT (todo token serializado começa com "eyJ"), nenhum subject e nenhum e-mail em lugar
+    // nenhum do corpo.
     assertThat(session.body()).doesNotContain("eyJ", subject, email);
     assertThat(session.headers().firstValue("Cache-Control"))
         .hasValueSatisfying(value -> assertThat(value).contains("no-store"));
@@ -194,9 +196,9 @@ class BrowserLoginIntegrationTest {
   }
 
   /**
-   * The session tells the person their own name as the platform recorded it at this sign-in ({@code
-   * GOV-27}): cleaned like the name colleagues see (a text-direction override and the surrounding
-   * spaces are gone), and replaced by the next sign-in, including by its absence.
+   * A sessão diz à pessoa o próprio nome como a plataforma o registrou neste login ({@code
+   * GOV-27}): limpo como o nome que os colegas veem (um caractere que troca a direção do texto e os
+   * espaços em volta sumiram), e substituído pelo próximo login, inclusive pela falta dele.
    */
   @Test
   void theSessionCarriesTheNameRecordedAtThisSignIn() {
@@ -212,7 +214,7 @@ class BrowserLoginIntegrationTest {
     assertThat(namedSession.get("displayName").asString()).isEqualTo("Ana Maria");
     assertThat(laterSession.get("identityId")).isEqualTo(namedSession.get("identityId"));
     assertThat(laterSession.get("displayName").isNull()).isTrue();
-    // A session keeps the name it was opened with: the later sign-in did not rewrite this one.
+    // Uma sessão mantém o nome com que foi aberta: o login posterior não reescreveu o desta.
     assertThat(JSON.readTree(named.get(BrowserSession.SESSION_PATH).body()).get("displayName"))
         .isEqualTo(namedSession.get("displayName"));
   }
@@ -234,8 +236,8 @@ class BrowserLoginIntegrationTest {
   }
 
   /**
-   * Two first logins of the same person at the same time, from two browsers: one identity, and
-   * exactly one of the two sessions reports the first access.
+   * Dois primeiros logins da mesma pessoa ao mesmo tempo, de dois navegadores: uma identidade, e
+   * exatamente uma das duas sessões relata o primeiro acesso.
    */
   @Test
   void concurrentFirstLoginsOfOnePersonShareOneIdentity() throws Exception {
@@ -281,11 +283,11 @@ class BrowserLoginIntegrationTest {
     assertThat(BrowserSession.setCookieHeader(response, BrowserSession.SESSION_COOKIE)).isEmpty();
   }
 
-  // ---------------------------------------------------------------- refused logins
+  // ------------------------------------------------------------------------------ logins recusados
 
   /**
-   * Every way a callback can be wrong. Each is answered with the same problem, and none leaves a
-   * signed-in session or a registered identity behind.
+   * Todos os jeitos de um retorno estar errado. Cada um é respondido com o mesmo problema, e nenhum
+   * deixa uma sessão autenticada ou uma identidade registrada.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("refusedCallbacks")
@@ -334,7 +336,8 @@ class BrowserLoginIntegrationTest {
             "code already used",
             (RefusedCallback)
                 (browser, provider, authorization, subject) -> {
-                  // Spent by another browser first; the provider removes a code on any attempt.
+                  // Gasto antes por outro navegador; o provedor descarta um código em qualquer
+                  // tentativa.
                   String code = provider.issueAuthorizationCode(authorization, subject);
                   BrowserSession other = new BrowserSession(browser.port());
                   Map<String, String> otherLogin = other.startLogin();
@@ -358,7 +361,7 @@ class BrowserLoginIntegrationTest {
                         authorization.get("state"))));
   }
 
-  // ---------------------------------------------------------------- logout
+  // ----------------------------------------------------------------------------------------- saída
 
   @Test
   void logoutRequiresTheCsrfTokenAndEndsTheLocalSessionOnly() {
@@ -400,7 +403,7 @@ class BrowserLoginIntegrationTest {
                 .containsEntry("path", "/"));
   }
 
-  // ---------------------------------------------------------------- chain isolation
+  // ------------------------------------------------------------------- isolamento entre as cadeias
 
   @Test
   void aBearerTokenDoesNotOpenTheBrowserSurface() {
@@ -423,9 +426,9 @@ class BrowserLoginIntegrationTest {
     assertThat(ProblemDocument.of(response).code()).isEqualTo("auth.authentication_required");
   }
 
-  // ---------------------------------------------------------------- support
+  // --------------------------------------------------------------------------------------- suporte
 
-  /** One way of completing the callback wrongly. */
+  /** Um jeito de completar o retorno errado. */
   @FunctionalInterface
   interface RefusedCallback {
     HttpResponse<String> send(

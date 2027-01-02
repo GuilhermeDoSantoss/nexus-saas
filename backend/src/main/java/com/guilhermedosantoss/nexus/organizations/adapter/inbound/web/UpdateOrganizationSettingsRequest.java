@@ -5,12 +5,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Body of an organization settings change: the new display name. The domain normalizes and
- * validates it ({@code organization.invalid_name}); the size bound here only stops oversized input
- * before it reaches the domain. Any other field (slug, status, plan, identifier) is ignored and
- * changes nothing.
+ * Corpo de uma mudança de configurações da organização: o novo nome de exibição. O domínio o
+ * normaliza e valida ({@code organization.invalid_name}); o limite de tamanho daqui só barra uma
+ * entrada grande demais antes de ela chegar ao domínio. Qualquer outro campo (slug, situação,
+ * plano, identificador) é ignorado e não muda nada.
  *
- * @param name the requested display name
+ * @param name o nome de exibição pedido
  */
 public record UpdateOrganizationSettingsRequest(
     @Schema(example = "Estúdio Aurora Design") @NotNull @Size(max = 600) String name) {}

@@ -55,16 +55,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Project participants under concurrency (PRJ-05): the same assignment requested at once, an
- * assignment racing the target's removal from the organization, an assignment racing an
- * unassignment, an assignment racing the project's archiving, and an assignment racing the caller's
- * demotion.
+ * Os participantes do projeto sob concorrência (PRJ-05): a mesma inclusão pedida ao mesmo tempo,
+ * uma inclusão disputando com a saída do alvo da organização, uma com uma remoção, uma com o
+ * arquivamento do projeto e uma com o rebaixamento de quem chama.
  *
- * <p>A separate connection holds the row every contender needs first (the project, or the target's
- * membership), the contenders start, and the test waits until PostgreSQL shows them all waiting on
- * that lock before releasing it: no sleep decides the interleaving. Each assertion accepts exactly
- * the outcomes the lock order allows and checks the invariant that matters: a member whose
- * membership ended keeps no assignment, whatever the order.
+ * <p>Uma conexão à parte segura a linha de que todos os concorrentes precisam primeiro (o projeto
+ * ou a membership do alvo), os concorrentes partem, e o teste espera até o PostgreSQL mostrá-los
+ * todos esperando por esse lock antes de soltá-lo: nenhum sleep decide o entrelaçamento. Cada
+ * conferência aceita exatamente os resultados que a ordem de locks permite e verifica o invariante
+ * que importa: um membro cuja membership terminou não mantém participação nenhuma, seja qual for a
+ * ordem.
  */
 @IntegrationTest
 @TestPropertySource(properties = "spring.datasource.hikari.maximum-pool-size=24")
@@ -106,7 +106,7 @@ class ProjectParticipantsConcurrencyIntegrationTest {
         create.execute(new CreateProjectCommand(resolver.resolve(owner, a), "Disputa", null)).id();
   }
 
-  /** Five assignments of the same member at once: one row, one event, five successes. */
+  /** Cinco inclusões do mesmo membro de uma vez: uma linha, um evento, cinco sucessos. */
   @RepeatedTest(3)
   void fiveIdenticalAssignmentsRecordOneRow() throws Exception {
     List<Callable<String>> contenders = new ArrayList<>();
@@ -123,10 +123,10 @@ class ProjectParticipantsConcurrencyIntegrationTest {
   }
 
   /**
-   * An assignment and the target's removal from the organization, both waiting on the target's
-   * membership. Either the removal goes first and the assignment is refused ({@code 404
-   * project.member_not_found}), or the assignment goes first and the removal deletes it. In both
-   * orders the removed member keeps no assignment.
+   * Uma inclusão e a saída do alvo da organização, as duas esperando pela membership do alvo. Ou a
+   * saída vai primeiro e a inclusão é recusada ({@code 404 project.member_not_found}), ou a
+   * inclusão vai primeiro e a saída a apaga. Nas duas ordens, o membro removido não mantém
+   * participação nenhuma.
    */
   @RepeatedTest(3)
   void aMemberRemovedWhileBeingAssignedKeepsNoAssignment() throws Exception {
@@ -150,7 +150,7 @@ class ProjectParticipantsConcurrencyIntegrationTest {
     assertThat(assignments()).as("no assignment survives the membership").isZero();
   }
 
-  /** Assigning and unassigning the same member at once: serialized on the project, both apply. */
+  /** Incluir e remover o mesmo membro de uma vez: serializados no projeto, os dois se aplicam. */
   @RepeatedTest(3)
   void anAssignmentAndAnUnassignmentSerializeOnTheProject() throws Exception {
     Map<String, Long> outcomes =
@@ -165,13 +165,14 @@ class ProjectParticipantsConcurrencyIntegrationTest {
     long events =
         events(AuditAction.PROJECT_MEMBER_ASSIGNED.code())
             + events(AuditAction.PROJECT_MEMBER_UNASSIGNED.code());
-    // Assigned then removed: two events, no row; removed (nothing) then assigned: one event, a row.
+    // Incluído e depois removido: dois eventos, nenhuma linha; removido (nada) e depois incluído:
+    // um evento, uma linha.
     assertThat(assignments() == 0 ? events == 2 : events == 1).isTrue();
   }
 
   /**
-   * An assignment and the project's archiving, both waiting on the project: the assignment applies
-   * before the archive, or is refused after it ({@code 409}). The project ends archived.
+   * Uma inclusão e o arquivamento do projeto, os dois esperando pelo projeto: a inclusão se aplica
+   * antes do arquivamento, ou é recusada depois dele ({@code 409}). O projeto termina arquivado.
    */
   @RepeatedTest(3)
   void anAssignmentRacingTheArchiveNeverLandsOnAnArchivedProject() throws Exception {
@@ -199,8 +200,9 @@ class ProjectParticipantsConcurrencyIntegrationTest {
   }
 
   /**
-   * A MANAGER assigning while an OWNER demotes it to MEMBER, both waiting on the MANAGER's
-   * membership: the assignment applies before the demotion, or is refused after it ({@code 403}).
+   * Um MANAGER que inclui alguém enquanto um OWNER o rebaixa para MEMBER, os dois esperando pela
+   * membership do MANAGER: a inclusão se aplica antes do rebaixamento, ou é recusada depois dele
+   * ({@code 403}).
    */
   @RepeatedTest(3)
   void anAssignmentRacingTheCallersDemotionUsesTheRoleAtCommit() throws Exception {
@@ -228,14 +230,14 @@ class ProjectParticipantsConcurrencyIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ contenders
+  // ---------------------------------------------------------------------------------- concorrentes
 
   private ProjectMemberCommand command(AuthenticatedIdentity caller) {
     return new ProjectMemberCommand(resolver.resolve(caller, a), project, target.identityId());
   }
 
-  // Each contender reports what happened; any exception is reported by its type, so an assertion
-  // that does not expect it fails with its name.
+  // Cada concorrente relata o que aconteceu; qualquer exceção é relatada pelo tipo dela, então uma
+  // conferência que não a espera falha com esse nome.
   private static String run(Runnable work) {
     try {
       work.run();
@@ -249,7 +251,7 @@ class ProjectParticipantsConcurrencyIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ the race
+  // ------------------------------------------------------------------------------------- a disputa
 
   private String projectLock() {
     return "select 1 from public.projects where id = '" + project.value() + "' for update";
@@ -301,7 +303,7 @@ class ProjectParticipantsConcurrencyIntegrationTest {
     }
   }
 
-  // ------------------------------------------------------------------------------ reading back
+  // ------------------------------------------------------------------------------ leitura de volta
 
   private long assignments() throws SQLException {
     return number(

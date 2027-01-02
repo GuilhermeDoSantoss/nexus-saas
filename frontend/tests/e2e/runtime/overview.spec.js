@@ -1,21 +1,21 @@
 /**
- * The overview of an organization, end to end, on the built interface served by the real
- * application with the real identity provider: the numbers on the page are the ones of the work
- * that was really set up, each role reads what the application lets it read, and a shortcut
- * leads to a creation the numbers then count. Nothing is simulated.
+ * A visão geral de uma organização, de ponta a ponta, na interface construída e servida pela
+ * aplicação real com o provedor de identidade real: os números na página são os do trabalho que foi
+ * preparado de verdade, cada papel lê o que a aplicação o deixa ler, e um atalho leva a uma criação
+ * que os números depois contam. Nada é simulado.
  *
- * The other projects prove what the page draws from each answer; these scenarios prove that the
- * answer is right: which tasks are late on the person's own calendar, what an archived project
- * takes out of the numbers, and that whoever participates in one project is told nothing about
- * another. The first access is proven where an organization is created (./onboarding.spec.js).
+ * Os outros projetos provam o que a página desenha a partir de cada resposta; estes cenários provam
+ * que a resposta está certa: quais tarefas estão atrasadas no calendário da própria pessoa, o que
+ * um projeto arquivado tira dos números, e que quem participa de um projeto não é informado de nada
+ * sobre outro. O primeiro acesso é provado onde uma organização é criada (./onboarding.spec.js).
  *
- * Preconditions: the environment is up and NEXUS_SYNTHETIC_USER_PASSWORD is set (../support/
- * sign-in.js).
+ * Pré-condições: o ambiente está no ar e NEXUS_SYNTHETIC_USER_PASSWORD está definida
+ * (../support/sign-in.js).
  *
- * Data: the organization of ../support/runtime-laboratory.js, with the projects of this run,
- * archived by the last scenario or, after an interruption, by the next run.
+ * Dados: a organização de ../support/runtime-laboratory.js, com os projetos desta execução,
+ * arquivados pelo último cenário ou, depois de uma interrupção, pela execução seguinte.
  *
- * The scenarios run in order and share what the first one sets up.
+ * Os cenários rodam em ordem e compartilham o que o primeiro prepara.
  */
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.js';
@@ -39,30 +39,32 @@ import { BRUNO, CARLA, signIn } from '../support/sign-in.js';
 
 test.describe.configure({ mode: 'serial' });
 
-/** What distinguishes the data of this run from the data of every other. */
+/** O que distingue os dados desta execução dos dados de todas as outras. */
 const RUN = Date.now().toString(36);
 
 const NEEDS_WORK = 'Needs the projects and tasks set up by the first scenario of this run.';
 
-/** @type {{ id: string, name: string } | undefined} the organization of these scenarios */
+/** @type {{ id: string, name: string } | undefined} a organização destes cenários */
 let organization;
 
-/** True once the projects and the tasks of this run exist. */
+/** Verdadeiro depois que os projetos e as tarefas desta execução existem. */
 let ready = false;
 
-/** The card of the numbers, named by what they cover for the person. */
+/** O cartão dos números, nomeado pelo que eles cobrem para a pessoa. */
 const numbers = (page) =>
   page.getByRole('region', { name: /^Números (da organização|dos seus projetos)$/ });
 const progress = (page) => page.getByRole('region', { name: 'Andamento das tarefas' });
 
-/** The value shown under a label, as text. */
+/** O valor mostrado sob um rótulo, como texto. */
 const number = (page, label) =>
   numbers(page)
     .locator('.nx-stats__item')
     .filter({ has: page.getByText(label, { exact: true }) })
     .locator('.nx-stats__value');
 
-/** The calendar day `days` after today where the browser is, as the contract writes it. */
+/**
+ * O dia do calendário `days` dias depois de hoje onde o navegador está, como o contrato o escreve.
+ */
 const dayFromNow = (page, days) =>
   page.evaluate((offset) => {
     const date = new Date();
@@ -71,7 +73,7 @@ const dayFromNow = (page, days) =>
     return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
   }, days);
 
-/** Creates a task and takes it through the steps given, each one a change of its own. */
+/** Cria uma tarefa e a leva pelos passos dados, cada um uma mudança própria. */
 async function taskIn(page, project, title, { steps = [], dueDate } = {}) {
   const { id } = await createTask(page, organization.id, project.id, {
     title: `${title} ${RUN}`,
@@ -95,7 +97,7 @@ test('the owner reads the numbers of the whole organization, as the work really 
 
   const yesterday = await dayFromNow(page, -1);
   const today = await dayFromNow(page, 0);
-  // Carla participates in the first project only.
+  // A Carla participa só do primeiro projeto.
   const shared = await createProject(page, organization.id, { name: `Site novo ${RUN}` });
   await addParticipant(page, organization.id, shared.id, carlaId);
   await taskIn(page, shared, 'Escrever os textos', { dueDate: yesterday });
@@ -108,7 +110,7 @@ test('the owner reads the numbers of the whole organization, as the work really 
   const other = await createProject(page, organization.id, { name: `Contratos ${RUN}` });
   await taskIn(page, other, 'Rever as cláusulas', { steps: ['IN_PROGRESS', 'BLOCKED'] });
   await taskIn(page, other, 'Traduzir o anexo', { steps: ['CANCELED'], dueDate: yesterday });
-  // An archived project, with a late task that no longer counts anywhere.
+  // Um projeto arquivado, com uma tarefa atrasada que não conta mais em lugar nenhum.
   const closed = await createProject(page, organization.id, { name: `Encerrado ${RUN}` });
   await taskIn(page, closed, 'Fechar o relatório', { dueDate: yesterday });
   await archiveProject(page, organization.id, closed.id);
@@ -122,16 +124,16 @@ test('the owner reads the numbers of the whole organization, as the work really 
   await page.goto(`/overview?organization=${organization.id}`);
 
   await expect(number(page, 'Projetos ativos')).toHaveText('2');
-  // The first page of the list is what this counts: enough while the laboratory is small.
+  // O que isto conta é a primeira página da lista: basta enquanto o laboratório é pequeno.
   if (archived < 25) {
     await expect(numbers(page)).toContainText(
       archived === 1 ? 'Mais 1 arquivado' : `Mais ${archived} arquivados`,
     );
   }
-  // Two to do, one in progress, one blocked.
+  // Duas a fazer, uma em andamento, uma bloqueada.
   await expect(number(page, 'Tarefas pendentes')).toHaveText('4');
-  // The ones due yesterday and still open: not the one due today, the finished, the cancelled or
-  // the one of the archived project.
+  // As que venceram ontem e continuam em aberto: nem a que vence hoje, nem a terminada, nem a
+  // cancelada, nem a do projeto arquivado.
   await expect(number(page, 'Tarefas atrasadas')).toHaveText('2');
   await expect(number(page, 'Membros ativos')).toHaveText(String(members));
   await expect(progress(page)).toContainText('1 de 5 tarefas concluídas');
@@ -146,7 +148,7 @@ test('the owner reads the numbers of the whole organization, as the work really 
     '2 de 5 projetos ativos',
   );
 
-  // The newest event is the last thing done, and leads to the project it names.
+  // O evento mais novo é a última coisa feita, e leva ao projeto que ele nomeia.
   const events = page.getByRole('region', { name: 'Atividades recentes' }).getByRole('listitem');
   await expect(events).toHaveCount(8);
   await expect(events.first()).toContainText('Você arquivou um projeto');
@@ -177,7 +179,7 @@ test('a member reads the numbers of the projects she participates in, and no oth
   await expect(number(page, 'Tarefas pendentes')).toHaveText('3');
   await expect(number(page, 'Tarefas atrasadas')).toHaveText('2');
   await expect(progress(page)).toContainText('1 de 4 tarefas concluídas');
-  // The blocked and the cancelled task belong to a project she is not told about.
+  // A tarefa bloqueada e a cancelada pertencem a um projeto de que ela não é informada.
   await expect(progress(page).getByRole('listitem')).toHaveText([
     'Concluídas1',
     'Bloqueadas0',
@@ -190,7 +192,7 @@ test('a member reads the numbers of the projects she participates in, and no oth
   console.expectClean();
   await expectAccessible(page);
 
-  // What the page does not ask for, the application refuses: the rule is not in the interface.
+  // O que a página não pede, a aplicação recusa: a regra não está na interface.
   const audit = await page.request.get(`/app/api/v1/organizations/${organization.id}/audit`);
   expect(audit.status()).toBe(403);
 });
@@ -217,7 +219,7 @@ test('the shortcut creates a project, which the numbers then count', async ({ pa
     '3 de 5 projetos ativos',
   );
 
-  // Nothing of this run stays active for the other files.
+  // Nada desta execução fica ativo para os outros arquivos.
   await leaveAsFound(page, organization.id);
   await page.reload();
   await expect(number(page, 'Projetos ativos')).toHaveText('0');

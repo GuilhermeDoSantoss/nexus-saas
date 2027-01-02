@@ -1,5 +1,6 @@
-# Local development profile: non-secret defaults that match compose.yaml when the application runs
-# on the host (./gradlew :backend:bootRun). Passwords still come from the environment.
+# Profile de desenvolvimento local: valores padrão que não são segredos e combinam com o
+# compose.yaml quando a aplicação roda no host (./gradlew :backend:bootRun). As senhas continuam
+# vindo do ambiente.
 spring:
   datasource:
     url: ${NEXUS_DB_URL:jdbc:postgresql://localhost:${NEXUS_DB_PORT:5432}/nexus}
@@ -12,16 +13,17 @@ spring:
 
 nexus:
   web:
-    # The frontend's build output, relative to backend/ (the working directory of bootRun). Build
-    # it first: `npm ci && npm run build` in frontend/. While changing the interface, use the
-    # frontend's development server instead (docs/architecture/WEB_FRONTEND.md).
+    # A saída do build da interface, relativa a backend/ (o diretório de trabalho do bootRun).
+    # Gere-a antes: `npm ci && npm run build` em frontend/. Enquanto muda a interface, use o
+    # servidor de desenvolvimento dela (docs/architecture/WEB_FRONTEND.md).
     root: ${NEXUS_WEB_ROOT:file:../frontend/dist/}
   payments:
-    # No money moves on a developer's machine.
+    # Nenhum dinheiro se move na máquina de quem desenvolve.
     provider: ${NEXUS_PAYMENTS_PROVIDER:simulated}
 
 logging:
   structured:
     format:
-      # Empty value turns structured logging off: a developer reads the console, not a log pipeline.
+      # Um valor vazio desliga o log estruturado: quem desenvolve lê o console, não um pipeline de
+      # logs.
       console: ""

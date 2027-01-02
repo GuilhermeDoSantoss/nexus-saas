@@ -6,12 +6,12 @@ import com.guilhermedosantoss.nexus.shared.domain.tenant.IdentityId;
 import java.util.Objects;
 
 /**
- * A request to assign a member to a project or to remove the assignment (PRJ-05): {@code PUT} or
- * {@code DELETE} on {@code .../projects/{projectId}/members/{identityId}}.
+ * Pedido para colocar um membro num projeto ou retirá-lo dele (PRJ-05): {@code PUT} ou {@code
+ * DELETE} em {@code .../projects/{projectId}/members/{identityId}}.
  *
- * @param access the caller's resolved access; never built from client input
- * @param projectId the project named by the route
- * @param member the identity named by the route
+ * @param access o acesso já resolvido de quem chama; nunca montado com entrada do cliente
+ * @param projectId o projeto que a rota nomeia
+ * @param member a identidade que a rota nomeia
  */
 public record ProjectMemberCommand(TenantAccess access, ProjectId projectId, IdentityId member) {
 

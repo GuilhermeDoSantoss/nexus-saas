@@ -1,17 +1,17 @@
 /**
- * The navigation between the pages of one organization.
+ * A navegação entre as páginas de uma organização.
  *
- * It sits right under the header of every page that shows an organization and answers "what else
- * is there in this organization, and where am I". Each entry is a real link to another page (the
- * interface is one document per screen), and the page on screen is marked with
- * `aria-current="page"`, which is what a screen reader announces and what the style draws.
+ * Fica logo abaixo do cabeçalho de toda página que mostra uma organização e responde "o que mais há
+ * aqui, e onde eu estou". Cada item é um link de verdade para outra página (a interface é um
+ * documento por tela), e o da página na tela é marcado com `aria-current="page"`, que é o que um
+ * leitor de tela anuncia e o que o estilo desenha.
  *
- * Which entries a person sees follows their role (permissions.js), so nobody is offered a page
- * that can only refuse them. That is a courtesy: the role comes from the list of organizations
- * read when the page opened, the backend judges every request again, and a page reached by typing
- * its address shows the refusal like any other.
+ * Os itens que a pessoa vê seguem o papel dela (permissions.js), e assim ninguém recebe o convite
+ * para uma página que só pode recusá-lo. Isso é uma cortesia: o papel vem da lista de organizações
+ * lida quando a página abriu, o backend julga toda requisição de novo, e uma página alcançada
+ * digitando o endereço mostra a recusa como qualquer outra.
  *
- * An organization that is not active has no navigation: none of its pages would show anything.
+ * Uma organização que não está ativa não tem navegação: nenhuma das páginas dela mostraria nada.
  */
 import {
   auditAddress,
@@ -25,7 +25,7 @@ import { el, render } from '../utils/dom.js';
 import { canListMembers, canOpenSettings, canReadAudit } from '../utils/permissions.js';
 
 /**
- * The pages of an organization, in the order shown.
+ * As páginas de uma organização, na ordem em que aparecem.
  *
  * @type {Array<{
  *   key: string,
@@ -36,10 +36,10 @@ import { canListMembers, canOpenSettings, canReadAudit } from '../utils/permissi
  */
 const SECTIONS = [
   { key: 'overview', label: 'Visão geral', address: overviewAddress, offered: () => true },
-  // Every role reads projects; which ones a role is answered is the backend's decision.
+  // Todo papel lê projetos; quais deles cada um recebe é decisão do backend.
   { key: 'projects', label: 'Projetos', address: projectsAddress, offered: () => true },
   { key: 'members', label: 'Membros', address: membersAddress, offered: canListMembers },
-  // Every role reads the plan and its usage (`PLAN_READ_USAGE`); contracting is what is restricted.
+  // Todo papel lê o plano e o uso dele (`PLAN_READ_USAGE`); o que é restrito é contratar.
   { key: 'plan', label: 'Plano', address: planAddress, offered: () => true },
   { key: 'audit', label: 'Auditoria', address: auditAddress, offered: canReadAudit },
   { key: 'settings', label: 'Configurações', address: settingsAddress, offered: canOpenSettings },
@@ -48,19 +48,19 @@ const SECTIONS = [
 /** @typedef {'overview' | 'projects' | 'members' | 'plan' | 'audit' | 'settings'} OrganizationSection */
 
 /**
- * Draws the navigation of an organization into its container, or hides the container when there
- * is nothing to navigate to.
+ * Desenha a navegação de uma organização no lugar dela, ou esconde esse lugar quando não há aonde
+ * ir.
  *
- * @param {HTMLElement} container the `<nav>` element of the page, hidden in the document
+ * @param {HTMLElement} container o elemento `<nav>` da página, escondido no documento
  * @param {object} options
- * @param {import('../api/organizations-api.js').MyOrganization | null | undefined} options.organization
- *   the organization on screen, as the backend listed it for this person; absent when the address
- *   names none of theirs
- * @param {OrganizationSection} options.current the page on screen
+ * @param {import('../api/organizations-api.js').MyOrganization | null | undefined}
+ *   options.organization a organização na tela, como o backend a listou para esta pessoa; ausente
+ *   quando o endereço não nomeia nenhuma das dela
+ * @param {OrganizationSection} options.current a página que está na tela
  * @returns {void}
  */
 export function renderOrganizationNav(container, { organization, current }) {
-  // A suspended organization accepts no operation: every one of its pages would be a refusal.
+  // Uma organização suspensa não aceita nenhuma operação: todas as páginas dela seriam uma recusa.
   if (!organization || organization.status !== 'ACTIVE') {
     render(container);
     container.hidden = true;
@@ -90,28 +90,27 @@ export function renderOrganizationNav(container, { organization, current }) {
   );
   container.hidden = false;
   showCurrent(container);
-  // Again once the typeface arrives: the row was placed with the letters of the fallback, and in
-  // Inter the names have other widths, which can push the page on screen out of sight. Asked for
-  // after the first placement, whose measuring is what makes the browser want the typeface. If it
-  // never arrives the promise still settles, and the row is already where it should be.
+  // De novo quando a fonte chega: a linha foi posicionada com as letras da fonte de reserva, e na
+  // Inter os nomes têm outras larguras, que podem empurrar a página atual para fora da vista.
+  // Pedido depois do primeiro posicionamento, porque é a medição dele que faz o navegador querer a
+  // fonte. Se ela nunca chegar, a promessa ainda termina, e a linha já está onde deveria.
   document.fonts?.ready.then(() => showCurrent(container));
 }
 
 /**
- * Brings the page on screen into the visible part of the row, which scrolls sideways where the
- * sections do not fit: on a phone the last ones start out of sight, and the row would not say
- * where the person is.
+ * Traz a página atual para a parte visível da linha, que rola de lado onde as seções não cabem: em
+ * um celular, as últimas começam fora da vista, e a linha não diria onde a pessoa está.
  *
- * Only the row moves. `scrollIntoView` could also move the page.
+ * Só a linha se move. `scrollIntoView` também poderia mover a página.
  *
- * @param {HTMLElement} container the row
+ * @param {HTMLElement} container a linha
  */
 function showCurrent(container) {
   const current = container.querySelector('[aria-current="page"]');
   if (current) {
     const row = container.getBoundingClientRect();
     const link = current.getBoundingClientRect();
-    // From the middle of the row to the middle of the link; the browser keeps it in range.
+    // Do meio da linha ao meio do link; o navegador mantém o valor dentro da faixa.
     container.scrollLeft += link.left + link.width / 2 - (row.left + row.width / 2);
   }
 }

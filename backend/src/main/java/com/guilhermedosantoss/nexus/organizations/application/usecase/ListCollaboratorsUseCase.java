@@ -5,11 +5,13 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.ListCollaborat
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Lists the people a member works with: the collaboration view ({@code ACC-02}, {@code GOV-25} A).
+ * Lista as pessoas com quem um membro trabalha: a visão de colaboração ({@code ACC-02}, {@code
+ * GOV-25} A).
  *
- * <p>Allowed by {@code MEMBER_LIST_COLLABORATORS} (every role but VIEWER). Only active members, and
- * only their public identifier: no role, status, dates, issuer, subject or administrative fact, so
- * the least privileged reader learns only who is in the team.
+ * <p>É permitida por {@code MEMBER_LIST_COLLABORATORS} (todo papel menos VIEWER). Só membros
+ * ativos, e deles só o identificador público e o nome de exibição ({@code GOV-27}): nem papel,
+ * situação, datas, emissor, subject ou fato administrativo, então quem tem menos privilégio só fica
+ * sabendo quem está na equipe.
  */
 public interface ListCollaboratorsUseCase
     extends UseCase<ListCollaboratorsQuery, CollaboratorPage> {}

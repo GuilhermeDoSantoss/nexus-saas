@@ -36,21 +36,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * Identity registration end to end: the use case as wired in the application, the JDBC registry,
- * the runtime role and real PostgreSQL ({@code IAM-04}).
+ * O registro de identidade de ponta a ponta: o caso de uso como a aplicação o monta, o registro em
+ * JDBC, a role de runtime e um PostgreSQL real ({@code IAM-04}).
  *
- * <p>The invariant under test: one internal identity per (issuer, subject), whatever the order, the
- * concurrency or the outcome of the calls that register it, with exactly one of them told that it
- * was the first access. Rows are counted by the container superuser, because the runtime role
- * deliberately cannot read the table: that is the point of the design, and also why a test that
- * asked the runtime role would prove nothing.
+ * <p>O invariante em teste: uma identidade interna por (emissor, subject), sejam quais forem a
+ * ordem, a concorrência ou o resultado das chamadas que a registram, com exatamente uma delas
+ * informada de que foi o primeiro acesso. As linhas são contadas pelo superusuário do contêiner,
+ * porque a role de runtime, de propósito, não pode ler a tabela: é essa a ideia do desenho, e
+ * também o motivo de um teste que perguntasse à role de runtime não provar nada.
  *
- * <p>Subjects are random per test, so tests sharing the database never see each other's rows.
+ * <p>Os subjects são aleatórios por teste, então testes que compartilham o banco nunca veem as
+ * linhas uns dos outros.
  */
 @IntegrationTest
 class IdentityRegistrationIntegrationTest {
 
-  /** The issuer the application trusts in tests (the same that signs the test tokens). */
+  /** O emissor em que a aplicação confia nos testes (o mesmo que assina os tokens de teste). */
   private static final String ISSUER = TestIdentityProvider.ISSUER;
 
   private static final String OTHER_ISSUER = "https://other-identity.test.invalid/realms/nexus";
@@ -86,8 +87,9 @@ class IdentityRegistrationIntegrationTest {
   }
 
   /**
-   * The subject is unique only within its issuer. Registered through the registry directly, because
-   * the use case trusts a single issuer in tests: this is the storage rule, not the issuer policy.
+   * O subject só é único dentro do emissor dele. Registrado diretamente no registro, porque o caso
+   * de uso confia num emissor só nos testes: esta é a regra do armazenamento, e não a política de
+   * emissores.
    */
   @Test
   void theSameSubjectUnderTwoIssuersIsTwoIdentities() throws SQLException {
@@ -103,7 +105,7 @@ class IdentityRegistrationIntegrationTest {
     assertThat(rowsFor(OTHER_ISSUER, subject)).isEqualTo(1);
   }
 
-  /** Subjects are compared exactly: a different case is a different person. */
+  /** Os subjects são comparados exatamente: maiúsculas diferentes são outra pessoa. */
   @Test
   void subjectsDifferingOnlyInCaseAreDifferentIdentities() {
     String subject = newSubject();
@@ -125,8 +127,8 @@ class IdentityRegistrationIntegrationTest {
   }
 
   /**
-   * Many first accesses of the same person at the same moment (several tabs, a retried login): one
-   * row, one identifier for everybody, exactly one first access.
+   * Muitos primeiros acessos da mesma pessoa no mesmo momento (várias abas, um login repetido): uma
+   * linha, um identificador para todos, exatamente um primeiro acesso.
    */
   @Test
   void concurrentFirstAccessesOfTheSamePrincipalCreateOneIdentity() throws Exception {
@@ -154,9 +156,9 @@ class IdentityRegistrationIntegrationTest {
   }
 
   /**
-   * Another session is creating the same identity and has not committed yet. The registration waits
-   * on the unique index; when that session commits, it gets the other session's identifier and is
-   * not the first access.
+   * Outra sessão está criando a mesma identidade e ainda não confirmou. O registro espera no índice
+   * único; quando aquela sessão confirma, ele recebe o identificador dela e não é o primeiro
+   * acesso.
    */
   @Test
   void aRegistrationWaitsForAnInFlightOneAndAdoptsItsIdentityWhenItCommits() throws Exception {
@@ -184,7 +186,7 @@ class IdentityRegistrationIntegrationTest {
     assertThat(rowsFor(ISSUER, subject)).isEqualTo(1);
   }
 
-  /** Same situation, but the other session rolls back: the waiting registration creates the row. */
+  /** A mesma situação, mas a outra sessão desfaz: o registro que esperava cria a linha. */
   @Test
   void aRegistrationWaitsForAnInFlightOneAndCreatesTheIdentityWhenItRollsBack() throws Exception {
     String subject = newSubject();
@@ -211,8 +213,9 @@ class IdentityRegistrationIntegrationTest {
   }
 
   /**
-   * Inside a larger unit of work, the registration commits or rolls back with it: a provisioning
-   * that fails after registering leaves no identity, and the next access is again the first.
+   * Dentro de uma unidade de trabalho maior, o registro é confirmado ou desfeito com ela: uma
+   * criação que falha depois de registrar não deixa identidade nenhuma, e o próximo acesso é de
+   * novo o primeiro.
    */
   @Test
   void aRegistrationRolledBackWithItsTransactionLeavesNoIdentity() throws SQLException {
@@ -244,7 +247,7 @@ class IdentityRegistrationIntegrationTest {
     RegisteredIdentity run(int index) throws Exception;
   }
 
-  /** Runs the registrations from as many threads, released together. */
+  /** Roda os registros em outras tantas threads, liberadas juntas. */
   private static List<RegisteredIdentity> concurrently(int threads, Registration registration)
       throws Exception {
     CyclicBarrier start = new CyclicBarrier(threads);
@@ -270,9 +273,9 @@ class IdentityRegistrationIntegrationTest {
   }
 
   /**
-   * Waits until a backend is blocked on a lock while inserting into {@code identities}: the proof
-   * that the registration is waiting for the other transaction rather than racing past it. Read by
-   * the superuser, which sees every session.
+   * Espera até uma sessão do banco ficar bloqueada num lock ao inserir em {@code identities}: a
+   * prova de que o registro está esperando a outra transação, em vez de passar na frente dela. Lido
+   * pelo superusuário, que vê todas as sessões.
    */
   private static void awaitBlockedOnTheUniqueIndex() throws Exception {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
@@ -296,7 +299,7 @@ class IdentityRegistrationIntegrationTest {
     throw new AssertionError("The registration never waited for the in-flight insert");
   }
 
-  /** The runtime role itself, as another application instance would be. */
+  /** A própria role de runtime, como seria outra instância da aplicação. */
   private static Connection runtimeConnection() throws SQLException {
     return DriverManager.getConnection(
         PostgresTestDatabase.shared().jdbcUrl(),

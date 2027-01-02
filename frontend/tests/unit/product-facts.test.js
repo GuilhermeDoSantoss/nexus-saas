@@ -1,13 +1,13 @@
 /**
- * Facts of the plans repeated in a static document.
+ * Fatos dos planos repetidos em um documento estático.
  *
- * The scripts read the offer of each plan from one module (src/shared/utils/plans.js). The landing
- * page is a document without data, so its numbers are typed in it: these tests tie each of them to
- * the module, so that the public page and the internal ones cannot come to disagree about what a
- * plan offers or costs. The values themselves are fixed here, because they are a decision of the
- * product (GOV-38) and not a choice of the code.
+ * Os scripts leem a oferta de cada plano de um módulo só (src/shared/utils/plans.js). A landing
+ * page é um documento sem dados, então os números dela são digitados nele: estes testes amarram
+ * cada um ao módulo, para que a página pública e as internas não possam divergir sobre o que um
+ * plano oferece ou custa. Os próprios valores são fixados aqui, porque são uma decisão do produto
+ * (GOV-38) e não uma escolha do código.
  *
- * Runs in the Node environment: it reads files of the project and needs no DOM.
+ * Roda no ambiente Node: lê arquivos do projeto e não precisa de DOM.
  *
  * @vitest-environment node
  */
@@ -22,7 +22,7 @@ const landing = readFileSync(
   'utf8',
 ).replaceAll('&nbsp;', '\u00a0');
 
-/** What the groups of a pattern found in the landing page, one entry per occurrence. */
+/** O que os grupos de um padrão encontraram na landing page, um item por ocorrência. */
 const found = (pattern) => [...landing.matchAll(pattern)].map(([, value]) => value);
 
 describe('the offer of the plans', () => {
@@ -45,7 +45,7 @@ describe('the offer of the plans', () => {
 
 describe('the landing page', () => {
   it('states the limit of each plan', () => {
-    // Two plans in the section, FREE first.
+    // Dois planos na seção, o FREE primeiro.
     expect(found(/<p class="nx-entry__plan-limit">Até (\d+) projetos ativos<\/p>/g)).toEqual([
       String(PLANS.FREE.activeProjectLimit),
       String(PLANS.PRO.activeProjectLimit),
@@ -59,7 +59,7 @@ describe('the landing page', () => {
   });
 
   it('states the price and the period of PRO, and no other price', () => {
-    // Every amount on the page but the one of FREE, which is zero.
+    // Todo valor da página, menos o do FREE, que é zero.
     const amounts = found(/(R\$\s?[\d.,]*\d)/g).filter((amount) => !/^R\$\s?0(,00)?$/.test(amount));
 
     expect(amounts).toEqual([formatReais(PLANS.PRO.priceInCents)]);

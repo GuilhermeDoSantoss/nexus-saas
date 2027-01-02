@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** Invariants of the membership aggregate ({@code ORG-06}). */
+/** Os invariantes do aggregate de membership ({@code ORG-06}). */
 class MembershipTest {
 
   private static final TenantId ORGANIZATION = new TenantId(UUID.randomUUID());
@@ -39,7 +39,7 @@ class MembershipTest {
         .containsExactly("ACTIVE", "REVOKED");
   }
 
-  /** A revoked membership keeps its role as history but grants nothing. */
+  /** Uma membership revogada mantém o papel como histórico, mas não concede nada. */
   @Test
   void aRevokedMembershipGrantsNothing() {
     Membership membership = Membership.grant(ORGANIZATION, PERSON, MembershipRole.OWNER);
@@ -51,7 +51,7 @@ class MembershipTest {
     assertThat(membership.role()).isEqualTo(MembershipRole.OWNER);
   }
 
-  /** Repeating a revocation is visible, never a silent no-op. */
+  /** Repetir uma revogação é visível, nunca uma operação calada sem efeito. */
   @Test
   void revokingTwiceIsAConflict() {
     Membership revoked =
@@ -90,7 +90,7 @@ class MembershipTest {
         .isInstanceOf(NullPointerException.class);
   }
 
-  /** The aggregate is identified by (organization, identity), like the primary key. */
+  /** O aggregate é identificado por (organização, identidade), como a chave primária. */
   @Test
   void equalityIsTheOrganizationAndIdentityPair() {
     Membership owner = Membership.grant(ORGANIZATION, PERSON, MembershipRole.OWNER);
@@ -105,7 +105,7 @@ class MembershipTest {
     assertThat(owner).isNotEqualTo(otherOrganization).isNotEqualTo(otherPerson);
   }
 
-  /** Role changes apply to active memberships only, and report whether anything changed. */
+  /** Mudanças de papel só valem para memberships ativas e relatam se algo mudou. */
   @Test
   void anActiveMemberChangesRoleAndARepeatChangesNothing() {
     Membership membership = Membership.grant(ORGANIZATION, PERSON, MembershipRole.MEMBER);
@@ -117,7 +117,7 @@ class MembershipTest {
     assertThat(membership.status()).isEqualTo(MembershipStatus.ACTIVE);
   }
 
-  /** The role of a revoked membership is history: it never changes, not even to itself. */
+  /** O papel de uma membership revogada é histórico: nunca muda, nem para ele mesmo. */
   @ParameterizedTest
   @EnumSource(MembershipRole.class)
   void aRevokedMembershipNeverChangesRole(MembershipRole newRole) {
@@ -140,7 +140,7 @@ class MembershipTest {
     assertThat(owner.isActiveOwner()).isFalse();
   }
 
-  /** Client input names a role by its exact constant name only. */
+  /** A entrada do cliente só nomeia um papel pelo nome exato da constante. */
   @Test
   void aRoleIsReadFromItsExactNameOnly() {
     for (MembershipRole role : MembershipRole.values()) {
@@ -155,7 +155,7 @@ class MembershipTest {
     }
   }
 
-  /** A former member comes back through a new invitation with its role ({@code ACC-04}). */
+  /** Um ex-membro volta por um convite novo, com o papel dele ({@code ACC-04}). */
   @Test
   void onlyARevokedMembershipRejoinsAndItTakesTheNewRole() {
     Membership membership =

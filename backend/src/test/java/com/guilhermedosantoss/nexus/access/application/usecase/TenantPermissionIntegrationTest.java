@@ -32,15 +32,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The permission guard on top of the tenant access resolver, with memberships read from real
- * PostgreSQL as the runtime role ({@code ACC-01} with {@code ISO-06}).
+ * O guarda de permissões sobre o resolvedor de acesso à organização, com memberships lidas do
+ * PostgreSQL real como a role de runtime ({@code ACC-01} com {@code ISO-06}).
  *
- * <p>Scenario: organizations A, B, C, D and S (S suspended). Person 1 is OWNER of A, MEMBER of B,
- * revoked ADMIN of C, has nothing in D and is MEMBER of S. Person 2 is ADMIN of A and VIEWER of B.
+ * <p>Cenário: organizações A, B, C, D e S (S suspensa). A pessoa 1 é OWNER de A, MEMBER de B, ADMIN
+ * revogada de C, não tem nada em D e é MEMBER de S. A pessoa 2 é ADMIN de A e VIEWER de B.
  *
- * <p>What only the database can show: the role used by the guard is the one stored for that
- * organization at the moment of the request; a role change or a revocation applies on the next
- * resolution; and an access resolved for one organization cannot be used to work on another.
+ * <p>O que só o banco pode mostrar: o papel que o guarda usa é o gravado para aquela organização no
+ * momento da requisição; uma mudança de papel ou uma revogação vale na próxima resolução; e um
+ * acesso resolvido para uma organização não serve para trabalhar em outra.
  */
 @IntegrationTest
 class TenantPermissionIntegrationTest {
@@ -84,7 +84,7 @@ class TenantPermissionIntegrationTest {
     scenario.grant(organizationB, person2.identityId(), MembershipRole.VIEWER);
   }
 
-  /** OWNER actions only in A; in B the same person has exactly the MEMBER cells. */
+  /** Ações de OWNER só em A; em B, a mesma pessoa tem exatamente as células de MEMBER. */
   @Test
   void thePermissionsOfOnePersonFollowTheRoleOfEachOrganization() {
     TenantAccess inA = resolver.resolve(person1, organizationA);
@@ -112,7 +112,9 @@ class TenantPermissionIntegrationTest {
         .isFalse();
   }
 
-  /** Switching from A to B and back re-resolves the role every time; nothing is carried over. */
+  /**
+   * Ir de A para B e voltar resolve o papel de novo a cada vez; nada é levado de uma para a outra.
+   */
   @Test
   void switchingOrganizationsNeverCarriesAPermissionAcross() {
     assertThat(allowed(person1, organizationA, Permission.PLAN_SUBSCRIBE)).isTrue();
@@ -120,7 +122,9 @@ class TenantPermissionIntegrationTest {
     assertThat(allowed(person1, organizationA, Permission.PLAN_SUBSCRIBE)).isTrue();
   }
 
-  /** No context for a revoked membership, a missing one, or a suspended organization. */
+  /**
+   * Nenhum contexto para uma membership revogada, uma que não existe ou uma organização suspensa.
+   */
   @Test
   void withoutAnActiveMembershipInAnActiveOrganizationThereIsNothingToAuthorize() {
     assertThatThrownBy(() -> resolver.resolve(person1, organizationC))
@@ -131,7 +135,7 @@ class TenantPermissionIntegrationTest {
         .isInstanceOf(TenantSuspendedException.class);
   }
 
-  /** An ADMIN of A administers members of A that are not OWNER, but never the OWNER. */
+  /** Um ADMIN de A administra membros de A que não são OWNER, mas nunca o OWNER. */
   @Test
   void anAdminOfAActsOnMembersButNeverOnTheOwner() {
     TenantAccess admin = resolver.resolve(person2, organizationA);
@@ -148,7 +152,7 @@ class TenantPermissionIntegrationTest {
         .isInstanceOf(PermissionDeniedException.class);
   }
 
-  /** A role changed between two operations takes effect on the next one. */
+  /** Um papel mudado entre duas operações vale na seguinte. */
   @Test
   void aRoleChangedBetweenOperationsAppliesToTheNextOne() throws SQLException {
     assertThat(allowed(person2, organizationB, Permission.AUDIT_READ)).as("as VIEWER").isFalse();
@@ -164,7 +168,7 @@ class TenantPermissionIntegrationTest {
         .isFalse();
   }
 
-  /** A revocation between two operations removes every permission on the next one. */
+  /** Uma revogação entre duas operações tira todas as permissões na seguinte. */
   @Test
   void aRevocationBetweenOperationsLeavesNothingToAuthorize() throws SQLException {
     assertThat(allowed(person2, organizationA, Permission.AUDIT_READ)).isTrue();
@@ -176,8 +180,8 @@ class TenantPermissionIntegrationTest {
   }
 
   /**
-   * The OWNER access of A cannot be reused to work on B: the transaction bound to A refuses any
-   * repository call for B, so a role is never applied to another organization's data.
+   * O acesso de OWNER em A não serve para trabalhar em B: a transação ligada a A recusa qualquer
+   * chamada do repositório para B, então um papel nunca é aplicado aos dados de outra organização.
    */
   @Test
   void anAccessResolvedForOneOrganizationCannotWorkOnAnother() {

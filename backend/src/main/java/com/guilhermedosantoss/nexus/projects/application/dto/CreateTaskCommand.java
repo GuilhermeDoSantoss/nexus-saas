@@ -8,14 +8,14 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A request to create a task in a project (TSK-02): {@code POST .../projects/{projectId}/tasks}.
+ * Pedido para criar uma tarefa num projeto (TSK-02): {@code POST .../projects/{projectId}/tasks}.
  *
- * @param access the caller's resolved access; never built from client input
- * @param projectId the project named by the route
- * @param title the title as received; the domain normalizes and validates it
- * @param description the description as received, or {@code null}
- * @param assignee the participant to assign, if any
- * @param dueDate the optional due date (GOV-13)
+ * @param access o acesso já resolvido de quem chama; nunca montado com entrada do cliente
+ * @param projectId o projeto que a rota nomeia
+ * @param title o título como recebido; o domínio o normaliza e valida
+ * @param description a descrição como recebida, ou {@code null}
+ * @param assignee o participante que será responsável, se houver
+ * @param dueDate o prazo opcional (GOV-13)
  */
 public record CreateTaskCommand(
     TenantAccess access,

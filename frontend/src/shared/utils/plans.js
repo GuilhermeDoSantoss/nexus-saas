@@ -1,26 +1,25 @@
 /**
- * What each plan offers, as the pages present it.
+ * O que cada plano oferece, como as páginas o apresentam.
  *
- * The only place of the scripts where the numbers of the plans are written. They describe the
- * offer to a person; they decide nothing. The limit in force of an organization, and whether a
- * project can be created, come from the backend on every request (`GET /usage`, and the refusal of
- * the creation), which reads its own catalog. The price is never sent anywhere: what is charged
- * is calculated by the backend.
+ * O único lugar dos scripts em que os números dos planos são escritos. Eles descrevem a oferta a
+ * uma pessoa e não decidem nada. O limite em vigor de uma organização, e se um projeto pode ser
+ * criado, vêm do backend a cada requisição (`GET /usage`, e a recusa da criação), que lê o próprio
+ * catálogo. O preço nunca é enviado a lugar nenhum: quem calcula o que é cobrado é o backend.
  *
- * The API has no route that answers the catalog, so the numbers are written here too: the ones
- * the product owner approved for development and homologation (decision GOV-38). Tests keep the
- * copies equal: the landing page, which is a static document, against this file
- * (tests/unit/product-facts.test.js), and this file against the catalog the backend stores, with
- * its limits, its price and its period (PlanCatalogIntegrationTest, which reads this file as it is
- * written: one plan per line, with the three numbers in this order).
+ * A API não tem uma rota que responda o catálogo, e por isso os números também são escritos aqui:
+ * os que o responsável pelo produto aprovou para desenvolvimento e homologação (decisão GOV-38).
+ * Testes mantêm as cópias iguais: a landing page, que é um documento estático, contra este arquivo
+ * (tests/unit/product-facts.test.js), e este arquivo contra o catálogo que o backend guarda, com os
+ * limites, o preço e o período (PlanCatalogIntegrationTest, que lê este arquivo como ele está
+ * escrito: um plano por linha, com os três números nesta ordem).
  */
 
 /**
  * @typedef {object} PlanOffer
- * @property {number} activeProjectLimit how many active projects the plan allows
- * @property {number} priceInCents what one period costs, in cents of real; zero for a free plan
- * @property {number | null} periodInDays how long what was paid for lasts; null for a plan with no
- *   end
+ * @property {number} activeProjectLimit quantos projetos ativos o plano permite
+ * @property {number} priceInCents quanto custa um período, em centavos de real; zero para um plano
+ *   sem custo
+ * @property {number | null} periodInDays quanto dura o que foi pago; null para um plano sem fim
  */
 
 /** @type {Readonly<Record<'FREE' | 'PRO', Readonly<PlanOffer>>>} */

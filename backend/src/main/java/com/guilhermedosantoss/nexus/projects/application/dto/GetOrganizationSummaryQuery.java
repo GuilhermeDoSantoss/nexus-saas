@@ -5,13 +5,13 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 /**
- * Who asks for the summary of an organization, and which day it is for that person.
+ * Quem pede o resumo de uma organização, e que dia é para essa pessoa.
  *
- * @param access the resolved access of the caller to the organization
- * @param today the calendar day of the reader. A due date is a day without an hour or a time zone
- *     ({@code GOV-13}), so whether it has passed depends on where the reader is: the server cannot
- *     know it, and the day is therefore part of the question. It only moves the limit of a count
- *     over tasks the caller may read, so a wrong or false day reveals nothing
+ * @param access o acesso já resolvido de quem chama à organização
+ * @param today o dia do calendário de quem lê. Um prazo é um dia sem hora nem fuso horário ({@code
+ *     GOV-13}), então saber se já passou depende de onde a pessoa está: o servidor não tem como
+ *     saber, e por isso o dia faz parte da pergunta. Ele só move o limite de uma contagem sobre
+ *     tarefas que quem chama pode ler, então um dia errado ou falso não revela nada
  */
 public record GetOrganizationSummaryQuery(TenantAccess access, LocalDate today) {
 

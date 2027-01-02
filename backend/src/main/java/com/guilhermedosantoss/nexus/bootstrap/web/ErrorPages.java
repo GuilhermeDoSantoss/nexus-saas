@@ -7,27 +7,28 @@ import java.util.function.Function;
 import org.springframework.web.util.HtmlUtils;
 
 /**
- * The documents of {@link ErrorPage}, read once at startup and kept in memory.
+ * Os documentos de {@link ErrorPage}, lidos uma vez na subida e mantidos em memória.
  *
- * <p>In memory for a stronger reason than the pages of the catalog: these are sent when something
- * is already wrong, so sending one must depend on nothing that could fail too, such as the file
- * system. A missing document stops the application at startup, not in the middle of an outage.
+ * <p>Ficam em memória por um motivo mais forte do que o das páginas do catálogo: eles são enviados
+ * quando algo já vai mal, então enviá-los não pode depender de nada que também possa falhar, como o
+ * sistema de arquivos. Um documento que falta impede a aplicação de subir, em vez de aparecer no
+ * meio de uma indisponibilidade.
  */
 public final class ErrorPages {
 
   /**
-   * Where a document wants the support code, written like this in the HTML source of the frontend
-   * project. A document without it simply does not show one.
+   * Onde um documento quer o código de suporte, escrito assim no HTML do projeto do frontend. Um
+   * documento sem ele simplesmente não mostra código.
    */
   static final String SUPPORT_CODE_MARK = "{{supportCode}}";
 
   private final Map<ErrorPage, String> documents = new EnumMap<>(ErrorPage.class);
 
   /**
-   * Reads every document of the catalog.
+   * Lê todos os documentos do catálogo.
    *
-   * @param reader gives the built document of a file name, UTF-8, and fails when it is not in the
-   *     build
+   * @param reader dá o documento do build a partir do nome do arquivo, em UTF-8, e falha quando ele
+   *     não está no build
    */
   public ErrorPages(Function<String, byte[]> reader) {
     for (ErrorPage page : ErrorPage.values()) {
@@ -36,13 +37,13 @@ public final class ErrorPages {
   }
 
   /**
-   * The document of a page, ready to be sent.
+   * O documento de uma página, pronto para ser enviado.
    *
-   * @param page which one
-   * @param supportCode correlation id of the request, the only thing about it that is written into
-   *     the document. Its alphabet has no character HTML gives a meaning to; it is escaped anyway,
-   *     so that loosening that alphabet one day cannot turn a header into markup
-   * @return the HTML document, UTF-8
+   * @param page qual delas
+   * @param supportCode identificador de correlação da requisição, a única coisa dela que é escrita
+   *     no documento. O alfabeto dele não tem caractere a que o HTML dê significado; ele é escapado
+   *     mesmo assim, para que afrouxar esse alfabeto um dia não transforme um cabeçalho em marcação
+   * @return o documento HTML, em UTF-8
    */
   public byte[] document(ErrorPage page, String supportCode) {
     return documents

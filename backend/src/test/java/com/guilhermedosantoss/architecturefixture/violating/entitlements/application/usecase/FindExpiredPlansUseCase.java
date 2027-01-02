@@ -2,7 +2,7 @@ package com.guilhermedosantoss.architecturefixture.violating.entitlements.applic
 
 import java.util.List;
 
-/** Stand-in for the listing of the second routine, which names other organizations too. */
+/** Faz as vezes da listagem da segunda rotina, que também nomeia outras organizações. */
 public interface FindExpiredPlansUseCase {
 
   List<String> execute();

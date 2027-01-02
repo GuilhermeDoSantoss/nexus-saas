@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
+# Demonstração em laboratório das leituras da API de integração (API-07) contra o ambiente do
+# Compose em execução, com o provedor de identidade real. Ana cria as organizações A e B, com
+# projetos e tarefas, pela API do navegador; o operador vincula o cliente de integração de exemplo à
+# A com o SQL do runbook (docs/operations/runbooks/service-principal-link.md); e o cliente, com
+# tokens emitidos pelo fluxo de Client Credentials do Keycloak, lê os projetos e as tarefas da A e
+# nada mais.
 #
-# Laboratory demonstration of the integration API reads (API-07) against the running Compose
-# environment, with the real identity provider: Ana creates organizations A and B with projects and
-# tasks through the browser API; the operator links the sample integration client to A with the
-# runbook's SQL (docs/operations/runbooks/service-principal-link.md); the client, with tokens issued
-# by Keycloak's Client Credentials flow, reads A's projects and tasks and nothing else.
-#
-# Usage (with the Compose environment running: docker compose up --detach --wait):
+# Uso (com o ambiente do Compose em execução: docker compose up --detach --wait):
 #   scripts/integration-api-demo.sh
 #
-# Evidence, labelled in the output:
-#   HTTP  what the browser API and the integration API answered;
-#   DB    what PostgreSQL answered to the runbook (as administrator).
+# Evidência, identificada na saída:
+#   HTTP  o que a API do navegador e a de integração responderam;
+#   DB    o que o PostgreSQL respondeu ao runbook (como administrador).
 #
-# Data is synthetic. Nothing secret is printed: no token, client secret, cookie or subject. The
-# script revokes the link it creates, so it can run again. Exit status 1 if any check fails.
+# Os dados são sintéticos. Nada secreto é impresso: nem token, segredo do cliente, cookie ou
+# subject. O script revoga o vínculo que cria, então pode rodar de novo. O status de saída é 1 se
+# alguma verificação falhar.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,7 +33,7 @@ jars=$(mktemp -d)
 trap 'remove_laboratory_identities; rm -rf "$jars"' EXIT
 failures=0
 
-check() { # check <label> <expected> <actual>
+check() { # check <rótulo> <esperado> <recebido>
   if [ "$2" = "$3" ]; then
     printf 'PASS  %s\n' "$1"
   else
@@ -41,13 +42,13 @@ check() { # check <label> <expected> <actual>
   fi
 }
 
-browser() { # browser <person> <curl args...>: one cookie jar per person, redirects not followed
+browser() { # browser <pessoa> <args do curl...>: cookies por pessoa, sem seguir redirecionamentos
   local person=$1
   shift
   curl -sS --noproxy '*' --max-time 30 -c "$jars/$person" -b "$jars/$person" "$@"
 }
 
-sign_in() { # sign_in <person> <username>
+sign_in() { # sign_in <pessoa> <usuário>
   local authorization page action callback
   authorization=$(browser "$1" -o /dev/null -w '%{redirect_url}' "$APP/oauth2/authorization/keycloak")
   page=$(browser "$1" "$authorization")
@@ -62,7 +63,7 @@ sign_in() { # sign_in <person> <username>
 
 csrf_of() { awk '$6 == "XSRF-TOKEN" { v = $7 } END { print v }' "$jars/$1"; }
 
-call() { # call <person> <method> <path> <body>: prints "<body> <status>"
+call() { # call <pessoa> <método> <caminho> <corpo>: imprime "<corpo> <status>"
   browser "$1" -w ' %{http_code}' -X "$2" "$APP$3" -H "X-XSRF-TOKEN: $(csrf_of "$1")" \
     -H "Content-Type: application/json" --data "$4"
 }
@@ -71,7 +72,7 @@ field_of() { printf '%s' "${1% *}" | sed -n "s/.*\"$2\":\"\\([^\"]*\\)\".*/\\1/p
 ids_of() { printf '%s' "$1" | grep -o '"id":"[^"]*"' | sed 's/"id":"//;s/"//' | sort | tr '\n' ' ' | sed 's/ $//'; }
 code_of() { printf '%s' "$1" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p'; }
 
-create_org() { # create_org <name>: prints the organization id
+create_org() { # create_org <nome>: imprime o identificador da organização
   browser ana -X POST "$APP/app/api/v1/organizations" -H "X-XSRF-TOKEN: $(csrf_of ana)" \
     -H "Content-Type: application/json" -H "Idempotency-Key: $(cat /proc/sys/kernel/random/uuid)" \
     --data "{\"name\":\"$1\",\"slug\":\"m2m-$(cat /proc/sys/kernel/random/uuid | cut -c1-8)\"}" \
@@ -80,7 +81,7 @@ create_org() { # create_org <name>: prints the organization id
 create_project() { field_of "$(call ana POST "/app/api/v1/organizations/$1/projects" "{\"name\":\"$2\"}")" id; }
 create_task() { field_of "$(call ana POST "/app/api/v1/organizations/$1/projects/$2/tasks" "{\"title\":\"$3\"}")" id; }
 
-token_for() { # token_for <scope>: a Client Credentials token of the sample integration client
+token_for() { # token_for <scope>: um token de Client Credentials do cliente de exemplo
   curl -sS --noproxy '*' --max-time 10 \
     --data-urlencode "grant_type=client_credentials" \
     --data-urlencode "client_id=nexus-integration-sample" \
@@ -89,7 +90,7 @@ token_for() { # token_for <scope>: a Client Credentials token of the sample inte
     "$REALM_URL/protocol/openid-connect/token" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'
 }
 
-m2m() { # m2m <token> <method> <path>: prints "<body>|<status>"; a write sends a JSON body
+m2m() { # m2m <token> <método> <caminho>: imprime "<corpo>|<status>"; uma escrita envia corpo JSON
   local data=()
   [ "$2" = GET ] || data=(--data '{"name":"Alterado","title":"Alterada"}')
   curl -sS --noproxy '*' --max-time 10 -w '|%{http_code}' -X "$2" \
@@ -105,7 +106,7 @@ claims_of() {
   printf '%s' "$payload" | base64 -d 2>/dev/null || true
 }
 
-# The SQL block of the runbook that follows the marker <!-- runbook:<name> -->.
+# O bloco SQL do runbook que vem depois do marcador <!-- runbook:<nome> -->.
 runbook_block() {
   awk -v marker="<!-- runbook:$1 -->" '
     $0 == marker { found = 1; next }
@@ -114,7 +115,7 @@ runbook_block() {
     inside { print }' "$RUNBOOK"
 }
 
-runbook() { # runbook <block> <tenant_id>
+runbook() { # runbook <bloco> <tenant_id>
   runbook_block "$1" | docker compose exec -T postgres psql -U postgres -d nexus -At -q \
     -v ON_ERROR_STOP=1 -v tenant_id="$2" -v issuer="$issuer" -v subject="$subject" -f - 2>&1
 }

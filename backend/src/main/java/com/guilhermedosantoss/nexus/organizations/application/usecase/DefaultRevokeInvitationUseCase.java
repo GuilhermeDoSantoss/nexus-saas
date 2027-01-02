@@ -18,16 +18,16 @@ import java.time.Clock;
 import java.util.Objects;
 
 /**
- * Revokes a pending invitation ({@code ACC-03}).
+ * Revoga um convite pendente ({@code ACC-03}).
  *
- * <p>A role that never revokes is refused before any database access. Then, in one transaction of
- * the organization: the actor is locked and re-validated ({@code ACC-02}); the invitation is read
- * with {@code FOR UPDATE}, so a concurrent revocation or acceptance ({@code ACC-04}) waits and then
- * sees a terminal state; the matrix decides with the invitation's role as the fact (an ADMIN never
- * revokes an OWNER invitation, though it may list it, GOV-29); only a pending invitation still
- * within its validity becomes {@code REVOKED}; the audit event is inserted in the same transaction.
+ * <p>Um papel que nunca revoga é recusado antes de qualquer acesso ao banco. Depois, numa transação
+ * da organização: quem age é travado e validado de novo ({@code ACC-02}); o convite é lido com
+ * {@code FOR UPDATE}, então uma revogação ou aceitação simultânea ({@code ACC-04}) espera e então
+ * vê um estado final; a matriz decide com o papel do convite como fato (um ADMIN nunca revoga um
+ * convite de OWNER, embora possa listá-lo, GOV-29); só um convite pendente e ainda dentro da
+ * validade passa a {@code REVOKED}; o evento de auditoria é inserido na mesma transação.
  *
- * <p>An invitation of another organization is not found: row-level security hides it.
+ * <p>Um convite de outra organização não é encontrado: o Row-Level Security o esconde.
  */
 public final class DefaultRevokeInvitationUseCase implements RevokeInvitationUseCase {
 

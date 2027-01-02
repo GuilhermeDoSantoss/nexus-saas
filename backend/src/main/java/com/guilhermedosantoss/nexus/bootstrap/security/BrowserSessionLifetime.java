@@ -5,19 +5,20 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * How long a signed-in browser session may live ({@code IAM-06}).
+ * Quanto pode viver uma sessão autenticada do navegador ({@code IAM-06}).
  *
- * <p>Two independent limits. The idle limit ends a session nobody uses; every request renews it.
- * The absolute limit ends a session a fixed time after the sign-in, however active, so a stolen or
- * forgotten session cannot be kept alive forever by activity; nothing renews it. A limit is reached
- * at its exact instant: a request made at {@code start + limit} is already refused.
+ * <p>São dois limites independentes. O de inatividade encerra uma sessão que ninguém usa, e toda
+ * requisição o renova. O absoluto encerra uma sessão um tempo fixo depois da entrada, por mais
+ * ativa que esteja, para a atividade não manter viva para sempre uma sessão roubada ou esquecida;
+ * nada o renova. Um limite é atingido no instante exato: uma requisição feita em {@code início +
+ * limite} já é recusada.
  *
- * <p>These limits govern the application's own session only. They do not end the identity
- * provider's single sign-on session, and they are unrelated to the lifetime of the tokens the
- * provider issued at sign-in (the browser surface never presents them again).
+ * <p>Estes limites valem só para a sessão da própria aplicação. Eles não encerram a sessão única do
+ * provedor de identidade e não têm relação com a duração dos tokens que ele emitiu na entrada (a
+ * superfície do navegador nunca os apresenta de novo).
  *
- * @param idle how long a session may go without a request
- * @param absolute how long a session may exist after the sign-in; at least {@code idle}
+ * @param idle quanto tempo uma sessão pode ficar sem requisição
+ * @param absolute quanto tempo uma sessão pode existir depois da entrada; no mínimo {@code idle}
  */
 record BrowserSessionLifetime(Duration idle, Duration absolute) {
 
@@ -34,14 +35,14 @@ record BrowserSessionLifetime(Duration idle, Duration absolute) {
   }
 
   /**
-   * Refuses a container session timeout shorter than the absolute limit. The container drops a
-   * session once its own timeout passes without a request; if that came before the limits of this
-   * class, the request after it would carry no session at all, answer {@code
-   * auth.authentication_required} instead of {@code auth.session_expired}, and leave the stale
-   * cookie in the browser. With the container holding every session at least until the absolute
-   * limit, the browser chain is always the one that ends it.
+   * Recusa um tempo de sessão do contêiner menor do que o limite absoluto. O contêiner descarta uma
+   * sessão quando o tempo dele passa sem requisição. Se isso viesse antes dos limites desta classe,
+   * a requisição seguinte não teria sessão nenhuma, responderia {@code
+   * auth.authentication_required} em vez de {@code auth.session_expired} e deixaria o cookie velho
+   * no navegador. Com o contêiner guardando toda sessão ao menos até o limite absoluto, quem a
+   * encerra é sempre a cadeia do navegador.
    *
-   * @throws IllegalStateException if {@code containerTimeout} is shorter than {@link #absolute()}
+   * @throws IllegalStateException se {@code containerTimeout} for menor do que {@link #absolute()}
    */
   void requireContainerTimeoutCovers(Duration containerTimeout) {
     Objects.requireNonNull(containerTimeout, "containerTimeout");
@@ -52,8 +53,8 @@ record BrowserSessionLifetime(Duration idle, Duration absolute) {
   }
 
   /**
-   * Whether a session signed in at {@code start}, last used at {@code lastUsed}, is over at {@code
-   * now}.
+   * Se uma sessão autenticada em {@code start} e usada pela última vez em {@code lastUsed} acabou
+   * em {@code now}.
    */
   boolean isOver(Instant start, Instant lastUsed, Instant now) {
     return !now.isBefore(start.plus(absolute)) || !now.isBefore(lastUsed.plus(idle));

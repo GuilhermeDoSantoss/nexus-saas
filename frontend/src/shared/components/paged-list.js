@@ -1,38 +1,38 @@
 /**
- * A list read from the API one page at a time, with its four states.
+ * Uma lista lida da API uma página por vez, com os quatro estados dela.
  *
- * Every list of the product behaves the same way, and this is where that behaviour lives, so a
- * screen only says where a page comes from and how one item is drawn:
+ * Toda lista do produto se comporta do mesmo jeito, e é aqui que esse comportamento mora. Uma tela
+ * só diz de onde vem uma página e como um item é desenhado:
  *
- *   loading  a skeleton, announced as loading, while the first page is on its way;
- *   content  the items, in a list named for assistive technology, with previous and next when
- *            there is more than one page (pagination.js);
- *   empty    what the screen says about a list with nothing in it;
- *   error    the shared error state, with a retry that starts the list over.
+ *   carregando  um esqueleto, anunciado como carregando, enquanto a primeira página está a caminho;
+ *   conteúdo    os itens, em uma lista nomeada para a tecnologia assistiva, com anterior e próximo
+ *               quando há mais de uma página (pagination.js);
+ *   vazia       o que a tela diz de uma lista sem nada;
+ *   erro        o estado de erro compartilhado, com uma nova tentativa que recomeça a lista.
  *
- * Rules that matter when changing this:
+ * Regras que importam ao mudar isto:
  *
- * - The pager (cursor-pager.js) is the only thing that knows the position. A move that fails
- *   leaves the page that was on screen, says so in a toast, and can be asked again.
- * - `refresh` asks again for the page on screen after a change made it stale. When that fails the
- *   items are replaced by the error state: they are known to be out of date, and showing them
- *   would be showing something false.
- * - Redrawing removes the control the person had just used (the button of an item, the retry of
- *   the error state). When the focus was inside the list, it stays there after every redraw: on
- *   the list of items when there is one, otherwise on the region that shows the state. A keyboard
- *   user continues from where they were instead of from the top of the document.
- * - A redraw is never read aloud. Pages draw inside a region that announces what arrives in it
- *   (`aria-live`), which is right for the first content and wrong for a list: after every change,
- *   filter and page move, each entry would be read again. The list opts out of that region
- *   (`aria-live="off"`) and says what matters itself: the loading (a status), a failure (an alert)
- *   and what a move changed (the pagination).
- * - A failure may mean more than this list can know: the organization it reads from was
- *   suspended, or is no longer the person's. The screen is asked first (`onFailure`), and when it
- *   takes the failure over, having replaced what the list was part of, the list draws nothing.
- * - A session that ended is announced by the page (session-recovery.js). A move that finds it
- *   gone adds no toast; a first page or a refresh still draws the error state, which then does not
- *   announce itself a second time (error-state.js) and whose retry is how the person goes on
- *   after signing in again.
+ * - O paginador (cursor-pager.js) é o único que sabe a posição. Um movimento que falha deixa a
+ *   página que estava na tela, diz isso em um aviso, e pode ser pedido de novo.
+ * - `refresh` pede de novo a página na tela depois que uma mudança a deixou desatualizada. Quando
+ *   isso falha, os itens são trocados pelo estado de erro: sabe-se que estão desatualizados, e
+ *   mostrá-los seria mostrar algo falso.
+ * - Redesenhar remove o controle que a pessoa acabou de usar (o botão de um item, a nova tentativa
+ *   do estado de erro). Quando o foco estava dentro da lista, ele continua ali depois de todo
+ *   redesenho: na lista de itens quando há uma; senão, na região que mostra o estado. Quem usa o
+ *   teclado continua de onde estava, e não do topo do documento.
+ * - Um redesenho nunca é lido em voz alta. As páginas desenham dentro de uma região que anuncia o
+ *   que chega nela (`aria-live`), o que é certo para o primeiro conteúdo e errado para uma lista:
+ *   depois de cada mudança, filtro e troca de página, todos os itens seriam lidos de novo. A lista
+ *   sai dessa região (`aria-live="off"`) e diz ela mesma o que importa: o carregamento (um status),
+ *   uma falha (um alerta) e o que um movimento mudou (a paginação).
+ * - Uma falha pode significar mais do que esta lista consegue saber: a organização de que ela lê
+ *   foi suspensa, ou não é mais da pessoa. A tela é perguntada primeiro (`onFailure`), e quando
+ *   assume a falha, tendo trocado aquilo de que a lista fazia parte, a lista não desenha nada.
+ * - Uma sessão que terminou é anunciada pela página (session-recovery.js). Um movimento que a
+ *   encontra encerrada não acrescenta aviso; uma primeira página ou uma releitura ainda desenha o
+ *   estado de erro, que nesse caso não se anuncia uma segunda vez (error-state.js) e cuja nova
+ *   tentativa é como a pessoa continua depois de entrar de novo.
  */
 import { createCursorPager } from '../api/cursor-pager.js';
 import { describeError } from '../api/error-messages.js';
@@ -43,7 +43,7 @@ import { errorState } from './error-state.js';
 import { paginationControl } from './pagination.js';
 import { showToast } from './toast.js';
 
-/** The placeholder shown while the first page loads. */
+/** O que ocupa o lugar enquanto a primeira página carrega. */
 function skeleton(loadingLabel) {
   return el(
     'div',
@@ -67,30 +67,30 @@ function skeleton(loadingLabel) {
 }
 
 /**
- * Creates a paginated list.
+ * Cria uma lista paginada.
  *
  * @template T
  * @param {object} options
- * @param {string} options.label accessible name of the list ("Membros ativos"); also names its
- *   pagination
- * @param {string} options.loadingLabel what is announced while the first page loads
- * @param {(page: { cursor: string | null, limit: number, signal: AbortSignal }) => Promise<unknown>} options.loadPage
- *   requests one page; must pass `signal` to the request
- * @param {(item: T) => HTMLElement} options.renderItem draws one item as an `<li>`
- * @param {() => HTMLElement} options.renderEmpty draws the empty state
- * @param {(error: unknown) => boolean} [options.onFailure] called with every read that failed,
- *   before the list reports it; answers true when the screen took the failure over and replaced
- *   what the list was part of, and the list then draws nothing
- * @param {number} [options.limit] items per page; defaults to the pager's
- * @param {string} [options.className] classes of the `<ul>`
+ * @param {string} options.label o nome acessível da lista ("Membros ativos"); também nomeia a
+ *   paginação dela
+ * @param {string} options.loadingLabel o que é anunciado enquanto a primeira página carrega
+ * @param {(page: { cursor: string | null, limit: number, signal: AbortSignal }) =>
+ *   Promise<unknown>} options.loadPage pede uma página; precisa passar `signal` à requisição
+ * @param {(item: T) => HTMLElement} options.renderItem desenha um item como um `<li>`
+ * @param {() => HTMLElement} options.renderEmpty desenha o estado vazio
+ * @param {(error: unknown) => boolean} [options.onFailure] chamada com toda leitura que falhou,
+ *   antes de a lista a informar; responde true quando a tela assumiu a falha e trocou aquilo de que
+ *   a lista fazia parte, e então a lista não desenha nada
+ * @param {number} [options.limit] itens por página; por padrão, o do paginador
+ * @param {string} [options.className] as classes do `<ul>`
  * @returns {{
  *   element: HTMLElement,
  *   open: () => Promise<void>,
  *   refresh: () => Promise<void>,
  *   cancel: () => void,
- * }} `open` starts the list at its first page, showing the skeleton; `refresh` asks again for
- *   the page on screen; `cancel` drops whatever is in flight. None of them throws: every outcome
- *   is drawn
+ * }} `open` começa a lista na primeira página, mostrando o esqueleto; `refresh` pede de novo a
+ *   página na tela; `cancel` abandona o que estiver em andamento. Nenhuma lança: todo desfecho é
+ *   desenhado
  */
 export function pagedList({
   label,
@@ -104,8 +104,8 @@ export function pagedList({
 }) {
   const pager = createCursorPager(limit === undefined ? { loadPage } : { loadPage, limit });
   const list = el('ul', { className, attrs: { tabindex: '-1', 'aria-label': label } });
-  // Able to receive focus by script only: where the focus rests when a redraw removed the
-  // control that held it and there is no list of items to take it.
+  // Capaz de receber o foco só por script: é onde ele descansa quando um redesenho removeu o
+  // controle que o tinha e não há lista de itens para recebê-lo.
   const region = el('div', { className: 'nx-paged-list__region', attrs: { tabindex: '-1' } });
   const control = paginationControl({
     label: `Páginas: ${label}`,
@@ -113,18 +113,18 @@ export function pagedList({
     onNext: () => move(pager.next()),
     list,
   });
-  // Out of the live region of the page: see the note on redraws at the top of this module.
+  // Fora da região viva da página: veja a nota sobre redesenhos no alto deste módulo.
   const element = el('div', { className: 'nx-paged-list', attrs: { 'aria-live': 'off' } }, [
     region,
     control.element,
   ]);
 
   /**
-   * Changes what the region shows and keeps the focus inside it when it was there.
+   * Muda o que a região mostra e mantém o foco dentro dela quando ele estava lá.
    *
-   * @param {() => void} change replaces the content of the region
-   * @param {HTMLElement} [resting] what takes the focus when the change removed the control that
-   *   held it
+   * @param {() => void} change troca o conteúdo da região
+   * @param {HTMLElement} [resting] o que recebe o foco quando a mudança removeu o controle que o
+   *   tinha
    */
   function redraw(change, resting = region) {
     const heldFocus = region.contains(document.activeElement);
@@ -135,7 +135,7 @@ export function pagedList({
   }
 
   /**
-   * Draws a page that arrived.
+   * Desenha uma página que chegou.
    *
    * @param {import('../api/cursor-pager.js').Page<T>} page
    */
@@ -158,7 +158,7 @@ export function pagedList({
     }
   }
 
-  /** Replaces the list with the error state; trying again starts it over. */
+  /** Troca a lista pelo estado de erro; tentar de novo a recomeça. */
   function fail(error) {
     if (isCancellation(error)) {
       return;
@@ -171,7 +171,7 @@ export function pagedList({
     redraw(() => render(region, errorState(error, { headingLevel: 3, onRetry: () => open() })));
   }
 
-  /** Follows a move of the pagination; a move that fails leaves the page that was on screen. */
+  /** Segue um movimento da paginação; um que falha deixa a página que estava na tela. */
   async function move(moving) {
     region.setAttribute('aria-busy', 'true');
     try {

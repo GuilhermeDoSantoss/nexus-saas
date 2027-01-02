@@ -1,21 +1,23 @@
-// k6 workload of the laboratory performance measurement (VAL-02): the browser API under a constant
-// arrival rate, with the read and write mix of a team working in its projects.
+// Carga do k6 para a medição de desempenho em laboratório (VAL-02): a API do navegador sob uma taxa
+// de chegada constante, com a mistura de leituras e escritas de uma equipe trabalhando nos projetos
+// dela.
 //
-// Why these choices:
-//   - Constant arrival rate, not a fixed number of virtual users: the hypothesis is stated in
-//     requests per second (50 for 10 minutes), and a slow server must not lower the offered load
-//     (closed-loop load generators hide latency that way).
-//   - Four people, each in their own organization, take turns: 12.5 requests per second each stays
-//     under the per-person rate limit (20 per second sustained, ADR-019), so every answer measures
-//     the application and none is a 429. A 429 counts as a failure here.
-//   - 90% reads, 10% writes (task creation, and task update as read-modify-write with If-Match).
-//     The 200 ms p95 hypothesis is about reads, so reads carry the tag kind=read and the threshold;
-//     writes are measured and reported separately.
-//   - The first minute runs at 20 requests per second and is excluded from the thresholds (warm-up:
-//     JIT compilation, connection pool, PostgreSQL caches).
+// Por que estas escolhas:
+//   - Taxa de chegada constante, e não um número fixo de usuários virtuais: a hipótese é dita em
+//     requisições por segundo (50 por 10 minutos), e um servidor lento não pode baixar a carga
+//     oferecida (geradores de laço fechado escondem latência desse jeito).
+//   - Quatro pessoas, cada uma na própria organização, se revezam: 12,5 requisições por segundo de
+//     cada uma ficam abaixo do limite por pessoa (20 por segundo sustentadas, ADR-019), então toda
+//     resposta mede a aplicação, e nenhuma é 429. Um 429 conta como falha aqui.
+//   - 90% de leituras, 10% de escritas (criação de tarefa, e mudança de tarefa como leitura seguida
+//     de escrita com If-Match). A hipótese do p95 de 200 ms é sobre leituras, então são elas que
+//     levam a marca kind=read e o limite; as escritas são medidas e relatadas à parte.
+//   - O primeiro minuto roda a 20 requisições por segundo e fica fora dos limites (aquecimento:
+//     compilação JIT, pool de conexões, caches do PostgreSQL).
 //
-// Input: /work/dataset.json, written by scripts/performance/load-test.sh (sessions, CSRF tokens and
-// identifiers; never printed). Output: the k6 summary, exported as JSON by the same script.
+// Entrada: /work/dataset.json, gravado por scripts/performance/load-test.sh (sessões, tokens de
+// CSRF e identificadores; nunca impressos). Saída: o resumo do k6, exportado como JSON pelo mesmo
+// script.
 import http from 'k6/http';
 import { check } from 'k6';
 
@@ -48,16 +50,16 @@ export const options = {
     },
   },
   thresholds: {
-    // The hypothesis under test. A threshold that fails marks the run, it does not stop it.
+    // A hipótese testada. Um limite que falha marca a execução, não a interrompe.
     'http_req_duration{phase:measured,kind:read}': ['p(95)<200'],
     'http_req_failed{phase:measured}': ['rate<0.01'],
-    // Requests and iterations of each phase, reported apart: the total of k6 mixes the warm-up in,
-    // and an iteration that updates a task sends two requests.
+    // As requisições e iterações de cada fase, relatadas à parte: o total do k6 mistura o
+    // aquecimento, e uma iteração que muda uma tarefa envia duas requisições.
     'http_reqs{phase:warmup}': ['count>=0'],
     'http_reqs{phase:measured}': ['count>=0'],
     'iterations{phase:warmup}': ['count>=0'],
     'iterations{phase:measured}': ['count>=0'],
-    // Per-kind series, so the summary reports them even without a limit of their own.
+    // Séries por tipo, para o resumo relatá-las mesmo sem um limite próprio.
     'http_req_duration{phase:measured,kind:write}': ['p(95)>=0'],
     'http_req_duration{phase:measured,operation:list_projects}': ['p(95)>=0'],
     'http_req_duration{phase:measured,operation:read_project}': ['p(95)>=0'],
@@ -124,7 +126,7 @@ export default function () {
     );
     check(created, { 'create_task 201': (r) => r.status === 201 });
   } else {
-    // Read-modify-write: the ETag of the read is the precondition of the update (API-04).
+    // Leitura seguida de escrita: o ETag da leitura é a precondição da mudança (API-04).
     const read = http.get(`${BASE}${projectPath}/tasks/${task}`, {
       headers: headers(person),
       tags: { kind: 'write', operation: 'update_task_read' },
@@ -141,8 +143,8 @@ export default function () {
         responseCallback: http.expectedStatuses(200, 412),
       },
     );
-    // Two updates of the same task can cross: the loser gets 412, which is the contract working,
-    // not a failure of the application.
+    // Duas mudanças da mesma tarefa podem se cruzar: quem perde recebe 412, que é o contrato
+    // funcionando, não uma falha da aplicação.
     check(updated, { 'update_task 200 or 412': (r) => r.status === 200 || r.status === 412 });
   }
 }

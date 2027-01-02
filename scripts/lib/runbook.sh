@@ -1,12 +1,13 @@
 # shellcheck shell=bash
 #
-# Reads the SQL of a runbook for the laboratories that execute it. Sourced, never executed.
+# Lê o SQL de um roteiro para os laboratórios que o executam. É carregado com source, nunca
+# executado.
 #
-# Why: a laboratory that carried its own copy of the SQL would prove the copy. With the block taken
-# from the document, what runs is what a person would paste.
+# Por quê: um laboratório que levasse a própria cópia do SQL provaria a cópia. Com o bloco tirado do
+# documento, o que roda é o que uma pessoa colaria.
 
-# The SQL block that follows the marker <!-- runbook:<name> --> in the document.
-runbook_block() { # runbook_block <document> <name>
+# O bloco SQL que vem depois do marcador <!-- runbook:<name> --> no documento.
+runbook_block() { # runbook_block <documento> <nome>
   awk -v marker="<!-- runbook:$2 -->" '
     $0 == marker { found = 1; next }
     found && /^```sql/ { inside = 1; next }

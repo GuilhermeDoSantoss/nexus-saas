@@ -6,13 +6,13 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * One cell of the matrix: denied, allowed, or allowed only when every listed condition holds.
+ * Uma célula da matriz: negada, permitida ou permitida só quando todas as condições listadas valem.
  *
- * <p>Immutable. An allowed cell with conditions is never satisfied by omission: every condition is
- * checked against the facts of the request.
+ * <p>É imutável. Uma célula permitida com condições nunca é atendida por omissão: cada condição é
+ * conferida contra os fatos da requisição.
  *
- * @param granted whether the role may perform the action at all
- * @param conditions the conditions that must all hold; empty for an unconditional grant
+ * @param granted se o papel pode chegar a fazer a ação
+ * @param conditions as condições que têm de valer todas; vazias numa concessão incondicional
  */
 record Rule(boolean granted, Set<Condition> conditions) {
 

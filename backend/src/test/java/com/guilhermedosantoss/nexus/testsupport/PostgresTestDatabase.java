@@ -14,16 +14,17 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * Real PostgreSQL shared by every integration test of the JVM.
+ * O PostgreSQL real, dividido por todos os testes de integração da JVM.
  *
- * <p>The container is provisioned with the same role script used by the local environment ({@code
- * infra/postgres/init}), so tests exercise the production privilege model: migrations run as the
- * migration role and the application connects as the runtime role. A test that connected as the
- * table owner would not exercise Row-Level Security and would prove nothing about isolation.
+ * <p>O contêiner é preparado com o mesmo script de roles do ambiente local ({@code
+ * infra/postgres/init}), então os testes exercitam o modelo de privilégios de produção: as
+ * migrations rodam como a role de migrations, e a aplicação se conecta como a role de runtime. Um
+ * teste que se conectasse como o dono das tabelas não exercitaria a Row-Level Security e não
+ * provaria nada sobre isolamento.
  */
 public final class PostgresTestDatabase {
 
-  /** Must match the image pinned in compose.yaml; InfrastructureImagePinningTest enforces it. */
+  /** Tem de ser a imagem fixada no compose.yaml; InfrastructureImagePinningTest cobra isso. */
   public static final String IMAGE =
       "postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325";
 
@@ -48,21 +49,21 @@ public final class PostgresTestDatabase {
     this.runtimePassword = runtimePassword;
   }
 
-  /** Starts the container on first use; Testcontainers removes it when the JVM exits. */
+  /** Inicia o contêiner no primeiro uso; o Testcontainers o remove quando a JVM termina. */
   public static PostgresTestDatabase shared() {
     return Holder.INSTANCE;
   }
 
   /**
-   * A new cluster, provisioned exactly like a new environment (roles and schemas) but with no
-   * migration applied: for tests of the migration job itself (GOV-36). The caller stops it with
-   * {@link #stop()}; it is never the shared database.
+   * Um cluster novo, preparado exatamente como um ambiente novo (roles e schemas), mas sem
+   * migration nenhuma aplicada: para os testes do próprio job de migração (GOV-36). Quem chama o
+   * para com {@link #stop()}; nunca é o banco compartilhado.
    */
   public static PostgresTestDatabase provisionedWithoutMigrations() {
     return provision();
   }
 
-  /** Stops a database obtained from {@link #provisionedWithoutMigrations()}. */
+  /** Para um banco obtido de {@link #provisionedWithoutMigrations()}. */
   public void stop() {
     if (this == Holder.INSTANCE) {
       throw new IllegalStateException("The shared database lives until the JVM exits");
@@ -74,7 +75,7 @@ public final class PostgresTestDatabase {
     return container.getJdbcUrl();
   }
 
-  /** JDBC URL of another database of the same cluster (for example the maintenance database). */
+  /** URL JDBC de outro banco do mesmo cluster (por exemplo, o de manutenção). */
   public String jdbcUrlForDatabase(String database) {
     return "jdbc:postgresql://%s:%d/%s"
         .formatted(container.getHost(), container.getMappedPort(5432), database);
@@ -89,43 +90,44 @@ public final class PostgresTestDatabase {
   }
 
   /**
-   * Opens a connection as the migration role. Only for assertions the runtime role is deliberately
-   * unable to make (for example reading the migration history).
+   * Abre uma conexão como a role de migrations. Só para conferências que a role de runtime, de
+   * propósito, não consegue fazer (por exemplo, ler o histórico das migrations).
    */
   public Connection connectAsMigrationRole() throws SQLException {
     return DriverManager.getConnection(jdbcUrl(), MIGRATION_ROLE, migrationPassword);
   }
 
   /**
-   * Opens a connection as the container superuser, which bypasses Row-Level Security and every
-   * privilege check.
+   * Abre uma conexão como o superusuário do contêiner, que contorna a Row-Level Security e toda
+   * conferência de privilégio.
    *
-   * <p>Only for two purposes that no application role can serve: seeding fixture rows into tables
-   * under {@code FORCE ROW LEVEL SECURITY} that no role may write without a tenant (the role that
-   * writes them in production does not exist yet), and building a deliberately broken database-wide
-   * state inside a transaction the test rolls back. Never for an assertion about what an
-   * application role can do.
+   * <p>Serve a três propósitos que role nenhuma da aplicação atende: preparar dados em tabelas sob
+   * {@code FORCE ROW LEVEL SECURITY} sem passar pelos casos de uso de produção; ler de volta o que
+   * foi gravado, sem depender do código testado; e montar, numa transação que o teste desfaz, um
+   * estado do banco quebrado de propósito. Nunca para uma afirmação sobre o que uma role da
+   * aplicação consegue fazer.
    */
   public Connection connectAsSuperuser() throws SQLException {
     return DriverManager.getConnection(jdbcUrl(), container.getUsername(), container.getPassword());
   }
 
   /**
-   * Creates a schema for test fixtures, owned by the migration role and usable by the runtime role,
-   * exactly as the provisioning script prepares {@code public}.
+   * Cria um schema para exemplos de teste, com a role de migrations como dona e uso liberado para a
+   * role de runtime, exatamente como o script de preparação faz com {@code public}.
    *
-   * <p>Needs the container superuser on purpose: the migration role has no {@code CREATE} on the
-   * database, and granting it one only for tests would make the tests run under a weaker privilege
-   * model than production. Fixtures live outside {@code public} so that the catalog conformance
-   * test of the application schema never sees them, and so that deliberately broken fixtures can
-   * prove that the conformance checks detect what they claim to detect.
+   * <p>Precisa do superusuário do contêiner de propósito: a role de migrations não tem {@code
+   * CREATE} no banco, e conceder um só para os testes os faria rodar sob um modelo de privilégios
+   * mais fraco que o de produção. Os exemplos ficam fora de {@code public} para a conferência do
+   * catálogo do schema da aplicação nunca os ver, e para exemplos quebrados de propósito poderem
+   * provar que as conferências detectam o que dizem detectar.
    */
   public void createFixtureSchema(String schema) throws SQLException {
     if (!schema.matches("fixture_[a-z_]+")) {
       throw new IllegalArgumentException("Fixture schemas are named fixture_<purpose>: " + schema);
     }
-    // Recorded before the schema exists, so a check that lists relations first and reads this set
-    // afterwards never mistakes a fixture being created concurrently for an application schema.
+    // Registrado antes de o schema existir, então uma conferência que lista as relações primeiro e
+    // lê este conjunto depois nunca confunde um exemplo sendo criado ao mesmo tempo com um schema
+    // da aplicação.
     fixtureSchemas.add(schema);
     try (Connection connection = connectAsSuperuser();
         java.sql.Statement statement = connection.createStatement()) {
@@ -136,11 +138,11 @@ public final class PostgresTestDatabase {
   }
 
   /**
-   * The schemas created by {@link #createFixtureSchema} in this JVM, and only those.
+   * Os schemas criados por {@link #createFixtureSchema} nesta JVM, e só eles.
    *
-   * <p>The check that no application relation lives outside the verified schemas excludes exactly
-   * these names. Excluding every name that looks like a fixture would let a migration hide a table
-   * from the isolation checks by naming its schema {@code fixture_something}.
+   * <p>A conferência de que nenhuma relação da aplicação fica fora dos schemas verificados exclui
+   * exatamente estes nomes. Excluir todo nome que pareça de exemplo deixaria uma migration esconder
+   * uma tabela das conferências de isolamento chamando o schema dela de {@code fixture_something}.
    */
   public Set<String> fixtureSchemas() {
     return Set.copyOf(fixtureSchemas);
@@ -148,8 +150,8 @@ public final class PostgresTestDatabase {
 
   private static PostgresTestDatabase start() {
     PostgresTestDatabase database = provision();
-    // Migrated once per JVM by the migration job's own code, as the migration role, before any
-    // application context starts: the application never migrates (GOV-36).
+    // Migrado uma vez por JVM pelo próprio código do job de migração, como a role de migrations,
+    // antes de qualquer contexto da aplicação iniciar: a aplicação nunca migra (GOV-36).
     DatabaseMigrations.apply(
         database.jdbcUrl(),
         MIGRATION_ROLE,
@@ -159,7 +161,7 @@ public final class PostgresTestDatabase {
   }
 
   private static PostgresTestDatabase provision() {
-    // Credentials are generated per JVM: nothing reusable is ever written to the repository.
+    // As credenciais são geradas por JVM: nada reaproveitável é gravado no repositório.
     String migrationPassword = randomSecret();
     String runtimePassword = randomSecret();
     Path provisioningScript = RepositoryFiles.resolve(ROLE_PROVISIONING_SCRIPT);
@@ -184,7 +186,10 @@ public final class PostgresTestDatabase {
     return HexFormat.of().formatHex(bytes);
   }
 
-  /** Initialization-on-demand holder: thread-safe lazy start without explicit locking. */
+  /**
+   * Classe que guarda a instância e só é carregada no primeiro uso: início tardio e seguro entre
+   * threads, sem lock explícito.
+   */
   private static final class Holder {
     private static final PostgresTestDatabase INSTANCE = start();
   }

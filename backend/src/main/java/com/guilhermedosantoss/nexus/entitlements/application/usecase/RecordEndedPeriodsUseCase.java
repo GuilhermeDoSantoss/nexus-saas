@@ -4,23 +4,23 @@ import com.guilhermedosantoss.nexus.shared.application.dto.TenantContext;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UnitUseCase;
 
 /**
- * Writes, in the tenant transaction that is already open, that the paid periods of the organization
- * that are over ended ({@code PAY-06}, ADR-012, decision D2).
+ * Grava, na transação de tenant que já está aberta, que terminaram os períodos pagos da organização
+ * que já acabaram ({@code PAY-06}, ADR-012, decisão D2).
  *
- * <p><b>Two callers, one record.</b> The platform's routine does it for everybody ({@link
- * RecordPlanExpirationUseCase}), and the purchase of another period does it for whoever buys before
- * the routine got there. Whoever comes first writes it, and the other finds nothing to write.
+ * <p><b>Dois a chamar, um registro.</b> A rotina da plataforma faz isto para todas ({@link
+ * RecordPlanExpirationUseCase}), e a compra de outro período o faz para quem compra antes de a
+ * rotina chegar lá. Quem vem primeiro grava, e o outro não encontra o que gravar.
  *
- * <p><b>Why a purchase does it.</b> The period it buys only begins in the confirmation of the
- * payment, another transaction, which can come before the next round of the routine. Recorded here,
- * the end of a plan is in the trail before the beginning of the next one. For that the purchase
- * asks <em>after</em> it was told that no paid period is in force ({@link
- * IsPaidPlanInForceUseCase}): the clock is read again, later, so what was over for that answer is
- * over here too. The confirmation itself could not do it: events of one transaction have the same
- * instant, and the trail would show them in any order.
+ * <p><b>Por que uma compra faz isto.</b> O período que ela compra só começa na confirmação do
+ * pagamento, outra transação, que pode vir antes da próxima rodada da rotina. Registrado aqui, o
+ * fim de um plano está na trilha antes do começo do seguinte. Para isso, a compra pergunta
+ * <em>depois</em> de saber que nenhum período pago está em vigor ({@link
+ * IsPaidPlanInForceUseCase}): o relógio é lido de novo, mais tarde, então o que já tinha acabado
+ * para aquela resposta também acabou aqui. A própria confirmação não poderia fazê-lo: os eventos de
+ * uma transação têm o mesmo instante, e a trilha os mostraria em qualquer ordem.
  *
- * <p>Joins the caller's read-write tenant transaction and never opens one; called outside one, it
- * fails before touching the database. The wait for a period that another transaction is changing is
- * bounded; past the bound the call fails as a transient error.
+ * <p>Participa da transação de tenant de leitura e escrita de quem chama e nunca abre uma; chamado
+ * fora de uma, falha antes de tocar no banco. A espera por um período que outra transação está
+ * alterando é limitada; passado o limite, a chamada falha como erro passageiro.
  */
 public interface RecordEndedPeriodsUseCase extends UnitUseCase<TenantContext> {}

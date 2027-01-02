@@ -1,16 +1,16 @@
 /**
- * What the parts of the tasks screen share: how a state is written, which changes of state are
- * offered from each one, what counts as late, and the texts of the refusals.
+ * O que as partes da tela de tarefas compartilham: como uma situação é escrita, que mudanças são
+ * oferecidas a partir de cada uma, o que conta como atraso, e os textos das recusas.
  *
- * The life cycle is the one the backend applies (TaskStatus, docs/architecture/TASKS.md, section
- * 2), copied here for the screen: a button that can only be refused is not offered. The backend
- * judges every change again, on the state the task has at that moment.
+ * O ciclo de vida é o que o backend aplica (TaskStatus, docs/architecture/TASKS.md, seção 2),
+ * copiado aqui para a tela: um botão que só pode ser recusado não é oferecido. O backend julga toda
+ * mudança de novo, sobre a situação que a tarefa tem naquele momento.
  *
- *   A fazer        starts, or is cancelled
- *   Em andamento   is finished, blocked, sent back to "A fazer", or cancelled
- *   Bloqueada      is resumed, finished, or cancelled
- *   Concluída      is reopened, and nothing else
- *   Cancelada      is over: nothing leaves it
+ *   A fazer        começa, ou é cancelada
+ *   Em andamento   é concluída, bloqueada, devolvida para "A fazer", ou cancelada
+ *   Bloqueada      é retomada, concluída, ou cancelada
+ *   Concluída      é reaberta, e nada mais
+ *   Cancelada      acabou: nada sai dela
  */
 import { ApiError } from '../../shared/api/problem.js';
 import { today } from '../../shared/utils/dates.js';
@@ -21,24 +21,24 @@ import { DESCRIPTION_MAX_LENGTH, PROJECT_MESSAGES } from './project-view.js';
 /** @typedef {import('./tasks-api.js').Task} Task */
 /** @typedef {import('./tasks-api.js').TaskStatus} TaskStatus */
 
-/** The longest title the API accepts (openapi/nexus-api.yaml). */
+/** O título mais longo que a API aceita (openapi/nexus-api.yaml). */
 export const TITLE_MAX_LENGTH = 150;
 
 /**
- * A change of state a person may ask for.
+ * Uma mudança de situação que a pessoa pode pedir.
  *
  * @typedef {object} TaskMove
- * @property {TaskStatus} to the state it leads to
- * @property {string} label the words of the button
- * @property {string} done what is said once it was made
+ * @property {TaskStatus} to a situação a que ela leva
+ * @property {string} label as palavras do botão
+ * @property {string} done o que se diz depois que ela foi feita
  */
 
 /**
- * The states, in the order a task goes through them, which is the order of the columns. Their
- * names are shared with the indicators of the organization (task-statuses.js).
+ * As situações, na ordem em que uma tarefa passa por elas, que é a ordem das colunas. Os nomes são
+ * compartilhados com os indicadores da organização (task-statuses.js).
  *
- * `moves` are the changes offered from the state. The first is the one a person most often wants
- * next, and is the one the entry of a task shows without opening it.
+ * `moves` são as mudanças oferecidas a partir da situação. A primeira é a que a pessoa mais costuma
+ * querer em seguida, e é a que o item de uma tarefa mostra sem abri-la.
  *
  * @type {Record<TaskStatus, { label: string, plural: string, badge: string, moves: TaskMove[] }>}
  */
@@ -78,14 +78,14 @@ const STATUSES = {
   CANCELED: { ...TASK_STATUS_NAMES.CANCELED, badge: '', moves: [] },
 };
 
-/** The states, as the API names them, in the order of the columns. */
+/** As situações, com os nomes da API, na ordem das colunas. */
 export const TASK_STATUS_CODES = /** @type {TaskStatus[]} */ (Object.keys(STATUSES));
 
-/** The states in which the work is not over: the ones in which a due date can be missed. */
+/** As situações em que o trabalho não acabou: aquelas em que um prazo pode ser perdido. */
 const OPEN_STATUSES = new Set(['TODO', 'IN_PROGRESS', 'BLOCKED']);
 
 /**
- * Whether a value is a state the interface knows.
+ * Diz se um valor é uma situação que a interface conhece.
  *
  * @param {unknown} status
  * @returns {status is TaskStatus}
@@ -95,18 +95,18 @@ export function isTaskStatus(status) {
 }
 
 /**
- * The name of a state: "Em andamento".
+ * O nome de uma situação: "Em andamento".
  *
- * @param {unknown} status the state as the API names it
- * @returns {string} a state this version of the interface does not know is said to be unknown,
- *   and no change is offered from it
+ * @param {unknown} status a situação, com o nome da API
+ * @returns {string} de uma situação que esta versão da interface não conhece se diz que é
+ *   desconhecida, e nenhuma mudança é oferecida a partir dela
  */
 export function taskStatusLabel(status) {
   return isTaskStatus(status) ? STATUSES[status].label : 'Situação desconhecida';
 }
 
 /**
- * The name of the group of the tasks in a state: "Concluídas".
+ * O nome do grupo das tarefas em uma situação: "Concluídas".
  *
  * @param {TaskStatus} status
  * @returns {string}
@@ -116,9 +116,9 @@ export function taskStatusPlural(status) {
 }
 
 /**
- * A badge with the state of a task, in words and never by colour alone.
+ * Um selo com a situação de uma tarefa, em palavras e nunca só pela cor.
  *
- * @param {unknown} status the state as the API names it
+ * @param {unknown} status a situação, com o nome da API
  * @returns {HTMLElement}
  */
 export function taskStatusBadge(status) {
@@ -130,51 +130,53 @@ export function taskStatusBadge(status) {
 }
 
 /**
- * The changes of state the life cycle allows from a state.
+ * As mudanças de situação que o ciclo de vida permite a partir de uma.
  *
- * @param {unknown} status the state as the API names it
- * @returns {TaskMove[]} the usual next step first; empty for a state nothing leaves
+ * @param {unknown} status a situação, com o nome da API
+ * @returns {TaskMove[]} o próximo passo habitual primeiro; vazio para uma situação da qual nada sai
  */
 export function movesFrom(status) {
   return isTaskStatus(status) ? STATUSES[status].moves : [];
 }
 
 /**
- * Whether a task missed its due date: the day has passed and the work is not over.
+ * Diz se uma tarefa perdeu o prazo: o dia passou e o trabalho não acabou.
  *
- * The API does not say it: the due date is a day of the calendar, and which day is today depends
- * on where the person is. A task is not late on the day it is due.
+ * A API não diz isso: o prazo é um dia do calendário, e que dia é hoje depende de onde a pessoa
+ * está. Uma tarefa não está atrasada no dia em que vence.
  *
  * @param {Pick<Task, 'status' | 'dueDate'>} task
- * @param {string} [day] the day to compare with, `AAAA-MM-DD`; defaults to today
+ * @param {string} [day] o dia com que comparar, `AAAA-MM-DD`; por padrão, hoje
  * @returns {boolean}
  */
 export function isOverdue({ status, dueDate }, day = today()) {
   return typeof dueDate === 'string' && OPEN_STATUSES.has(status) && dueDate < day;
 }
 
-/** The mark of a task that missed its due date. */
+/** A marca de uma tarefa que perdeu o prazo. */
 export const overdueBadge = () =>
   el('span', { className: 'badge nx-badge nx-badge--danger', text: 'Atrasada' });
 
 /**
- * Checks a title before it is sent, for an immediate answer.
+ * Confere um título antes de ele ser enviado, para responder na hora.
  *
- * @param {string} title the title, already normalized
- * @returns {string | null} what to tell the person, or null when the title can be sent
+ * @param {string} title o título, já normalizado
+ * @returns {string | null} o que dizer à pessoa, ou null quando o título pode ser enviado
  */
 export function titleProblem(title) {
   if (title === '') {
     return 'Informe o título da tarefa.';
   }
-  // Counted in characters as a person sees them, as the API counts them.
+  // Contado em caracteres como a pessoa os vê, que é como a API conta.
   if (Array.from(title).length > TITLE_MAX_LENGTH) {
     return `O título pode ter até ${TITLE_MAX_LENGTH} caracteres.`;
   }
   return null;
 }
 
-/** The fields of a task the API may refuse by code, and what to tell the person about each. */
+/**
+ * Os campos de uma tarefa que a API pode recusar por código, e o que dizer à pessoa sobre cada um.
+ */
 export const TASK_FIELDS_BY_CODE = {
   'task.invalid_title': {
     field: 'title',
@@ -200,8 +202,8 @@ export const TASK_FIELDS_BY_CODE = {
 };
 
 /**
- * Texts for the refusals of a change to a task, by error code. Each is shown in a notice over the
- * page or inside a dialog and has to be true in both.
+ * Textos das recusas de uma mudança em uma tarefa, por código de erro. Cada um aparece em um aviso
+ * sobre a página ou dentro de um diálogo, e tem de ser verdadeiro nos dois.
  */
 export const TASK_MESSAGES = {
   'project.archived': {
@@ -213,8 +215,8 @@ export const TASK_MESSAGES = {
     title: 'Não encontramos esta tarefa',
     message: 'Ela não está entre as tarefas deste projeto. Nada foi alterado.',
   },
-  // A change of state meets this one only on reopening: the state sent is the only field, and the
-  // assignee is judged again when the work resumes.
+  // Uma mudança de situação só encontra este ao reabrir: a situação enviada é o único campo, e o
+  // responsável é julgado de novo quando o trabalho recomeça.
   'task.assignee_not_eligible': {
     title: 'O responsável não pode receber esta tarefa de volta',
     message:
@@ -228,14 +230,14 @@ export const TASK_MESSAGES = {
 };
 
 /**
- * Whether a change was refused because the task is no longer as the person saw it.
+ * Diz se uma mudança foi recusada porque a tarefa não está mais como a pessoa a viu.
  *
- * Two refusals say it. `412` compares the version, and is judged last. Before it, the backend
- * judges the change of state against the state the task has now: "bloquear" asked for on a task
- * somebody else has just finished is refused as a change the life cycle does not allow, although
- * what happened is that the task moved.
+ * Duas recusas dizem isso. O `412` compara a versão, e é julgado por último. Antes dele, o backend
+ * julga a mudança contra a situação que a tarefa tem agora: "bloquear" pedido em uma tarefa que
+ * outra pessoa acabou de concluir é recusado como mudança que o ciclo de vida não permite, embora o
+ * que aconteceu tenha sido a tarefa andar.
  *
- * @param {unknown} error what the request threw
+ * @param {unknown} error o que a requisição lançou
  * @returns {boolean}
  */
 export function isSuperseded(error) {

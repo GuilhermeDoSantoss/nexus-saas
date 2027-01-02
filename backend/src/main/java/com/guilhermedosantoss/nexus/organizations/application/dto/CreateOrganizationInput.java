@@ -4,10 +4,10 @@ import com.guilhermedosantoss.nexus.shared.application.dto.AuthenticatedIdentity
 import java.util.Objects;
 
 /**
- * Request to create an organization, as the HTTP edge received it.
+ * Pedido para criar uma organização, como a borda HTTP o recebeu.
  *
- * <p>The creator is the identity of the session, resolved by {@code access}; the key, name and slug
- * are raw text, validated and normalized by the use case through the domain value objects.
+ * <p>Quem cria é a identidade da sessão, resolvida por {@code access}; a chave, o nome e o slug são
+ * texto bruto, validado e normalizado pelo caso de uso com os objetos de valor do domínio.
  */
 public record CreateOrganizationInput(
     AuthenticatedIdentity creator, String idempotencyKey, String name, String slug) {
@@ -16,8 +16,8 @@ public record CreateOrganizationInput(
     Objects.requireNonNull(creator, "creator");
   }
 
-  // Creator only: the name and the slug are customer data and stay out of logs, the same rule as
-  // Organization#toString; the raw idempotency key is not printed either.
+  // Só quem cria: o nome e o slug são dados do cliente e ficam fora dos logs, a mesma regra de
+  // Organization#toString; a chave de idempotência bruta também não é impressa.
   @Override
   public String toString() {
     return "CreateOrganizationInput[creator=" + creator + "]";

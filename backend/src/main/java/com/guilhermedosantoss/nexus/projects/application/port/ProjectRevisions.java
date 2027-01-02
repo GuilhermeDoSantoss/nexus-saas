@@ -8,62 +8,63 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Revision of a project's name and description (PRJ-03) and its archiving (PRJ-04).
+ * A revisão do nome e da descrição de um projeto (PRJ-03) e o arquivamento dele (PRJ-04).
  *
- * <p>Every method runs inside the read-write tenant transaction of the project's organization and
- * fails outside one.
+ * <p>Todo método roda dentro da transação de tenant de escrita da organização do projeto e falha
+ * fora de uma.
  *
- * <p><b>Lock order.</b> {@link #lockForChange} takes the project row first, before the caller locks
- * its membership: the global order of ADR-006 puts {@code projects} before {@code memberships}, and
- * {@code memberships} before {@code project_members} and {@code tasks}. Any flow that changes a
- * project's assignments (PRJ-05) must lock the project row first as well; that is what keeps the
- * assignment read here valid until commit without locking the assignment row itself.
+ * <p><b>Ordem de locks.</b> {@link #lockForChange} pega primeiro a linha do projeto, antes de quem
+ * chama travar a própria membership: a ordem global da ADR-006 põe {@code projects} antes de {@code
+ * memberships}, e {@code memberships} antes de {@code project_members} e {@code tasks}. Todo fluxo
+ * que muda os participantes de um projeto (PRJ-05) também tem de travar primeiro a linha do
+ * projeto; é isso que mantém a participação lida aqui válida até a confirmação, sem travar a
+ * própria linha dela.
  */
 public interface ProjectRevisions {
 
   /**
-   * The project, locked against concurrent changes until the transaction ends, with whether {@code
-   * changer} is assigned to it; empty when no project of the organization has that identifier.
+   * O projeto, travado contra mudanças simultâneas até a transação terminar, e se {@code changer}
+   * participa dele; vazio quando nenhum projeto da organização tem esse identificador.
    */
   Optional<LockedProject> lockForChange(TenantId tenantId, ProjectId projectId, IdentityId changer);
 
   /**
-   * Stores the revised name and description, only if the stored version is still {@code
-   * readVersion}: the comparison is part of the update itself, so no change is silently lost. The
-   * database moves the version and the change time.
+   * Grava o nome e a descrição revistos, só se a versão gravada ainda é {@code readVersion}: a
+   * comparação faz parte da própria atualização, então nenhuma mudança se perde em silêncio. É o
+   * banco que avança a versão e a data da mudança.
    *
-   * @return the new version and change time, or empty when the version no longer matched
+   * @return a nova versão e a data da mudança, ou vazio quando a versão não correspondia mais
    */
   Optional<Revision> revise(Project revised, long readVersion);
 
   /**
-   * The project locked for share with the writer's assignment, for a change of its tasks ({@code
-   * TSK-02}): other task writers of the same project pass, while a change or an archive of the
-   * project (which lock it for update) waits until this transaction ends. That is what keeps a task
-   * from being written into a project archived in the meantime. Same bound on the wait as {@link
-   * #lockForChange}.
+   * O projeto com lock compartilhado e a participação de quem grava, para uma mudança nas tarefas
+   * dele ({@code TSK-02}): outros que gravam tarefas do mesmo projeto passam, enquanto uma mudança
+   * ou um arquivamento do projeto (que o travam para atualização) esperam até esta transação
+   * terminar. É isso que impede uma tarefa de ser gravada num projeto arquivado nesse meio-tempo. O
+   * limite da espera é o mesmo de {@link #lockForChange}.
    *
-   * @return empty when no project of the organization has that identifier
+   * @return vazio quando nenhum projeto da organização tem esse identificador
    */
   Optional<LockedProject> lockAgainstArchive(
       TenantId tenantId, ProjectId projectId, IdentityId writer);
 
   /**
-   * Stores the archiving of a project, only if the stored version is still {@code readVersion}. The
-   * database stamps when it was archived and moves the version and the change time.
+   * Grava o arquivamento de um projeto, só se a versão gravada ainda é {@code readVersion}. É o
+   * banco que carimba quando ele foi arquivado e avança a versão e a data da mudança.
    *
-   * @return the new version and change time, or empty when the version no longer matched
+   * @return a nova versão e a data da mudança, ou vazio quando a versão não correspondia mais
    */
   Optional<Revision> archive(Project archived, long readVersion);
 
   /**
-   * A project read for change.
+   * Um projeto lido para ser mudado.
    *
-   * @param project the stored project
-   * @param version its stored version
-   * @param createdAt the database's time of its creation
-   * @param updatedAt the database's time of its last revision
-   * @param changerAssigned whether the member changing it takes part in it
+   * @param project o projeto gravado
+   * @param version a versão gravada dele
+   * @param createdAt a hora do banco na criação dele
+   * @param updatedAt a hora do banco na última revisão dele
+   * @param changerAssigned se o membro que o muda participa dele
    */
   record LockedProject(
       Project project,
@@ -73,10 +74,10 @@ public interface ProjectRevisions {
       boolean changerAssigned) {}
 
   /**
-   * What the database stored for a revision.
+   * O que o banco gravou de uma revisão.
    *
-   * @param version the new version
-   * @param updatedAt the database's time of the revision
+   * @param version a nova versão
+   * @param updatedAt a hora do banco na revisão
    */
   record Revision(long version, Instant updatedAt) {}
 }

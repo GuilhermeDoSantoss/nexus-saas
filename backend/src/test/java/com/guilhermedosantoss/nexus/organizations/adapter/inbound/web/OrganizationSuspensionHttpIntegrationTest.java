@@ -51,13 +51,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * What a suspension does to the people and integrations of an organization ({@code ORG-04}, {@code
- * GOV-21}), over real HTTP, with the suspension and reactivation made by the operator runbook
- * against PostgreSQL.
+ * O que uma suspensão faz com as pessoas e as integrações de uma organização ({@code ORG-04},
+ * {@code GOV-21}), por HTTP real, com a suspensão e a reativação feitas pelo runbook do operador no
+ * PostgreSQL.
  *
- * <p>Organization A on FREE: an OWNER, a MEMBER, a former member whose membership was revoked, one
- * project with one task, a pending invitation and a linked integration client. Organization B,
- * active, belongs to someone else. Every session is opened before the suspension.
+ * <p>Organização A no FREE: um OWNER, um MEMBER, um ex-membro cuja membership foi revogada, um
+ * projeto com uma tarefa, um convite pendente e um cliente de integração vinculado. A organização
+ * B, ativa, é de outra pessoa. Toda sessão é aberta antes da suspensão.
  */
 @IntegrationTest
 class OrganizationSuspensionHttpIntegrationTest {
@@ -134,14 +134,14 @@ class OrganizationSuspensionHttpIntegrationTest {
   }
 
   /**
-   * Every business operation of open sessions and of the integration is refused, the organization
-   * stays listed as SUSPENDED, nothing is written, and B is unaffected.
+   * Toda operação de negócio das sessões abertas e da integração é recusada, a organização continua
+   * na lista como SUSPENDED, nada é gravado, e B não é afetada.
    */
   @Test
   void aSuspensionRefusesEveryBusinessOperationOfOpenSessionsAndIntegrations() throws SQLException {
     suspend();
-    // Taken after the suspension, which writes its own audit event: what follows must write
-    // nothing.
+    // Lido depois da suspensão, que grava o próprio evento de auditoria: o que vem a seguir não
+    // pode gravar nada.
     Map<String, Long> before = footprint(a);
 
     HttpResponse<String> listed = owner.get(OrganizationAPI.PATH);
@@ -197,7 +197,7 @@ class OrganizationSuspensionHttpIntegrationTest {
         .isEqualTo(201);
   }
 
-  /** An invitation cannot be accepted while suspended, and still can after the reactivation. */
+  /** Um convite não pode ser aceito durante a suspensão, e ainda pode depois da reativação. */
   @Test
   void anInvitationWaitsForTheReactivation() throws SQLException {
     BrowserSession invitee = signIn(inviteeEmail);
@@ -213,8 +213,8 @@ class OrganizationSuspensionHttpIntegrationTest {
   }
 
   /**
-   * The reactivation gives back exactly the access each person had: the same sessions work again,
-   * the former member stays out, roles are unchanged, the integration reads again.
+   * A reativação devolve exatamente o acesso que cada pessoa tinha: as mesmas sessões voltam a
+   * funcionar, o ex-membro continua de fora, os papéis não mudam, a integração volta a ler.
    */
   @Test
   void theReactivationRestoresTheSameAccessAndNothingMore() throws SQLException {
@@ -240,8 +240,8 @@ class OrganizationSuspensionHttpIntegrationTest {
                 .statusCode())
         .isEqualTo(200);
 
-    // The owner reads both changes in the trail, done by the platform's operator team: the kind
-    // is said, and the operator's own identifier and name are not shown.
+    // O OWNER lê as duas mudanças na trilha, feitas pela equipe de operação da plataforma: o tipo
+    // do autor é dito, e o identificador e o nome do próprio operador não são mostrados.
     JsonNode items =
         JSON.readTree(
                 owner
@@ -270,8 +270,8 @@ class OrganizationSuspensionHttpIntegrationTest {
   }
 
   /**
-   * The PRO period runs by the calendar during the suspension: the suspension does not touch the
-   * subscription, and an organization whose PRO ended while suspended comes back on FREE.
+   * O período do PRO corre pelo calendário durante a suspensão: ela não toca a assinatura, e uma
+   * organização cujo PRO terminou nesse meio-tempo volta no FREE.
    */
   @Test
   void aProPeriodEndedDuringTheSuspensionComesBackOnFree() throws SQLException {
@@ -286,7 +286,7 @@ class OrganizationSuspensionHttpIntegrationTest {
     assertThat(subscriptions(a))
         .as("the suspension does not touch the subscription")
         .isEqualTo(subscriptionsBefore);
-    // The calendar passes while the organization is suspended: the PRO period ends.
+    // O calendário passa enquanto a organização está suspensa: o período do PRO termina.
     superuser(
         "update public.subscriptions set ends_at = ? where tenant_id = ? and plan_code = 'PRO'",
         Timestamp.from(now.minus(1, ChronoUnit.HOURS)),
@@ -298,15 +298,16 @@ class OrganizationSuspensionHttpIntegrationTest {
   }
 
   /**
-   * Project creations racing a suspension: each answer is a creation, the quota limit or the
-   * suspension; the counter always equals the active projects; every request sent after the
-   * suspension committed is refused.
+   * Criações de projeto disputando com uma suspensão: cada resposta é uma criação, o limite da
+   * quota ou a suspensão; o contador é sempre igual ao número de projetos ativos; toda requisição
+   * enviada depois da confirmação da suspensão é recusada.
    */
   @Test
   void creationsRacingASuspensionLeaveTheQuotaConsistent() throws Exception {
     String projects = OrganizationAPI.PATH + "/" + a + "/projects";
-    // One immutable copy of the owner's cookies and CSRF token for every racing request: the
-    // browser helper's cookie store is not meant for concurrent use.
+    // Uma cópia imutável dos cookies e do token de CSRF do OWNER para todas as requisições
+    // concorrentes: o armazenamento de cookies do auxiliar de navegador não foi feito para uso
+    // simultâneo.
     owner.get(BrowserSession.SESSION_PATH);
     String csrf = owner.cookie(BrowserSession.CSRF_COOKIE).orElseThrow();
     Map<String, String> headers =
@@ -362,9 +363,9 @@ class OrganizationSuspensionHttpIntegrationTest {
                 a.value()));
   }
 
-  // ------------------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------------------------ auxiliares
 
-  // Made by a registered operator with their own login, as the runbook prescribes (GOV-35).
+  // Feita por um operador registrado, com o próprio login, como o runbook manda (GOV-35).
   private void suspend() throws SQLException {
     operator.suspend(a.value(), "TERMS_VIOLATION", "OPS-HTTP-0001");
   }
@@ -412,7 +413,7 @@ class OrganizationSuspensionHttpIntegrationTest {
         null);
   }
 
-  // A change with the session's CSRF token, an optional JSON body and an optional If-Match.
+  // Uma mudança com o token de CSRF da sessão, um corpo JSON opcional e um If-Match opcional.
   private static HttpResponse<String> write(
       BrowserSession browser, String method, String path, String body, String ifMatch) {
     if (browser.cookie(BrowserSession.CSRF_COOKIE).isEmpty()) {
@@ -449,8 +450,8 @@ class OrganizationSuspensionHttpIntegrationTest {
     return rows.toString();
   }
 
-  // One fixed statement over every table the suspension must leave untouched: row count and a
-  // checksum of the content per table, the organization bound once per table as a parameter.
+  // Um comando fixo sobre toda tabela que a suspensão tem de deixar intacta: o número de linhas e
+  // um checksum do conteúdo por tabela, com a organização ligada uma vez por tabela como parâmetro.
   private static final String FOOTPRINT =
       "select 'memberships', count(*), coalesce(sum(hashtext(t::text)), 0) from public.memberships t where t.tenant_id = ?"
           + " union all select 'invitations', count(*), coalesce(sum(hashtext(t::text)), 0) from public.invitations t where t.tenant_id = ?"

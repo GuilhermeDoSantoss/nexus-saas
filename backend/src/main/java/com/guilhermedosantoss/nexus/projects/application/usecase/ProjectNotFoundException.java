@@ -5,18 +5,18 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * No project the caller may read has this identifier in the organization of the route (FR-PRJ-04).
+ * Nenhum projeto que quem chama pode ler tem este identificador na organização da rota (FR-PRJ-04).
  *
- * <p>One answer for three situations on purpose: the project does not exist, belongs to another
- * organization (Row-Level Security hides it), or exists but the caller is not allowed to see it
- * (MANAGER, MEMBER or VIEWER not assigned to it). Telling them apart would confirm that a project
- * exists to someone who must not know (ADR-005). Answered as {@code 404}; the detail is constant.
+ * <p>É uma resposta só para três situações, de propósito: o projeto não existe, é de outra
+ * organização (o Row-Level Security o esconde), ou existe e quem chama não pode vê-lo (MANAGER,
+ * MEMBER ou VIEWER que não participa dele). Distingui-las confirmaria que um projeto existe a quem
+ * não deve saber (ADR-005). É respondida como {@code 404}; o detalhe é constante.
  */
 public final class ProjectNotFoundException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Stable code of this failure; part of the public API contract. */
+  /** Código estável desta falha; faz parte do contrato público da API. */
   public static final ErrorCode CODE = ErrorCode.of("project.not_found");
 
   public ProjectNotFoundException() {

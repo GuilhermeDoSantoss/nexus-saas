@@ -5,17 +5,17 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.MemberPairQuer
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * The roles the caller and one other identity hold now in their organization, both memberships
- * locked against change until the end of the current transaction ({@code PRJ-05}).
+ * Os papéis que quem chama e uma outra identidade têm agora na organização deles, com as duas
+ * memberships travadas contra mudança até o fim da transação atual ({@code PRJ-05}).
  *
- * <p>For a capability that acts on another member and must not survive a revocation or demotion of
- * either one that commits during the request: assigning someone to a project needs the caller's
- * authority and the target's active membership to hold at commit. Both rows are locked in one
- * statement, in identity order, the same order member administration uses, so two such requests
- * never wait on each other in a cycle. {@code organizations} owns memberships; other modules ask
- * through this use case and never read the table.
+ * <p>É para uma capacidade que age sobre outro membro e não pode sobreviver a uma revogação ou a um
+ * rebaixamento de qualquer um dos dois confirmado durante a requisição: colocar alguém num projeto
+ * exige que a autoridade de quem chama e a membership ativa do alvo valham na confirmação. As duas
+ * linhas são travadas num comando só, na ordem da identidade, a mesma da administração de membros,
+ * então duas requisições assim nunca esperam uma pela outra em ciclo. {@code organizations} é o
+ * dono das memberships; os outros módulos perguntam por este caso de uso e nunca leem a tabela.
  *
- * <p>Joins the caller's read-write tenant transaction and never opens one. A lock wait past the
- * bound fails as a transient error ({@code 503}).
+ * <p>Participa da transação de tenant de escrita de quem chama e nunca abre uma. Uma espera por
+ * lock além do limite falha com um erro passageiro ({@code 503}).
  */
 public interface LockMemberPairUseCase extends UseCase<MemberPairQuery, LockedMemberPair> {}

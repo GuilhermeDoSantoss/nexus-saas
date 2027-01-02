@@ -12,20 +12,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** What is taken from a message of PagBank (PAY-05), and what is not read as one. */
+/** O que se tira de uma mensagem do PagBank (PAY-05), e o que não é lido como uma. */
 class PagBankMessageTest {
 
   private static final String ORDER = "ORDE_F87334AC-BB8B-42E2-AA85-8579F70AA328";
   private static final PaymentId PAYMENT = PaymentId.generate();
 
-  /** The charge inside has an identifier, a reference, a status and an amount: none is used. */
+  /** A cobrança de dentro tem identificador, referência, situação e valor: nenhum deles é usado. */
   @Test
   void theOrderAndOurIdentifierAreTakenFromTheTopOfTheMessage() {
     assertThat(PagBankMessage.read(PagBankSender.orderPaid(ORDER, PAYMENT.toString())))
         .contains(new PaymentNotification(new ProviderReference(ORDER), Optional.of(PAYMENT)));
   }
 
-  /** The charge may still be one that the platform knows. */
+  /** A cobrança ainda pode ser uma que a plataforma conhece. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -40,7 +40,7 @@ class PagBankMessageTest {
         .contains(new PaymentNotification(new ProviderReference("ORDE_1"), Optional.empty()));
   }
 
-  /** There is nothing that the provider could be asked about. */
+  /** Não há nada sobre o que perguntar ao provedor. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -69,15 +69,15 @@ class PagBankMessageTest {
     assertThat(PagBankMessage.read(json(message))).isEmpty();
   }
 
-  /** Which of the two would count depends on who reads. */
+  /** Qual dos dois valeria depende de quem lê. */
   @Test
   void aRepeatedFieldMakesTheMessageUnreadable() {
     assertThat(PagBankMessage.read(json("{'id': 'ORDE_1', 'id': 'ORDE_2'}"))).isEmpty();
   }
 
   /**
-   * Whoever has one message with the older proof can add bytes at the end and compute the proof of
-   * the result: first the padding of SHA-256, and then whatever they want.
+   * Quem tem uma mensagem com a prova mais antiga pode acrescentar bytes no fim e calcular a prova
+   * do resultado: primeiro o preenchimento do SHA-256 e depois o que quiser.
    */
   @Test
   void whatFollowsTheMessageMakesItUnreadable() {
@@ -106,7 +106,7 @@ class PagBankMessageTest {
     assertThat(PagBankMessage.read(body)).isEmpty();
   }
 
-  /** Nothing that could be an order gets past the proof by looking like the other format. */
+  /** Nada que pudesse ser um pedido passa pela prova por se parecer com o outro formato. */
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -120,7 +120,7 @@ class PagBankMessageTest {
     assertThat(PagBankMessage.isPostTransactional(json(message))).isFalse();
   }
 
-  /** Single quotes, to be readable here. */
+  /** Aspas simples, para dar para ler aqui. */
   private static byte[] json(String message) {
     return message.replace('\'', '"').getBytes(StandardCharsets.UTF_8);
   }

@@ -1,23 +1,23 @@
 package com.guilhermedosantoss.nexus.projects.application.dto;
 
 /**
- * The numbers of the work a member may read in one organization ({@code WEB-05}), taken from one
- * snapshot.
+ * Os números do trabalho que um membro pode ler em uma organização ({@code WEB-05}), tirados de uma
+ * fotografia só.
  *
- * <p>The tasks counted are those of <em>active</em> projects only. An archived project is read-only
- * ({@code FR-PRJ-07}): a task left open or overdue in it can no longer be worked on, and counting
- * it would keep on the screen, forever, a warning nobody can resolve.
+ * <p>As tarefas contadas são só as de projetos <em>ativos</em>. Um projeto arquivado é só de
+ * leitura ({@code FR-PRJ-07}): uma tarefa deixada aberta ou atrasada nele não pode mais ser
+ * trabalhada, e contá-la manteria na tela, para sempre, um aviso que ninguém pode resolver.
  *
- * @param activeProjects readable projects that are active
- * @param archivedProjects readable projects that are archived; tells an organization that never had
- *     a project from one that finished the ones it had
- * @param todo tasks in {@code TODO}
- * @param inProgress tasks in {@code IN_PROGRESS}
- * @param blocked tasks in {@code BLOCKED}
- * @param done tasks in {@code DONE}
- * @param canceled tasks in {@code CANCELED}; neither pending nor done
- * @param overdue open tasks whose due date is before the reader's day; they are also counted in
- *     their own status, so this is a part of the open ones and never an addition to them
+ * @param activeProjects os projetos que podem ser lidos e estão ativos
+ * @param archivedProjects os projetos que podem ser lidos e estão arquivados; distingue uma
+ *     organização que nunca teve projeto de uma que terminou os que tinha
+ * @param todo as tarefas em {@code TODO}
+ * @param inProgress as tarefas em {@code IN_PROGRESS}
+ * @param blocked as tarefas em {@code BLOCKED}
+ * @param done as tarefas em {@code DONE}
+ * @param canceled as tarefas em {@code CANCELED}; nem pendentes nem concluídas
+ * @param overdue as tarefas abertas cujo prazo é anterior ao dia de quem lê; também são contadas na
+ *     situação delas, então isto é uma parte das abertas e nunca uma soma a elas
  */
 public record WorkIndicators(
     long activeProjects,

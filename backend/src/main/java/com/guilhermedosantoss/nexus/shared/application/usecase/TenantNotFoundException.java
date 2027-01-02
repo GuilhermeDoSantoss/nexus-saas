@@ -5,18 +5,18 @@ import com.guilhermedosantoss.nexus.shared.domain.error.ErrorCode;
 import com.guilhermedosantoss.nexus.shared.domain.error.NexusException;
 
 /**
- * The organization named by the request is not one the identity may act in.
+ * A organização que a requisição nomeia não é uma em que a identidade possa agir.
  *
- * <p>Deliberately one answer for several situations: no membership, a revoked membership, an
- * organization that does not exist, and an organization of somebody else. Telling them apart would
- * let any signed-in person probe which organizations exist and who left which. The detail is
- * constant and never repeats the identifier.
+ * <p>De propósito, é uma resposta só para várias situações: nenhuma membership, uma membership
+ * revogada, uma organização que não existe e uma organização de outra pessoa. Distingui-las
+ * permitiria a qualquer pessoa autenticada sondar quais organizações existem e quem saiu de qual. O
+ * texto é constante e nunca repete o identificador.
  */
 public final class TenantNotFoundException extends NexusException {
 
   private static final long serialVersionUID = 1L;
 
-  /** Published in the error catalogue. */
+  /** Publicado no catálogo de erros. */
   public static final ErrorCode CODE = ErrorCode.of("tenant.not_found");
 
   public TenantNotFoundException() {

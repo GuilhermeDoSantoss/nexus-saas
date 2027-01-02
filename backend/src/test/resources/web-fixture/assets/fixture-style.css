@@ -1,5 +1,8 @@
-/* Stands in for a built style sheet: the backend tests only prove how the file is delivered.
-   Forty rules, so the file is larger than the compression threshold, like a real one. */
+/*
+ * Faz as vezes de uma folha de estilos do build: os testes do backend só provam como o arquivo é
+ * entregue. Quarenta regras, para o arquivo passar do tamanho mínimo de compressão, como um de
+ * verdade.
+ */
 body {
   margin: 0;
 }

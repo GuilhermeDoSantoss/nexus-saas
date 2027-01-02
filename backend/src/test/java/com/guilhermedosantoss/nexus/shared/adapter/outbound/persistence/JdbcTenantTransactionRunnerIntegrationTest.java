@@ -33,28 +33,29 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.UnexpectedRollbackException;
 
 /**
- * Proves, against a real PostgreSQL, that a tenant transaction shows exactly one tenant and that
- * nothing of it survives on the connection afterwards.
+ * Prova, num PostgreSQL real, que uma transação de tenant mostra exatamente uma organização e que
+ * nada dela sobrevive na conexão depois.
  *
- * <p><strong>Why a pool of one connection.</strong> Every transaction of this class runs on the
- * same physical connection. If the tenant of one transaction outlived it, the next statement on
- * that connection would see it, so "no leak through the pool" is observed directly instead of being
- * inferred. Each test also checks the backend process id where the reuse matters.
+ * <p><strong>Por que um pool de uma conexão só.</strong> Toda transação desta classe roda na mesma
+ * conexão física. Se a organização de uma transação durasse mais que ela, o comando seguinte nessa
+ * conexão a veria; assim, "nada vaza pelo pool" é observado diretamente, em vez de deduzido. Cada
+ * teste também confere o identificador do processo do servidor onde o reaproveitamento importa.
  *
- * <p><strong>What is observed.</strong> Not only the session setting: the tests read and write a
- * table protected by Row-Level Security, with statements that carry no tenant filter. What a
- * transaction can see is decided by the database alone.
+ * <p><strong>O que é observado.</strong> Não só a configuração da sessão: os testes leem e gravam
+ * uma tabela protegida por Row-Level Security, com comandos que não levam filtro de organização. O
+ * que uma transação consegue ver é decidido só pelo banco.
  *
- * <p>The application context is started only so the migrations (and with them the privileges of the
- * runtime role) are in place. The runner under test is built here over its own pool.
+ * <p>O contexto da aplicação não é o que se testa: as tabelas e os privilégios da role de runtime
+ * já vêm do banco compartilhado, migrado pelo código do job de migração. O executor testado é
+ * montado aqui, sobre um pool próprio.
  */
 @IntegrationTest
 class JdbcTenantTransactionRunnerIntegrationTest {
 
-  /** PostgreSQL SQLSTATE of a row rejected by a Row-Level Security policy. */
+  /** SQLSTATE do PostgreSQL para uma linha recusada por uma política de Row-Level Security. */
   private static final String INSUFFICIENT_PRIVILEGE = "42501";
 
-  /** PostgreSQL SQLSTATE of a write attempted in a read-only transaction. */
+  /** SQLSTATE do PostgreSQL para uma escrita tentada numa transação só de leitura. */
   private static final String READ_ONLY_SQL_TRANSACTION = "25006";
 
   private static HikariDataSource pool;
@@ -74,13 +75,11 @@ class JdbcTenantTransactionRunnerIntegrationTest {
     pool.close();
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // Binding and visibility
-  // ---------------------------------------------------------------------------------------------
+  // ------------------------------------------------------- definição da organização e visibilidade
 
   /**
-   * The very first statement the work issues already runs with the tenant bound, and it runs on the
-   * connection of the transaction even though it goes through a separately created client.
+   * O primeiríssimo comando do trabalho já roda com a organização definida, e na conexão da
+   * transação, mesmo passando por um cliente criado à parte.
    */
   @Test
   void theTenantIsBoundBeforeTheWorkIssuesItsFirstStatement() {
@@ -115,7 +114,7 @@ class JdbcTenantTransactionRunnerIntegrationTest {
         .containsExactly(tenantA.tenantId().value());
   }
 
-  /** {@code WITH CHECK}: a transaction of A cannot plant a row that belongs to B. */
+  /** {@code WITH CHECK}: uma transação de A não consegue plantar uma linha que pertença a B. */
   @Test
   void writingARowOfAnotherTenantIsRejectedByTheDatabase() {
     TenantContext tenantA = newTenant();
@@ -131,8 +130,9 @@ class JdbcTenantTransactionRunnerIntegrationTest {
   }
 
   /**
-   * Fail closed at the database: the same connection, used outside a tenant transaction, sees no
-   * row at all and cannot write one, although rows of a tenant were committed a moment before.
+   * Recusa por segurança no banco: a mesma conexão, usada fora de uma transação de tenant, não vê
+   * linha nenhuma nem consegue gravar uma, embora linhas de uma organização tenham sido confirmadas
+   * um instante antes.
    */
   @Test
   void withoutATenantTransactionNoRowIsVisibleAndNoRowCanBeWritten() {
@@ -146,9 +146,7 @@ class JdbcTenantTransactionRunnerIntegrationTest {
     assertThat(sqlStateOf(failure)).isEqualTo(INSUFFICIENT_PRIVILEGE);
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // Commit, rollback and failures
-  // ---------------------------------------------------------------------------------------------
+  // ------------------------------------------------------------ confirmação, desfazimento e falhas
 
   @Test
   void commitPersistsTheWorkAndLeavesNoTenantOnTheConnection() {
@@ -190,10 +188,10 @@ class JdbcTenantTransactionRunnerIntegrationTest {
   }
 
   /**
-   * A statement fails in the middle and the work swallows the exception. PostgreSQL has already
-   * aborted the transaction and would answer the commit with a rollback that the JDBC driver does
-   * not report. Returning normally would tell the caller that its first write was persisted when it
-   * was not, so the runner must turn that into a failure.
+   * Um comando falha no meio, e o trabalho engole a exceção. O PostgreSQL já abortou a transação e
+   * responderia à confirmação desfazendo tudo, o que o driver JDBC não relata. Retornar normalmente
+   * diria a quem chama que a primeira escrita dele foi gravada, quando não foi; então o executor
+   * tem de transformar isso numa falha.
    */
   @Test
   void aSwallowedStatementFailureCannotTurnIntoASilentCommit() {
@@ -222,7 +220,7 @@ class JdbcTenantTransactionRunnerIntegrationTest {
     assertThat(runner.read(tenant, () -> visibleNotes(jdbc))).isEmpty();
   }
 
-  /** The same protection applies to a transaction that only reads. */
+  /** A mesma proteção vale para uma transação que só lê. */
   @Test
   void aSwallowedStatementFailureIsReportedInAReadOnlyTransactionToo() {
     TenantContext tenant = newTenant();
@@ -240,7 +238,7 @@ class JdbcTenantTransactionRunnerIntegrationTest {
     assertThat(policyTenant(jdbc)).isNull();
   }
 
-  /** The failure happens in the commit itself (deferred constraint), after the work returned. */
+  /** A falha acontece na própria confirmação (constraint adiada), depois de o trabalho retornar. */
   @Test
   void aFailureAtCommitRollsBackAndLeavesNoTenantOnTheConnection() {
     TenantContext tenant = newTenant();
@@ -260,8 +258,8 @@ class JdbcTenantTransactionRunnerIntegrationTest {
   }
 
   /**
-   * The sequence A, B, A on one physical connection: each transaction sees only its tenant, and the
-   * second visit of A sees what A wrote, never what B wrote in between.
+   * A sequência A, B, A numa conexão física só: cada transação vê só a organização dela, e a
+   * segunda passagem de A vê o que A gravou, nunca o que B gravou no meio.
    */
   @Test
   void oneConnectionServesTenantsInSequenceWithoutCarryingAnythingOver() {
@@ -297,7 +295,7 @@ class JdbcTenantTransactionRunnerIntegrationTest {
     assertThat(seenByAOnReturn).containsExactly("A first visit");
   }
 
-  /** After a failed transaction the next tenant on the same connection starts clean. */
+  /** Depois de uma transação que falhou, a próxima organização na mesma conexão começa limpa. */
   @Test
   void theTenantOfAFailedTransactionIsNotInheritedByTheNextOne() {
     TenantContext failing = newTenant();
@@ -316,9 +314,7 @@ class JdbcTenantTransactionRunnerIntegrationTest {
     assertThat(runner.read(next, () -> policyTenant(jdbc))).isEqualTo(next.tenantId().value());
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // Read-only transactions
-  // ---------------------------------------------------------------------------------------------
+  // ---------------------------------------------------------------------- transações só de leitura
 
   @Test
   void aReadOnlyTransactionReadsTheTenantAndRejectsWritesInTheDatabase() {
@@ -340,7 +336,7 @@ class JdbcTenantTransactionRunnerIntegrationTest {
     assertThat(sqlStateOf(failure)).isEqualTo(READ_ONLY_SQL_TRANSACTION);
   }
 
-  /** The read-only mode belongs to the transaction, not to the pooled connection. */
+  /** O modo só de leitura pertence à transação, não à conexão do pool. */
   @Test
   void theConnectionAcceptsWritesAgainAfterAReadOnlyTransaction() {
     TenantContext tenant = newTenant();
@@ -352,14 +348,12 @@ class JdbcTenantTransactionRunnerIntegrationTest {
         .containsExactly("written after a read");
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // Fail closed without a context
-  // ---------------------------------------------------------------------------------------------
+  // ------------------------------------------------------------------------ recusa sem um contexto
 
   /**
-   * The only connection of the pool is held by the test. If the runner asked for a connection
-   * before rejecting the call, it would time out with a different exception; instead it fails at
-   * once and the work never runs.
+   * A única conexão do pool fica com o teste. Se o executor pedisse uma conexão antes de recusar a
+   * chamada, esgotaria o tempo com outra exceção; em vez disso ele falha na hora, e o trabalho
+   * nunca roda.
    */
   @Test
   void aMissingContextIsRejectedBeforeAnyConnectionIsTaken() throws SQLException {
@@ -388,15 +382,13 @@ class JdbcTenantTransactionRunnerIntegrationTest {
     assertThatNullPointerException().isThrownBy(() -> runner.execute(newTenant(), null));
   }
 
-  // ---------------------------------------------------------------------------------------------
-  // Driver requirement
-  // ---------------------------------------------------------------------------------------------
+  // ---------------------------------------------------------------------- exigência sobre o driver
 
   /**
-   * The check that refuses a silently aborted transaction reads the state from the PostgreSQL
-   * driver. A pool or wrapper that hides the driver must not make the runner skip that check: the
-   * transaction fails and nothing is persisted, so the gap is found at the first transaction
-   * instead of at the first swallowed failure in production.
+   * A conferência que recusa uma transação abortada em silêncio lê a situação pelo driver do
+   * PostgreSQL. Um pool ou invólucro que esconda o driver não pode fazer o executor pular essa
+   * conferência: a transação falha e nada é gravado, então a lacuna aparece na primeira transação,
+   * e não na primeira falha engolida em produção.
    */
   @Test
   void aConnectionThatHidesTheDriverFailsTheTransactionInsteadOfSkippingTheCheck() {
@@ -423,8 +415,8 @@ class JdbcTenantTransactionRunnerIntegrationTest {
   }
 
   /**
-   * Returns a connection that behaves like {@code real} but refuses to be unwrapped, as a pool or
-   * proxy unaware of the driver API would.
+   * Devolve uma conexão que se comporta como {@code real}, mas se recusa a ser desembrulhada, como
+   * faria um pool ou proxy que não conhece a API do driver.
    */
   private static Connection hidingTheDriver(Connection real) {
     return (Connection)
@@ -446,7 +438,7 @@ class JdbcTenantTransactionRunnerIntegrationTest {
             });
   }
 
-  /** Returns the SQLSTATE of the SQLException at the root of a Spring data access failure. */
+  /** Devolve o SQLSTATE da SQLException na raiz de uma falha de acesso a dados do Spring. */
   private static String sqlStateOf(Throwable failure) {
     Throwable cause = failure;
     while (cause != null) {

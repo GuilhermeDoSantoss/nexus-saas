@@ -3,14 +3,14 @@ package com.guilhermedosantoss.nexus.entitlements.application.port;
 import com.guilhermedosantoss.nexus.shared.domain.tenant.TenantId;
 
 /**
- * Persistence of an organization's usage counter.
+ * Persistência do contador de consumo de uma organização.
  *
- * <p>Tenant-scoped like {@link SubscriptionRepository}. This port only opens the counter, when the
- * organization is provisioned; reserving and releasing quota under a lock go through {@link
+ * <p>Restrita à organização, como {@link SubscriptionRepository}. Esta porta só abre o contador, na
+ * criação da organização; reservar e devolver vagas sob lock passam por {@link
  * ProjectQuotaRepository} ({@code ENT-02}).
  */
 public interface UsageRepository {
 
-  /** Creates the counter of the organization with zero active projects. */
+  /** Cria o contador da organização com zero projetos ativos. */
   void open(TenantId tenantId);
 }

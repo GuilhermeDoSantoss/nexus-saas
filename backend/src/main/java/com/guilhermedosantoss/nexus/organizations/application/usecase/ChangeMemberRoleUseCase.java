@@ -5,12 +5,12 @@ import com.guilhermedosantoss.nexus.organizations.application.dto.ChangedMember;
 import com.guilhermedosantoss.nexus.shared.application.usecase.UseCase;
 
 /**
- * Gives a member another role ({@code ACC-02}, {@code UC-ACC-06}).
+ * Dá outro papel a um membro ({@code ACC-02}, {@code UC-ACC-06}).
  *
- * <p>OWNER changes any member to any role; ADMIN changes members that are not OWNER to any role but
- * OWNER; nobody else changes roles ({@code GOV-16}, {@code GOV-25} C). The organization never stays
- * without an active OWNER, also under concurrent requests. The change and its audit event, with the
- * previous and the new role, commit together or not at all. Asking for the role the member already
- * has changes and records nothing.
+ * <p>OWNER muda qualquer membro para qualquer papel; ADMIN muda quem não é OWNER para qualquer
+ * papel menos OWNER; ninguém mais muda papéis ({@code GOV-16}, {@code GOV-25} C). A organização
+ * nunca fica sem um OWNER ativo, nem com requisições simultâneas. A mudança e o evento de auditoria
+ * dela, com o papel anterior e o novo, são confirmados juntos ou não acontecem. Pedir o papel que o
+ * membro já tem não muda nem registra nada.
  */
 public interface ChangeMemberRoleUseCase extends UseCase<ChangeMemberRoleCommand, ChangedMember> {}

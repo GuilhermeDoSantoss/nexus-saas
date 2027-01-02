@@ -4,15 +4,14 @@ import com.guilhermedosantoss.nexus.shared.domain.money.Money;
 import java.util.Objects;
 
 /**
- * What one payment of a paid plan costs and how long it lasts ({@code GOV-38}).
+ * Quanto custa um pagamento de um plano pago e quanto ele dura ({@code GOV-38}).
  *
- * <p>One payment buys one period: there is no renewal, no instalment and no proportional amount, so
- * a price and a number of days say everything. Like the limit of a plan, the values are only ever
- * restored from the catalog: this is what makes the backend, and never the browser, the one that
- * says how much is charged.
+ * <p>Um pagamento compra um período: não há renovação, parcela nem valor proporcional, então um
+ * preço e um número de dias dizem tudo. Como o limite de um plano, os valores só são restaurados do
+ * catálogo: é isso que faz ser o backend, e nunca o navegador, quem diz quanto é cobrado.
  *
- * @param price the amount of one payment
- * @param periodDays how many days it pays for, always positive
+ * @param price o valor de um pagamento
+ * @param periodDays por quantos dias ele paga, sempre positivo
  */
 public record PaidTerms(Money price, int periodDays) {
 
