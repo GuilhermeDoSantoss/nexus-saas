@@ -303,10 +303,12 @@ test.describe('organization overview', () => {
         tasks: { todo: 25, inProgress: 0, blocked: 25, done: 50, canceled: 0, overdue: 0 },
       },
     });
+    // A barra entra crescendo: a proporção só existe depois que o crescimento termina.
     const widths = () =>
       progress(page)
         .locator('.nx-share-bar')
-        .evaluate((bar) => {
+        .evaluate(async (bar) => {
+          await Promise.all(bar.getAnimations({ subtree: true }).map(({ finished }) => finished));
           const whole = bar.getBoundingClientRect().width;
           return [...bar.querySelectorAll('rect[class^="nx-share--"]')].map((part) => [
             part.getAttribute('class'),

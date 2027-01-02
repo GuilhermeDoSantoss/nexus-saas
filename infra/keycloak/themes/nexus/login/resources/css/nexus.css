@@ -1,0 +1,300 @@
+/*
+ * A aparência do Nexus nas páginas do provedor de identidade.
+ *
+ * Quem entra sai da página do Nexus, digita a senha aqui e volta. As três telas precisam parecer o
+ * mesmo produto: uma página de senha com outra cara é o que se ensina as pessoas a desconfiar.
+ *
+ * O Keycloak serve esta folha da própria origem, e por isso ela não pode ligar a da aplicação. As
+ * cores e medidas abaixo são as de frontend/src/shared/styles/tokens.css, com os mesmos nomes, e o
+ * teste frontend/tests/unit/login-theme.test.js reprova o build quando um valor deixa de ser igual.
+ *
+ * As classes `pf-v5-*` são do PatternFly, com que o tema pai monta a página.
+ */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'Sora Variable';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../fonts/sora-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+:root {
+  --nx-neutral-0: #fff;
+  --nx-neutral-200: #d6deee;
+  --nx-neutral-400: #808eac;
+  --nx-neutral-500: #586580;
+  --nx-neutral-600: #45516b;
+  --nx-neutral-900: #0f1730;
+  --nx-blue-50: #edf3ff;
+  --nx-blue-500: #3563ff;
+  --nx-blue-600: #1f4bf0;
+  --nx-blue-700: #183bc4;
+  --nx-blue-800: #172f93;
+  --nx-blue-900: #14225f;
+  --nx-blue-950: #0b1437;
+  --nx-red-600: #d6293e;
+  --nx-red-700: #b31c31;
+  --nx-font-sans:
+    'Inter Variable', inter, system-ui, -apple-system, 'Segoe UI', roboto, 'Helvetica Neue', arial,
+    sans-serif;
+  --nx-font-display: 'Sora Variable', var(--nx-font-sans);
+  --nx-radius-md: 0.5625rem;
+  --nx-radius-xl: 1.25rem;
+  --nx-shadow-lg: 0 18px 40px rgb(11 20 55 / 14%), 0 4px 10px rgb(11 20 55 / 6%);
+  --nx-control-height-lg: 2.875rem;
+  --nx-duration-fast: 120ms;
+  --nx-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /*
+   * As variáveis do PatternFly que mudam a página inteira, no lugar de regra por regra. As duas
+   * `dark` são as do texto escuro: o cartão as usa para refazer as cores de texto dentro dele.
+   */
+  --pf-v5-global--Color--dark-100: var(--nx-neutral-900);
+  --pf-v5-global--Color--dark-200: var(--nx-neutral-600);
+  --pf-v5-global--FontFamily--text: var(--nx-font-sans);
+  --pf-v5-global--FontFamily--heading: var(--nx-font-display);
+  --pf-v5-global--primary-color--100: var(--nx-blue-600);
+  --pf-v5-global--primary-color--200: var(--nx-blue-700);
+  --pf-v5-global--link--Color: var(--nx-blue-700);
+  --pf-v5-global--link--Color--hover: var(--nx-blue-800);
+  --pf-v5-global--danger-color--100: var(--nx-red-700);
+  --pf-v5-global--danger-color--200: var(--nx-red-700);
+}
+
+/* ------------------------------------------------------------------------------- fundo da página */
+
+/* O mesmo azul profundo da abertura da página pública. */
+.login-pf body {
+  font-family: var(--nx-font-sans);
+  background: radial-gradient(
+    120% 120% at 88% 0%,
+    var(--nx-blue-700) 0%,
+    var(--nx-blue-900) 45%,
+    var(--nx-blue-950) 100%
+  );
+  background-attachment: fixed;
+}
+
+/*
+ * A malha de pontos ligados, no canto de baixo. Fica em uma camada própria, atrás do conteúdo, e não
+ * no fundo da página: o nome do produto, no alto, continua sobre uma cor que se pode medir.
+ */
+.login-pf body::before {
+  position: fixed;
+  right: -4rem;
+  bottom: -2rem;
+  width: min(42rem, 130vw);
+  aspect-ratio: 560 / 240;
+  pointer-events: none;
+  content: '';
+  background: url('../img/node-field.svg') center / contain no-repeat;
+}
+
+.pf-v5-c-login {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  padding: 2rem 1rem;
+}
+
+.pf-v5-c-login__container {
+  grid-template-columns: minmax(0, 27rem);
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+}
+
+/* ---------------------------------------------------------------------------------------- marca */
+.pf-v5-c-login__header {
+  padding: 0;
+  margin-bottom: 1.5rem;
+}
+
+/*
+ * O tema pai prende esta aparência a um id, com `!important` na cor (que já é a branca). O nome sai
+ * como é escrito, e não em maiúsculas espaçadas.
+ */
+#kc-header-wrapper {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--nx-font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: -0.02em;
+}
+
+#kc-header-wrapper::before {
+  width: 2.25rem;
+  height: 2.25rem;
+  content: '';
+  background: url('../img/nexus-mark.svg') center / contain no-repeat;
+}
+
+/* --------------------------------------------------------------------------------------- cartão */
+.pf-v5-c-login__main {
+  margin-bottom: 0;
+  color: var(--nx-neutral-900);
+  background-color: var(--nx-neutral-0);
+  border-radius: var(--nx-radius-xl);
+  box-shadow: var(--nx-shadow-lg);
+}
+
+.pf-v5-c-login__main-header {
+  padding: 2rem 2rem 0;
+  border-top: 0;
+}
+
+.pf-v5-c-login__main-header .pf-v5-c-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.pf-v5-c-login__main-body {
+  padding: 1.5rem 2rem 2rem;
+}
+
+/* --------------------------------------------------------------------------------------- campos */
+.pf-v5-c-form__label-text {
+  font-weight: 500;
+}
+
+/*
+ * O PatternFly desenha a borda de um campo com dois pseudoelementos, a de baixo mais escura. Aqui a
+ * borda é uma só e fica no próprio campo, na cor de controle (3:1 contra o branco).
+ */
+.pf-v5-c-form-control {
+  min-height: var(--nx-control-height-lg);
+  border: 1px solid var(--nx-neutral-400);
+  border-radius: var(--nx-radius-md);
+  transition:
+    border-color var(--nx-duration-fast) var(--nx-easing-standard),
+    box-shadow var(--nx-duration-fast) var(--nx-easing-standard);
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  border: 0;
+}
+
+.pf-v5-c-form-control:hover {
+  border-color: var(--nx-neutral-500);
+}
+
+.pf-v5-c-form-control.pf-m-error {
+  border-color: var(--nx-red-600);
+}
+
+/* O anel de foco fica no campo inteiro, e não no texto dentro dele. */
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--nx-blue-500);
+  box-shadow:
+    0 0 0 2px var(--nx-neutral-0),
+    0 0 0 4px var(--nx-blue-500);
+}
+
+.pf-v5-c-form-control > input {
+  border-radius: inherit;
+}
+
+.pf-v5-c-form-control > input:focus-visible {
+  outline: 0;
+}
+
+/* O campo de senha e o botão que a mostra, lado a lado, cada um com a própria borda. */
+.pf-v5-c-input-group {
+  gap: 0.5rem;
+}
+
+.pf-v5-c-button.pf-m-control {
+  width: var(--nx-control-height-lg);
+  height: 100%;
+  color: var(--nx-neutral-600);
+  border: 1px solid var(--nx-neutral-400);
+  border-radius: var(--nx-radius-md);
+}
+
+.pf-v5-c-button.pf-m-control::before,
+.pf-v5-c-button.pf-m-control::after {
+  border: 0;
+}
+
+.pf-v5-c-button.pf-m-control:hover {
+  color: var(--nx-blue-700);
+  background-color: var(--nx-blue-50);
+}
+
+/* --------------------------------------------------------------------------------------- botões */
+.pf-v5-c-button {
+  --pf-v5-c-button--BorderRadius: var(--nx-radius-md);
+
+  font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-block {
+  min-height: var(--nx-control-height-lg);
+}
+
+.pf-v5-c-button.pf-m-primary {
+  background-color: var(--nx-blue-600);
+  background-image: linear-gradient(120deg, var(--nx-blue-600), var(--nx-blue-500));
+  transition: box-shadow var(--nx-duration-fast) var(--nx-easing-standard);
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  background-image: none;
+  background-color: var(--nx-blue-700);
+}
+
+.pf-v5-c-button:focus-visible {
+  outline: 0;
+  box-shadow:
+    0 0 0 2px var(--nx-neutral-0),
+    0 0 0 4px var(--nx-blue-500);
+}
+
+/* Na página de sair, o botão vem colado na pergunta. */
+#kc-logout-confirm form {
+  margin-top: 1.25rem;
+}
+
+/* --------------------------------------------------------------------------------------- avisos */
+.pf-v5-c-alert {
+  border: 1px solid var(--nx-neutral-200);
+  border-radius: var(--nx-radius-md);
+}
+
+/* ------------------------------------------------------------------------------ telas estreitas */
+@media (width < 576px) {
+  .pf-v5-c-login {
+    align-content: start;
+  }
+
+  .pf-v5-c-login__main-header {
+    padding: 1.5rem 1.25rem 0;
+  }
+
+  .pf-v5-c-login__main-body {
+    padding: 1.25rem 1.25rem 1.5rem;
+  }
+}
+
+/* Quem pediu menos movimento ao sistema não recebe nenhum, como no resto do produto. */
+@media (prefers-reduced-motion: reduce) {
+  .pf-v5-c-form-control,
+  .pf-v5-c-button {
+    transition: none;
+  }
+}

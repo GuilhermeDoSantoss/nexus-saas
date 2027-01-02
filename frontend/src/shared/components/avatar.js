@@ -12,6 +12,9 @@
  * de Bruno Lima" não contém. É o que o WCAG 2.5.3 (Label in Name) proíbe, e uma pessoa que usa
  * entrada por voz veria letras que não pode dizer para chegar ao controle. O conteúdo gerado é uma
  * figura das iniciais, como seria uma foto, e deixa o rótulo para o nome escrito ao lado.
+ *
+ * A cor do fundo também vem do nome. Ela só ajuda a achar a mesma pessoa em uma lista: não é única,
+ * e nada na interface depende de distingui-la.
  */
 import { User } from 'lucide';
 import { el } from '../utils/dom.js';
@@ -36,6 +39,30 @@ export function initials(name) {
   return `${first}${last}`.toLocaleUpperCase('pt-BR');
 }
 
+/** Quantas cores a folha de estilo tem para o fundo de um avatar (components.css). */
+const TONES = 6;
+
+/**
+ * A cor de um nome, de 1 a {@link TONES}: sempre a mesma para o mesmo nome, em qualquer página e
+ * para quem quer que esteja olhando.
+ *
+ * Feita do nome, e não do identificador, porque quem desenha um avatar só recebe o nome. Um espaço a
+ * mais ou a forma de um acento não muda a cor, como não muda as iniciais.
+ *
+ * Exportada para os testes.
+ *
+ * @param {string} name um nome de exibição
+ * @returns {number}
+ */
+export function avatarTone(name) {
+  let sum = 0;
+  for (const character of name.normalize('NFC').trim().replace(/\s+/gu, ' ')) {
+    // Mantida pequena a cada passo, para um nome longo não sair dos números inteiros exatos.
+    sum = (sum * 31 + /** @type {number} */ (character.codePointAt(0))) % 9973;
+  }
+  return (sum % TONES) + 1;
+}
+
 /**
  * Cria um avatar.
  *
@@ -52,7 +79,14 @@ export function avatar({ name = null, size = 'md' } = {}) {
     'span',
     // O valor de um atributo é um dado, nunca marcação: um nome hostil continua sendo texto aqui
     // também.
-    { className, attrs: { 'aria-hidden': 'true', 'data-initials': letters || null } },
+    {
+      className,
+      attrs: {
+        'aria-hidden': 'true',
+        'data-initials': letters || null,
+        'data-tone': letters ? avatarTone(/** @type {string} */ (name)) : null,
+      },
+    },
     letters ? [] : [icon(User)],
   );
 }

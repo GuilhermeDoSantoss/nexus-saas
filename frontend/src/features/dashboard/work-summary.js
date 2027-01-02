@@ -18,7 +18,7 @@
  * - Antes do primeiro trabalho, zeros não dizem nada: o cartão dá lugar ao que fazer primeiro
  *   (first-steps.js) ou a quem pedir.
  */
-import { FolderKanban } from 'lucide';
+import { CalendarClock, FolderKanban, ListTodo, UsersRound } from 'lucide';
 import { emptyState } from '../../shared/components/empty-state.js';
 import { createLoadedRegion } from '../../shared/components/loaded-region.js';
 import { shareBar } from '../../shared/components/share-bar.js';
@@ -85,6 +85,7 @@ export function summaryTiles({ scope, projects, tasks, activeMembers }, organiza
   const tiles = [
     {
       label: 'Projetos ativos',
+      iconNode: FolderKanban,
       value: projects.active,
       note:
         scope === 'ASSIGNED'
@@ -98,11 +99,13 @@ export function summaryTiles({ scope, projects, tasks, activeMembers }, organiza
     },
     {
       label: 'Tarefas pendentes',
+      iconNode: ListTodo,
       value: tasks.todo + tasks.inProgress + tasks.blocked,
       note: 'A fazer, em andamento ou bloqueadas',
     },
     {
       label: 'Tarefas atrasadas',
+      iconNode: CalendarClock,
       value: overdue,
       note: overdue > 0 ? 'Pendentes com o prazo vencido' : 'Nenhum prazo vencido',
       attention: overdue > 0,
@@ -111,6 +114,7 @@ export function summaryTiles({ scope, projects, tasks, activeMembers }, organiza
   if (activeMembers !== null) {
     tiles.push({
       label: 'Membros ativos',
+      iconNode: UsersRound,
       value: activeMembers,
       note: 'Na organização',
       link: canListMembers(organization.role)

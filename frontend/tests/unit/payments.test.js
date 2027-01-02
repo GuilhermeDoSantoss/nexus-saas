@@ -1,5 +1,6 @@
 /** Como um pagamento é contado a quem comprou: a situação e o que houve com o dinheiro. */
 import { describe, expect, it } from 'vitest';
+import { PAYMENT_METHOD_ICONS } from '../../src/shared/components/payment-method-icon.js';
 import {
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
@@ -185,5 +186,14 @@ describe('hasMoneyToReturn', () => {
         }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('PAYMENT_METHOD_ICONS', () => {
+  it('has one drawing for each method there is, and no two alike', () => {
+    expect(Object.keys(PAYMENT_METHOD_ICONS).sort()).toEqual(Object.keys(PAYMENT_METHODS).sort());
+    expect(new Set(Object.values(PAYMENT_METHOD_ICONS)).size).toBe(
+      Object.keys(PAYMENT_METHODS).length,
+    );
   });
 });

@@ -37,6 +37,62 @@
   --bs-btn-disabled-border-color: transparent;
 }
 
+/*
+ * Os controles sobre a superfície escura da marca: os do cabeçalho, os da faixa do painel e os das
+ * partes escuras da página de entrada (`.nx-on-brand`). O foco também muda de cor, porque o anel azul
+ * some no azul profundo. Ele é definido nos controles, e não na superfície: os menus que o cabeçalho
+ * abre são claros e continuam com o anel comum.
+ */
+.nx-app-header .nx-brand,
+.nx-app-header .nx-btn-ghost,
+.nx-page-header--feature .btn,
+.nx-on-brand :is(a, .btn),
+.nx-pro-surface .btn {
+  --nx-color-focus: var(--nx-color-focus-on-brand);
+  --nx-focus-ring: var(--nx-focus-ring-on-brand);
+  --bs-btn-focus-box-shadow: var(--nx-focus-ring-on-brand);
+}
+
+/* O Bootstrap pinta os títulos por esta variável, e não por herança. */
+.nx-on-brand {
+  --bs-heading-color: var(--nx-color-text-on-brand);
+}
+
+.nx-app-header .nx-btn-ghost,
+.nx-on-brand .btn-secondary,
+.nx-page-header--feature .btn-secondary {
+  --bs-btn-color: var(--nx-color-text-on-brand);
+  --bs-btn-hover-color: var(--nx-color-text-on-brand);
+  --bs-btn-hover-bg: var(--nx-color-surface-brand-raised);
+  --bs-btn-active-color: var(--nx-color-text-on-brand);
+  --bs-btn-active-bg: var(--nx-color-border-on-brand);
+}
+
+.nx-on-brand .btn-secondary,
+.nx-page-header--feature .btn-secondary {
+  --bs-btn-bg: var(--nx-color-surface-brand-raised);
+  --bs-btn-border-color: var(--nx-color-control-on-brand);
+  --bs-btn-hover-bg: var(--nx-color-border-on-brand);
+  --bs-btn-hover-border-color: var(--nx-color-control-on-brand);
+  --bs-btn-active-border-color: var(--nx-color-control-on-brand);
+}
+
+/*
+ * A chamada principal da página de entrada: o degradê da marca. Só ela o usa; dentro da aplicação o
+ * botão principal é de uma cor só, para não disputar com o trabalho. Sob o ponteiro e pressionado
+ * ele volta à cor do botão comum, mais escura.
+ */
+.nx-btn-brand {
+  background-image: var(--nx-gradient-brand);
+  border-color: transparent;
+  background-origin: border-box;
+}
+
+.nx-btn-brand:hover,
+.nx-btn-brand:active {
+  background-image: none;
+}
+
 /* Botão quadrado que só tem um ícone; o nome acessível dele vem de `aria-label`. */
 .nx-btn-icon {
   width: var(--nx-control-height);
@@ -121,6 +177,13 @@
   border-color: var(--nx-color-danger-border);
 }
 
+/* O plano PRO, na cor que só ele usa. */
+.nx-badge--pro {
+  color: var(--nx-color-pro-text);
+  background-color: var(--nx-color-pro-subtle);
+  border-color: var(--nx-color-pro-border);
+}
+
 /* Ponto pequeno antes do texto, para estados como "ativo". */
 .nx-badge__dot {
   width: 0.375rem;
@@ -131,7 +194,10 @@
 
 /* --------------------------------------------------------------------------------------- avatar */
 
-/* Iniciais sobre um tom da marca. A plataforma não guarda foto, então o avatar é sempre gerado. */
+/*
+ * Iniciais brancas sobre uma de seis cores, sempre a mesma para o mesmo nome (avatar.js). A
+ * plataforma não guarda foto, então o avatar é sempre gerado; sem nome, ele é neutro.
+ */
 .nx-avatar {
   display: inline-flex;
   flex: none;
@@ -141,12 +207,40 @@
   height: 2rem;
   font-size: var(--nx-font-size-xs);
   font-weight: var(--nx-font-weight-semibold);
-  color: var(--nx-indigo-800);
+  color: var(--nx-color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0;
   user-select: none;
-  background-color: var(--nx-indigo-100);
+  background-color: var(--nx-color-surface-sunken);
   border-radius: 50%;
+}
+
+.nx-avatar[data-tone] {
+  color: var(--nx-color-on-primary);
+}
+
+.nx-avatar[data-tone='1'] {
+  background-color: var(--nx-color-avatar-1);
+}
+
+.nx-avatar[data-tone='2'] {
+  background-color: var(--nx-color-avatar-2);
+}
+
+.nx-avatar[data-tone='3'] {
+  background-color: var(--nx-color-avatar-3);
+}
+
+.nx-avatar[data-tone='4'] {
+  background-color: var(--nx-color-avatar-4);
+}
+
+.nx-avatar[data-tone='5'] {
+  background-color: var(--nx-color-avatar-5);
+}
+
+.nx-avatar[data-tone='6'] {
+  background-color: var(--nx-color-avatar-6);
 }
 
 /*
@@ -173,6 +267,9 @@
 
 /* O que uma lista mostra quando ainda não há nada nela: por que está vazia e o que fazer. */
 .nx-empty-state {
+  /* A cor dos pontos e das linhas ao lado do ícone, que é também a da borda dele. */
+  --nx-empty-state-line: var(--nx-color-primary-subtle-border);
+
   display: flex;
   flex-direction: column;
   gap: var(--nx-space-2);
@@ -181,27 +278,72 @@
   text-align: center;
 }
 
+/*
+ * O ícone no meio de uma linha, com um ponto apagado de cada lado: o desenho da marca à espera do
+ * que ainda vai ser ligado. Só no estado vazio, que tem os lados livres: o convite usa o mesmo ícone
+ * com o título ao lado dele.
+ */
 .nx-empty-state__icon {
+  position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  margin-bottom: var(--nx-space-2);
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: var(--nx-space-3);
   color: var(--nx-color-primary);
   background-color: var(--nx-color-primary-subtle);
-  border-radius: var(--nx-radius-lg);
+  border: 1px solid var(--nx-color-primary-subtle-border);
+  border-radius: var(--nx-radius-xl);
+}
+
+.nx-empty-state > .nx-empty-state__icon::before,
+.nx-empty-state > .nx-empty-state__icon::after {
+  position: absolute;
+  top: 50%;
+  width: 3.5rem;
+  height: 0.5rem;
+  content: '';
+  background:
+    radial-gradient(circle at 0.25rem 50%, var(--nx-empty-state-line) 0.25rem, transparent 0.28rem)
+      no-repeat,
+    linear-gradient(var(--nx-empty-state-line), var(--nx-empty-state-line)) 0 50% / 100% 1px
+      no-repeat;
+  transform: translateY(-50%);
+}
+
+.nx-empty-state > .nx-empty-state__icon::before {
+  right: 100%;
+}
+
+.nx-empty-state > .nx-empty-state__icon::after {
+  left: 100%;
+  transform: translateY(-50%) scaleX(-1);
+}
+
+/* Vazia por uma restrição, e não por falta de conteúdo: uma organização suspensa. */
+.nx-empty-state--attention {
+  --nx-empty-state-line: var(--nx-color-warning-border);
+}
+
+.nx-empty-state--attention > .nx-empty-state__icon {
+  color: var(--nx-color-warning-text);
+  background-color: var(--nx-color-warning-subtle);
+  border-color: var(--nx-color-warning-border);
 }
 
 .nx-empty-state__title {
   margin: 0;
-  font-size: var(--nx-font-size-lg);
+  font-size: var(--nx-font-size-xl);
 }
 
+/* Linhas de comprimento parecido: em um texto centralizado, uma palavra só na última linha destoa. */
 .nx-empty-state__description {
   max-width: 26rem;
   margin: 0;
   color: var(--nx-color-text-muted);
+  text-wrap: balance;
 }
 
 .nx-empty-state__actions {
@@ -465,7 +607,6 @@
   max-width: 100%;
   padding-inline: var(--nx-space-2);
   font-weight: var(--nx-font-weight-medium);
-  color: var(--nx-color-text);
 }
 
 .nx-org-switcher__name {
@@ -476,7 +617,7 @@
 }
 
 .nx-org-switcher__caret {
-  color: var(--nx-color-text-subtle);
+  color: var(--nx-color-text-on-brand-muted);
 }
 
 /*
@@ -548,14 +689,6 @@
   background-color: var(--nx-color-surface);
   border: 1px solid var(--nx-color-border);
   border-radius: var(--nx-radius-lg);
-  box-shadow: var(--nx-shadow-xs);
-  transition:
-    border-color var(--nx-duration-fast) ease,
-    box-shadow var(--nx-duration-fast) ease;
-}
-
-.nx-org-list__item:hover {
-  border-color: var(--nx-color-border-strong);
   box-shadow: var(--nx-shadow-sm);
 }
 
@@ -578,22 +711,6 @@
 .nx-org-list__link:hover {
   color: var(--nx-color-text);
   text-decoration: none;
-}
-
-/*
- * O link cobre a entrada (`stretched-link`), então o anel do teclado é desenhado em volta dela, que
- * é o alvo inteiro, e não das poucas palavras do nome. Quem o desenha é o mesmo pseudoelemento que
- * torna a entrada clicável, com o anel do resto do produto (base.css); o link não mostra o seu, ou
- * haveria dois.
- */
-.nx-org-list__link:focus-visible {
-  outline: none;
-}
-
-.nx-org-list__link:focus-visible::after {
-  border-radius: var(--nx-radius-lg);
-  outline: 2px solid var(--nx-color-focus);
-  outline-offset: 2px;
 }
 
 .nx-org-list__meta {
@@ -761,7 +878,7 @@
   padding-bottom: 0;
 }
 
-/* Fica no lugar do avatar em uma entrada que ainda não é uma pessoa. */
+/* Fica no lugar do avatar em uma entrada que não é uma pessoa: um convite, um evento. */
 .nx-people__icon {
   display: inline-flex;
   flex: none;
@@ -769,8 +886,8 @@
   justify-content: center;
   width: 2rem;
   height: 2rem;
-  color: var(--nx-color-text-muted);
-  background-color: var(--nx-color-surface-sunken);
+  color: var(--nx-color-info-text);
+  background-color: var(--nx-color-info-subtle);
   border-radius: 50%;
 }
 
@@ -858,6 +975,41 @@
   outline-offset: 2px;
 }
 
+/* -------------------------------------------------------------------------------- linha do tempo */
+
+/*
+ * Uma lista do que aconteceu, em ordem: o ponto de cada evento é ligado ao seguinte. A linha é
+ * desenhada por cada entrada, do ponto dela até o da próxima, e a última não desenha nenhuma: assim
+ * ela não aponta para um evento que não está na lista.
+ *
+ * O ponto tem a mesma largura em toda entrada (o avatar ou o ícone, 2rem), e é nela que a linha se
+ * centra.
+ */
+.nx-timeline > * {
+  position: relative;
+  align-items: start;
+  padding-block: 0 var(--nx-space-5);
+  border-top: 0;
+}
+
+.nx-timeline > :first-child {
+  padding-top: 0;
+}
+
+.nx-timeline > :last-child {
+  padding-bottom: 0;
+}
+
+.nx-timeline > :not(:last-child)::before {
+  position: absolute;
+  inset-block: 2.375rem 0.375rem;
+  inset-inline-start: calc(1rem - 1px);
+  width: 2px;
+  content: '';
+  background-color: var(--nx-color-border);
+  border-radius: 1px;
+}
+
 /* ---------------------------------------------------------------------------- grupo de escolhas */
 
 /* Um grupo de escolhas exclusivas, cada uma com a explicação do que escolhê-la significa. */
@@ -880,6 +1032,86 @@
   padding-left: var(--nx-space-1);
   font-size: var(--nx-font-size-sm);
   color: var(--nx-color-text-muted);
+}
+
+/*
+ * Opções com ícone são cartões: o rótulo cobre o cartão inteiro, que passa a ser o alvo do clique, e
+ * a borda acompanha a escolha. Quem diz qual é a escolhida continua sendo o botão de opção.
+ */
+.nx-choice--card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 var(--nx-space-3);
+  align-items: center;
+  padding: var(--nx-space-4);
+  background-color: var(--nx-color-surface);
+  border: 1px solid var(--nx-color-border-strong);
+  border-radius: var(--nx-radius-lg);
+  transition:
+    border-color var(--nx-duration-base) var(--nx-easing-standard),
+    background-color var(--nx-duration-base) var(--nx-easing-standard),
+    box-shadow var(--nx-duration-base) var(--nx-easing-standard);
+}
+
+/* O botão de opção fica acima da área clicável do rótulo, que cobre o cartão inteiro. */
+.nx-choice--card .form-check-input {
+  position: relative;
+  z-index: 1;
+  float: none;
+  grid-row: 1 / span 2;
+  margin: 0;
+}
+
+.nx-choice--card .nx-choice__label {
+  padding-left: 0;
+}
+
+.nx-choice--card .nx-choice__label::after {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  content: '';
+  border-radius: inherit;
+}
+
+.nx-choice--card .nx-choice__description {
+  grid-row: 2;
+  grid-column: 2;
+  padding-left: 0;
+}
+
+.nx-choice__icon {
+  display: inline-flex;
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--nx-color-text-muted);
+  background-color: var(--nx-color-surface-sunken);
+  border-radius: var(--nx-radius-md);
+  transition:
+    color var(--nx-duration-base) var(--nx-easing-standard),
+    background-color var(--nx-duration-base) var(--nx-easing-standard);
+}
+
+@media (hover: hover) {
+  .nx-choice--card:hover {
+    border-color: var(--nx-color-primary);
+  }
+}
+
+.nx-choice--card:has(:checked) {
+  background-color: var(--nx-color-primary-subtle);
+  border-color: var(--nx-color-primary);
+  box-shadow: 0 0 0 1px var(--nx-color-primary);
+}
+
+.nx-choice--card:has(:checked) .nx-choice__icon {
+  color: var(--nx-color-on-primary);
+  background-color: var(--nx-color-primary);
 }
 
 /* -------------------------------------------------------------------------------- consequências */
@@ -930,64 +1162,171 @@
 /* ---------------------------------------------------------------------------- lista de projetos */
 
 /*
- * Os projetos de uma organização, um por entrada: o nome, que leva ao projeto, do que ele trata em
- * uma linha, quando foi criado e, ao lado, a situação.
+ * Os projetos de uma organização, um cartão por projeto: o nome, que leva a ele, do que ele trata
+ * em até duas linhas, quando foi criado e a situação. O cartão inteiro é o link.
  */
 .nx-project-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--nx-space-4);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
+/*
+ * A seção é um cartão enquanto carrega, quando está vazia e quando falha. Com os projetos na tela,
+ * eles são os cartões, e a seção deixa de ser um: um cartão dentro de outro só acrescenta bordas.
+ */
+.nx-project-panel:has(.nx-project-list) {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.nx-project-panel:has(.nx-project-list) > .card-body {
+  padding: 0;
+}
+
 .nx-project-list__item {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--nx-space-2) var(--nx-space-4);
-  align-items: start;
-  padding-block: var(--nx-space-4);
-  border-top: 1px solid var(--nx-color-border);
+  grid-template-rows: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--nx-space-4);
+  align-items: center;
+  padding: var(--nx-space-5);
+  background-color: var(--nx-color-surface);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-lg);
+  box-shadow: var(--nx-shadow-sm);
 }
 
-.nx-project-list__item:first-child {
-  padding-top: var(--nx-space-2);
-  border-top: 0;
+/* O quadro com o ícone, que o ponteiro sobre o cartão acende. */
+.nx-project-list__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--nx-color-info-text);
+  background-color: var(--nx-color-info-subtle);
+  border-radius: var(--nx-radius-md);
+  transition:
+    color var(--nx-duration-base) var(--nx-easing-standard),
+    background-color var(--nx-duration-base) var(--nx-easing-standard);
 }
 
-.nx-project-list__item:last-child {
-  padding-bottom: 0;
+.nx-project-list__item--archived .nx-project-list__icon {
+  color: var(--nx-color-text-muted);
+  background-color: var(--nx-color-surface-sunken);
+}
+
+@media (hover: hover) {
+  .nx-project-list__item:hover .nx-project-list__icon {
+    color: var(--nx-color-on-primary);
+    background-color: var(--nx-color-primary);
+  }
+}
+
+/* No documento a situação vem depois do nome, que é a ordem de leitura; na tela, ao lado do ícone. */
+.nx-project-list__aside {
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: end;
 }
 
 .nx-project-list__body {
   display: flex;
   flex-direction: column;
+  grid-row: 2;
+  grid-column: 1 / -1;
   gap: var(--nx-space-1);
+  align-self: stretch;
   min-width: 0;
 }
 
-/* Um nome que alguém digitou: um longo quebra em vez de alargar a entrada. */
+/* Um nome que alguém digitou: um longo quebra em vez de alargar o cartão. */
 .nx-project-list__name {
   margin: 0;
+  font-family: var(--nx-font-display);
+  font-size: var(--nx-font-size-lg);
   font-weight: var(--nx-font-weight-semibold);
+  line-height: var(--nx-line-height-snug);
+  letter-spacing: var(--nx-letter-spacing-heading);
   overflow-wrap: anywhere;
 }
 
-.nx-project-list__link {
+.nx-project-list__link,
+.nx-project-list__link:hover {
   color: var(--nx-color-text);
   text-decoration: none;
 }
 
-.nx-project-list__link:hover {
-  color: var(--nx-color-primary);
-  text-decoration: underline;
-}
-
-/* Uma linha da descrição, cortada com reticências: o texto inteiro está na página do projeto. */
+/* Até duas linhas da descrição, com reticências: o texto inteiro está na página do projeto. */
 .nx-project-list__description {
+  display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  -webkit-line-clamp: 2;
   color: var(--nx-color-text-muted);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+}
+
+/* As datas ficam no pé do cartão, para se alinharem entre cartões de alturas diferentes. */
+.nx-project-list__body > .nx-meta-line {
+  padding-top: var(--nx-space-2);
+  margin-top: auto;
+}
+
+/* ------------------------------------------------------------------------- cartões que são links */
+
+/*
+ * Um projeto e uma organização são cartões cujo link cobre tudo, e respondem do mesmo jeito: sobem
+ * um pouco sob o ponteiro. Só onde há ponteiro: em um toque, o estado ficaria preso depois do dedo.
+ */
+.nx-org-list__item,
+.nx-project-list__item {
+  transition:
+    border-color var(--nx-duration-base) var(--nx-easing-standard),
+    box-shadow var(--nx-duration-base) var(--nx-easing-standard),
+    transform var(--nx-duration-base) var(--nx-easing-standard);
+}
+
+@media (hover: hover) {
+  .nx-org-list__item:hover,
+  .nx-project-list__item:hover {
+    border-color: var(--nx-color-primary-subtle-border);
+    box-shadow: var(--nx-shadow-md);
+    transform: translateY(-2px);
+  }
+
+  /*
+   * O alvo desce o que o cartão subiu: sem isso, o ponteiro parado na borda de baixo ficaria fora
+   * dele, o cartão desceria, e os dois se alternariam.
+   */
+  .nx-org-list__item:hover .nx-org-list__link::after,
+  .nx-project-list__item:hover .nx-project-list__link::after {
+    bottom: -2px;
+  }
+}
+
+/*
+ * O link cobre o cartão, então o anel do teclado é desenhado em volta dele, que é o alvo inteiro, e
+ * não das poucas palavras do nome. Quem o desenha é o mesmo pseudoelemento que torna o cartão
+ * clicável, com o anel do resto do produto (base.css); o link não mostra o seu, ou haveria dois.
+ */
+.nx-org-list__link:focus-visible,
+.nx-project-list__link:focus-visible {
+  outline: none;
+}
+
+.nx-org-list__link:focus-visible::after,
+.nx-project-list__link:focus-visible::after {
+  border-radius: var(--nx-radius-lg);
+  outline: 2px solid var(--nx-color-focus);
+  outline-offset: 2px;
 }
 
 /* ----------------------------------------------------------------------------- consumo do plano */
@@ -999,7 +1338,8 @@
 }
 
 .nx-usage__count {
-  font-size: var(--nx-font-size-2xl);
+  font-family: var(--nx-font-display);
+  font-size: var(--nx-font-size-3xl);
   font-weight: var(--nx-font-weight-bold);
   line-height: var(--nx-line-height-tight);
   color: var(--nx-color-text);
@@ -1135,7 +1475,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--nx-space-1);
-  padding: var(--nx-space-4);
+  padding: var(--nx-space-5);
   background-color: var(--nx-color-surface);
 }
 
@@ -1147,17 +1487,42 @@
   margin: 0;
 }
 
+/* O rótulo à esquerda e o ícone do que é contado à direita, na mesma linha. */
 .nx-stats__label {
+  display: flex;
+  gap: var(--nx-space-2);
+  align-items: flex-start;
+  justify-content: space-between;
   font-size: var(--nx-font-size-sm);
   font-weight: var(--nx-font-weight-medium);
   color: var(--nx-color-text-muted);
+}
+
+/* O ícone diz de que assunto é o número; a situação dele, quem diz é o sinal e a nota. */
+.nx-stats__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: var(--nx-font-size-lg);
+  color: var(--nx-color-info-text);
+  background-color: var(--nx-color-info-subtle);
+  border-radius: var(--nx-radius-md);
+}
+
+.nx-stats__item--attention .nx-stats__icon {
+  color: var(--nx-color-warning-text);
+  background-color: var(--nx-color-warning-subtle);
 }
 
 .nx-stats__value {
   display: flex;
   gap: var(--nx-space-2);
   align-items: center;
-  font-size: var(--nx-font-size-3xl);
+  font-family: var(--nx-font-display);
+  font-size: var(--nx-font-size-4xl);
   font-weight: var(--nx-font-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: var(--nx-line-height-tight);
@@ -1206,10 +1571,52 @@
 /* O nome do plano em vigor, a primeira coisa que a página do plano responde. */
 .nx-plan__name {
   margin: 0;
-  font-size: var(--nx-font-size-3xl);
+  font-family: var(--nx-font-display);
+  font-size: var(--nx-font-size-4xl);
   font-weight: var(--nx-font-weight-bold);
   line-height: var(--nx-line-height-tight);
-  color: var(--nx-color-text);
+  letter-spacing: var(--nx-letter-spacing-tight);
+}
+
+/*
+ * A superfície do PRO: o cartão do plano em vigor, o convite a contratar e o alto do resumo da
+ * compra. O degradê e o violeta são só dele, para a pessoa reconhecer o plano antes de ler o nome.
+ *
+ * Os textos mudam de cor pelas mesmas variáveis que os componentes já leem, então um componente posto
+ * aqui dentro continua legível sem uma regra própria.
+ */
+.nx-pro-surface {
+  --nx-color-text: var(--nx-color-text-on-brand);
+  --nx-color-text-muted: var(--nx-color-text-on-pro-muted);
+  --nx-color-text-subtle: var(--nx-color-text-on-pro-muted);
+  --bs-card-title-color: var(--nx-color-text-on-brand);
+  --bs-secondary-rgb: var(--nx-violet-50-rgb);
+
+  color: var(--nx-color-text-on-brand);
+  background-color: var(--nx-color-pro);
+  background-image: var(--nx-gradient-pro);
+}
+
+.nx-pro-surface :is(h2, h3) {
+  color: inherit;
+}
+
+.card.nx-pro-surface {
+  border-color: transparent;
+  box-shadow: var(--nx-shadow-md);
+}
+
+/* O botão principal sobre o degradê: branco, porque o azul da marca se perderia nele. */
+.nx-btn-on-pro {
+  --bs-btn-color: var(--nx-color-pro-text);
+  --bs-btn-bg: var(--nx-color-surface);
+  --bs-btn-border-color: var(--nx-color-surface);
+  --bs-btn-hover-color: var(--nx-color-pro-text);
+  --bs-btn-hover-bg: var(--nx-color-pro-subtle);
+  --bs-btn-hover-border-color: var(--nx-color-pro-subtle);
+  --bs-btn-active-color: var(--nx-color-pro-text);
+  --bs-btn-active-bg: var(--nx-color-pro-border);
+  --bs-btn-active-border-color: var(--nx-color-pro-border);
 }
 
 /*
@@ -1260,6 +1667,16 @@
   align-items: center;
 }
 
+.nx-plan-table__name {
+  font-family: var(--nx-font-display);
+  font-size: var(--nx-font-size-xl);
+  font-weight: var(--nx-font-weight-bold);
+}
+
+.nx-plan-table__name--pro {
+  color: var(--nx-color-pro-text);
+}
+
 /* O plano em vigor. As palavras no título o dizem; o tom só as acompanha pela coluna. */
 .nx-plan-table > * > tr > .nx-plan-table__current {
   background-color: var(--nx-color-primary-subtle);
@@ -1294,10 +1711,22 @@
   border-top: 1px solid var(--nx-color-border);
 }
 
+/* Quando há o que contratar, o pé do cartão é o convite, com o preço e o botão. */
+.nx-plan-contracting.nx-pro-surface {
+  gap: var(--nx-space-4);
+  padding: var(--nx-space-6);
+  border-top: 0;
+  border-radius: 0 0 var(--bs-card-inner-border-radius) var(--bs-card-inner-border-radius);
+}
+
 .nx-plan-contracting__title {
   margin: 0;
   font-size: var(--nx-font-size-md);
   font-weight: var(--nx-font-weight-semibold);
+}
+
+.nx-pro-surface > .nx-plan-contracting__title {
+  font-size: var(--nx-font-size-2xl);
 }
 
 .nx-plan-contracting__note {
@@ -1321,8 +1750,20 @@
 }
 
 .nx-checkout-total strong {
-  font-size: var(--nx-font-size-2xl);
+  font-family: var(--nx-font-display);
+  font-size: var(--nx-font-size-3xl);
+  letter-spacing: var(--nx-letter-spacing-tight);
   font-variant-numeric: tabular-nums;
+}
+
+/* O alto do resumo: o nome do plano na cor dele, com os cantos do cartão. */
+.nx-checkout-plan {
+  display: flex;
+  gap: var(--nx-space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--nx-space-5);
+  border-radius: var(--bs-card-inner-border-radius) var(--bs-card-inner-border-radius) 0 0;
 }
 
 /* Os campos do cartão, um por linha; a validade e o código de segurança a dividem quando cabem. */
@@ -1359,11 +1800,12 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--nx-space-10);
-  height: var(--nx-space-10);
+  width: var(--nx-space-12);
+  height: var(--nx-space-12);
+  font-size: var(--nx-font-size-xl);
   color: var(--nx-color-text-muted);
   background-color: var(--nx-color-surface-sunken);
-  border-radius: 50%;
+  border-radius: var(--nx-radius-lg);
 }
 
 .nx-tracking__icon--primary {
@@ -1372,8 +1814,8 @@
 }
 
 .nx-tracking__icon--success {
-  color: var(--nx-color-success-text);
-  background-color: var(--nx-color-success-subtle);
+  color: var(--nx-color-on-primary);
+  background-color: var(--nx-color-success);
 }
 
 .nx-tracking__icon--warning {
@@ -1388,7 +1830,7 @@
 
 .nx-tracking__title {
   margin: 0;
-  font-size: var(--nx-font-size-xl);
+  font-size: var(--nx-font-size-2xl);
 }
 
 .nx-tracking__text {
@@ -1440,7 +1882,9 @@
   height: auto;
   color: #000;
   background-color: #fff;
-  border-radius: var(--nx-radius-md);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-lg);
+  box-shadow: var(--nx-shadow-sm);
 }
 
 /* Os pagamentos de uma organização, um por entrada: o que foi cobrado e, ao lado, a situação. */
@@ -1455,7 +1899,6 @@
   flex-wrap: wrap;
   gap: var(--nx-space-2) var(--nx-space-4);
   align-items: flex-start;
-  justify-content: space-between;
   padding-block: var(--nx-space-4);
   border-top: 1px solid var(--nx-color-border);
 }
@@ -1471,7 +1914,7 @@
 
 .nx-payment-list__body {
   display: flex;
-  flex: 1 1 16rem;
+  flex: 1 1 12rem;
   flex-direction: column;
   gap: var(--nx-space-1);
   min-width: 0;
@@ -1495,7 +1938,7 @@
  * dela.
  */
 .nx-share-bar {
-  height: var(--nx-space-3);
+  height: var(--nx-space-4);
   overflow: hidden;
   background-color: var(--nx-color-surface-sunken);
   border-radius: var(--nx-radius-pill);
@@ -1572,7 +2015,8 @@
 }
 
 .nx-progress__count {
-  font-size: var(--nx-font-size-2xl);
+  font-family: var(--nx-font-display);
+  font-size: var(--nx-font-size-3xl);
   font-weight: var(--nx-font-weight-bold);
   line-height: var(--nx-line-height-tight);
   color: var(--nx-color-text);
@@ -1655,12 +2099,9 @@
 }
 
 .nx-activity__item {
-  padding-block: var(--nx-space-3);
-  border-top: 1px solid var(--nx-color-border);
-}
-
-.nx-activity__item:last-child {
-  padding-bottom: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--nx-space-3);
 }
 
 /* O nome é digitado por uma pessoa: um longo e sem espaços quebra em vez de transbordar. */
@@ -1785,15 +2226,45 @@
   display: flex;
   gap: var(--nx-space-2);
   align-items: center;
-  justify-content: space-between;
   margin: 0 0 var(--nx-space-3);
   font-size: var(--nx-font-size-sm);
 }
 
+/*
+ * A marca tem a cor que a situação tem na barra do painel. Uma tarefa cancelada não entra naquela
+ * conta, e a marca dela é vazada.
+ */
+.nx-board__mark {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  background-color: currentcolor;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+
+.nx-board__mark--hollow {
+  background-color: transparent;
+}
+
 .nx-board__count {
-  font-weight: var(--nx-font-weight-medium);
+  min-width: 1.5rem;
+  padding: 0.125rem var(--nx-space-2);
+  margin-left: auto;
+  font-family: var(--nx-font-sans);
+  font-size: var(--nx-font-size-xs);
+  font-weight: var(--nx-font-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--nx-color-text-muted);
+  text-align: center;
+  letter-spacing: 0;
+  background-color: var(--nx-color-surface);
+  border-radius: var(--nx-radius-pill);
+}
+
+/* Ainda sem número, ou sem um que se possa afirmar: a pílula vazia pareceria um. */
+.nx-board__count:empty {
+  visibility: hidden;
 }
 
 .nx-board__tasks {
@@ -1856,10 +2327,21 @@
   border: 1px solid var(--nx-color-border);
   border-radius: var(--nx-radius-md);
   box-shadow: var(--nx-shadow-xs);
+  transition:
+    border-color var(--nx-duration-base) var(--nx-easing-standard),
+    box-shadow var(--nx-duration-base) var(--nx-easing-standard);
 }
 
 .nx-board .nx-task[draggable='true'] {
   cursor: grab;
+}
+
+/* Sem subir, ao contrário dos cartões que são links: este é pego para arrastar, e não clicado. */
+@media (hover: hover) {
+  .nx-board .nx-task:hover {
+    border-color: var(--nx-color-primary-subtle-border);
+    box-shadow: var(--nx-shadow-md);
+  }
 }
 
 .nx-task--dragged {

@@ -7,6 +7,7 @@
  * evento diz o que foi feito e por quem, e leva ao projeto quando nomeia um.
  */
 import { listAuditEvents } from '../../shared/api/audit-trail.js';
+import { avatar } from '../../shared/components/avatar.js';
 import { createLoadedRegion } from '../../shared/components/loaded-region.js';
 import { auditAddress, projectAddress } from '../../shared/utils/app-routes.js';
 import { actorName, describeAction, projectOf } from '../../shared/utils/audit-events.js';
@@ -48,17 +49,22 @@ export function createRecentActivity({ session, organization, scope, page }) {
   function eventItem(event) {
     const projectId = projectOf(event);
     return el('li', { className: 'nx-activity__item' }, [
-      el('p', { className: 'nx-activity__text' }, [
-        el('strong', { text: actorName(event, session.identityId) }),
-        ` ${describeAction(event)}`,
-      ]),
-      el('p', { className: 'nx-activity__meta' }, [
-        dateElement(event.occurredAt, { withTime: true }),
-        projectId &&
-          el('a', {
-            text: 'Abrir projeto',
-            attrs: { href: projectAddress(organization.id, projectId) },
-          }),
+      // Sem nome (a equipe que opera o Nexus, uma rotina, alguém sem nome registrado), o avatar é o
+      // ícone neutro.
+      avatar({ name: event.actor?.currentDisplayName }),
+      el('div', {}, [
+        el('p', { className: 'nx-activity__text' }, [
+          el('strong', { text: actorName(event, session.identityId) }),
+          ` ${describeAction(event)}`,
+        ]),
+        el('p', { className: 'nx-activity__meta' }, [
+          dateElement(event.occurredAt, { withTime: true }),
+          projectId &&
+            el('a', {
+              text: 'Abrir projeto',
+              attrs: { href: projectAddress(organization.id, projectId) },
+            }),
+        ]),
       ]),
     ]);
   }
@@ -74,7 +80,7 @@ export function createRecentActivity({ session, organization, scope, page }) {
             className: 'text-secondary mb-0',
             text: 'Nenhuma atividade registrada ainda.',
           })
-        : el('ol', { className: 'nx-activity' }, items.map(eventItem)),
+        : el('ol', { className: 'nx-activity nx-timeline' }, items.map(eventItem)),
     ],
     page,
   });

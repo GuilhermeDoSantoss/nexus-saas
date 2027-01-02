@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" fill="none">
+  <!--
+    A malha de pontos ligados das faixas escuras: o símbolo do Nexus visto de longe. Arte original
+    deste projeto, só decoração. As cores são as dos tokens: azul 700 e 800 nas ligações, azul 400 e
+    branco nos pontos, ciano 400 nos pontos acesos.
+  -->
+  <g stroke="#183bc4" stroke-width="1.5">
+    <path d="M40 210 128 148l92 46 84-96 96 52 78-98 70 40" />
+    <path d="m128 148 64-84 112 34 70-70 104 24" />
+    <path d="m220 194 180-44 92 62" />
+  </g>
+  <g stroke="#172f93" stroke-width="1.5">
+    <path d="m40 210 152-146M304 98l96 52M374 28l26 122M478 52l14 160" />
+    <path d="m192 64-88-40M548 92l-56 120" />
+  </g>
+  <g fill="#5c84ff">
+    <circle cx="40" cy="210" r="4" />
+    <circle cx="128" cy="148" r="5" />
+    <circle cx="220" cy="194" r="4" />
+    <circle cx="192" cy="64" r="5" />
+    <circle cx="104" cy="24" r="3" />
+    <circle cx="374" cy="28" r="4" />
+    <circle cx="492" cy="212" r="4" />
+    <circle cx="548" cy="92" r="4" />
+  </g>
+  <g fill="#fff">
+    <circle cx="304" cy="98" r="6" />
+    <circle cx="400" cy="150" r="5" />
+  </g>
+  <g fill="#22cfee">
+    <circle cx="478" cy="52" r="7" />
+  </g>
+</svg>

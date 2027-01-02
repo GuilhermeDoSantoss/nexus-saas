@@ -12,8 +12,8 @@
   Toda regra afirmada aqui (limites dos planos, papéis, regras de convite, auditoria, separação
   entre organizações) já é aplicada pelo backend. O que precisa de ressalva a tem na própria página:
   o pagamento usa um provedor de testes e não cobra dinheiro real (o aviso do topo, os planos e as
-  perguntas), e as figuras são ilustrações (a legenda de cada uma), feitas com os componentes do
-  design system e dados de exemplo. O preço é o aprovado para a homologação: esta página é pública e
+  perguntas), e as figuras são capturas da própria interface com uma organização de exemplo (a
+  legenda de cada uma). O preço é o aprovado para a homologação: esta página é pública e
   a API só responde a quem entrou, por isso ele está escrito aqui. Nenhum cliente, número de
   usuários, depoimento ou certificação aparece, porque nenhum existe.
 
@@ -25,7 +25,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#141440" />
+    <meta name="theme-color" content="#0b1437" />
     <title>Nexus · Projetos e tarefas da sua empresa em um só lugar</title>
     <meta
       name="description"
@@ -34,13 +34,12 @@
     <link rel="icon" type="image/svg+xml" href="/src/shared/brand/nexus-mark.svg" />
     <link rel="stylesheet" href="/src/shared/styles/main.css" />
     <link rel="stylesheet" href="/src/features/entry/entry.css" />
-    <link rel="stylesheet" href="/src/features/entry/entry-illustrations.css" />
     <script type="module" src="/src/features/entry/entry-page.js"></script>
   </head>
   <body class="nx-entry">
     <a class="nx-skip-link" href="#main">Ir para o conteúdo</a>
 
-    <header class="nx-entry__header">
+    <header class="nx-entry__header nx-on-brand">
       <div class="nx-container nx-entry__bar">
         <a class="nx-brand" href="/" aria-label="Nexus, página de entrada">
           <img
@@ -86,122 +85,138 @@
           </p>
         </div>
       </div>
-      <section class="nx-entry__hero" aria-labelledby="hero-title">
+      <section class="nx-entry__hero nx-on-brand" aria-labelledby="hero-title">
         <div class="nx-container">
           <div id="entry-notice" aria-live="polite"></div>
-          <div class="nx-entry__hero-grid">
-            <div>
-              <p class="nx-entry__eyebrow">Gestão de projetos para empresas</p>
-              <h1 class="nx-entry__title" id="hero-title">
-                Projetos e tarefas da sua empresa em um só lugar
-              </h1>
-              <p class="nx-entry__lead">
-                O Nexus reúne equipes, projetos e tarefas em um ambiente próprio de cada empresa.
-                Cada pessoa vê e altera apenas o que o papel dela permite, e as alterações ficam
-                registradas.
-              </p>
-              <div class="nx-entry__actions">
-                <a
-                  class="btn btn-primary btn-lg"
-                  href="/oauth2/authorization/keycloak"
-                  data-nx-session-action
-                >
-                  <span data-nx-session-label>Entrar</span>
-                  <svg
-                    class="nx-icon"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <path d="M5 12h14" />
-                    <path d="m12 5 7 7-7 7" />
-                  </svg>
-                </a>
-                <a class="btn btn-secondary btn-lg" href="#features">Conhecer os recursos</a>
-              </div>
-              <p class="nx-entry__hero-note">
-                Toda organização começa no plano FREE, com até 5 projetos ativos.
-              </p>
-            </div>
-
-            <!--
-              Ilustração, e não captura: ela acompanha o tema e a largura da página. Para a
-              tecnologia assistiva é uma imagem só (role="img"), descrita pelo rótulo, para as
-              linhas de exemplo não serem lidas como se fossem conteúdo da página.
-            -->
-            <figure class="nx-illustration">
-              <div
-                class="nx-illustration__frame"
-                role="img"
-                aria-label="Ilustração de um projeto no Nexus: quatro tarefas, uma em cada situação (concluída, em andamento, bloqueada e a fazer), três delas com responsável e uma ainda sem, e o uso do plano, com 3 de 5 projetos ativos."
+          <div class="nx-entry__hero-text">
+            <p class="nx-entry__eyebrow">Gestão de projetos para empresas</p>
+            <h1 class="nx-entry__title" id="hero-title">
+              Projetos e tarefas da sua empresa em um só lugar
+            </h1>
+            <p class="nx-entry__lead">
+              O Nexus reúne equipes, projetos e tarefas em um ambiente próprio de cada empresa. Cada
+              pessoa vê e altera apenas o que o papel dela permite, e as alterações ficam
+              registradas.
+            </p>
+            <div class="nx-entry__actions">
+              <a
+                class="btn btn-primary btn-lg nx-btn-brand"
+                href="/oauth2/authorization/keycloak"
+                data-nx-session-action
               >
-                <div class="nx-illustration__bar">
-                  <span class="nx-illustration__context">
-                    <span class="nx-avatar nx-avatar--sm">LD</span>
-                    <span>Lume Digital</span>
-                  </span>
-                  <span class="badge nx-badge">Plano FREE</span>
-                </div>
-                <div class="nx-illustration__body">
-                  <div class="nx-illustration__heading">
-                    <div>
-                      <div class="nx-illustration__label">Projeto</div>
-                      <div class="nx-illustration__title">Portal do cliente</div>
-                    </div>
-                    <span class="badge nx-badge nx-badge--success">
-                      <span class="nx-badge__dot"></span>
-                      Ativo
-                    </span>
-                  </div>
-                  <div class="nx-illustration__rows">
-                    <div class="nx-illustration__row">
-                      <span class="nx-illustration__row-title">Definir o escopo com o cliente</span>
-                      <span class="nx-avatar nx-avatar--sm">AS</span>
-                      <span class="badge nx-badge nx-badge--success">Concluída</span>
-                    </div>
-                    <div class="nx-illustration__row">
-                      <span class="nx-illustration__row-title">Montar o protótipo navegável</span>
-                      <span class="nx-avatar nx-avatar--sm">BL</span>
-                      <span class="badge nx-badge nx-badge--primary">Em andamento</span>
-                    </div>
-                    <div class="nx-illustration__row">
-                      <span class="nx-illustration__row-title">Revisar os textos das páginas</span>
-                      <span class="nx-avatar nx-avatar--sm">CM</span>
-                      <span class="badge nx-badge nx-badge--warning">Bloqueada</span>
-                    </div>
-                    <div class="nx-illustration__row">
-                      <span class="nx-illustration__row-title">Publicar em homologação</span>
-                      <span class="nx-avatar nx-avatar--sm nx-illustration__unassigned"></span>
-                      <span class="badge nx-badge">A fazer</span>
-                    </div>
-                  </div>
-                  <div class="nx-illustration__usage">
-                    <div class="nx-illustration__usage-text">
-                      <span>Projetos ativos</span>
-                      <span>3 de 5</span>
-                    </div>
-                    <div class="nx-illustration__meter">
-                      <span class="nx-illustration__meter-fill"></span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <figcaption class="nx-illustration__caption">
-                Ilustração com dados de exemplo.
-              </figcaption>
-            </figure>
+                <span data-nx-session-label>Entrar</span>
+                <svg
+                  class="nx-icon"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+              <a class="btn btn-secondary btn-lg" href="#features">Conhecer os recursos</a>
+            </div>
+            <p class="nx-entry__hero-note">
+              Toda organização começa no plano FREE, com até 5 projetos ativos.
+            </p>
           </div>
+
+          <!--
+            A malha de pontos ligados do Nexus, com o N do símbolo aceso no meio dela. Arte original
+            deste projeto, só decoração: fica ao lado do texto, nunca atrás dele, e só aparece onde
+            há largura para os dois.
+          -->
+          <svg
+            class="nx-entry__network"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 620 440"
+            fill="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <g class="nx-entry__network-links">
+              <path d="M30 330 110 214 200 340 290 412 420 340 520 404 598 300" />
+              <path d="M110 214 60 96 200 92 300 24 420 92 530 40 590 150 420 340" />
+              <path
+                d="M200 92 310 216 530 40M420 92 598 300M30 330 200 92M290 412 310 216 590 150"
+              />
+            </g>
+            <path class="nx-entry__network-letter" d="M200 340V92L420 340V92" />
+            <g class="nx-entry__network-points">
+              <circle cx="30" cy="330" r="5" />
+              <circle cx="110" cy="214" r="6" />
+              <circle cx="60" cy="96" r="4" />
+              <circle cx="300" cy="24" r="5" />
+            </g>
+            <g class="nx-entry__network-points nx-entry__network-points--second">
+              <circle cx="530" cy="40" r="6" />
+              <circle cx="590" cy="150" r="5" />
+              <circle cx="598" cy="300" r="6" />
+              <circle cx="520" cy="404" r="4" />
+              <circle cx="290" cy="412" r="5" />
+            </g>
+            <g class="nx-entry__network-corners">
+              <circle cx="200" cy="340" r="11" />
+              <circle cx="200" cy="92" r="11" />
+              <circle cx="420" cy="340" r="11" />
+            </g>
+            <circle class="nx-entry__network-halo" cx="420" cy="92" r="30" />
+            <circle class="nx-entry__network-lit" cx="420" cy="92" r="15" />
+          </svg>
+
+          <!--
+            Capturas da interface em funcionamento, com uma organização de exemplo
+            (tests/captures/landing-images.js). No telefone aparece a captura feita em um telefone.
+          -->
+          <figure class="nx-entry__hero-shot">
+            <div class="nx-entry__shot-frame">
+              <picture>
+                <source
+                  media="(width < 576px)"
+                  srcset="/src/features/entry/images/dashboard-phone.webp"
+                  width="780"
+                  height="1240"
+                />
+                <img
+                  class="nx-entry__shot-image"
+                  src="/src/features/entry/images/dashboard-half.webp"
+                  srcset="
+                    /src/features/entry/images/dashboard-half.webp 1280w,
+                    /src/features/entry/images/dashboard.webp      2560w
+                  "
+                  sizes="(width >= 1200px) 70rem, 92vw"
+                  width="2560"
+                  height="1600"
+                  alt="Visão geral da organização Aurora Digital no Nexus: projetos ativos, tarefas pendentes e atrasadas, membros, andamento das tarefas e uso do plano FREE."
+                  fetchpriority="high"
+                />
+              </picture>
+            </div>
+            <img
+              class="nx-entry__hero-phone"
+              src="/src/features/entry/images/phone.webp"
+              width="780"
+              height="1520"
+              alt="A lista de projetos da mesma organização em um telefone."
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption class="nx-entry__shot-caption">
+              Telas do Nexus com dados de exemplo.
+            </figcaption>
+          </figure>
         </div>
       </section>
 
       <section
-        class="nx-entry__section nx-entry__section--tinted"
+        class="nx-entry__section nx-entry__section--after-shot"
         id="features"
         aria-labelledby="features-title"
       >
@@ -217,116 +232,259 @@
               um lugar só para saber o que existe, quem está responsável e em que situação está.
             </p>
           </div>
-          <ul class="nx-entry__feature-list">
-            <li class="nx-entry__feature">
-              <span class="nx-entry__feature-icon">
-                <svg
-                  class="nx-icon nx-icon--lg"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path
-                    d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2"
+          <article class="nx-entry__showcase" aria-labelledby="projects-title">
+            <div data-nx-reveal>
+              <h3 class="nx-entry__showcase-title" id="projects-title">
+                Projetos com participantes definidos
+              </h3>
+              <ul class="nx-entry__points">
+                <li class="nx-entry__point">
+                  <span class="nx-entry__feature-icon">
+                    <svg
+                      class="nx-icon nx-icon--lg"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <path d="M16 3.128a4 4 0 0 1 0 7.744" />
+                      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                      <circle cx="9" cy="7" r="4" />
+                    </svg>
+                  </span>
+                  <div>
+                    <h4 class="nx-entry__point-title">Quem participa é quem vê</h4>
+                    <p class="nx-entry__point-text">
+                      Gestores, membros e leitores veem apenas os projetos de que participam;
+                      proprietários e administradores veem todos.
+                    </p>
+                  </div>
+                </li>
+                <li class="nx-entry__point">
+                  <span class="nx-entry__feature-icon">
+                    <svg
+                      class="nx-icon nx-icon--lg"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <rect width="20" height="5" x="2" y="3" rx="1" />
+                      <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+                      <path d="M10 12h4" />
+                    </svg>
+                  </span>
+                  <div>
+                    <h4 class="nx-entry__point-title">Arquivamento que preserva o histórico</h4>
+                    <p class="nx-entry__point-text">
+                      Projeto encerrado é arquivado: continua disponível para consulta e deixa de
+                      contar no limite do plano. Nesta versão, o arquivamento não pode ser desfeito.
+                    </p>
+                  </div>
+                </li>
+                <li class="nx-entry__point">
+                  <span class="nx-entry__feature-icon">
+                    <svg
+                      class="nx-icon nx-icon--lg"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="m12 14 4-4" />
+                      <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+                    </svg>
+                  </span>
+                  <div>
+                    <h4 class="nx-entry__point-title">Uso do plano aberto à equipe</h4>
+                    <p class="nx-entry__point-text">
+                      Todas as pessoas da organização podem consultar o plano em vigor, o limite de
+                      projetos ativos e quanto dele já está em uso.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <figure class="nx-entry__shot" data-nx-reveal>
+              <div class="nx-entry__shot-frame">
+                <picture>
+                  <source
+                    media="(width < 576px)"
+                    srcset="/src/features/entry/images/projects-phone.webp"
+                    width="780"
+                    height="900"
                   />
-                  <path d="M8 10v4" />
-                  <path d="M12 10v2" />
-                  <path d="M16 10v6" />
-                </svg>
-              </span>
-              <h3 class="nx-entry__feature-title">Projetos com participantes definidos</h3>
-              <p class="nx-entry__feature-text">
-                Cada projeto reúne as pessoas que participam dele. Gestores, membros e leitores veem
-                apenas os projetos de que participam; proprietários e administradores veem todos.
-              </p>
-            </li>
-            <li class="nx-entry__feature">
-              <span class="nx-entry__feature-icon">
-                <svg
-                  class="nx-icon nx-icon--lg"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="M13 5h8" />
-                  <path d="M13 12h8" />
-                  <path d="M13 19h8" />
-                  <path d="m3 17 2 2 4-4" />
-                  <path d="m3 7 2 2 4-4" />
-                </svg>
-              </span>
-              <h3 class="nx-entry__feature-title">Tarefas com responsável, prazo e situação</h3>
-              <p class="nx-entry__feature-text">
-                Cada tarefa tem título e situação e, quando fizer sentido, responsável e prazo. As
-                situações são cinco: a fazer, em andamento, bloqueada, concluída e cancelada.
-              </p>
-            </li>
-            <li class="nx-entry__feature">
-              <span class="nx-entry__feature-icon">
-                <svg
-                  class="nx-icon nx-icon--lg"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <rect width="20" height="5" x="2" y="3" rx="1" />
-                  <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
-                  <path d="M10 12h4" />
-                </svg>
-              </span>
-              <h3 class="nx-entry__feature-title">Arquivamento que preserva o histórico</h3>
-              <p class="nx-entry__feature-text">
-                Projeto encerrado é arquivado: continua disponível para consulta e deixa de contar
-                no limite do plano. Nesta versão, o arquivamento não pode ser desfeito.
-              </p>
-            </li>
-            <li class="nx-entry__feature">
-              <span class="nx-entry__feature-icon">
-                <svg
-                  class="nx-icon nx-icon--lg"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="m12 14 4-4" />
-                  <path d="M3.34 19a10 10 0 1 1 17.32 0" />
-                </svg>
-              </span>
-              <h3 class="nx-entry__feature-title">Uso do plano aberto à equipe</h3>
-              <p class="nx-entry__feature-text">
-                Todas as pessoas da organização podem consultar o plano em vigor, o limite de
-                projetos ativos e quanto dele já está em uso.
-              </p>
-            </li>
-          </ul>
+                  <img
+                    class="nx-entry__shot-image"
+                    src="/src/features/entry/images/projects-half.webp"
+                    srcset="
+                      /src/features/entry/images/projects-half.webp  928w,
+                      /src/features/entry/images/projects.webp      1856w
+                    "
+                    sizes="(width >= 1200px) 46rem, (width >= 576px) 92vw, 100vw"
+                    width="1856"
+                    height="1280"
+                    alt="Lista de projetos da organização Aurora Digital, com a situação e a descrição de cada um, ao lado do uso do plano: quatro de cinco projetos ativos."
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+              </div>
+              <figcaption class="nx-entry__shot-caption">
+                Tela do Nexus com dados de exemplo.
+              </figcaption>
+            </figure>
+          </article>
+          <article
+            class="nx-entry__showcase nx-entry__showcase--reversed"
+            aria-labelledby="tasks-title"
+          >
+            <div data-nx-reveal>
+              <h3 class="nx-entry__showcase-title" id="tasks-title">
+                Tarefas com responsável, prazo e situação
+              </h3>
+              <ul class="nx-entry__points">
+                <li class="nx-entry__point">
+                  <span class="nx-entry__feature-icon">
+                    <svg
+                      class="nx-icon nx-icon--lg"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <rect width="8" height="8" x="3" y="3" rx="2" />
+                      <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+                      <rect width="8" height="8" x="13" y="13" rx="2" />
+                    </svg>
+                  </span>
+                  <div>
+                    <h4 class="nx-entry__point-title">Cinco situações, do começo ao fim</h4>
+                    <p class="nx-entry__point-text">
+                      A fazer, em andamento, bloqueada, concluída e cancelada. Responsável e prazo
+                      entram quando fizerem sentido.
+                    </p>
+                  </div>
+                </li>
+                <li class="nx-entry__point">
+                  <span class="nx-entry__feature-icon">
+                    <svg
+                      class="nx-icon nx-icon--lg"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <rect width="18" height="18" x="3" y="3" rx="2" />
+                      <path d="M8 7v7" />
+                      <path d="M12 7v4" />
+                      <path d="M16 7v9" />
+                    </svg>
+                  </span>
+                  <div>
+                    <h4 class="nx-entry__point-title">Em quadro ou em lista</h4>
+                    <p class="nx-entry__point-text">
+                      As mesmas tarefas em colunas pela situação ou em uma lista, com filtro pela
+                      pessoa responsável.
+                    </p>
+                  </div>
+                </li>
+                <li class="nx-entry__point">
+                  <span class="nx-entry__feature-icon">
+                    <svg
+                      class="nx-icon nx-icon--lg"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M16 2v3" />
+                      <path d="M17 15.5v1.7l1 .625" />
+                      <path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" />
+                      <path d="M3 9h9.873" />
+                      <path d="M8 2v3" />
+                      <circle cx="17" cy="17" r="5" />
+                    </svg>
+                  </span>
+                  <div>
+                    <h4 class="nx-entry__point-title">Atrasos à vista</h4>
+                    <p class="nx-entry__point-text">
+                      Uma tarefa pendente com o prazo vencido é marcada como atrasada no projeto e
+                      contada na visão geral da organização.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <figure class="nx-entry__shot" data-nx-reveal>
+              <div class="nx-entry__shot-frame">
+                <picture>
+                  <source
+                    media="(width < 576px)"
+                    srcset="/src/features/entry/images/tasks-phone.webp"
+                    width="780"
+                    height="900"
+                  />
+                  <img
+                    class="nx-entry__shot-image"
+                    src="/src/features/entry/images/tasks-half.webp"
+                    srcset="
+                      /src/features/entry/images/tasks-half.webp  988w,
+                      /src/features/entry/images/tasks.webp      1976w
+                    "
+                    sizes="(width >= 1200px) 46rem, (width >= 576px) 92vw, 100vw"
+                    width="1976"
+                    height="1400"
+                    alt="Quadro de tarefas de um projeto: cada cartão mostra o título, o prazo e a pessoa responsável, em colunas pela situação."
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
+              </div>
+              <figcaption class="nx-entry__shot-caption">
+                Tela do Nexus com dados de exemplo.
+              </figcaption>
+            </figure>
+          </article>
         </div>
       </section>
 
-      <section class="nx-entry__section" id="collaboration" aria-labelledby="collaboration-title">
+      <section
+        class="nx-entry__section nx-entry__section--tinted"
+        id="collaboration"
+        aria-labelledby="collaboration-title"
+      >
         <div class="nx-container">
           <div class="nx-entry__section-header">
             <p class="nx-entry__eyebrow">Colaboração</p>
@@ -339,7 +497,7 @@
             </p>
           </div>
           <div class="nx-entry__split">
-            <ol class="nx-entry__steps">
+            <ol class="nx-entry__steps" data-nx-reveal>
               <li class="nx-entry__step">
                 <h3 class="nx-entry__step-title">Criação da organização</h3>
                 <p class="nx-entry__step-text">
@@ -369,63 +527,33 @@
               </li>
             </ol>
 
-            <!--
-              Ilustração, e não captura: um desenho acompanha o tema e a largura da página, o que
-              uma foto da tela não faria. A tela que ela ilustra existe (/members).
-            -->
-            <figure class="nx-illustration">
-              <div
-                class="nx-illustration__frame"
-                role="img"
-                aria-label="Ilustração da lista de membros de uma organização no Nexus: cinco pessoas, uma em cada papel (proprietário, administrador, gestor, membro e leitor), e um convite pendente que vence em 7 dias."
-              >
-                <div class="nx-illustration__bar">
-                  <span class="nx-illustration__context">
-                    <span class="nx-avatar nx-avatar--sm">LD</span>
-                    <span>Lume Digital</span>
-                  </span>
-                  <span class="nx-illustration__label">Membros</span>
-                </div>
-                <div class="nx-illustration__body">
-                  <div class="nx-illustration__rows">
-                    <div class="nx-illustration__row nx-illustration__row--person">
-                      <span class="nx-avatar">AS</span>
-                      <span class="nx-illustration__row-title">Ana Souza</span>
-                      <span class="badge nx-badge nx-badge--primary">Proprietário</span>
-                    </div>
-                    <div class="nx-illustration__row nx-illustration__row--person">
-                      <span class="nx-avatar">BL</span>
-                      <span class="nx-illustration__row-title">Bruno Lima</span>
-                      <span class="badge nx-badge">Administrador</span>
-                    </div>
-                    <div class="nx-illustration__row nx-illustration__row--person">
-                      <span class="nx-avatar">CM</span>
-                      <span class="nx-illustration__row-title">Carla Mendes</span>
-                      <span class="badge nx-badge">Gestor</span>
-                    </div>
-                    <div class="nx-illustration__row nx-illustration__row--person">
-                      <span class="nx-avatar">DR</span>
-                      <span class="nx-illustration__row-title">Diego Rocha</span>
-                      <span class="badge nx-badge">Membro</span>
-                    </div>
-                    <div class="nx-illustration__row nx-illustration__row--person">
-                      <span class="nx-avatar">EP</span>
-                      <span class="nx-illustration__row-title">Elisa Prado</span>
-                      <span class="badge nx-badge">Leitor</span>
-                    </div>
-                    <div class="nx-illustration__row nx-illustration__row--person">
-                      <span class="nx-avatar nx-illustration__unassigned"></span>
-                      <span class="nx-illustration__row-title">
-                        Convite para Membro
-                        <span class="nx-illustration__row-detail">Vence em 7 dias</span>
-                      </span>
-                      <span class="badge nx-badge nx-badge--warning">Pendente</span>
-                    </div>
-                  </div>
-                </div>
+            <figure class="nx-entry__shot" data-nx-reveal>
+              <div class="nx-entry__shot-frame">
+                <picture>
+                  <source
+                    media="(width < 576px)"
+                    srcset="/src/features/entry/images/members-phone.webp"
+                    width="780"
+                    height="900"
+                  />
+                  <img
+                    class="nx-entry__shot-image"
+                    src="/src/features/entry/images/members-half.webp"
+                    srcset="
+                      /src/features/entry/images/members-half.webp  928w,
+                      /src/features/entry/images/members.webp      1856w
+                    "
+                    sizes="(width >= 1200px) 46rem, (width >= 576px) 92vw, 100vw"
+                    width="1856"
+                    height="1280"
+                    alt="Membros da organização Aurora Digital, com o papel de cada pessoa e as ações de alterar o papel e de remover."
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
               </div>
-              <figcaption class="nx-illustration__caption">
-                Ilustração com dados de exemplo.
+              <figcaption class="nx-entry__shot-caption">
+                Tela do Nexus com dados de exemplo.
               </figcaption>
             </figure>
           </div>
@@ -470,7 +598,7 @@
       </section>
 
       <section
-        class="nx-entry__section nx-entry__section--brand"
+        class="nx-entry__section nx-entry__section--brand nx-on-brand"
         id="security"
         aria-labelledby="security-title"
       >
@@ -613,7 +741,7 @@
             </p>
           </div>
           <div class="nx-entry__plans">
-            <article class="nx-entry__plan" aria-labelledby="plan-free-title">
+            <article class="nx-entry__plan" aria-labelledby="plan-free-title" data-nx-reveal>
               <div class="nx-entry__plan-heading">
                 <h3 class="nx-entry__plan-name" id="plan-free-title">FREE</h3>
               </div>
@@ -674,14 +802,13 @@
               </ul>
             </article>
             <article
-              class="nx-entry__plan nx-entry__plan--featured"
+              class="nx-entry__plan nx-entry__plan--featured nx-pro-surface"
               aria-labelledby="plan-pro-title"
+              data-nx-reveal
             >
               <div class="nx-entry__plan-heading">
                 <h3 class="nx-entry__plan-name" id="plan-pro-title">PRO</h3>
-                <span class="badge nx-badge nx-badge--primary">
-                  Contratação em ambiente de testes
-                </span>
+                <span class="badge nx-badge nx-badge--pro">Contratação em ambiente de testes</span>
               </div>
               <p class="nx-entry__plan-price">
                 R$&nbsp;49,90
@@ -946,7 +1073,10 @@
         </div>
       </section>
 
-      <section class="nx-entry__section nx-entry__section--closing" aria-labelledby="closing-title">
+      <section
+        class="nx-entry__section nx-entry__section--closing nx-on-brand"
+        aria-labelledby="closing-title"
+      >
         <div class="nx-container">
           <div class="nx-entry__closing">
             <div>
@@ -960,7 +1090,7 @@
               </p>
             </div>
             <a
-              class="btn btn-primary btn-lg"
+              class="btn btn-primary btn-lg nx-btn-brand"
               href="/oauth2/authorization/keycloak"
               data-nx-session-action
             >
@@ -986,7 +1116,7 @@
       </section>
     </main>
 
-    <footer class="nx-footer">
+    <footer class="nx-entry__footer nx-on-brand">
       <div class="nx-container nx-entry__footer-grid">
         <div>
           <span class="nx-brand">

@@ -1,5 +1,6 @@
 /**
- * Página de entrada (`/`): adapta as chamadas à ação à sessão de quem visita.
+ * Página de entrada (`/`): adapta as chamadas à ação à sessão de quem visita e dá movimento aos
+ * blocos que entram na tela.
  *
  * Depende só de `GET /app/api/v1/session`, e só a chama em um navegador que já usou a aplicação. A
  * página é completa sem este script; o que ele acrescenta é:
@@ -71,5 +72,34 @@ async function reflectSession() {
   }
 }
 
+/**
+ * Faz cada bloco marcado com `data-nx-reveal` subir um pouco ao entrar na tela pela primeira vez.
+ *
+ * Nada começa escondido: sem este script, ou em um navegador sem `IntersectionObserver`, os blocos só
+ * aparecem parados. Os que já estão na tela quando a página abre ficam como estão, porque um bloco
+ * que a pessoa já vê não deve pular. O movimento some para quem pediu menos ao sistema (motion.css).
+ */
+function revealOnScroll() {
+  if (!('IntersectionObserver' in window)) {
+    return;
+  }
+  const settled = new Set();
+  const observer = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      const first = !settled.has(target);
+      settled.add(target);
+      if (isIntersecting) {
+        observer.unobserve(target);
+        // A primeira resposta do observador descreve a página como ela abriu.
+        target.classList.toggle('nx-entry__revealed', !first);
+      }
+    }
+  });
+  for (const block of document.querySelectorAll('[data-nx-reveal]')) {
+    observer.observe(block);
+  }
+}
+
 showSessionNotice();
+revealOnScroll();
 await reflectSession();

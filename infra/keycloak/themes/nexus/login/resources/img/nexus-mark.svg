@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Nexus">
+  <!--
+    Símbolo do Nexus: um "N" traçado como a ligação entre pontos, com o último deles aceso. Arte
+    original deste projeto. As cores seguem os tokens de design: do azul 500 ao azul 700 no quadro,
+    ciano 400 no ponto. O traço é grosso para a letra continuar legível em 16 px, o tamanho da aba
+    do navegador.
+  -->
+  <defs>
+    <linearGradient id="nexus-mark-tile" x1="3" y1="2" x2="29" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3563ff" />
+      <stop offset="1" stop-color="#183bc4" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="9" fill="url(#nexus-mark-tile)" />
+  <path d="M10 23V9l12 14V12.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="22" cy="9" r="3.6" fill="#22cfee" />
+</svg>

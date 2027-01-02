@@ -23,18 +23,44 @@
   }
 }
 
-/* ----------------------------------------------------------------------- cabeçalho da aplicação */
+/* ------------------------------------------------------------------------ moldura da aplicação */
+
+/*
+ * As páginas internas ficam dentro de uma moldura no azul profundo da marca: o cabeçalho e, nas
+ * páginas de uma organização, a navegação entre elas. O conteúdo é uma folha clara encaixada nela, e
+ * é onde o trabalho acontece: a cor forte fica em volta, e não atrás do que se lê.
+ *
+ * O documento tem a mesma ordem em toda largura (cabeçalho, navegação, conteúdo). Até 1100 px a
+ * navegação é uma fileira abaixo do cabeçalho; a partir daí ela vai para o lado, só por estilo.
+ *
+ * A folha vai até o fim da janela mesmo com pouco conteúdo: sem isso, a moldura apareceria como uma
+ * faixa escura embaixo de uma página curta.
+ */
+.nx-app {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--nx-color-surface-brand);
+}
+
+.nx-app > main {
+  flex-grow: 1;
+  background-color: var(--nx-color-bg);
+}
 
 /*
  * Fica preso ao topo, para a marca, o contexto atual e o menu da conta continuarem ao alcance
- * durante a rolagem.
+ * durante a rolagem. Sobre a superfície escura, o foco e os botões discretos usam as cores feitas
+ * para ela.
  */
 .nx-app-header {
+  --nx-color-focus: var(--nx-color-focus-on-brand);
+  --nx-focus-ring: var(--nx-focus-ring-on-brand);
+
   position: sticky;
   top: 0;
   z-index: 1020;
-  background-color: var(--nx-color-surface);
-  border-bottom: 1px solid var(--nx-color-border);
+  color: var(--nx-color-text-on-brand);
+  background-color: var(--nx-color-surface-brand);
 }
 
 .nx-app-header__bar {
@@ -42,6 +68,7 @@
   gap: var(--nx-space-4);
   align-items: center;
   justify-content: space-between;
+  max-width: none;
   min-height: var(--nx-header-height);
 }
 
@@ -65,6 +92,25 @@
   align-items: center;
 }
 
+/*
+ * No telefone só o símbolo da marca divide a linha com a troca de organização: com o nome do produto
+ * ao lado, o da organização seria cortado nas primeiras letras, e é ele que diz onde a pessoa está. O
+ * link continua com o próprio nome (`aria-label`).
+ */
+@media (width < 480px) {
+  .nx-app-header__bar {
+    gap: var(--nx-space-1);
+  }
+
+  .nx-app-header__context {
+    gap: 0;
+  }
+
+  .nx-app-header__context .nx-brand__name {
+    display: none;
+  }
+}
+
 @media (width >= 768px) {
   .nx-app-header__context {
     gap: var(--nx-space-4);
@@ -80,14 +126,14 @@
  */
 .nx-section-nav {
   overflow-x: auto;
-  background-color: var(--nx-color-surface);
-  border-bottom: 1px solid var(--nx-color-border);
+  scrollbar-width: none;
+  background-color: var(--nx-color-surface-brand);
 }
 
 .nx-section-nav__list {
   display: flex;
-  gap: var(--nx-space-5);
-  padding: 0;
+  gap: var(--nx-space-1);
+  padding: 0 0 var(--nx-space-2);
   margin: 0;
   list-style: none;
 }
@@ -97,35 +143,153 @@
   padding-right: var(--nx-space-4);
 }
 
-/*
- * A marca da página na tela é desenhada dentro do link (uma sombra interna), para os links terem a
- * mesma altura com ou sem ela e a fileira nunca se mover.
- */
 .nx-section-nav__link {
+  position: relative;
   display: inline-flex;
+  gap: var(--nx-space-2);
   align-items: center;
   min-height: var(--nx-control-height-lg);
+  padding-inline: var(--nx-space-3);
   font-size: var(--nx-font-size-md);
   font-weight: var(--nx-font-weight-medium);
-  color: var(--nx-color-text-muted);
+  color: var(--nx-color-text-on-brand-muted);
   text-decoration: none;
   white-space: nowrap;
+  border-radius: var(--nx-radius-md);
+  transition:
+    color var(--nx-duration-fast) var(--nx-easing-standard),
+    background-color var(--nx-duration-fast) var(--nx-easing-standard);
 }
 
 .nx-section-nav__link:hover {
-  color: var(--nx-color-text);
+  color: var(--nx-color-text-on-brand);
+  background-color: var(--nx-color-surface-brand-raised);
 }
 
-/* A página atual é dita pelo atributo; a cor e a linha só a desenham. */
+/*
+ * A página atual é dita pelo atributo; a superfície, a cor e o ponto aceso só a desenham. O ponto é
+ * o da marca, e fica sobre a borda de baixo na fileira e sobre a da esquerda na coluna.
+ */
 .nx-section-nav__link[aria-current='page'] {
-  color: var(--nx-color-text);
-  box-shadow: inset 0 -2px 0 var(--nx-color-primary);
+  color: var(--nx-color-text-on-brand);
+  background-color: var(--nx-color-surface-brand-raised);
+}
+
+.nx-section-nav__link[aria-current='page']::before {
+  position: absolute;
+  inset-block-end: -0.1875rem;
+  inset-inline-start: 50%;
+  width: 0.375rem;
+  height: 0.375rem;
+  content: '';
+  background-color: var(--nx-color-icon-on-brand);
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.nx-section-nav__link[aria-current='page'] .nx-icon {
+  color: var(--nx-color-icon-on-brand);
 }
 
 /* O anel é desenhado dentro do link: a fileira corta o que fica fora dele. */
 .nx-section-nav__link:focus-visible {
-  outline: 2px solid var(--nx-color-focus);
+  outline: 2px solid var(--nx-color-focus-on-brand);
   outline-offset: -2px;
+}
+
+/*
+ * Com largura para isso, a navegação fica ao lado do conteúdo, presa à altura da janela.
+ *
+ * A coluna existe em toda página que tem a navegação, inclusive enquanto ela ainda não foi
+ * desenhada: se só aparecesse depois, o conteúdo saltaria de lugar quando a resposta chegasse.
+ * `data-nx-empty` é como o componente diz que a página não terá navegação (organization-nav.js), e
+ * só então a coluna some.
+ */
+@media (width >= 1100px) {
+  .nx-app {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nx-app:has(> .nx-section-nav:not([data-nx-empty])) {
+    grid-template-columns: var(--nx-rail-width) minmax(0, 1fr);
+  }
+
+  .nx-app > .nx-app-header {
+    grid-column: 1 / -1;
+  }
+
+  .nx-app > main {
+    grid-row: 2;
+    grid-column: -2 / -1;
+  }
+
+  /*
+   * O canto arredondado da folha clara. Ele pertence ao cabeçalho, que não rola: desenhado na
+   * própria folha, sairia da tela com ela, e o resto da página teria o canto reto.
+   */
+  .nx-app:has(> .nx-section-nav:not([data-nx-empty])) > .nx-app-header::after {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: var(--nx-rail-width);
+    width: var(--nx-radius-xl);
+    height: var(--nx-radius-xl);
+    pointer-events: none;
+    content: '';
+    background-image: radial-gradient(
+      circle at 100% 100%,
+      transparent calc(var(--nx-radius-xl) - 0.5px),
+      var(--nx-color-surface-brand) var(--nx-radius-xl)
+    );
+  }
+
+  .nx-app-header__bar {
+    padding-inline: var(--nx-space-5) var(--nx-space-6);
+  }
+
+  /* A marca ocupa a largura da coluna, para o contexto começar onde o conteúdo começa. */
+  .nx-app:has(> .nx-section-nav:not([data-nx-empty])) .nx-app-header .nx-brand {
+    width: calc(var(--nx-rail-width) - var(--nx-space-5) - var(--nx-space-4));
+  }
+
+  .nx-section-nav {
+    position: sticky;
+    top: var(--nx-header-height);
+    align-self: start;
+    height: calc(100vh - var(--nx-header-height));
+    height: calc(100dvh - var(--nx-header-height));
+    overflow: hidden auto;
+  }
+
+  .nx-section-nav > .nx-container {
+    padding: var(--nx-space-3);
+  }
+
+  .nx-section-nav__list {
+    flex-direction: column;
+    gap: var(--nx-space-1);
+  }
+
+  .nx-section-nav__list li:last-child {
+    padding-right: 0;
+  }
+
+  .nx-section-nav__link {
+    display: flex;
+    gap: var(--nx-space-3);
+  }
+
+  .nx-section-nav__link .nx-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .nx-section-nav__link[aria-current='page']::before {
+    inset-block: 50% auto;
+    inset-inline-start: -0.1875rem;
+    transform: translateY(-50%);
+  }
 }
 
 /* ---------------------------------------------------------------------------------------- marca */
@@ -133,7 +297,8 @@
   display: inline-flex;
   gap: var(--nx-space-2);
   align-items: center;
-  font-size: var(--nx-font-size-lg);
+  font-family: var(--nx-font-display);
+  font-size: var(--nx-font-size-xl);
   font-weight: var(--nx-font-weight-semibold);
   color: var(--nx-color-text);
   text-decoration: none;
@@ -151,13 +316,15 @@
   height: 1.75rem;
 }
 
-.nx-brand--on-brand,
-.nx-brand--on-brand:hover {
+.nx-app-header .nx-brand,
+.nx-app-header .nx-brand:hover,
+.nx-on-brand .nx-brand,
+.nx-on-brand .nx-brand:hover {
   color: var(--nx-color-text-on-brand);
 }
 
 .nx-brand--lg {
-  font-size: var(--nx-font-size-xl);
+  font-size: var(--nx-font-size-2xl);
 }
 
 .nx-brand--lg .nx-brand__mark {
@@ -187,7 +354,7 @@
   margin: 0 0 var(--nx-space-1);
   font-size: var(--nx-font-size-xs);
   font-weight: var(--nx-font-weight-semibold);
-  color: var(--nx-color-text-subtle);
+  color: var(--nx-color-link);
   text-transform: uppercase;
   letter-spacing: var(--nx-letter-spacing-wide);
   overflow-wrap: anywhere;
@@ -216,6 +383,61 @@
   flex-wrap: wrap;
   gap: var(--nx-space-3);
   align-items: center;
+}
+
+/*
+ * A abertura do painel de uma organização: o cabeçalho da página sobre o azul da marca, com a malha
+ * de pontos ligados no canto. É a única página interna com essa faixa, porque é onde a pessoa chega;
+ * nas outras, o título fica sobre a folha e a cor fica com o trabalho.
+ *
+ * A malha nunca fica atrás do texto: só aparece onde a faixa é larga o bastante para os dois, à
+ * direita do título, e os botões que passam por cima dela têm fundo próprio.
+ */
+.nx-page-header--feature {
+  position: relative;
+  padding: var(--nx-space-6);
+  overflow: hidden;
+  color: var(--nx-color-text-on-brand);
+  background-color: var(--nx-color-surface-brand);
+  background-image: var(--nx-gradient-deep);
+  border-radius: var(--nx-radius-xl);
+  box-shadow: var(--nx-shadow-md);
+}
+
+.nx-page-header--feature > * {
+  position: relative;
+  z-index: 1;
+}
+
+.nx-page-header--feature .nx-page-header__eyebrow {
+  color: var(--nx-color-accent-on-brand);
+}
+
+.nx-page-header--feature .nx-page-header__title {
+  color: inherit;
+}
+
+.nx-page-header--feature .nx-page-header__subtitle {
+  color: var(--nx-color-text-on-brand-muted);
+}
+
+@media (width >= 992px) {
+  .nx-page-header--feature {
+    flex-wrap: nowrap;
+    min-height: 11rem;
+    padding: var(--nx-space-8);
+  }
+
+  .nx-page-header--feature > :first-child {
+    max-width: 50%;
+  }
+
+  .nx-page-header--feature::after {
+    position: absolute;
+    inset: 0 0 0 52%;
+    content: '';
+    background: url('../brand/node-field.svg') 100% 50% / cover no-repeat;
+  }
 }
 
 /* A volta para a lista a que uma página pertence, no lugar do texto acima do título. */
@@ -247,14 +469,6 @@
 
 .nx-stack--sm {
   gap: var(--nx-space-3);
-}
-
-/* Cartões lado a lado onde cabem dois de pelo menos 20rem, e uma coluna nos outros casos. */
-.nx-card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--nx-space-6);
-  align-items: start;
 }
 
 /*
@@ -324,11 +538,4 @@
 .nx-detail-list__value {
   margin: var(--nx-space-1) 0 0;
   color: var(--nx-color-text);
-}
-
-.nx-footer {
-  padding-block: var(--nx-space-6);
-  font-size: var(--nx-font-size-sm);
-  color: var(--nx-color-text-muted);
-  border-top: 1px solid var(--nx-color-border);
 }

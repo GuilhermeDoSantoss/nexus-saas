@@ -19,6 +19,7 @@
  * - O preço mostrado é o da oferta (plans.js). O cobrado é o que o backend calcula e devolve, e é
  *   ele que a tela de acompanhamento mostra.
  */
+import { Sparkles } from 'lucide';
 import { OUTCOME_UNKNOWN_TITLE } from '../../shared/api/error-messages.js';
 import { createIdempotentIntent } from '../../shared/api/idempotency.js';
 import {
@@ -33,6 +34,8 @@ import { runWhileBusy } from '../../shared/components/busy-button.js';
 import { detailItem } from '../../shared/components/detail-list.js';
 import { choiceField, textField } from '../../shared/components/fields.js';
 import { bindForm } from '../../shared/components/form.js';
+import { icon } from '../../shared/components/icon.js';
+import { PAYMENT_METHOD_ICONS } from '../../shared/components/payment-method-icon.js';
 import { showToast } from '../../shared/components/toast.js';
 import { el } from '../../shared/utils/dom.js';
 import { formatReais } from '../../shared/utils/money.js';
@@ -189,8 +192,11 @@ function purchaseSummary(organization) {
     'section',
     { className: 'card nx-split__aside', attrs: { 'aria-labelledby': 'summary-title' } },
     [
-      el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
+      el('div', { className: 'nx-checkout-plan nx-pro-surface' }, [
         el('h2', { className: 'card-title mb-0', text: 'Resumo', attrs: { id: 'summary-title' } }),
+        icon(Sparkles, { className: 'nx-icon--lg' }),
+      ]),
+      el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
         el('dl', { className: 'nx-detail-list' }, [
           detailItem('Organização', organization.name),
           detailItem('Plano', `PRO, com até ${PLANS.PRO.activeProjectLimit} projetos ativos`),
@@ -264,6 +270,7 @@ export function createPurchaseForm({
       value: option.method,
       label: PAYMENT_METHODS[option.method].label,
       description: describeMethod(option),
+      iconNode: PAYMENT_METHOD_ICONS[option.method],
     })),
     selected: methodToOpenWith(options.methods),
   });
@@ -283,7 +290,7 @@ export function createPurchaseForm({
     },
   });
   const submitText = el('span');
-  const submit = el('button', { className: 'btn btn-primary', attrs: { type: 'submit' } }, [
+  const submit = el('button', { className: 'btn btn-primary btn-lg', attrs: { type: 'submit' } }, [
     submitText,
   ]);
   const form = /** @type {HTMLFormElement} */ (

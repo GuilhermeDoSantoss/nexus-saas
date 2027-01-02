@@ -182,6 +182,15 @@ export function createTaskSection({ session, organization, scope, page, director
   }
 
   /**
+   * As tarefas cuja mudança acabou de ser feita, enquanto as colunas delas são lidas de novo: o cartão
+   * é desenhado com um destaque no lugar a que chegou. Várias, porque a pessoa pode mudar outra
+   * antes de a primeira ser redesenhada.
+   *
+   * @type {Set<string>}
+   */
+  const justMoved = new Set();
+
+  /**
    * Faz uma mudança de situação pedida em um cartão, pelo botão dele ou ao soltá-lo em outra
    * coluna.
    *
@@ -209,6 +218,7 @@ export function createTaskSection({ session, organization, scope, page, director
       return;
     }
     if (answer.moved) {
+      justMoved.add(task.id);
       const made = movesFrom(task.status).find((offered) => offered.to === to);
       showToast({
         variant: 'success',
@@ -221,6 +231,7 @@ export function createTaskSection({ session, organization, scope, page, director
       showToast(describeSuperseded(task, answer.value, to));
     }
     await holdUntilRedrawn(button, refreshTasks([task.status, answer.value.status]));
+    justMoved.delete(task.id);
   }
 
   /** Abre o diálogo de uma tarefa, e a edição quando é para lá que a pessoa segue. */
@@ -247,7 +258,14 @@ export function createTaskSection({ session, organization, scope, page, director
     });
   }
 
-  const actions = { ownId, directory, mayMove, open, move };
+  const actions = {
+    ownId,
+    directory,
+    mayMove,
+    open,
+    move,
+    justMoved: (/** @type {Task} */ task) => justMoved.has(task.id),
+  };
 
   /** Diz se uma tarefa está entre as que os filtros em uso deixam passar. */
   const isShown = (task) =>

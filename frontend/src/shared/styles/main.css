@@ -1,16 +1,17 @@
 /*
- * A entrada de estilo de todas as páginas. Cada documento HTML liga este arquivo só; o Vite embute
- * os imports e emite uma única folha de estilo com hash no nome, e assim as páginas não precisam de
- * estilo inline (a política de conteúdo o proíbe).
+ * A entrada de estilo de todas as páginas. Cada documento HTML liga este arquivo, e só a página de
+ * entrada e o guia de estilo ligam também um próprio; o Vite embute os imports e emite uma folha de
+ * estilo com hash no nome, e assim as páginas não precisam de estilo inline (a política de conteúdo o
+ * proíbe).
  *
  * A ordem da cascata é decidida aqui, uma vez, com camadas em vez de peso de seletor:
  *
  *   bootstrap     o framework como foi publicado, intocado;
- *   (sem camada)  tokens, tema, base, layout e componentes do Nexus.
+ *   (sem camada)  tokens, tema, base, layout, componentes e movimento do Nexus.
  *
  * Regras sem camada vencem as que têm, seja qual for a especificidade, e por isso uma regra do
  * Nexus nunca precisa de `!important` nem de um seletor inflado para mudar um componente do
- * Bootstrap. O contrário vale para os utilitários com `!important` do próprio Bootstrap (`.d-none`,
+ * Bootstrap (a única exceção é o pedido de menos movimento, em motion.css). O contrário vale para os utilitários com `!important` do próprio Bootstrap (`.d-none`,
  * `.text-truncate`): declarações importantes de uma camada vencem as normais sem camada, e assim um
  * utilitário ainda faz o que o nome dele diz.
  */
@@ -21,3 +22,4 @@
 @import url('./base.css');
 @import url('./layout.css');
 @import url('./components.css');
+@import url('./motion.css');

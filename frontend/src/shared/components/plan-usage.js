@@ -162,7 +162,11 @@ export function createPlanUsage({ organization, scope, page }) {
         text: 'Uso do plano',
         attrs: { id: 'usage-title' },
       }),
-      plan && el('span', { className: 'badge nx-badge nx-badge--primary', text: `Plano ${plan}` }),
+      plan &&
+        el('span', {
+          className: `badge nx-badge nx-badge--${plan === 'PRO' ? 'pro' : 'primary'}`,
+          text: `Plano ${plan}`,
+        }),
     ]);
 
   /**

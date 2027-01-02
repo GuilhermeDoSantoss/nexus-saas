@@ -106,7 +106,16 @@ export function createPlanComparison({ organization }) {
   /** Onde a marca do plano em vigor é escrita, no título de cada plano. */
   const marks = { FREE: el('span'), PRO: el('span') };
 
-  const contracting = el('div', { className: 'nx-stack nx-stack--sm' });
+  const contracting = el('div', { className: 'nx-stack' });
+
+  const offer = el('div', { className: 'card-body nx-plan-contracting' }, [
+    el('h3', { className: 'nx-plan-contracting__title', text: 'Contratação do PRO' }),
+    contracting,
+    el('p', {
+      className: 'nx-plan-contracting__note',
+      text: 'O valor do PRO é o definido para a homologação do produto. Nenhum dinheiro real é cobrado nesta versão.',
+    }),
+  ]);
 
   const table = el('table', { className: 'table nx-plan-table' }, [
     el('caption', { className: 'visually-hidden', text: 'O que cada plano oferece' }),
@@ -120,7 +129,10 @@ export function createPlanComparison({ organization }) {
         ...PLAN_CODES.map((plan) =>
           planCell(plan, 'th', { attrs: { scope: 'col' } }, [
             el('span', { className: 'nx-plan-table__heading' }, [
-              el('span', { text: plan }),
+              el('span', {
+                className: `nx-plan-table__name nx-plan-table__name--${plan.toLowerCase()}`,
+                text: plan,
+              }),
               marks[plan],
             ]),
           ]),
@@ -145,20 +157,26 @@ export function createPlanComparison({ organization }) {
       const inForce = plan === subscription?.plan;
       render(
         marks[plan],
-        inForce && el('span', { className: 'badge nx-badge nx-badge--primary', text: 'Em vigor' }),
+        inForce &&
+          el('span', {
+            className: `badge nx-badge nx-badge--${plan === 'PRO' ? 'pro' : 'primary'}`,
+            text: 'Em vigor',
+          }),
       );
       for (const cell of cells[plan]) {
         cell.classList.toggle('nx-plan-table__current', inForce);
       }
     }
     const { text, available } = contractingOf(organization.role, subscription);
+    // O pé do cartão só tem a cor do PRO quando é um convite a contratar: sem o botão, é uma nota.
+    offer.classList.toggle('nx-pro-surface', available);
     render(
       contracting,
       el('p', { className: 'mb-0', text }),
       available &&
         el('div', {}, [
           el('a', {
-            className: 'btn btn-primary',
+            className: 'btn nx-btn-on-pro btn-lg',
             text: 'Contratar o PRO',
             attrs: { href: checkoutAddress(organization.id) },
           }),
@@ -186,14 +204,7 @@ export function createPlanComparison({ organization }) {
           }),
         ]),
         table,
-        el('div', { className: 'card-body nx-plan-contracting' }, [
-          el('h3', { className: 'nx-plan-contracting__title', text: 'Contratação do PRO' }),
-          contracting,
-          el('p', {
-            className: 'nx-plan-contracting__note',
-            text: 'O valor do PRO é o definido para a homologação do produto. Nenhum dinheiro real é cobrado nesta versão.',
-          }),
-        ]),
+        offer,
       ],
     ),
     showCurrent: show,

@@ -36,10 +36,15 @@ const SECTIONS = [
 const CALLS_TO_ACTION = 3;
 
 /**
- * Abaixo de cada figura do produto, na ordem da página. As duas são desenhadas, e as duas telas que
- * elas ilustram existem: as tarefas de um projeto (/project) e os membros (/members).
+ * As telas do produto que a página mostra, na ordem dela: o arquivo, uma parte da descrição e a
+ * legenda. São capturas da interface com dados de exemplo (tests/captures/landing-images.js).
  */
-const CAPTIONS = ['Ilustração com dados de exemplo.', 'Ilustração com dados de exemplo.'];
+const SCREENS = [
+  ['dashboard', /^Visão geral da organização/, 'Telas do Nexus com dados de exemplo.'],
+  ['projects', /^Lista de projetos da organização/, 'Tela do Nexus com dados de exemplo.'],
+  ['tasks', /^Quadro de tarefas de um projeto/, 'Tela do Nexus com dados de exemplo.'],
+  ['members', /^Membros da organização/, 'Tela do Nexus com dados de exemplo.'],
+];
 
 /**
  * Segue o link de uma seção e confere onde ela para: à distância do topo que a página reserva para
@@ -295,17 +300,13 @@ test.describe('landing page', () => {
       }
     });
 
-    // O limite do plano gratuito: a abertura, a figura de um projeto e a descrição da figura.
+    // O limite do plano gratuito na abertura, e o mesmo na descrição da tela de projetos.
     await expect(
       page.getByText('Toda organização começa no plano FREE, com até 5 projetos ativos.'),
     ).toBeVisible();
-    const project = page.getByRole('img', { name: /^Ilustração de um projeto/ });
-    await expect(project).toHaveAccessibleName(/3 de 5 projetos ativos/);
-    await expect(project).toContainText('3 de 5');
-    // A validade de um convite: a figura dos membros, a descrição dela e a resposta.
-    const members = page.getByRole('img', { name: /^Ilustração da lista de membros/ });
-    await expect(members).toHaveAccessibleName(/vence em 7 dias/);
-    await expect(members).toContainText('Vence em 7 dias');
+    await expect(page.getByRole('img', { name: SCREENS[1][1] })).toHaveAccessibleName(
+      /quatro de cinco projetos ativos/,
+    );
     await expect(page.getByRole('region', { name: SECTIONS[4][2] })).toContainText(
       'vale por 7 dias',
     );
@@ -322,27 +323,79 @@ test.describe('landing page', () => {
     );
   });
 
-  test('presents the product pictures as illustrations', async ({ page }) => {
+  test('shows screens of the product, each described and labelled as example data', async ({
+    page,
+    isMobile,
+  }) => {
     await answerSession(page, signedOut());
     await page.goto('/');
 
-    const figures = page
-      .locator('figure')
-      .filter({ has: page.getByRole('img', { name: /^Ilustração/ }) });
-    await expect(figures).toHaveCount(2);
-    // Cada figura tem a própria legenda na tela: duas legendas sob uma figura, ou uma que existe e
-    // está escondida, deixariam a outra sem nenhuma.
-    for (const [index, figure] of (await figures.all()).entries()) {
-      await expect(figure.getByRole('img', { name: /^Ilustração/ })).toBeVisible();
+    const figures = page.getByRole('figure');
+    await expect(figures).toHaveCount(SCREENS.length);
+    for (const [index, [file, description, caption]] of SCREENS.entries()) {
+      const figure = figures.nth(index);
+      const screen = figure.getByRole('img', { name: description });
+      await screen.scrollIntoViewIfNeeded();
       await expect(figure.locator('figcaption')).toBeVisible();
-      await expect(figure.locator('figcaption')).toHaveText(CAPTIONS[index]);
+      await expect(figure.locator('figcaption')).toHaveText(caption);
+
+      // A imagem chegou, é a do aparelho em uso e ocupa a forma que a página reservou para ela: uma
+      // proporção diferente da declarada empurraria o resto da página quando ela carregasse.
+      await expect
+        .poll(() => screen.evaluate(({ complete, naturalWidth }) => complete && naturalWidth > 0))
+        .toBe(true);
+      const shown = await screen.evaluate((image) => ({
+        source: new URL(image.currentSrc).pathname,
+        natural: image.naturalWidth / image.naturalHeight,
+        drawn: image.clientWidth / image.clientHeight,
+      }));
+      expect(shown.source).toMatch(
+        isMobile
+          ? new RegExp(`/${file}-phone-[\\w-]+\\.webp$`)
+          : new RegExp(`/${file}(?:-half)?-[\\w-]+\\.webp$`),
+      );
+      expect(shown.drawn).toBeCloseTo(shown.natural, 1);
     }
-    // A descrição lida a um leitor de tela diz o que a figura mostra: uma das quatro tarefas não
-    // tem responsável, e a descrição não afirma outra coisa.
-    const project = page.getByRole('img', { name: /^Ilustração de um projeto/ });
-    await expect(project).toHaveAccessibleName(/três delas com responsável e uma ainda sem/);
-    await expect(project.locator('.nx-illustration__row')).toHaveCount(4);
-    await expect(project.locator('.nx-illustration__unassigned')).toHaveCount(1);
+  });
+
+  test('lets a block rise once as it enters the screen, and nothing starts hidden', async ({
+    page,
+  }) => {
+    await answerSession(page, signedOut());
+    await page.goto('/');
+    const blocks = page.locator('[data-nx-reveal]');
+    const block = blocks.filter({
+      has: page.getByRole('heading', { name: 'Criação da organização' }),
+    });
+
+    // Antes de chegar à tela o bloco já está inteiro no lugar dele: sem script ele seria lido igual.
+    await expect(block).not.toHaveClass(/nx-entry__revealed/);
+    expect(await block.evaluate((node) => getComputedStyle(node).opacity)).toBe('1');
+
+    await block.scrollIntoViewIfNeeded();
+    await expect(block).toHaveClass(/nx-entry__revealed/);
+    await expect
+      .poll(() => block.evaluate((node) => node.getAnimations().length), {
+        message: 'the movement ends',
+      })
+      .toBe(0);
+  });
+
+  test('does not move a block for whoever asked the system for less motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await answerSession(page, signedOut());
+    await page.goto('/');
+    const block = page
+      .locator('[data-nx-reveal]')
+      .filter({ has: page.getByRole('heading', { name: 'Criação da organização' }) });
+
+    await block.scrollIntoViewIfNeeded();
+    await expect(block).toHaveClass(/nx-entry__revealed/);
+    expect(
+      await block.evaluate((node) =>
+        node.getAnimations().every(({ effect }) => effect.getComputedTiming().activeDuration <= 1),
+      ),
+    ).toBe(true);
   });
 
   test('states the safeguards without claiming more than the application does', async ({
@@ -513,7 +566,7 @@ test.describe('landing page without JavaScript', () => {
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(SECTIONS.length + 1);
     // O aviso do ambiente está no próprio documento, e não é acrescentado por um script.
     await expect(page.locator('main > :first-child')).toContainText('Ambiente de demonstração.');
-    await expect(page.locator('figcaption')).toHaveText(CAPTIONS);
+    await expect(page.locator('figcaption')).toHaveText(SCREENS.map(([, , caption]) => caption));
   });
 
   test('opens a question and reaches a section', async ({ page }) => {

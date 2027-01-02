@@ -7,6 +7,7 @@
  * mostraria "PRO" ao lado do limite do FREE. Um par assim é uma leitura que falhou, e ler de novo a
  * resolve.
  */
+import { CirclePlus, FolderKanban, Gauge } from 'lucide';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCurrentPlan, usageTiles } from '../../src/features/plan/current-plan.js';
 import { isPlanStatus, readPlanStatus } from '../../src/features/plan/plan-api.js';
@@ -149,9 +150,21 @@ describe('readPlanStatus', () => {
 describe('usageTiles', () => {
   it('states the limit, what is in use and what is left, each saying what it covers', () => {
     expect(usageTiles(usage())).toEqual([
-      { label: 'Limite do plano', value: 5, note: 'Projetos ativos' },
-      { label: 'Em uso', value: 2, note: 'Na organização inteira', attention: false },
-      { label: 'Vagas disponíveis', value: 3, note: 'Para novos projetos', attention: false },
+      { label: 'Limite do plano', iconNode: Gauge, value: 5, note: 'Projetos ativos' },
+      {
+        label: 'Em uso',
+        iconNode: FolderKanban,
+        value: 2,
+        note: 'Na organização inteira',
+        attention: false,
+      },
+      {
+        label: 'Vagas disponíveis',
+        iconNode: CirclePlus,
+        value: 3,
+        note: 'Para novos projetos',
+        attention: false,
+      },
     ]);
   });
 

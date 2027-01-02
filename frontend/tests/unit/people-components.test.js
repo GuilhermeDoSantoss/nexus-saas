@@ -3,6 +3,7 @@
  * de formulário, uma lista lida uma página por vez, a navegação entre as páginas de uma organização
  * e os estados de uma que não pode ser mostrada.
  */
+import { QrCode } from 'lucide';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/shared/api/problem.js';
 import { openDialog } from '../../src/shared/components/dialog.js';
@@ -458,6 +459,25 @@ describe('choiceField', () => {
     // Uma escolha sem explicação não aponta nenhuma.
     expect(inputs[2].hasAttribute('aria-describedby')).toBe(false);
     expect(new Set(inputs.map((input) => input.id)).size).toBe(3);
+  });
+
+  it('draws a choice with an icon as a card, and keeps the icon out of its name', () => {
+    const { group, inputs } = choiceField({
+      idPrefix: 'checkout',
+      name: 'method',
+      legend: 'Forma de pagamento',
+      choices: [
+        { value: 'PIX', label: 'Pix', description: 'Confirmação rápida.', iconNode: QrCode },
+        { value: 'CREDIT_CARD', label: 'Cartão de crédito' },
+      ],
+    });
+    const [card, plain] = group.querySelectorAll('.nx-choice');
+
+    expect(card.classList.contains('nx-choice--card')).toBe(true);
+    expect(card.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+    expect(card.querySelector(`label[for="${inputs[0].id}"]`).textContent).toBe('Pix');
+    expect(plain.classList.contains('nx-choice--card')).toBe(false);
+    expect(plain.querySelector('svg')).toBeNull();
   });
 
   it('starts with nothing chosen when no choice is named', () => {

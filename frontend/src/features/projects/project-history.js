@@ -123,7 +123,7 @@ export function createProjectHistory({ session, scope, page, projectId }) {
   const events = pagedList({
     label: 'Histórico do projeto',
     loadingLabel: 'Carregando o histórico',
-    className: 'nx-people',
+    className: 'nx-people nx-timeline',
     loadPage: (position) => listProjectHistory(scope, projectId, position),
     // Uma leitura pode ser o que descobre que o projeto ou a organização não está mais lá para esta
     // pessoa: a página então troca as suas partes por esse estado.

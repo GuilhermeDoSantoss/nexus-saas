@@ -13,6 +13,7 @@ import { icon } from './icon.js';
 /**
  * @typedef {object} Tile
  * @property {string} label o que é contado
+ * @property {import('lucide').IconNode} iconNode o assunto do número, desenhado ao lado do rótulo
  * @property {number} value o número
  * @property {string} note o que o número cobre, ou o que ele significa
  * @property {boolean} [attention] true para um número que pede ação: é desenhado com um sinal de
@@ -29,12 +30,15 @@ import { icon } from './icon.js';
 export const formatCount = (count) => count.toLocaleString('pt-BR');
 
 /** Um número, com o rótulo e a nota dele. */
-function tile({ label, value, note, attention, link }) {
+function tile({ label, iconNode, value, note, attention, link }) {
   return el(
     'div',
     { className: `nx-stats__item${attention ? ' nx-stats__item--attention' : ''}` },
     [
-      el('dt', { className: 'nx-stats__label', text: label }),
+      el('dt', { className: 'nx-stats__label' }, [
+        label,
+        el('span', { className: 'nx-stats__icon' }, [icon(iconNode)]),
+      ]),
       el('dd', { className: 'nx-stats__value' }, [
         attention && icon(TriangleAlert, { className: 'nx-stats__sign' }),
         formatCount(value),

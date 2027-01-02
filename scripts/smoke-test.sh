@@ -196,8 +196,10 @@ if [ "$page_cache" = "no-cache" ] && [ -n "$(header_of 'ETag' "$APP_URL/")" ]; t
 else
   report fail "a page is revalidated before reuse" "Cache-Control '${page_cache:-<none>}'"
 fi
+# O `srcset` de uma imagem traz vários endereços no mesmo atributo, separados por vírgula e espaço:
+# cada um é um arquivo que algum navegador vai pedir.
 assets=$(for page in $pages; do
-  curl -sS --noproxy '*' --max-time 10 "$APP_URL$page" | grep -o '"/assets/[^"]*"' | tr -d '"'
+  curl -sS --noproxy '*' --max-time 10 "$APP_URL$page" | grep -oE '/assets/[^", ]+'
 done | sort -u)
 asset_count=$(printf '%s\n' "$assets" | grep -c . || true)
 missing=0

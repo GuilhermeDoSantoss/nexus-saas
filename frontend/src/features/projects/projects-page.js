@@ -36,7 +36,7 @@
  * - A organização pode deixar de ser mostrada com a página aberta (organization-page-host.js).
  * - Nomes e descrições são dados digitados por pessoas, escritos como texto em todo lugar.
  */
-import { FolderKanban, FolderPlus } from 'lucide';
+import { Archive, FolderKanban, FolderPlus } from 'lucide';
 import { createOrganizationScope } from '../../shared/api/organization-scope.js';
 import { openAppPage, showContent } from '../../shared/components/app-page.js';
 import { openChangeDialog } from '../../shared/components/change-dialog.js';
@@ -249,12 +249,15 @@ function showProjects({ organization, scope }) {
     // além disso entra em um endereço.
     const name = isResourceId(project.id)
       ? el('a', {
-          className: 'nx-project-list__link',
+          className: 'nx-project-list__link stretched-link',
           text: project.name,
           attrs: { href: projectAddress(organization.id, project.id) },
         })
       : el('span', { text: project.name });
-    return el('li', { className: 'nx-project-list__item' }, [
+    const archived = project.status === 'ARCHIVED';
+    const className = `nx-project-list__item${archived ? ' nx-project-list__item--archived' : ''}`;
+    return el('li', { className }, [
+      el('span', { className: 'nx-project-list__icon' }, [icon(archived ? Archive : FolderKanban)]),
       el('div', { className: 'nx-project-list__body' }, [
         el('p', { className: 'nx-project-list__name' }, [name]),
         typeof project.description === 'string' && project.description
@@ -317,16 +320,20 @@ function showProjects({ organization, scope }) {
     // ser longa, e uma larga, ao lado dela (layout.css).
     el('div', { className: 'nx-split' }, [
       usage.element,
-      el('section', { className: 'card', attrs: { 'aria-labelledby': 'projects-title' } }, [
-        el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
-          el('h2', {
-            className: 'card-title mb-0',
-            text: readsAll ? 'Projetos da organização' : 'Seus projetos',
-            attrs: { id: 'projects-title' },
-          }),
-          projects.element,
-        ]),
-      ]),
+      el(
+        'section',
+        { className: 'card nx-project-panel', attrs: { 'aria-labelledby': 'projects-title' } },
+        [
+          el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
+            el('h2', {
+              className: 'card-title mb-0',
+              text: readsAll ? 'Projetos da organização' : 'Seus projetos',
+              attrs: { id: 'projects-title' },
+            }),
+            projects.element,
+          ]),
+        ],
+      ),
     ]),
   );
   projects.open();

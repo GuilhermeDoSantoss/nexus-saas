@@ -52,7 +52,7 @@ export function copyField({
     try {
       await navigator.clipboard.writeText(value);
       // Trocado uma vez: em uma segunda cópia o primeiro desenho já saiu do botão.
-      glyph.replaceWith(icon(Check));
+      glyph.replaceWith(icon(Check, { className: 'nx-icon--done' }));
       buttonText.textContent = copiedText;
       feedback.textContent = copiedMessage;
     } catch {

@@ -113,7 +113,8 @@ async function fillDebit(page) {
 
 /** O que um QR Code na tela diz, lido de uma imagem dele, como a câmera de um aparelho faria. */
 async function readQrCode(page, figure) {
-  const picture = (await figure.screenshot()).toString('base64');
+  // Sem as animações: a imagem é a do código parado, e não a dele ainda surgindo na tela.
+  const picture = (await figure.screenshot({ animations: 'disabled' })).toString('base64');
   const { pixels, width, height } = await page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
     // Um bitmap, e não um `<img>`: a política da página não aceita imagens em `data:`.

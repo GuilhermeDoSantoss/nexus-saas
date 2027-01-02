@@ -13,9 +13,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 
 /**
- * A espera mais longa para a página chegar ao repouso. A transição mais lenta da interface dura
- * cerca de um terço de segundo (um painel que desliza); uma página que ainda se move depois disso
- * está presa, e isso é apontado em vez de analisado.
+ * A espera mais longa para a página chegar ao repouso. A animação mais lenta da interface dura
+ * pouco mais de um segundo (o anel de um pagamento confirmado); uma página que ainda se move depois
+ * disso está presa, e isso é apontado em vez de analisado.
  */
 const REST_TIMEOUT_MILLISECONDS = 5_000;
 

@@ -24,11 +24,12 @@ import { AURORA, signedInWith, withCsrfCookie } from '../support/backend.js';
 import { simulateOverview } from '../support/overview.js';
 
 /**
- * A fração da velocidade normal em que as transições rodam no cenário desacelerado: os 150 ms da
- * transição de um aviso levam três segundos, muito mais do que a análise, e ainda terminam dentro
+ * A fração da velocidade normal em que as animações rodam no cenário desacelerado. O relógio é o da
+ * página inteira: a entrada do aviso e a do conteúdo, de cerca de um terço de segundo, passam a levar
+ * perto de três segundos, tempo para a leitura encontrar o aviso pela metade, e ainda terminam dentro
  * da espera que a verificação permite.
  */
-const SLOWED_PLAYBACK_RATE = 0.05;
+const SLOWED_PLAYBACK_RATE = 0.1;
 
 /**
  * Abre a página da organização como ela fica logo depois de uma criação: o aviso "Organização
