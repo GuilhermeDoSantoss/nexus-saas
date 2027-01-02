@@ -1133,7 +1133,9 @@ do `PAY-06`, seção 13.17) foi integrado no PR 115 (merge `6e93829`), também c
 veio no PR 120 (merge `607ca82`), com os 10 check runs verdes
 ([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-120)), e o histórico do projeto (`PRJ-06`, seção
 13.24), no PR 121 (merge `c69a4aa`), do mesmo modo
-([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-121)). Continuam com o
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-121)). A privacidade e a observabilidade
+financeira vieram no PR 122 (merge `0d9adee`), também com os 10 check runs verdes
+([checklist](PROJECT_CHECKLIST.md#verificação-da-main-depois-do-pr-122)). Continuam com o
 responsável, sem travar as telas: `EXT-07` (triagem dos alertas do CodeQL), `EXT-08` (tornar obrigatórios os dois checks
 novos), relato privado de vulnerabilidades e `FND-10`. O risco `R-19` está encerrado; fica
 para decisão se criar projeto e criar tarefa passam a aceitar `Idempotency-Key`.
