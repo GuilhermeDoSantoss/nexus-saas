@@ -172,6 +172,24 @@ test.describe('tasks of a project', () => {
     expect(await titlesIn(column(page, 'Concluídas'))).toEqual([SURVEY]);
     expect(await titlesIn(column(page, 'Canceladas'))).toEqual([PROTOTYPE]);
 
+    // Cada coluna tem a marca da cor com que a visão geral soma a mesma situação; a das canceladas,
+    // que a soma não conta, é vazada.
+    const marks = board(page).locator('.nx-board__mark');
+    await expect(marks).toHaveClass([
+      /nx-share--waiting$/,
+      /nx-share--progress$/,
+      /nx-share--blocked$/,
+      /nx-share--done$/,
+      /nx-board__mark--hollow$/,
+    ]);
+    expect(
+      new Set(
+        await marks.evaluateAll((nodes) =>
+          nodes.map((node) => getComputedStyle(node).backgroundColor),
+        ),
+      ).size,
+    ).toBe(COLUMNS.length);
+
     // Quem faz e até quando, e o que está atrasado: só o que ainda está por fazer.
     await expect(task(page, KICKOFF)).toContainText('Prazo: 10 de mar. de 2020');
     await expect(task(page, KICKOFF)).toContainText('Responsável: Bruno Lima (você)');
@@ -763,6 +781,9 @@ test.describe('tasks of a project', () => {
       await expect(toast(page, 'Tarefa concluída')).toContainText(REPORT);
       await expect(column(page, 'Concluídas').getByRole('listitem')).toHaveCount(2);
       await expect(board(page).getByText('Nenhuma tarefa em andamento.')).toBeVisible();
+      // O cartão chega à coluna nova com um destaque, e só ele: é o que mostra aonde a tarefa foi.
+      await expect(task(page, REPORT)).toHaveClass(/nx-task--arrived nx-task--completed/);
+      await expect(page.locator('.nx-task--arrived')).toHaveCount(1);
       expect(
         workspace.requests.slice(before).map(({ method, resource, ifMatch, csrf, body }) => ({
           method,
@@ -795,6 +816,28 @@ test.describe('tasks of a project', () => {
         })),
       ]);
       console.expectClean();
+    });
+
+    test('highlights each card that arrives when two tasks change one right after the other', async ({
+      page,
+    }) => {
+      await openAs(page, { view: 'board' });
+      // A coluna das concluídas demora: a segunda mudança termina antes de a primeira ser desenhada.
+      const finished = Promise.withResolvers();
+      await page.route(`**${TASKS_ROUTE}?status=DONE*`, async (route) => {
+        await finished.promise;
+        await route.fallback();
+      });
+
+      await page.getByRole('button', { name: `Concluir ${REPORT}` }).click();
+      await expect(toast(page, 'Tarefa concluída')).toBeVisible();
+      await page.getByRole('button', { name: `Iniciar ${LOGIN}` }).click();
+      await expect(task(page, LOGIN)).toHaveClass(/nx-task--arrived/);
+      await expect(column(page, 'A fazer').getByRole('listitem')).toHaveCount(1);
+      await expect(task(page, REPORT)).toHaveCount(0);
+      finished.resolve();
+
+      await expect(task(page, REPORT)).toHaveClass(/nx-task--arrived nx-task--completed/);
     });
 
     test('goes through the whole life of a task on the list, with buttons alone', async ({
@@ -1264,11 +1307,10 @@ test.describe('tasks of a project', () => {
       await columnBox(page, 'Em andamento').hover();
       await columnBox(page, 'Em andamento').hover();
 
-      await expect(page.locator('.nx-board__column--accepts h3 > span:first-child')).toHaveText([
-        'Em andamento',
-        'Canceladas',
-      ]);
-      await expect(page.locator('.nx-board__column--over h3 > span:first-child')).toHaveText([
+      await expect(
+        page.locator('.nx-board__column--accepts h3 > .nx-board__mark + span'),
+      ).toHaveText(['Em andamento', 'Canceladas']);
+      await expect(page.locator('.nx-board__column--over h3 > .nx-board__mark + span')).toHaveText([
         'Em andamento',
       ]);
       await page.mouse.up();

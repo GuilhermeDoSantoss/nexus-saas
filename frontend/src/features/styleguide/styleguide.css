@@ -34,6 +34,7 @@
 
 .nx-sg-type {
   margin: 0;
+  font-family: var(--nx-font-display);
   font-weight: var(--nx-font-weight-semibold);
   line-height: var(--nx-line-height-tight);
   letter-spacing: var(--nx-letter-spacing-tight);
@@ -57,6 +58,7 @@
 }
 
 .nx-sg-type--lg {
+  font-family: var(--nx-font-sans);
   font-size: var(--nx-font-size-lg);
   font-weight: var(--nx-font-weight-regular);
   line-height: var(--nx-line-height-normal);
@@ -92,8 +94,56 @@
   border-radius: var(--nx-radius-md);
 }
 
+.nx-sg-swatch__color--blue-50 {
+  background-color: var(--nx-blue-50);
+}
+
+.nx-sg-swatch__color--blue-100 {
+  background-color: var(--nx-blue-100);
+}
+
+.nx-sg-swatch__color--blue-200 {
+  background-color: var(--nx-blue-200);
+}
+
+.nx-sg-swatch__color--blue-300 {
+  background-color: var(--nx-blue-300);
+}
+
+.nx-sg-swatch__color--blue-400 {
+  background-color: var(--nx-blue-400);
+}
+
+.nx-sg-swatch__color--blue-500 {
+  background-color: var(--nx-blue-500);
+}
+
+.nx-sg-swatch__color--blue-600 {
+  background-color: var(--nx-blue-600);
+}
+
+.nx-sg-swatch__color--blue-700 {
+  background-color: var(--nx-blue-700);
+}
+
+.nx-sg-swatch__color--blue-800 {
+  background-color: var(--nx-blue-800);
+}
+
+.nx-sg-swatch__color--blue-900 {
+  background-color: var(--nx-blue-900);
+}
+
+.nx-sg-swatch__color--blue-950 {
+  background-color: var(--nx-blue-950);
+}
+
 .nx-sg-swatch__color--neutral-0 {
   background-color: var(--nx-neutral-0);
+}
+
+.nx-sg-swatch__color--neutral-25 {
+  background-color: var(--nx-neutral-25);
 }
 
 .nx-sg-swatch__color--neutral-50 {
@@ -136,68 +186,44 @@
   background-color: var(--nx-neutral-900);
 }
 
-.nx-sg-swatch__color--indigo-50 {
-  background-color: var(--nx-indigo-50);
+.nx-sg-swatch__color--violet-50 {
+  background-color: var(--nx-violet-50);
 }
 
-.nx-sg-swatch__color--indigo-100 {
-  background-color: var(--nx-indigo-100);
-}
-
-.nx-sg-swatch__color--indigo-200 {
-  background-color: var(--nx-indigo-200);
-}
-
-.nx-sg-swatch__color--indigo-300 {
-  background-color: var(--nx-indigo-300);
-}
-
-.nx-sg-swatch__color--indigo-400 {
-  background-color: var(--nx-indigo-400);
-}
-
-.nx-sg-swatch__color--indigo-500 {
-  background-color: var(--nx-indigo-500);
-}
-
-.nx-sg-swatch__color--indigo-600 {
-  background-color: var(--nx-indigo-600);
-}
-
-.nx-sg-swatch__color--indigo-700 {
-  background-color: var(--nx-indigo-700);
-}
-
-.nx-sg-swatch__color--indigo-800 {
-  background-color: var(--nx-indigo-800);
-}
-
-.nx-sg-swatch__color--indigo-900 {
-  background-color: var(--nx-indigo-900);
-}
-
-.nx-sg-swatch__color--indigo-950 {
-  background-color: var(--nx-indigo-950);
-}
-
-.nx-sg-swatch__color--violet-400 {
-  background-color: var(--nx-violet-400);
+.nx-sg-swatch__color--violet-200 {
+  background-color: var(--nx-violet-200);
 }
 
 .nx-sg-swatch__color--violet-500 {
   background-color: var(--nx-violet-500);
 }
 
-.nx-sg-swatch__color--sky-400 {
-  background-color: var(--nx-sky-400);
+.nx-sg-swatch__color--violet-600 {
+  background-color: var(--nx-violet-600);
 }
 
-.nx-sg-swatch__color--sky-500 {
-  background-color: var(--nx-sky-500);
+.nx-sg-swatch__color--violet-700 {
+  background-color: var(--nx-violet-700);
+}
+
+.nx-sg-swatch__color--cyan-300 {
+  background-color: var(--nx-cyan-300);
+}
+
+.nx-sg-swatch__color--cyan-400 {
+  background-color: var(--nx-cyan-400);
+}
+
+.nx-sg-swatch__color--cyan-700 {
+  background-color: var(--nx-cyan-700);
 }
 
 .nx-sg-swatch__color--green-50 {
   background-color: var(--nx-green-50);
+}
+
+.nx-sg-swatch__color--green-200 {
+  background-color: var(--nx-green-200);
 }
 
 .nx-sg-swatch__color--green-600 {
@@ -212,6 +238,10 @@
   background-color: var(--nx-amber-50);
 }
 
+.nx-sg-swatch__color--amber-200 {
+  background-color: var(--nx-amber-200);
+}
+
 .nx-sg-swatch__color--amber-500 {
   background-color: var(--nx-amber-500);
 }
@@ -220,12 +250,24 @@
   background-color: var(--nx-amber-600);
 }
 
+.nx-sg-swatch__color--amber-700 {
+  background-color: var(--nx-amber-700);
+}
+
 .nx-sg-swatch__color--amber-800 {
   background-color: var(--nx-amber-800);
 }
 
+.nx-sg-swatch__color--rose-700 {
+  background-color: var(--nx-rose-700);
+}
+
 .nx-sg-swatch__color--red-50 {
   background-color: var(--nx-red-50);
+}
+
+.nx-sg-swatch__color--red-200 {
+  background-color: var(--nx-red-200);
 }
 
 .nx-sg-swatch__color--red-600 {
@@ -234,4 +276,8 @@
 
 .nx-sg-swatch__color--red-700 {
   background-color: var(--nx-red-700);
+}
+
+.nx-sg-swatch__color--red-800 {
+  background-color: var(--nx-red-800);
 }

@@ -170,7 +170,7 @@ export function createEventList({ session, organization, scope, directory, page 
     pagedList({
       label: 'Eventos da organização',
       loadingLabel: 'Carregando os eventos',
-      className: 'nx-people',
+      className: 'nx-people nx-timeline',
       loadPage,
       renderItem: eventItem,
       renderEmpty: emptyList,

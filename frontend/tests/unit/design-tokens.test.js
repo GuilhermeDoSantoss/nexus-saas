@@ -148,10 +148,21 @@ const TEXT = [
   ['--nx-color-danger-text', '--nx-color-danger-subtle'],
   ['--nx-color-danger-text', '--nx-color-surface'],
   ['--nx-color-info-text', '--nx-color-info-subtle'],
-  ['--nx-indigo-800', '--nx-indigo-100'],
+  ['--nx-color-pro-text', '--nx-color-pro-subtle'],
+  ['--nx-color-pro-text', '--nx-color-surface'],
+  ['--nx-color-pro-text', '--nx-color-primary-subtle'],
+  ['--nx-color-pro-text', '--nx-color-pro-border'],
+  ['--nx-color-on-primary', '--nx-color-avatar-1'],
+  ['--nx-color-on-primary', '--nx-color-avatar-2'],
+  ['--nx-color-on-primary', '--nx-color-avatar-3'],
+  ['--nx-color-on-primary', '--nx-color-avatar-4'],
+  ['--nx-color-on-primary', '--nx-color-avatar-5'],
+  ['--nx-color-on-primary', '--nx-color-avatar-6'],
   ['--nx-color-text-on-brand', '--nx-color-surface-brand'],
   ['--nx-color-text-on-brand-muted', '--nx-color-surface-brand'],
   ['--nx-color-accent-on-brand', '--nx-color-surface-brand'],
+  ['--nx-color-text-on-brand', '--nx-color-surface-brand-raised'],
+  ['--nx-color-text-on-brand', '--nx-color-border-on-brand'],
   ['--nx-neutral-0', '--nx-neutral-900'],
 ];
 
@@ -163,12 +174,32 @@ const BOUNDARIES = [
   ['--nx-color-primary', '--nx-color-surface'],
   ['--nx-color-danger', '--nx-color-surface'],
   ['--nx-color-success', '--nx-color-surface'],
+  // O desenho branco no círculo de um pagamento confirmado: um ícone, nunca um texto.
+  ['--nx-color-on-primary', '--nx-color-success'],
   ['--nx-color-icon-on-brand', '--nx-color-surface-brand-raised'],
+  ['--nx-color-control-on-brand', '--nx-color-surface-brand-raised'],
+  ['--nx-color-focus-on-brand', '--nx-color-surface-brand'],
+  ['--nx-color-focus-on-brand', '--nx-color-surface-brand-raised'],
   ['--nx-color-share-done', '--nx-color-surface'],
   ['--nx-color-share-progress', '--nx-color-surface'],
   ['--nx-color-share-blocked', '--nx-color-surface'],
   ['--nx-color-share-waiting', '--nx-color-surface'],
 ];
+
+/** Os textos postos sobre cada degradê. Ficam legíveis se ficarem sobre cada cor dele. */
+const OVER_GRADIENTS = {
+  '--nx-gradient-brand': ['--nx-color-on-primary'],
+  '--nx-gradient-deep': [
+    '--nx-color-text-on-brand',
+    '--nx-color-text-on-brand-muted',
+    '--nx-color-accent-on-brand',
+  ],
+  '--nx-gradient-pro': ['--nx-color-text-on-brand', '--nx-color-text-on-pro-muted'],
+};
+
+/** As cores de um degradê, pelos nomes dos tokens. */
+const stopsOf = (gradient) =>
+  [...tokens[gradient].matchAll(/var\((--nx-[a-z0-9-]+)\)/g)].map(([, name]) => name);
 
 describe('design tokens', () => {
   it.each(TEXT)('%s on %s reaches 4.5:1 (text)', (foreground, background) => {
@@ -181,6 +212,28 @@ describe('design tokens', () => {
       expect(contrast(foreground, background)).toBeGreaterThanOrEqual(3);
     },
   );
+
+  // Todo texto posto sobre um degradê é claro, e entre duas paradas a cor nunca é mais luminosa do
+  // que a mais luminosa delas (a passagem de canal a luz é convexa): conferir as paradas basta.
+  it.each(Object.entries(OVER_GRADIENTS))(
+    'keeps text readable on every color of %s',
+    (gradient, texts) => {
+      const stops = stopsOf(gradient);
+
+      expect(stops.length).toBeGreaterThanOrEqual(2);
+      for (const stop of stops) {
+        for (const text of texts) {
+          expect(contrast(text, stop), `${text} on ${stop}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
+
+  it('covers every gradient there is', () => {
+    const gradients = Object.keys(tokens).filter((name) => name.startsWith('--nx-gradient-'));
+
+    expect(gradients.sort()).toEqual(Object.keys(OVER_GRADIENTS).sort());
+  });
 
   // As partes da barra de proporção encostam umas nas outras, e uma parte sem tarefas não é
   // desenhada: quaisquer duas podem ser vizinhas. 8 é a distância a partir da qual duas formas

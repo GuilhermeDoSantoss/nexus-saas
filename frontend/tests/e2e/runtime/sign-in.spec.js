@@ -66,6 +66,12 @@ test.describe('interface served by the application', () => {
       expect(file.headers()['cache-control'], file.url()).toContain('immutable');
     }
     expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"'))).toBe(true);
+    // Com `nosniff`, uma imagem entregue sem o tipo dela não aparece.
+    const screens = files.filter((file) => file.url().endsWith('.webp'));
+    expect(screens.length).toBeGreaterThan(0);
+    for (const screen of screens) {
+      expect(screen.headers()['content-type'], screen.url()).toBe('image/webp');
+    }
     await expectAccessible(page);
     // Nenhum recurso bloqueado, nenhuma violação da política, nenhuma requisição com falha e nenhum
     // erro sem tratamento.

@@ -101,6 +101,24 @@ test.describe('application header', () => {
     await expect(page.locator('.nx-org-switcher__item')).toHaveCount(3);
   });
 
+  test('leaves room for the name of the organization on the smallest phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await signedInWith(page);
+    await simulateOverview(page, AURORA);
+    await page.goto(`/overview?organization=${AURORA.id}`);
+
+    // O nome cabe inteiro: cortado, duas organizações parecidas ficariam iguais no cabeçalho.
+    const name = page
+      .getByRole('button', { name: `Organização atual: ${AURORA.name}` })
+      .getByText(AURORA.name);
+    await expect(name).toBeVisible();
+    expect(
+      await name.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth),
+    ).toBeLessThanOrEqual(0);
+    // A marca vira só o símbolo, e o link dela continua dizendo o nome do produto.
+    await expect(page.getByRole('link', { name: 'Nexus, página inicial' })).toBeVisible();
+  });
+
   test('offers the switcher to the keyboard', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Keyboard navigation is exercised in the desktop project.');
     await signedInWith(page);

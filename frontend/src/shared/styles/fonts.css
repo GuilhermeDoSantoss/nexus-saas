@@ -1,9 +1,9 @@
 /*
- * Inter (variável, SIL Open Font License 1.1), servida pela própria aplicação: nenhuma requisição
- * sai para um servidor de fontes, e é isso que permite à política de conteúdo ficar em `font-src
- * 'self'`.
+ * As fontes da interface, servidas pela própria aplicação: a Inter no texto e a Sora nos títulos
+ * (ambas variáveis, SIL Open Font License 1.1). Nenhuma requisição sai para um servidor de fontes, e
+ * é isso que permite à política de conteúdo ficar em `font-src 'self'`.
  *
- * Só os dois subconjuntos latinos do pacote são declarados, com as faixas de caracteres do próprio
+ * Só os subconjuntos latinos de cada pacote são declarados, com as faixas de caracteres do próprio
  * pacote. O português precisa do primeiro; o segundo cobre nomes escritos em outros alfabetos
  * latinos, e o navegador só o baixa quando uma página mostra de fato um desses caracteres. Um texto
  * fora das duas faixas usa a fonte do sistema do token `--nx-font-sans`.
@@ -40,4 +40,30 @@
     U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF, U+1E00-1E9B, U+1E9D-1E9F,
     U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20BF, U+2113,
     U+2C7C, U+2C7F, U+A7FF;
+}
+
+@font-face {
+  font-family: 'Sora Variable';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('@fontsource-variable/sora/files/sora-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+1FA, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304,
+    U+308, U+30A, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A,
+    U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: 'Sora Variable';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('@fontsource-variable/sora/files/sora-latin-ext-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0, U+D, U+20, U+A0, U+100-123, U+126-130, U+134-137, U+139-13E, U+141-148, U+14A-151,
+    U+154-17E, U+1FA, U+218-21B, U+237, U+300-304, U+306-308, U+30B-30C, U+326-328, U+1E80-1E85,
+    U+1E9E, U+1EF2-1EF3, U+2020;
 }

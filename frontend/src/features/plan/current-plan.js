@@ -13,6 +13,7 @@
  * - Acima do limite nada se perdeu, e a tela diz isso. É a situação de uma organização cujo período
  *   PRO terminou com mais projetos ativos do que o FREE permite.
  */
+import { CirclePlus, FolderKanban, Gauge } from 'lucide';
 import { detailItem } from '../../shared/components/detail-list.js';
 import { createLoadedRegion } from '../../shared/components/loaded-region.js';
 import { usageMeter, usageNote, usageSituation } from '../../shared/components/plan-usage.js';
@@ -38,9 +39,15 @@ import { isPlanStatus, readPlanStatus } from './plan-api.js';
 export function usageTiles({ activeProjectLimit, activeProjects, slotsLeft, overLimit }) {
   const excess = activeProjects - activeProjectLimit;
   return [
-    { label: 'Limite do plano', value: activeProjectLimit, note: 'Projetos ativos' },
+    {
+      label: 'Limite do plano',
+      iconNode: Gauge,
+      value: activeProjectLimit,
+      note: 'Projetos ativos',
+    },
     {
       label: 'Em uso',
+      iconNode: FolderKanban,
       value: activeProjects,
       note: overLimit
         ? `Na organização inteira, ${excess} acima do limite`
@@ -49,6 +56,7 @@ export function usageTiles({ activeProjectLimit, activeProjects, slotsLeft, over
     },
     {
       label: 'Vagas disponíveis',
+      iconNode: CirclePlus,
       value: slotsLeft,
       note: slotsLeft > 0 ? 'Para novos projetos' : 'Nenhum projeto novo pode ser criado',
       attention: slotsLeft <= 0,
@@ -65,7 +73,11 @@ export function usageTiles({ activeProjectLimit, activeProjects, slotsLeft, over
 function planCard({ plan, period }) {
   return el(
     'section',
-    { className: 'card nx-split__aside', attrs: { 'aria-labelledby': 'plan-title' } },
+    {
+      // O PRO tem uma superfície só dele; o FREE é um cartão como os outros.
+      className: `card nx-split__aside${period ? ' nx-pro-surface' : ''}`,
+      attrs: { 'aria-labelledby': 'plan-title' },
+    },
     [
       el('div', { className: 'card-body nx-stack nx-stack--sm' }, [
         el('h2', {

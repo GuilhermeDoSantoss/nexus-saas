@@ -15,25 +15,33 @@ import { avatar } from '../../shared/components/avatar.js';
 import { runWhileBusy } from '../../shared/components/busy-button.js';
 import { confirmAction } from '../../shared/components/confirm-dialog.js';
 import { emptyState } from '../../shared/components/empty-state.js';
+import { choiceField } from '../../shared/components/fields.js';
 import { icon } from '../../shared/components/icon.js';
+import { PAYMENT_METHOD_ICONS } from '../../shared/components/payment-method-icon.js';
 import { shareBar } from '../../shared/components/share-bar.js';
 import { showToast } from '../../shared/components/toast.js';
 import { el, render } from '../../shared/utils/dom.js';
+import { PAYMENT_METHODS } from '../../shared/utils/payments.js';
 import { wireDataDemos } from './data-demos.js';
 
 /** As escalas mostradas na paleta; cada passo tem uma classe correspondente em styleguide.css. */
 const PALETTE = [
   {
-    name: 'Marca (índigo)',
-    hue: 'indigo',
+    name: 'Marca e ações (azul)',
+    hue: 'blue',
     steps: [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950],
   },
-  { name: 'Neutros', hue: 'neutral', steps: [0, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900] },
-  { name: 'Destaques', hue: 'violet', steps: [400, 500] },
-  { name: 'Destaques (azul)', hue: 'sky', steps: [400, 500] },
-  { name: 'Sucesso', hue: 'green', steps: [50, 600, 700] },
-  { name: 'Atenção', hue: 'amber', steps: [50, 500, 600, 800] },
-  { name: 'Erro e ações destrutivas', hue: 'red', steps: [50, 600, 700] },
+  {
+    name: 'Neutros',
+    hue: 'neutral',
+    steps: [0, 25, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900],
+  },
+  { name: 'Plano PRO (violeta)', hue: 'violet', steps: [50, 200, 500, 600, 700] },
+  { name: 'Ponto aceso (ciano)', hue: 'cyan', steps: [300, 400, 700] },
+  { name: 'Sucesso', hue: 'green', steps: [50, 200, 600, 700] },
+  { name: 'Atenção', hue: 'amber', steps: [50, 200, 500, 600, 700, 800] },
+  { name: 'Avatar (rosa)', hue: 'rose', steps: [700] },
+  { name: 'Erro e ações destrutivas', hue: 'red', steps: [50, 200, 600, 700, 800] },
 ];
 
 const TOASTS = {
@@ -77,6 +85,30 @@ function renderComponents() {
       avatar({ name: 'Ítalo Árabe', size: 'lg' }),
       avatar(),
     );
+  }
+  const choices = document.getElementById('sg-choices');
+  if (choices) {
+    const { group } = choiceField({
+      idPrefix: 'sg',
+      name: 'method',
+      legend: 'Escolha com desenho',
+      choices: [
+        {
+          value: 'PIX',
+          label: PAYMENT_METHODS.PIX.label,
+          description: 'A opção inteira é o alvo do clique.',
+          iconNode: PAYMENT_METHOD_ICONS.PIX,
+        },
+        {
+          value: 'CREDIT_CARD',
+          label: PAYMENT_METHODS.CREDIT_CARD.label,
+          description: 'A borda e o fundo acompanham a escolhida.',
+          iconNode: PAYMENT_METHOD_ICONS.CREDIT_CARD,
+        },
+      ],
+      selected: 'PIX',
+    });
+    render(choices, group);
   }
   const empty = document.getElementById('sg-empty');
   if (empty) {

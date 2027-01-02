@@ -14,6 +14,7 @@
  * formulários na tela nunca dividem um.
  */
 import { el } from '../utils/dom.js';
+import { icon } from './icon.js';
 
 /**
  * Um campo de texto com rótulo e texto de ajuda.
@@ -139,15 +140,16 @@ export function selectOption({ value, label }, selected = false) {
  * @param {string} options.idPrefix o prefixo dos identificadores, único na página
  * @param {string} options.name o nome do campo, o que a API usa
  * @param {string} options.legend o que está sendo escolhido
- * @param {Array<{ value: string, label: string, description?: string }>} options.choices as opções,
- *   na ordem em que aparecem
+ * @param {Array<{ value: string, label: string, description?: string,
+ *   iconNode?: import('lucide').IconNode }>} options.choices as opções, na ordem em que aparecem;
+ *   com um ícone, a opção é desenhada como um cartão
  * @param {string | null} [options.selected] o valor da opção que começa escolhida
  * @returns {{ group: HTMLFieldSetElement, inputs: HTMLInputElement[] }} o grupo e os botões de
  *   opção dele, na ordem de `choices`
  */
 export function choiceField({ idPrefix, name, legend, choices, selected = null }) {
   const inputs = [];
-  const options = choices.map(({ value, label, description }) => {
+  const options = choices.map(({ value, label, description, iconNode }) => {
     const id = `${idPrefix}-${name}-${value.toLowerCase()}`;
     const input = /** @type {HTMLInputElement} */ (
       el('input', {
@@ -163,20 +165,25 @@ export function choiceField({ idPrefix, name, legend, choices, selected = null }
       })
     );
     inputs.push(input);
-    return el('div', { className: 'form-check nx-choice' }, [
-      input,
-      el('label', {
-        className: 'form-check-label nx-choice__label',
-        text: label,
-        attrs: { for: id },
-      }),
-      description &&
-        el('div', {
-          className: 'nx-choice__description',
-          text: description,
-          attrs: { id: `${id}-description` },
+    return el(
+      'div',
+      { className: iconNode ? 'nx-choice nx-choice--card' : 'form-check nx-choice' },
+      [
+        input,
+        el('label', {
+          className: 'form-check-label nx-choice__label',
+          text: label,
+          attrs: { for: id },
         }),
-    ]);
+        description &&
+          el('div', {
+            className: 'nx-choice__description',
+            text: description,
+            attrs: { id: `${id}-description` },
+          }),
+        iconNode && el('span', { className: 'nx-choice__icon' }, [icon(iconNode)]),
+      ],
+    );
   });
   const group = /** @type {HTMLFieldSetElement} */ (
     el('fieldset', { className: 'nx-choice-group' }, [

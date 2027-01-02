@@ -1,15 +1,26 @@
 /*
  * Página pública de entrada (`/`). Um documento longo dividido em seções de superfícies alternadas:
- * o ritmo vem do fundo e do espaçamento, e não de caixas em volta de tudo. Nada carrega depois e
- * nada se desloca enquanto a página é desenhada. O único movimento é o de um link sob o ponteiro, o
- * da seta de uma pergunta aberta e a rolagem até uma seção, suave a menos que a pessoa tenha pedido
- * menos movimento ao sistema (base.css).
+ * o ritmo vem do fundo e do espaçamento, e não de caixas em volta de tudo. A abertura, a segurança
+ * e o fim da página são escuros, no azul da marca; o resto é claro, para as capturas se destacarem.
+ *
+ * As imagens têm a altura reservada antes de chegar, e nada se desloca enquanto a página é
+ * desenhada. O movimento é curto e só usa `transform`: a abertura se assenta ao chegar, e cada bloco
+ * sobe um pouco quando entra na tela (entry-page.js). Nenhum conteúdo começa escondido, então a
+ * página fica inteira sem script; quem pediu menos movimento ao sistema não vê nenhum (motion.css).
+ *
+ * O build entrega este arquivo antes do CSS compartilhado, e o servidor de desenvolvimento, depois.
+ * Por isso nenhuma regra daqui redefine uma classe de src/shared/styles com o mesmo peso: o resultado
+ * dependeria de quem serve a página.
  *
  * Regra de layout da página: uma coluna até haver espaço para duas. Toda grade abaixo começa com
  * uma coluna só e ganha outras em um ponto de quebra; o layout de 360 px é o padrão, e não um
  * remendo.
  */
 .nx-entry {
+  /* Quanto a captura da abertura desce sobre a seção seguinte, e a linha da legenda embaixo dela. */
+  --nx-entry-shot-overlap: 3rem;
+  --nx-entry-shot-caption: 2.25rem;
+
   display: flex;
   flex-direction: column;
   background-color: var(--nx-color-surface);
@@ -24,16 +35,20 @@
  */
 
 /*
- * O que já funciona, dito acima de todo o resto da página. As cores de atenção separam o aviso do
- * conteúdo sem o peso de um alerta: é uma informação, e não um erro. Ele faz parte do conteúdo,
- * então rola para fora enquanto o cabeçalho fica.
+ * Que nenhum dinheiro real é cobrado, dito acima de todo o resto da página. Uma faixa própria o
+ * separa do conteúdo sem o peso de um alerta: é uma informação, e não um erro. Ele faz parte do
+ * conteúdo, então rola para fora enquanto o cabeçalho fica.
  */
 .nx-entry__availability {
   padding-block: var(--nx-space-3);
   font-size: var(--nx-font-size-sm);
-  color: var(--nx-color-warning-text);
-  background-color: var(--nx-color-warning-subtle);
-  border-bottom: 1px solid var(--nx-color-warning-border);
+  color: var(--nx-color-text-on-brand-muted);
+  background-color: var(--nx-color-surface-brand-raised);
+  border-bottom: 1px solid var(--nx-color-border-on-brand);
+}
+
+.nx-entry__availability strong {
+  color: var(--nx-color-text-on-brand);
 }
 
 .nx-entry__availability-text {
@@ -49,8 +64,8 @@
   position: sticky;
   top: 0;
   z-index: 1020;
-  background-color: var(--nx-color-surface);
-  border-bottom: 1px solid var(--nx-color-border);
+  background-color: var(--nx-color-surface-brand);
+  border-bottom: 1px solid var(--nx-color-border-on-brand);
 }
 
 .nx-entry__bar {
@@ -82,14 +97,14 @@
   min-height: var(--nx-control-height);
   padding-inline: var(--nx-space-3);
   font-weight: var(--nx-font-weight-medium);
-  color: var(--nx-color-text-muted);
+  color: var(--nx-color-text-on-brand-muted);
   text-decoration: none;
   border-radius: var(--nx-radius-md);
 }
 
 .nx-entry__nav-link:hover {
-  color: var(--nx-color-text);
-  background-color: var(--nx-color-surface-sunken);
+  color: var(--nx-color-text-on-brand);
+  background-color: var(--nx-color-surface-brand-raised);
 }
 
 /* Empurrado para a ponta, estejam ou não na tela os links das seções. */
@@ -101,20 +116,87 @@
  * ---------------------------------------------------------------------------------------- abertura
  */
 
-/* Um tom radial suave, preso ao canto superior direito: presença da marca sem um degradê pesado. */
+/*
+ * O azul profundo da marca, com o texto à esquerda e a malha de pontos à direita. A captura do painel
+ * termina fora dele, sobre a seção seguinte: é ela que leva o olhar da abertura para o produto.
+ */
 .nx-entry__hero {
-  padding-block: var(--nx-space-12);
-  background-image: radial-gradient(
-    80rem 28rem at 100% 0%,
-    var(--nx-color-primary-subtle) 0%,
-    var(--nx-color-surface) 70%
-  );
+  padding-block-start: var(--nx-space-12);
+  color: var(--nx-color-text-on-brand);
+  background-color: var(--nx-color-surface-brand);
+  background-image: var(--nx-gradient-deep);
 }
 
-.nx-entry__hero-grid {
-  display: grid;
-  gap: var(--nx-space-10);
-  align-items: center;
+.nx-entry__hero > .nx-container {
+  position: relative;
+}
+
+.nx-entry__hero-text {
+  position: relative;
+  animation: nx-entry-settle var(--nx-duration-slow) var(--nx-easing-entrance) backwards;
+}
+
+/*
+ * A malha fica fora do fluxo, na metade direita, e só onde há largura para ela ao lado do texto
+ * (992 px). Em telas menores a captura logo abaixo do texto faz o papel de imagem.
+ */
+.nx-entry__network {
+  display: none;
+}
+
+.nx-entry__network-links {
+  stroke: var(--nx-color-control-on-brand);
+  stroke-width: 1.5;
+  stroke-opacity: 0.45;
+}
+
+.nx-entry__network-letter {
+  stroke: var(--nx-color-control-on-brand);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nx-entry__network-points {
+  fill: var(--nx-color-control-on-brand);
+}
+
+.nx-entry__network-corners {
+  fill: var(--nx-color-text-on-brand);
+}
+
+.nx-entry__network-lit {
+  fill: var(--nx-color-accent-on-brand);
+}
+
+.nx-entry__network-halo {
+  stroke: var(--nx-color-accent-on-brand);
+  stroke-width: 2;
+}
+
+/* Os pontos acendem em sequência, uma vez, quando a página abre; o ciano por último. */
+.nx-entry__network circle {
+  transform-origin: 50% 50%;
+  transform-box: fill-box;
+  animation: nx-pop var(--nx-duration-slow) var(--nx-easing-entrance) backwards;
+}
+
+.nx-entry__network-points--second circle {
+  animation-delay: 120ms;
+}
+
+.nx-entry__network-corners circle {
+  animation-delay: 240ms;
+}
+
+.nx-entry__network :is(.nx-entry__network-lit, .nx-entry__network-halo) {
+  animation-delay: 360ms;
+}
+
+@keyframes nx-entry-settle {
+  from {
+    transform: translateY(1rem);
+  }
 }
 
 .nx-entry__eyebrow {
@@ -130,15 +212,16 @@
   max-width: 20ch;
   margin: 0;
   font-size: var(--nx-font-size-4xl);
+  line-height: 1.1;
   font-weight: var(--nx-font-weight-bold);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--nx-letter-spacing-tight);
 }
 
 .nx-entry__lead {
   max-width: 38rem;
   margin: var(--nx-space-5) 0 0;
   font-size: var(--nx-font-size-lg);
-  color: var(--nx-color-text-muted);
+  color: var(--nx-color-text-on-brand-muted);
 }
 
 .nx-entry__actions {
@@ -159,7 +242,67 @@
 .nx-entry__hero-note {
   margin: var(--nx-space-4) 0 0;
   font-size: var(--nx-font-size-sm);
-  color: var(--nx-color-text-subtle);
+  color: var(--nx-color-text-on-brand-muted);
+}
+
+/*
+ * ---------------------------------------------------------------------------------------- capturas
+ */
+
+/*
+ * Uma tela do produto: a imagem em uma moldura fina e, abaixo, o que ela é. `width` e `height` no
+ * documento reservam a altura antes de a imagem chegar.
+ */
+.nx-entry__shot {
+  margin: 0;
+}
+
+.nx-entry__shot-frame {
+  padding: var(--nx-space-1);
+  background-color: var(--nx-color-surface);
+  border: 1px solid var(--nx-color-border);
+  border-radius: var(--nx-radius-lg);
+  box-shadow: var(--nx-shadow-lg);
+}
+
+.nx-entry__shot-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: calc(var(--nx-radius-lg) - var(--nx-space-1));
+}
+
+.nx-entry__shot-caption {
+  margin-top: var(--nx-space-3);
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-muted);
+}
+
+/*
+ * A captura da abertura desce sobre a seção seguinte, que reserva o mesmo espaço no topo. A legenda
+ * já fica sobre o fundo claro, e por isso a distância inclui a linha dela.
+ */
+.nx-entry__hero-shot {
+  position: relative;
+  z-index: 1;
+  margin: var(--nx-space-12) 0
+    calc(-1 * (var(--nx-entry-shot-overlap) + var(--nx-entry-shot-caption)));
+  animation: nx-entry-settle var(--nx-duration-slow) 80ms var(--nx-easing-entrance) backwards;
+}
+
+.nx-entry__hero-shot .nx-entry__shot-frame {
+  background-color: var(--nx-color-surface-brand-raised);
+  border-color: var(--nx-color-border-on-brand);
+}
+
+/* A mesma organização em um telefone, sobre o canto da captura maior; só onde não cobre nada. */
+.nx-entry__hero-phone {
+  display: none;
+}
+
+/* O bloco que acabou de entrar na tela, marcado uma vez por entry-page.js. */
+.nx-entry__revealed {
+  animation: nx-entry-settle var(--nx-duration-slow) var(--nx-easing-entrance) backwards;
 }
 
 /*
@@ -167,6 +310,14 @@
  */
 .nx-entry__section {
   padding-block: var(--nx-space-12);
+  background-color: var(--nx-color-surface);
+}
+
+/* O espaço que a captura da abertura ocupa aqui, somado ao espaço comum de uma seção. */
+.nx-entry__section--after-shot {
+  padding-block-start: calc(
+    var(--nx-entry-shot-overlap) + var(--nx-entry-shot-caption) + var(--nx-space-12)
+  );
 }
 
 .nx-entry__section--tinted {
@@ -175,14 +326,11 @@
 }
 
 /*
- * A única faixa escura da página, reservada à seção de segurança: a mudança de superfície a marca
+ * A faixa escura no meio da página, reservada à seção de segurança: a mudança de superfície a marca
  * como a parte que quem compra procura. As cores do texto e dos ícones são os tokens para fundo da
  * marca, cujo contraste sobre esta superfície o teste dos tokens confere.
  */
 .nx-entry__section--brand {
-  /* O Bootstrap pinta os títulos por esta variável, e não por herança. */
-  --bs-heading-color: var(--nx-color-text-on-brand);
-
   color: var(--nx-color-text-on-brand);
   background-color: var(--nx-color-surface-brand);
 }
@@ -203,7 +351,7 @@
   color: var(--nx-color-text-muted);
 }
 
-.nx-entry__section--brand .nx-entry__eyebrow {
+.nx-on-brand .nx-entry__eyebrow {
   color: var(--nx-color-accent-on-brand);
 }
 
@@ -213,7 +361,58 @@
 }
 
 /*
- * --------------------------------------------------------------------- funcionalidades e proteções
+ * ---------------------------------------------------------------------------------- recursos e telas
+ */
+
+/*
+ * Um recurso e a tela dele, lado a lado a partir de 992 px. O segundo troca os lados para a leitura
+ * não virar uma coluna de textos ao lado de uma de imagens; no documento o texto vem sempre antes.
+ */
+.nx-entry__showcase {
+  display: grid;
+  gap: var(--nx-space-8);
+  align-items: center;
+}
+
+.nx-entry__showcase + .nx-entry__showcase {
+  margin-top: var(--nx-space-16);
+}
+
+.nx-entry__showcase-title {
+  margin: 0 0 var(--nx-space-6);
+  font-size: var(--nx-font-size-xl);
+}
+
+.nx-entry__points {
+  display: grid;
+  gap: var(--nx-space-6);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.nx-entry__point {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--nx-space-4);
+}
+
+.nx-entry__point .nx-entry__feature-icon {
+  margin-bottom: 0;
+}
+
+.nx-entry__point-title {
+  margin: 0 0 var(--nx-space-1);
+  font-size: var(--nx-font-size-md);
+}
+
+.nx-entry__point-text {
+  margin: 0;
+  color: var(--nx-color-text-muted);
+}
+
+/*
+ * ------------------------------------------------------------------------------------- proteções
  */
 .nx-entry__feature-list {
   display: grid;
@@ -231,7 +430,7 @@
   height: 2.75rem;
   margin-bottom: var(--nx-space-4);
   color: var(--nx-color-primary);
-  background-color: var(--nx-color-surface);
+  background-color: var(--nx-color-primary-subtle);
   border: 1px solid var(--nx-color-primary-subtle-border);
   border-radius: var(--nx-radius-lg);
 }
@@ -359,18 +558,34 @@
   display: flex;
   flex-direction: column;
   padding: var(--nx-space-6);
-  background-color: var(--nx-color-surface);
   border: 1px solid var(--nx-color-border);
   border-radius: var(--nx-radius-xl);
 }
 
 /*
- * O plano pago se distingue por uma borda colorida e uma leve elevação, nunca pelo tamanho: os dois
- * cartões têm as mesmas dimensões, e nenhum plano é empurrado.
+ * O plano pago se distingue pela superfície do PRO, a mesma das telas internas
+ * (`.nx-pro-surface`), nunca pelo tamanho: os dois cartões têm as mesmas dimensões, e nenhum plano é
+ * empurrado. O fundo vai até a borda, ou o degradê recomeçaria embaixo dela.
  */
 .nx-entry__plan--featured {
-  border-color: var(--nx-color-primary-subtle-border);
-  box-shadow: var(--nx-shadow-sm);
+  background-clip: border-box;
+  background-origin: border-box;
+  border-color: transparent;
+  box-shadow: var(--nx-shadow-md);
+}
+
+/* O fundo claro é só do outro plano: aqui ele disputaria com o da superfície do PRO. */
+.nx-entry__plan:not(.nx-entry__plan--featured) {
+  background-color: var(--nx-color-surface);
+}
+
+.nx-entry__plan--featured .nx-entry__plan-name,
+.nx-entry__plan--featured .nx-entry__check-item .nx-icon {
+  color: inherit;
+}
+
+.nx-entry__plan--featured .nx-entry__plan-limit {
+  border-color: currentcolor;
 }
 
 /*
@@ -513,18 +728,18 @@
 /*
  * ----------------------------------------------------------------------------------- chamada final
  */
+
+/* O azul da abertura de novo, emendado no rodapé: a página termina na cor em que começou. */
 .nx-entry__section--closing {
-  padding-block-start: 0;
+  color: var(--nx-color-text-on-brand);
+  background-color: var(--nx-color-surface-brand);
+  background-image: var(--nx-gradient-deep);
 }
 
 .nx-entry__closing {
   display: grid;
-  gap: var(--nx-space-6);
+  gap: var(--nx-space-8);
   place-items: center start;
-  padding: var(--nx-space-8) var(--nx-space-6);
-  background-color: var(--nx-color-primary-subtle);
-  border: 1px solid var(--nx-color-primary-subtle-border);
-  border-radius: var(--nx-radius-xl);
 }
 
 .nx-entry__closing-title {
@@ -533,13 +748,22 @@
 }
 
 .nx-entry__closing-text {
-  margin: var(--nx-space-2) 0 0;
-  color: var(--nx-color-text-muted);
+  max-width: var(--nx-content-width-narrow);
+  margin: var(--nx-space-3) 0 0;
+  color: var(--nx-color-text-on-brand-muted);
 }
 
 /*
  * ------------------------------------------------------------------------------------------ rodapé
  */
+.nx-entry__footer {
+  padding-block: var(--nx-space-6);
+  font-size: var(--nx-font-size-sm);
+  color: var(--nx-color-text-on-brand-muted);
+  background-color: var(--nx-color-surface-brand);
+  border-top: 1px solid var(--nx-color-border-on-brand);
+}
+
 .nx-entry__footer-grid {
   display: grid;
   gap: var(--nx-space-6);
@@ -563,12 +787,13 @@
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  color: var(--nx-color-text-muted);
+  color: var(--nx-color-text-on-brand-muted);
   text-decoration: none;
+  border-radius: var(--nx-radius-sm);
 }
 
 .nx-entry__footer-link:hover {
-  color: var(--nx-color-link);
+  color: var(--nx-color-text-on-brand);
   text-decoration: underline;
 }
 
@@ -586,8 +811,12 @@
 }
 
 @media (width >= 768px) {
+  .nx-entry {
+    --nx-entry-shot-overlap: 6rem;
+  }
+
   .nx-entry__hero {
-    padding-block: var(--nx-space-16);
+    padding-block-start: var(--nx-space-16);
   }
 
   .nx-entry__title {
@@ -598,9 +827,15 @@
     padding-block: var(--nx-space-16);
   }
 
-  /* Repetido porque a regra acima, mais adiante no arquivo, devolveria o espaço do topo. */
-  .nx-entry__section--closing {
-    padding-block-start: 0;
+  /* Repetido porque a regra acima, mais adiante no arquivo, devolveria o espaço comum do topo. */
+  .nx-entry__section--after-shot {
+    padding-block-start: calc(
+      var(--nx-entry-shot-overlap) + var(--nx-entry-shot-caption) + var(--nx-space-16)
+    );
+  }
+
+  .nx-entry__showcase-title {
+    font-size: var(--nx-font-size-2xl);
   }
 
   .nx-entry__section-title {
@@ -622,7 +857,6 @@
 
   .nx-entry__closing {
     grid-template-columns: minmax(0, 1fr) auto;
-    padding: var(--nx-space-10);
   }
 
   .nx-entry__footer-grid {
@@ -636,14 +870,40 @@
     display: block;
   }
 
-  .nx-entry__hero {
-    padding-block: var(--nx-space-20);
+  .nx-entry__hero-text {
+    max-width: 52%;
   }
 
-  .nx-entry__hero-grid,
+  .nx-entry__network {
+    position: absolute;
+    inset-block-start: calc(-1 * var(--nx-space-4));
+    inset-inline-end: var(--nx-space-6);
+    display: block;
+    width: 42%;
+  }
+
   .nx-entry__split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--nx-space-16);
+  }
+
+  /* A tela ocupa mais que o texto: é ela que precisa ser lida. */
+  .nx-entry__showcase {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--nx-space-12);
+  }
+
+  .nx-entry__showcase--reversed {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+
+  .nx-entry__showcase--reversed > .nx-entry__shot {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .nx-entry__showcase + .nx-entry__showcase {
+    margin-top: var(--nx-space-20);
   }
 
   /*
@@ -662,6 +922,27 @@
 }
 
 @media (width >= 1200px) {
+  .nx-entry__title {
+    font-size: var(--nx-font-size-6xl);
+  }
+
+  /* A captura maior cede a largura que o telefone ocupa fora dela. */
+  .nx-entry__hero-shot {
+    padding-inline-end: 6rem;
+  }
+
+  .nx-entry__hero-phone {
+    position: absolute;
+    inset-block-end: -1rem;
+    inset-inline-end: 0;
+    display: block;
+    width: 15rem;
+    height: auto;
+    border: 0.375rem solid var(--nx-color-surface-brand);
+    border-radius: 1.75rem;
+    box-shadow: var(--nx-shadow-lg);
+  }
+
   .nx-entry__feature-list {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

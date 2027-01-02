@@ -28,6 +28,18 @@ import { TASK_STATUS_CODES, taskStatusPlural } from './task-view.js';
  */
 const COLUMN_PAGE_SIZE = 10;
 
+/**
+ * A marca de cada coluna, na cor que a situação tem em toda a interface (components.css). Só
+ * acompanha o nome da coluna, que é quem a diz.
+ */
+const MARKS = {
+  TODO: 'nx-share--waiting',
+  IN_PROGRESS: 'nx-share--progress',
+  BLOCKED: 'nx-share--blocked',
+  DONE: 'nx-share--done',
+  CANCELED: 'nx-share--waiting nx-board__mark--hollow',
+};
+
 /** O que cada coluna diz quando não há nada nela. */
 const EMPTY = {
   TODO: 'Nada a fazer por aqui.',
@@ -111,6 +123,10 @@ export function createTaskBoard({ loadPage, actions, onFailure }) {
       { className: 'nx-board__column', attrs: { 'aria-labelledby': titleId } },
       [
         el('h3', { className: 'nx-board__title', attrs: { id: titleId } }, [
+          el('span', {
+            className: `nx-board__mark ${MARKS[status]}`,
+            attrs: { 'aria-hidden': 'true' },
+          }),
           el('span', { text: name }),
           count,
         ]),

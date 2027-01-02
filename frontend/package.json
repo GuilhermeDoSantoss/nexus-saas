@@ -19,10 +19,12 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "e2e": "npm run build && playwright test --project=desktop --project=mobile",
-    "e2e:runtime": "playwright test --project=runtime"
+    "e2e:runtime": "playwright test --project=runtime",
+    "images:landing": "node tests/captures/landing-images.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",
+    "@fontsource-variable/sora": "6.0.2",
     "@popperjs/core": "2.11.8",
     "bootstrap": "5.3.9",
     "lucide": "1.96.0",

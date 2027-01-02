@@ -226,7 +226,7 @@ function showOverview({ session, organization, scope }) {
   document.title = `${organization.name} · Nexus`;
   showContent(
     content,
-    el('div', { className: 'nx-page-header' }, [
+    el('div', { className: 'nx-page-header nx-page-header--feature' }, [
       el('div', {}, [
         el('p', { className: 'nx-page-header__eyebrow', text: 'Organização' }),
         el('h1', { className: 'nx-page-header__title', text: organization.name }),

@@ -36,7 +36,7 @@ import {
 } from '../support/card-library.js';
 import { watchConsole } from '../support/console.js';
 import { PAYER, PIX_CODE, payment, simulateCheckout } from '../support/payments.js';
-import { PERIOD, PRO_IN_FORCE } from '../support/plan.js';
+import { FREE_WITH_ROOM, PERIOD, PRO_IN_FORCE } from '../support/plan.js';
 import { expect, test } from '../support/test.js';
 
 const checkoutOf = ({ id }) => `/checkout?organization=${id}`;
@@ -113,7 +113,8 @@ async function fillDebit(page) {
 
 /** O que um QR Code na tela diz, lido de uma imagem dele, como a câmera de um aparelho faria. */
 async function readQrCode(page, figure) {
-  const picture = (await figure.screenshot()).toString('base64');
+  // Sem as animações: a imagem é a do código parado, e não a dele ainda surgindo na tela.
+  const picture = (await figure.screenshot({ animations: 'disabled' })).toString('base64');
   const { pixels, width, height } = await page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
     // Um bitmap, e não um `<img>`: a política da página não aceita imagens em `data:`.
@@ -378,8 +379,11 @@ test.describe('buying with a credit card', () => {
     await openCheckout(page, { options: EVERY_METHOD });
     await fillCard(page);
 
+    // A página do plano também lê o consumo, que o checkout nunca pede. O teste responde a ele e espera
+    // a página ficar pronta: sair no meio das leituras dela deixaria o resultado por conta do acaso.
+    await page.route('**/usage', (route) => route.fulfill({ json: FREE_WITH_ROOM.usage }));
     await page.getByRole('link', { name: 'Plano e consumo' }).click();
-    await expect(page).toHaveURL(/\/plan\?organization=/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Consumo' })).toBeVisible();
     await page.goBack();
 
     await expect(method(page, 'Cartão de crédito')).toBeChecked();

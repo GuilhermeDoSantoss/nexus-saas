@@ -2,7 +2,7 @@
 import { CircleAlert, FolderOpen } from 'lucide';
 import Modal from 'bootstrap/js/src/modal.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { avatar, initials } from '../../src/shared/components/avatar.js';
+import { avatar, avatarTone, initials } from '../../src/shared/components/avatar.js';
 import { ApiError, networkError } from '../../src/shared/api/problem.js';
 import { onSessionLost, request } from '../../src/shared/api/http-client.js';
 import {
@@ -83,9 +83,25 @@ describe('avatar', () => {
     expect(control.textContent).toBe('Bruno Lima');
   });
 
+  it('colors the same name the same way, however it was typed', () => {
+    const tone = avatar({ name: 'João Pires' }).dataset.tone;
+
+    expect(tone).toBe(String(avatarTone('João Pires')));
+    expect(avatarTone('  João   Pires ')).toBe(avatarTone('João Pires'));
+    expect(avatarTone('João Pires'.normalize('NFD'))).toBe(avatarTone('João Pires'));
+  });
+
+  it('uses only the colors the stylesheet has, and every one of them', () => {
+    const tones = new Set(Array.from({ length: 200 }, (_, index) => avatarTone(`Pessoa ${index}`)));
+    tones.add(avatarTone('x'.repeat(5000)));
+
+    expect([...tones].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
   it('shows a person icon when there is no name', () => {
     const node = avatar();
 
+    expect(node.hasAttribute('data-tone')).toBe(false);
     expect(node.hasAttribute('data-initials')).toBe(false);
     expect(node.textContent).toBe('');
     expect(node.querySelector('svg.nx-icon')).not.toBeNull();
@@ -429,9 +445,26 @@ describe('emptyState', () => {
     expect(node.querySelector('.nx-empty-state__actions').contains(action)).toBe(true);
   });
 
+  it('takes more than one paragraph, and the colours of a restriction', () => {
+    const node = emptyState({
+      iconNode: FolderOpen,
+      title: 'Organização suspensa',
+      description: ['Os dados estão preservados.', 'Fale com quem opera.'],
+      attention: true,
+    });
+    const paragraphs = [...node.querySelectorAll('.nx-empty-state__description')];
+
+    expect(paragraphs.map(({ textContent }) => textContent)).toEqual([
+      'Os dados estão preservados.',
+      'Fale com quem opera.',
+    ]);
+    expect(node.classList.contains('nx-empty-state--attention')).toBe(true);
+  });
+
   it('omits the description and the actions that were not given', () => {
     const node = emptyState({ iconNode: FolderOpen, title: 'Sem tarefas' });
 
+    expect(node.className).toBe('nx-empty-state');
     expect(node.querySelector('.nx-empty-state__description')).toBeNull();
     expect(node.querySelector('.nx-empty-state__actions')).toBeNull();
   });

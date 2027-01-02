@@ -146,7 +146,8 @@ export function organizationsLink() {
 }
 
 /**
- * Troca o esqueleto de carregamento de uma página pelo conteúdo dela.
+ * Troca o esqueleto de carregamento de uma página pelo conteúdo dela. A classe é a que faz as partes
+ * do conteúdo chegarem com movimento, o que o esqueleto não faz (motion.css).
  *
  * @param {HTMLElement} content a região em que a página desenha (`aria-busy` enquanto carrega)
  * @param {...(Node | string)} nodes o que a página mostra
@@ -154,6 +155,7 @@ export function organizationsLink() {
  */
 export function showContent(content, ...nodes) {
   render(content, ...nodes);
+  content.classList.add('nx-page-content');
   content.removeAttribute('aria-busy');
 }
 

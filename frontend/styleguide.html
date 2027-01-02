@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="/src/features/styleguide/styleguide.css" />
     <script type="module" src="/src/features/styleguide/styleguide-page.js"></script>
   </head>
-  <body>
+  <body class="nx-app">
     <a class="nx-skip-link" href="#main">Ir para o conteúdo</a>
 
     <header class="nx-app-header">
@@ -60,8 +60,8 @@
               />
               <span>Nexus</span>
             </span>
-            <span class="nx-sg-brand-surface">
-              <span class="nx-brand nx-brand--lg nx-brand--on-brand">
+            <span class="nx-sg-brand-surface nx-on-brand">
+              <span class="nx-brand nx-brand--lg">
                 <img
                   class="nx-brand__mark"
                   src="/src/shared/brand/nexus-mark.svg"
@@ -402,6 +402,37 @@
           <!-- A barra mostra a proporção; a informação é a lista (share-bar.js). -->
           <div class="card mt-4">
             <div class="card-body nx-stack nx-stack--sm" id="sg-share"></div>
+          </div>
+        </section>
+
+        <section class="nx-sg-section" aria-labelledby="sg-surfaces">
+          <h2 class="nx-sg-section__title" id="sg-surfaces">Superfícies de destaque</h2>
+          <!-- A faixa com que a organização recebe a pessoa. Só existe na visão geral. -->
+          <div class="nx-page-header nx-page-header--feature">
+            <div>
+              <p class="nx-page-header__eyebrow">Estúdio Aurora</p>
+              <h3 class="nx-page-header__title">Olá, Ana</h3>
+              <p class="nx-page-header__subtitle">O que há para fazer hoje na organização.</p>
+            </div>
+            <div class="nx-page-header__actions">
+              <button class="btn btn-secondary" type="button">Ver projetos</button>
+            </div>
+          </div>
+          <!-- O violeta é do PRO, e de nada mais: em vigor, ou oferecido a quem pode contratar. -->
+          <div class="card mt-4">
+            <div class="card-body">
+              <p class="mb-0">O convite fecha o cartão da comparação entre os planos.</p>
+            </div>
+            <div class="card-body nx-plan-contracting nx-pro-surface">
+              <h3 class="nx-plan-contracting__title">Contratação do PRO</h3>
+              <p class="mb-3">Pagamento único, sem renovação automática.</p>
+              <div>
+                <button class="btn nx-btn-on-pro btn-lg" type="button">Contratar o PRO</button>
+              </div>
+            </div>
+          </div>
+          <div class="card mt-4">
+            <div class="card-body" id="sg-choices"></div>
           </div>
         </section>
 

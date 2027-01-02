@@ -553,10 +553,18 @@ test.describe('responsive layout', () => {
                 ),
             )
             .map((element) => `${element.tagName.toLowerCase()}.${element.className}`);
-          return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth, tooWide };
+          const sheet = document.querySelector('.nx-app > main');
+          return {
+            scrollWidth: root.scrollWidth,
+            clientWidth: root.clientWidth,
+            tooWide,
+            // Quanto da janela fica abaixo da folha clara de uma página interna.
+            uncovered: sheet ? root.clientHeight - sheet.getBoundingClientRect().bottom : 0,
+          };
         });
         expect(layout.scrollWidth, 'horizontal scrolling').toBeLessThanOrEqual(layout.clientWidth);
         expect(layout.tooWide, 'elements wider than the screen').toEqual([]);
+        expect(layout.uncovered, 'dark frame showing under a short page').toBeLessThan(1);
 
         if (touch) {
           const small = await page.evaluate((minimum) => {

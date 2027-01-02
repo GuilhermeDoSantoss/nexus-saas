@@ -37,12 +37,14 @@ describe('copyField', () => {
   it('copies the value and says so, in the button and in a status', async () => {
     const { button, status } = field();
     expect(status.getAttribute('role')).toBe('status');
+    expect(button.querySelector('.nx-icon--done')).toBeNull();
 
     button.click();
     await vi.waitFor(() => expect(status.textContent).toBe('Foi copiado.'));
 
     expect(writeText).toHaveBeenCalledWith('CODIGO-SEM-VALOR');
     expect(button.textContent).toBe('Copiado');
+    expect(button.querySelector('.nx-icon--done')).not.toBeNull();
   });
 
   it('when the browser refuses, selects the value and tells how to copy it', async () => {
@@ -53,6 +55,7 @@ describe('copyField', () => {
     await vi.waitFor(() => expect(status.textContent).toBe('Copie à mão.'));
 
     expect(button.textContent).toBe('Copiar');
+    expect(button.querySelector('.nx-icon--done')).toBeNull();
     expect(document.activeElement).toBe(input);
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
   });

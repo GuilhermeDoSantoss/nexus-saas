@@ -4,7 +4,7 @@
  * variáveis, então uma decisão visual é mudada uma vez e continua coerente.
  *
  * Dois níveis:
- *   1. primitivos  as escalas (neutro, índigo, cores de situação, espaçamento, tipografia). Nunca
+ *   1. primitivos  as escalas (neutro, azul, cores de situação, espaçamento, tipografia). Nunca
  *                  usados diretamente por um componente;
  *   2. semânticos  para o que um valor SERVE (texto, superfície, borda, ação principal, perigo). Os
  *                  componentes usam estes, e o significado sobrevive a uma troca de paleta.
@@ -22,55 +22,63 @@
    * -------------------------------------------------------------------- primitivos: escalas de cor
    */
 
-  /*
-   * Neutro frio com um leve tom de azul, para os cinzas ficarem ao lado do índigo sem parecer
-   * sujos.
-   */
+  /* Neutro frio, puxado para o azul da marca: os cinzas ficam ao lado dele sem parecer sujos. */
   --nx-neutral-0: #fff;
-  --nx-neutral-25: #fafbfd;
-  --nx-neutral-50: #f4f6fa;
-  --nx-neutral-100: #e9edf4;
-  --nx-neutral-200: #d9dfe9;
-  --nx-neutral-300: #c0c8d6;
-  --nx-neutral-400: #7f899f;
-  --nx-neutral-500: #5f6a7f;
-  --nx-neutral-600: #4c566a;
-  --nx-neutral-700: #363f52;
-  --nx-neutral-800: #222a3a;
-  --nx-neutral-900: #131928;
+  --nx-neutral-25: #f9fbff;
+  --nx-neutral-50: #f2f5fc;
+  --nx-neutral-100: #e7ecf7;
+  --nx-neutral-200: #d6deee;
+  --nx-neutral-300: #bac5dc;
+  --nx-neutral-400: #808eac;
+  --nx-neutral-500: #586580;
+  --nx-neutral-600: #45516b;
+  --nx-neutral-700: #313c55;
+  --nx-neutral-800: #1e2740;
+  --nx-neutral-900: #0f1730;
 
-  /* Marca: azul-índigo profundo. O 600 é a ação principal; o 900, a superfície escura da marca. */
-  --nx-indigo-50: #eef1ff;
-  --nx-indigo-100: #e0e5ff;
-  --nx-indigo-200: #c6cdff;
-  --nx-indigo-300: #a2abfb;
-  --nx-indigo-400: #7c84f3;
-  --nx-indigo-500: #5d61e6;
-  --nx-indigo-600: #4a47d6;
-  --nx-indigo-700: #3d39b5;
-  --nx-indigo-800: #2f2d8c;
-  --nx-indigo-900: #201f63;
-  --nx-indigo-950: #141440;
+  /*
+   * Marca: do azul elétrico ao azul profundo. O 600 é a ação principal; o 950, a moldura da
+   * aplicação e as faixas escuras.
+   */
+  --nx-blue-50: #edf3ff;
+  --nx-blue-100: #dbe6ff;
+  --nx-blue-200: #bccfff;
+  --nx-blue-300: #8fadff;
+  --nx-blue-400: #5c84ff;
+  --nx-blue-500: #3563ff;
+  --nx-blue-600: #1f4bf0;
+  --nx-blue-700: #183bc4;
+  --nx-blue-800: #172f93;
+  --nx-blue-900: #14225f;
+  --nx-blue-950: #0b1437;
 
-  /* Destaques: violeta e azul mais vivos, para ênfase e ilustração, nunca para texto corrido. */
-  --nx-violet-400: #a58bf7;
-  --nx-violet-500: #8a63f2;
-  --nx-sky-400: #62b2fb;
-  --nx-sky-500: #2687e3;
-  --nx-green-50: #e8f6ee;
-  --nx-green-200: #b5e0c8;
-  --nx-green-600: #1a8754;
-  --nx-green-700: #136c45;
-  --nx-amber-50: #fff6e5;
-  --nx-amber-200: #f7d99a;
-  --nx-amber-500: #f0a020;
-  --nx-amber-600: #d08410;
-  --nx-amber-800: #8a4b08;
-  --nx-red-50: #fdeced;
-  --nx-red-200: #f5bcc0;
-  --nx-red-600: #cf2f3d;
-  --nx-red-700: #b3232f;
-  --nx-red-800: #8f1c26;
+  /* A identidade do plano PRO. Não aparece em outro lugar, para continuar querendo dizer isso. */
+  --nx-violet-50: #f5f0ff;
+  --nx-violet-200: #d8c6ff;
+  --nx-violet-500: #7f3ff5;
+  --nx-violet-600: #6a26dd;
+  --nx-violet-700: #561cb8;
+
+  /* O ponto aceso da marca: o destaque sobre as superfícies escuras. */
+  --nx-cyan-300: #6fe6f8;
+  --nx-cyan-400: #22cfee;
+  --nx-cyan-700: #0a6a84;
+  --nx-green-50: #e4f8ef;
+  --nx-green-200: #a5e4ca;
+  --nx-green-600: #0b8a60;
+  --nx-green-700: #076b4a;
+  --nx-amber-50: #fff5e0;
+  --nx-amber-200: #f8d68f;
+  --nx-amber-500: #f59e0b;
+  --nx-amber-600: #d4820a;
+  --nx-amber-700: #a5560a;
+  --nx-amber-800: #854508;
+  --nx-rose-700: #b8246a;
+  --nx-red-50: #ffecee;
+  --nx-red-200: #f9b9c0;
+  --nx-red-600: #d6293e;
+  --nx-red-700: #b31c31;
+  --nx-red-800: #8d1526;
 
   /*
    * ----------------------------------------------------------------------- semânticos: superfícies
@@ -79,11 +87,16 @@
   --nx-color-surface: var(--nx-neutral-0);
   --nx-color-surface-subtle: var(--nx-neutral-25);
   --nx-color-surface-sunken: var(--nx-neutral-100);
-  --nx-color-surface-brand: var(--nx-indigo-950);
 
-  /* Um bloco que se destaca da superfície da marca (o quadro de um ícone), e a borda dele. */
-  --nx-color-surface-brand-raised: var(--nx-indigo-900);
-  --nx-color-border-on-brand: var(--nx-indigo-800);
+  /* A moldura da aplicação (cabeçalho e navegação) e as faixas escuras da página de entrada. */
+  --nx-color-surface-brand: var(--nx-blue-950);
+
+  /* O que se destaca da superfície da marca (a página atual, o quadro de um ícone), e a borda. */
+  --nx-color-surface-brand-raised: var(--nx-blue-900);
+  --nx-color-border-on-brand: var(--nx-blue-800);
+
+  /* O contorno de um controle sobre ela (3:1). */
+  --nx-color-control-on-brand: var(--nx-blue-400);
 
   /*
    * ----------------------------------------------------------------------------- semânticos: texto
@@ -92,16 +105,13 @@
   --nx-color-text-muted: var(--nx-neutral-600);
   --nx-color-text-subtle: var(--nx-neutral-500);
   --nx-color-text-on-brand: var(--nx-neutral-0);
-  --nx-color-text-on-brand-muted: var(--nx-indigo-200);
-  --nx-color-link: var(--nx-indigo-700);
-  --nx-color-link-hover: var(--nx-indigo-800);
+  --nx-color-text-on-brand-muted: var(--nx-blue-200);
+  --nx-color-link: var(--nx-blue-700);
+  --nx-color-link-hover: var(--nx-blue-800);
 
-  /*
-   * Pequenos destaques sobre a superfície da marca: o rótulo de uma seção e o ícone dentro de um
-   * quadro elevado.
-   */
-  --nx-color-accent-on-brand: var(--nx-indigo-300);
-  --nx-color-icon-on-brand: var(--nx-violet-400);
+  /* Pequenos destaques sobre a superfície da marca: o rótulo de uma seção e um ícone. */
+  --nx-color-accent-on-brand: var(--nx-cyan-300);
+  --nx-color-icon-on-brand: var(--nx-cyan-400);
 
   /*
    * ---------------------------------------------------------------------------- semânticos: bordas
@@ -115,13 +125,14 @@
   /*
    * -------------------------------------------------------------------- semânticos: ação principal
    */
-  --nx-color-primary: var(--nx-indigo-600);
-  --nx-color-primary-hover: var(--nx-indigo-700);
-  --nx-color-primary-active: var(--nx-indigo-800);
-  --nx-color-primary-subtle: var(--nx-indigo-50);
-  --nx-color-primary-subtle-border: var(--nx-indigo-200);
+  --nx-color-primary: var(--nx-blue-600);
+  --nx-color-primary-hover: var(--nx-blue-700);
+  --nx-color-primary-active: var(--nx-blue-800);
+  --nx-color-primary-subtle: var(--nx-blue-50);
+  --nx-color-primary-subtle-border: var(--nx-blue-200);
   --nx-color-on-primary: var(--nx-neutral-0);
-  --nx-color-focus: var(--nx-indigo-500);
+  --nx-color-focus: var(--nx-blue-500);
+  --nx-color-focus-on-brand: var(--nx-cyan-400);
 
   /*
    * -------------------------------------------------------------------------- semânticos: situação
@@ -140,49 +151,97 @@
   --nx-color-danger-text: var(--nx-red-700);
   --nx-color-danger-subtle: var(--nx-red-50);
   --nx-color-danger-border: var(--nx-red-200);
-  --nx-color-info-text: var(--nx-indigo-700);
-  --nx-color-info-subtle: var(--nx-indigo-50);
-  --nx-color-info-border: var(--nx-indigo-200);
+  --nx-color-info-text: var(--nx-blue-700);
+  --nx-color-info-subtle: var(--nx-blue-50);
+  --nx-color-info-border: var(--nx-blue-200);
 
   /*
-   * As partes de uma proporção, uma por situação de uma tarefa (share-bar.js). Cada uma é a cor que
-   * a situação tem no resto do produto, no tom que funciona como forma preenchida. Uma situação sem
-   * tarefas não é desenhada, então quaisquer duas podem se tocar: todos os pares continuam
-   * distintos nas três formas de daltonismo, e é por isso que o verde é o mais escuro. O que espera
-   * é cinza: é contexto.
+   * ------------------------------------------------------------------------- semânticos: plano PRO
+   */
+  --nx-color-pro: var(--nx-violet-600);
+  --nx-color-pro-text: var(--nx-violet-700);
+  --nx-color-pro-subtle: var(--nx-violet-50);
+
+  /* O texto secundário sobre o degradê do PRO; o principal é o mesmo das outras faixas escuras. */
+  --nx-color-text-on-pro-muted: var(--nx-violet-50);
+  --nx-color-pro-border: var(--nx-violet-200);
+
+  /*
+   * A cor de cada situação de uma tarefa: nas partes de uma proporção (share-bar.js) e na marca de
+   * uma coluna do quadro. Uma situação sem tarefas não é desenhada, então quaisquer duas podem se
+   * tocar na barra: todos os pares continuam distintos nas três formas de daltonismo, e é por isso
+   * que o verde é o mais escuro. O que espera é cinza: é contexto.
    */
   --nx-color-share-done: var(--nx-green-700);
-  --nx-color-share-progress: var(--nx-indigo-500);
+  --nx-color-share-progress: var(--nx-blue-500);
   --nx-color-share-blocked: var(--nx-amber-600);
   --nx-color-share-waiting: var(--nx-neutral-400);
+
+  /*
+   * O fundo de um avatar, escolhido pelo nome da pessoa (avatar.js). A cor ajuda a achar alguém em
+   * uma lista e não quer dizer nada: nenhuma delas é lida como situação, e as iniciais são brancas
+   * em todas.
+   */
+  --nx-color-avatar-1: var(--nx-blue-600);
+  --nx-color-avatar-2: var(--nx-violet-500);
+  --nx-color-avatar-3: var(--nx-cyan-700);
+  --nx-color-avatar-4: var(--nx-rose-700);
+  --nx-color-avatar-5: var(--nx-green-700);
+  --nx-color-avatar-6: var(--nx-amber-700);
 
   /*
    * Trios das cores de que o Bootstrap precisa em forma translúcida; mantenha-os iguais ao
    * hexadecimal acima.
    */
-  --nx-neutral-900-rgb: 19, 25, 40;
-  --nx-neutral-600-rgb: 76, 86, 106;
-  --nx-neutral-50-rgb: 244, 246, 250;
+  --nx-neutral-900-rgb: 15, 23, 48;
+  --nx-neutral-600-rgb: 69, 81, 107;
+  --nx-neutral-50-rgb: 242, 245, 252;
   --nx-neutral-0-rgb: 255, 255, 255;
-  --nx-indigo-600-rgb: 74, 71, 214;
-  --nx-indigo-700-rgb: 61, 57, 181;
-  --nx-indigo-800-rgb: 47, 45, 140;
-  --nx-indigo-500-rgb: 93, 97, 230;
-  --nx-green-600-rgb: 26, 135, 84;
-  --nx-amber-500-rgb: 240, 160, 32;
-  --nx-red-600-rgb: 207, 47, 61;
+  --nx-violet-50-rgb: 245, 240, 255;
+  --nx-blue-600-rgb: 31, 75, 240;
+  --nx-blue-700-rgb: 24, 59, 196;
+  --nx-blue-800-rgb: 23, 47, 147;
+  --nx-green-600-rgb: 11, 138, 96;
+  --nx-amber-500-rgb: 245, 158, 11;
+  --nx-red-600-rgb: 214, 41, 62;
+
+  /*
+   * ------------------------------------------------------------------------------------ gradientes
+   */
+
+  /*
+   * Usados com medida: a abertura da página de entrada, a faixa do painel, a chamada principal e o
+   * plano PRO. Toda parada é opaca: o texto em cima delas tem o contraste medido ao longo do
+   * gradiente inteiro (tests/e2e/support/accessibility.js), e uma parada translúcida não pode ser
+   * medida.
+   */
+  --nx-gradient-brand: linear-gradient(120deg, var(--nx-blue-600), var(--nx-blue-500));
+  --nx-gradient-deep: radial-gradient(
+    120% 160% at 100% 0%,
+    var(--nx-blue-700) 0%,
+    var(--nx-blue-900) 42%,
+    var(--nx-blue-950) 82%
+  );
+  --nx-gradient-pro: linear-gradient(
+    125deg,
+    var(--nx-blue-800) 0%,
+    var(--nx-violet-700) 52%,
+    var(--nx-violet-500) 100%
+  );
 
   /*
    * ------------------------------------------------------------------------------------ tipografia
    */
 
   /*
-   * A Inter é servida pela própria aplicação (fonts.css); o resto é a sequência de fontes de
-   * reserva.
+   * As duas fontes são servidas pela própria aplicação (fonts.css); o resto é a sequência de
+   * reserva. A Inter é a do texto. A Sora é a dos títulos, da marca e dos números grandes: larga e
+   * geométrica, dá a eles um desenho próprio e não serve para texto pequeno.
    */
   --nx-font-sans:
     'Inter Variable', inter, system-ui, -apple-system, 'Segoe UI', roboto, 'Helvetica Neue', arial,
     sans-serif;
+  --nx-font-display: 'Sora Variable', var(--nx-font-sans);
   --nx-font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', menlo, consolas, monospace;
   --nx-font-size-xs: 0.75rem;
   --nx-font-size-sm: 0.8125rem;
@@ -193,6 +252,7 @@
   --nx-font-size-3xl: 1.875rem;
   --nx-font-size-4xl: 2.375rem;
   --nx-font-size-5xl: 3rem;
+  --nx-font-size-6xl: 3.75rem;
   --nx-line-height-tight: 1.2;
   --nx-line-height-snug: 1.35;
   --nx-line-height-normal: 1.5;
@@ -200,9 +260,10 @@
   --nx-font-weight-medium: 500;
   --nx-font-weight-semibold: 600;
   --nx-font-weight-bold: 700;
-  --nx-letter-spacing-tight: -0.02em;
+  --nx-letter-spacing-tight: -0.03em;
+  --nx-letter-spacing-heading: -0.02em;
   --nx-letter-spacing-snug: -0.011em;
-  --nx-letter-spacing-wide: 0.04em;
+  --nx-letter-spacing-wide: 0.06em;
 
   /*
    * ------------------------------------------------------------------- espaçamento (grade de 4 px)
@@ -223,19 +284,21 @@
    * -------------------------------------------------------------------------- forma e profundidade
    */
   --nx-radius-sm: 0.375rem;
-  --nx-radius-md: 0.5rem;
-  --nx-radius-lg: 0.75rem;
-  --nx-radius-xl: 1rem;
+  --nx-radius-md: 0.5625rem;
+  --nx-radius-lg: 0.875rem;
+  --nx-radius-xl: 1.25rem;
   --nx-radius-pill: 999px;
 
   /* As sombras continuam leves: a profundidade separa uma camada, e não é decoração. */
-  --nx-shadow-xs: 0 1px 2px rgb(19 25 40 / 6%);
-  --nx-shadow-sm: 0 1px 3px rgb(19 25 40 / 8%), 0 1px 2px rgb(19 25 40 / 4%);
-  --nx-shadow-md: 0 6px 16px rgb(19 25 40 / 8%), 0 2px 4px rgb(19 25 40 / 4%);
-  --nx-shadow-lg: 0 18px 40px rgb(19 25 40 / 14%), 0 4px 10px rgb(19 25 40 / 6%);
+  --nx-shadow-xs: 0 1px 2px rgb(11 20 55 / 6%);
+  --nx-shadow-sm: 0 1px 2px rgb(11 20 55 / 5%), 0 6px 16px -6px rgb(11 20 55 / 10%);
+  --nx-shadow-md: 0 2px 4px rgb(11 20 55 / 5%), 0 14px 28px -10px rgb(11 20 55 / 18%);
+  --nx-shadow-lg: 0 18px 40px rgb(11 20 55 / 14%), 0 4px 10px rgb(11 20 55 / 6%);
 
   /* Dois anéis: a cor da página separa o indicador do elemento que ele contorna. */
   --nx-focus-ring: 0 0 0 2px var(--nx-color-surface), 0 0 0 4px var(--nx-color-focus);
+  --nx-focus-ring-on-brand:
+    0 0 0 2px var(--nx-color-surface-brand), 0 0 0 4px var(--nx-color-focus-on-brand);
 
   /*
    * ------------------------------------------------------------------------------------- interação
@@ -247,12 +310,22 @@
   --nx-control-height-lg: 2.875rem;
   --nx-duration-fast: 120ms;
   --nx-duration-base: 180ms;
+
+  /* O que chega inteiro à tela: as partes de uma página, um aviso. Repete-se a cada navegação. */
+  --nx-duration-arrival: 260ms;
+
+  /* Só para o que entra na tela uma vez (uma barra que se preenche, um bloco da abertura). */
+  --nx-duration-slow: 480ms;
   --nx-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --nx-easing-entrance: cubic-bezier(0.16, 1, 0.3, 1);
 
   /*
    * ---------------------------------------------------------------------------------------- layout
    */
-  --nx-content-width: 72rem;
+  --nx-content-width: 80rem;
   --nx-content-width-narrow: 44rem;
-  --nx-header-height: 3.5rem;
+  --nx-header-height: 3.75rem;
+
+  /* A navegação da organização quando fica ao lado do conteúdo, em telas largas. */
+  --nx-rail-width: 15rem;
 }

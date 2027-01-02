@@ -23,9 +23,10 @@ h3,
 h4,
 h5,
 h6 {
+  font-family: var(--nx-font-display);
   font-weight: var(--nx-font-weight-semibold);
   line-height: var(--nx-line-height-tight);
-  letter-spacing: var(--nx-letter-spacing-snug);
+  letter-spacing: var(--nx-letter-spacing-heading);
   text-wrap: balance;
 }
 
@@ -125,20 +126,5 @@ main:focus {
   :root {
     --nx-control-height: 2.75rem;
     --nx-control-height-sm: 2.75rem;
-  }
-}
-
-/*
- * Quem pediu menos movimento ao sistema não recebe nenhum: transições e animações terminam na hora.
- * O estado ainda muda, mas nada desliza, esmaece ou pulsa.
- */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto;
-    transition-duration: 0.01ms;
-    animation-duration: 0.01ms;
-    animation-iteration-count: 1;
   }
 }

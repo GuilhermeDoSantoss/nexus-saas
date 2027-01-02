@@ -12,8 +12,10 @@
 import { ReceiptText } from 'lucide';
 import { isPaymentPage, listPayments, PAYMENTS_PER_PAGE } from '../../shared/api/payments-api.js';
 import { emptyState } from '../../shared/components/empty-state.js';
+import { icon } from '../../shared/components/icon.js';
 import { dated, metaLine } from '../../shared/components/meta-line.js';
 import { pagedList } from '../../shared/components/paged-list.js';
+import { PAYMENT_METHOD_ICONS } from '../../shared/components/payment-method-icon.js';
 import { checkoutAddress } from '../../shared/utils/app-routes.js';
 import { el } from '../../shared/utils/dom.js';
 import { formatReais } from '../../shared/utils/money.js';
@@ -34,6 +36,7 @@ export function paymentEntry(payment, organizationId) {
   const { label, tone, notes } = describePayment(payment);
   const badge = ['badge', 'nx-badge', tone !== 'neutral' && `nx-badge--${tone}`];
   return el('li', { className: 'nx-payment-list__item' }, [
+    el('span', { className: 'nx-people__icon' }, [icon(PAYMENT_METHOD_ICONS[payment.method])]),
     el('div', { className: 'nx-payment-list__body' }, [
       el('p', {
         className: 'nx-payment-list__title',

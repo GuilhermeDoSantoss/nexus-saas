@@ -124,6 +124,20 @@ describe('createPlanComparison', () => {
     }
   });
 
+  it('wears the color of PRO only while there is something to contract', () => {
+    const { element, showCurrent } = card();
+    const offer = element.querySelector('.nx-plan-contracting');
+    const inviting = () => offer.classList.contains('nx-pro-surface');
+
+    expect(inviting()).toBe(false);
+    showCurrent(FREE);
+    expect(inviting()).toBe(true);
+    expect(offer.querySelector('a').textContent).toBe('Contratar o PRO');
+    showCurrent(PRO);
+    expect(inviting()).toBe(false);
+    expect(offer.querySelector('a')).toBeNull();
+  });
+
   it('moves the mark when a later reading finds another plan', () => {
     const { element, showCurrent } = card();
 

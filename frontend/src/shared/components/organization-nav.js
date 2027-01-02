@@ -1,10 +1,10 @@
 /**
  * A navegação entre as páginas de uma organização.
  *
- * Fica logo abaixo do cabeçalho de toda página que mostra uma organização e responde "o que mais há
- * aqui, e onde eu estou". Cada item é um link de verdade para outra página (a interface é um
- * documento por tela), e o da página na tela é marcado com `aria-current="page"`, que é o que um
- * leitor de tela anuncia e o que o estilo desenha.
+ * Fica logo abaixo do cabeçalho de toda página que mostra uma organização, ou ao lado do conteúdo em
+ * uma tela larga (layout.css), e responde "o que mais há aqui, e onde eu estou". Cada item é um link
+ * de verdade para outra página (a interface é um documento por tela), e o da página na tela é marcado
+ * com `aria-current="page"`, que é o que um leitor de tela anuncia e o que o estilo desenha.
  *
  * Os itens que a pessoa vê seguem o papel dela (permissions.js), e assim ninguém recebe o convite
  * para uma página que só pode recusá-lo. Isso é uma cortesia: o papel vem da lista de organizações
@@ -13,6 +13,7 @@
  *
  * Uma organização que não está ativa não tem navegação: nenhuma das páginas dela mostraria nada.
  */
+import { CreditCard, FolderKanban, History, LayoutDashboard, Settings, UsersRound } from 'lucide';
 import {
   auditAddress,
   membersAddress,
@@ -23,6 +24,7 @@ import {
 } from '../utils/app-routes.js';
 import { el, render } from '../utils/dom.js';
 import { canListMembers, canOpenSettings, canReadAudit } from '../utils/permissions.js';
+import { icon } from './icon.js';
 
 /**
  * As páginas de uma organização, na ordem em que aparecem.
@@ -30,19 +32,50 @@ import { canListMembers, canOpenSettings, canReadAudit } from '../utils/permissi
  * @type {Array<{
  *   key: string,
  *   label: string,
+ *   iconNode: import('lucide').IconNode,
  *   address: (tenantId: string) => string,
  *   offered: (role: unknown) => boolean,
  * }>}
  */
 const SECTIONS = [
-  { key: 'overview', label: 'Visão geral', address: overviewAddress, offered: () => true },
+  {
+    key: 'overview',
+    label: 'Visão geral',
+    iconNode: LayoutDashboard,
+    address: overviewAddress,
+    offered: () => true,
+  },
   // Todo papel lê projetos; quais deles cada um recebe é decisão do backend.
-  { key: 'projects', label: 'Projetos', address: projectsAddress, offered: () => true },
-  { key: 'members', label: 'Membros', address: membersAddress, offered: canListMembers },
+  {
+    key: 'projects',
+    label: 'Projetos',
+    iconNode: FolderKanban,
+    address: projectsAddress,
+    offered: () => true,
+  },
+  {
+    key: 'members',
+    label: 'Membros',
+    iconNode: UsersRound,
+    address: membersAddress,
+    offered: canListMembers,
+  },
   // Todo papel lê o plano e o uso dele (`PLAN_READ_USAGE`); o que é restrito é contratar.
-  { key: 'plan', label: 'Plano', address: planAddress, offered: () => true },
-  { key: 'audit', label: 'Auditoria', address: auditAddress, offered: canReadAudit },
-  { key: 'settings', label: 'Configurações', address: settingsAddress, offered: canOpenSettings },
+  { key: 'plan', label: 'Plano', iconNode: CreditCard, address: planAddress, offered: () => true },
+  {
+    key: 'audit',
+    label: 'Auditoria',
+    iconNode: History,
+    address: auditAddress,
+    offered: canReadAudit,
+  },
+  {
+    key: 'settings',
+    label: 'Configurações',
+    iconNode: Settings,
+    address: settingsAddress,
+    offered: canOpenSettings,
+  },
 ];
 
 /** @typedef {'overview' | 'projects' | 'members' | 'plan' | 'audit' | 'settings'} OrganizationSection */
@@ -64,6 +97,9 @@ export function renderOrganizationNav(container, { organization, current }) {
   if (!organization || organization.status !== 'ACTIVE') {
     render(container);
     container.hidden = true;
+    // Diz ao estilo que o lugar não será ocupado. Sem isto, `hidden` também é como ele começa, e a
+    // página não saberia se espera a navegação ou se não terá nenhuma.
+    container.dataset.nxEmpty = '';
     return;
   }
   const sections = SECTIONS.filter((section) => section.offered(organization.role));
@@ -75,20 +111,24 @@ export function renderOrganizationNav(container, { organization, current }) {
         { className: 'nx-section-nav__list' },
         sections.map((section) =>
           el('li', {}, [
-            el('a', {
-              className: 'nx-section-nav__link',
-              text: section.label,
-              attrs: {
-                href: section.address(organization.id),
-                'aria-current': section.key === current ? 'page' : null,
+            el(
+              'a',
+              {
+                className: 'nx-section-nav__link',
+                attrs: {
+                  href: section.address(organization.id),
+                  'aria-current': section.key === current ? 'page' : null,
+                },
               },
-            }),
+              [icon(section.iconNode), section.label],
+            ),
           ]),
         ),
       ),
     ]),
   );
   container.hidden = false;
+  delete container.dataset.nxEmpty;
   showCurrent(container);
   // De novo quando a fonte chega: a linha foi posicionada com as letras da fonte de reserva, e na
   // Inter os nomes têm outras larguras, que podem empurrar a página atual para fora da vista.

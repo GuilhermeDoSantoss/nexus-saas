@@ -29,15 +29,16 @@
   --bs-tertiary-bg: var(--nx-color-surface-subtle);
   --bs-heading-color: var(--nx-color-text);
   --bs-link-color: var(--nx-color-link);
-  --bs-link-color-rgb: var(--nx-indigo-700-rgb);
+  --bs-link-color-rgb: var(--nx-blue-700-rgb);
   --bs-link-hover-color: var(--nx-color-link-hover);
-  --bs-link-hover-color-rgb: var(--nx-indigo-800-rgb);
-  --bs-code-color: var(--nx-indigo-800);
+  --bs-link-hover-color-rgb: var(--nx-blue-800-rgb);
+  --bs-code-color: var(--nx-blue-800);
   --bs-highlight-bg: var(--nx-amber-50);
 
   /* As cores do tema e as versões translúcidas delas. */
   --bs-primary: var(--nx-color-primary);
-  --bs-primary-rgb: var(--nx-indigo-600-rgb);
+  --bs-primary-rgb: var(--nx-blue-600-rgb);
+  --bs-secondary-rgb: var(--nx-neutral-600-rgb);
   --bs-success: var(--nx-color-success);
   --bs-success-rgb: var(--nx-green-600-rgb);
   --bs-warning: var(--nx-color-warning);
@@ -45,7 +46,7 @@
   --bs-danger: var(--nx-color-danger);
   --bs-danger-rgb: var(--nx-red-600-rgb);
   --bs-info: var(--nx-color-primary);
-  --bs-info-rgb: var(--nx-indigo-600-rgb);
+  --bs-info-rgb: var(--nx-blue-600-rgb);
   --bs-light: var(--nx-color-surface-sunken);
   --bs-dark: var(--nx-neutral-900);
   --bs-dark-rgb: var(--nx-neutral-900-rgb);
@@ -373,7 +374,7 @@ textarea.form-control {
   --bs-card-cap-padding-y: var(--nx-space-4);
   --bs-card-title-color: var(--nx-color-text);
 
-  box-shadow: var(--nx-shadow-xs);
+  box-shadow: var(--nx-shadow-sm);
 }
 
 .card-title {

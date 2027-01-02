@@ -1,16 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Nexus">
   <!--
-    Símbolo do Nexus: duas colunas unidas por uma diagonal, um "N" desenhado como a ligação entre
-    dois pontos, com um nó aceso. Arte original deste projeto; as cores seguem os tokens de design
-    (do índigo 600 ao índigo 800 no quadro, violeta 400 no nó).
+    Símbolo do Nexus: um "N" traçado como a ligação entre pontos, com o último deles aceso. Arte
+    original deste projeto. As cores seguem os tokens de design: do azul 500 ao azul 700 no quadro,
+    ciano 400 no ponto. O traço é grosso para a letra continuar legível em 16 px, o tamanho da aba
+    do navegador.
   -->
   <defs>
-    <linearGradient id="nexus-mark-tile" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#4a47d6" />
-      <stop offset="1" stop-color="#2f2d8c" />
+    <linearGradient id="nexus-mark-tile" x1="3" y1="2" x2="29" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3563ff" />
+      <stop offset="1" stop-color="#183bc4" />
     </linearGradient>
   </defs>
-  <rect width="32" height="32" rx="8" fill="url(#nexus-mark-tile)" />
-  <path d="M10.5 22V10l11 12V10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="21.5" cy="10" r="2.9" fill="#a58bf7" stroke="#fff" stroke-width="1.4" />
+  <rect width="32" height="32" rx="9" fill="url(#nexus-mark-tile)" />
+  <path d="M10 23V9l12 14V12.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="22" cy="9" r="3.6" fill="#22cfee" />
 </svg>

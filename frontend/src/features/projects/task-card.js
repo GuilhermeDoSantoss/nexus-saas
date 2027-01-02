@@ -35,6 +35,8 @@ import { isOverdue, movesFrom, overdueBadge, taskStatusBadge } from './task-view
  * @property {(task: Task) => void} open mostra a tarefa inteira
  * @property {(task: Task, to: TaskStatus, button: HTMLButtonElement) => void} move pede uma mudança
  *   de situação; `button` mostra que está trabalhando
+ * @property {(task: Task) => boolean} justMoved se a tarefa acabou de mudar de situação nesta tela, e
+ *   o item dela chega com um destaque (motion.css)
  */
 
 /**
@@ -119,7 +121,13 @@ export function taskEntry(task, actions, { inList = false } = {}) {
     move = button;
   }
 
-  const element = el('li', { className: 'nx-task' }, [
+  const arrived = actions.justMoved(task);
+  const classes = [
+    'nx-task',
+    arrived && 'nx-task--arrived',
+    arrived && task.status === 'DONE' && 'nx-task--completed',
+  ];
+  const element = el('li', { className: classes.filter(Boolean).join(' ') }, [
     el('div', { className: 'nx-task__body' }, [
       title,
       el('div', { className: 'nx-task__facts' }, [
