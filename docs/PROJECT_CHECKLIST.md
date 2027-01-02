@@ -3,7 +3,7 @@
 > **Summary (EN):** Single source of truth for project status: capabilities, microtasks,
 > acceptance criteria, dependencies, risks, executed tests, evidence and open decisions. Updated
 > in every delivery. As of the last update `main`
-> (`0fc3072`, pull requests up to 126 merged) holds the whole backend planned before payments
+> (`ca45aeb`, pull requests up to 127 merged) holds the whole backend planned before payments
 > (identity, isolation, organizations with suspension, members, invitations, projects, tasks, plans
 > and usage, audit, the partner read API, the OpenAPI 3.1 contract, HTTP abuse protection and
 > observability), the interface foundation (`WEB-01`: two pages served by the application, the
@@ -69,12 +69,13 @@
 > called the provider: no sandbox account exists yet. The purchase screen (`WEB-09`) was merged in pull
 > request 125 (2027-01-02, pipeline green after one rerun); its formal acceptance is not recorded. The debit card
 > authenticated by the bank (`PAY-09`), switched off by default, was merged in pull request 126
-> (2027-01-02, pipeline green); its formal acceptance is not recorded. `main` is the default branch
+> (2027-01-02, pipeline green); its formal acceptance is not recorded. The translation of the technical
+> comments (`GOV-42`) was merged in pull request 127, on the same day (pipeline green). `main` is the default branch
 > and is protected: pull request and eight required checks (`EXT-06`); the two checks added by
 > `WEB-01` are not required yet (`EXT-08`).
 
-**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `0fc3072` (PRs até o 126
-integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-126)).
+**Última atualização:** 2027-01-02 · **Estado do repositório:** `main` em `ca45aeb` (PRs até o 127
+integrados pelo responsável), com o pipeline verde ([verificação](#verificação-da-main-depois-do-pr-127)).
 No merge do PR 113, 1 dos 1.600 testes de navegador tinha falhado por um defeito real da interface no
 telefone, sem relação com o conteúdo do PR; o PR 114 o corrigiu
 ([causa e correção](#verificação-da-main-depois-do-pr-113)). No merge do PR 100, 1 dos 474
@@ -151,7 +152,8 @@ O histórico do projeto (`PRJ-06`), lacuna do P0 achada na auditoria, foi integr
 formal não foi registrado. A privacidade e a observabilidade financeira, autorizadas na mesma mensagem, foram integradas
 no PR 122, em 2026-12-31 UTC ([registro](#privacidade-e-observabilidade-financeira)). Em 2027-01-02 entraram o Pix (`PAY-07`, PR 123),
 o cartão de crédito (`PAY-08`, PR 124), a tela de contratação (`WEB-09`, PR 125) e o cartão de débito, desligado por padrão
-(`PAY-09`, PR 126). O aceite formal dessas entregas não foi registrado.
+(`PAY-09`, PR 126), e os comentários técnicos ficaram todos em português (`GOV-42`, PR 127). O aceite formal dessas entregas
+não foi registrado.
 `main` é a branch padrão e está protegida: PR obrigatório e oito checks (`EXT-06`); os
 dois checks criados pelo `WEB-01` ainda não são obrigatórios (`EXT-08`).
 
@@ -1404,7 +1406,8 @@ O provedor de identidade de outro ambiente precisa receber o tema junto com a im
 
 ### Comentários em português (`GOV-42`)
 
-Branch `docs/technical-comments-in-portuguese`. Seção 15 da autorização de 2026-12-30.
+Branch `docs/technical-comments-in-portuguese`. Seção 15 da autorização de 2026-12-30. **Integrada em 2027-01-02** pelo
+responsável (PR 127, merge `ca45aeb`).
 
 **O que muda:** quem abre o código no GitHub lê todos os comentários em português. Nada muda no comportamento.
 
@@ -3425,6 +3428,17 @@ requisição sem ação da pessoa; a repetição de uma alteração depois de um
 na frase do contrato, que tem a exceção registrada no risco `R-19`; o aviso de sessão só enxerga
 diálogo e painel feitos com `Modal` e `Offcanvas` do Bootstrap, que é o único modo permitido pela
 diretriz de frontend. O que não foi executado está na tabela "Não executado".
+
+### Verificação da `main` depois do PR 127
+
+Sobre `ca45aeb`, merge dos comentários em português (`docs/technical-comments-in-portuguese`, `GOV-42`) feito pelo responsável em
+2027-01-02, às 16:28 UTC.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Conteúdo integrado | `git diff 1e49680 ca45aeb` | Vazio: a `main` é igual ao último commit revisado no PR 127 |
+| Pipeline de `ca45aeb` | GitHub Actions, check runs do commit | 10 de 10 com sucesso na primeira execução, o último concluído às 16:45 UTC |
+| PRs abertos | `GET /pulls?state=open` | Nenhum às 16:46 UTC |
 
 ### Verificação da `main` depois do PR 126
 
