@@ -163,7 +163,7 @@ provedor.
   <a href="docs/architecture/diagrams/rendered/01-product-overview.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/01-product-overview.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/01-product-overview.light.svg" width="800" alt="Visão geral do produto. Cinco papéis de pessoas e um integrador usam, pelas telas e pela API, as capacidades de organizações, projetos e tarefas, planos e quotas, auditoria e contratação do PRO por Pix e cartão de crédito, marcadas como implementadas; o débito e o boleto aparecem como planejados. Elas operam sempre sob duas garantias, isolamento entre organizações e controle de acesso, também implementadas, construídas sobre a fundação executável: build, segurança HTTP, erros RFC 9457, contexto de tenant por transação, roles do banco, CI e a interface web. O PagBank aparece como integração em validação.">
+      <img src="docs/architecture/diagrams/rendered/01-product-overview.light.svg" width="800" alt="Visão geral do produto. Cinco papéis de pessoas e um integrador usam, pelas telas e pela API, as capacidades de organizações, projetos e tarefas, planos e quotas, auditoria e contratação do PRO por Pix, cartão de crédito e cartão de débito, marcadas como implementadas; o boleto aparece como planejado. Elas operam sempre sob duas garantias, isolamento entre organizações e controle de acesso, também implementadas, construídas sobre a fundação executável: build, segurança HTTP, erros RFC 9457, contexto de tenant por transação, roles do banco, CI e a interface web. O PagBank aparece como integração em validação.">
     </picture>
   </a>
 </p>
@@ -211,7 +211,7 @@ crédito no sandbox do PagBank (adaptador pronto, ainda não homologado), e `int
   <a href="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/diagrams/rendered/05-modular-monolith-modules.dark.svg">
-      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP, observabilidade e as páginas da interface web; shared, com contratos de use case, erros de domínio, contexto de tenant por transação e contrato de autorização; e os módulos access, organizations, projects, entitlements e audit, ligados por setas contínuas onde a dependência já existe no código. Em construção: payments, que cria, confirma, reconcilia e lista cobranças com um provedor simulado ou, por Pix, no sandbox do PagBank. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
+      <img src="docs/architecture/diagrams/rendered/05-modular-monolith-modules.light.svg" width="660" alt="Módulos do monólito modular. Implementados: bootstrap, que compõe a aplicação e contém segurança HTTP, erros HTTP, observabilidade e as páginas da interface web; shared, com contratos de use case, erros de domínio, contexto de tenant por transação e contrato de autorização; e os módulos access, organizations, projects, entitlements e audit, ligados por setas contínuas onde a dependência já existe no código. Em validação: payments, que cria, confirma, reconcilia e lista cobranças com um provedor simulado ou, por Pix e cartão, no sandbox do PagBank. Futuro: integrations. Um bloco lista as regras verificadas pelo ArchUnit.">
     </picture>
   </a>
 </p>
